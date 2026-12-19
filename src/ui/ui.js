@@ -35,6 +35,9 @@ export class UI {
     $('m-minimap').addEventListener('click', () => this.h.onAction('minimap'));
     $('m-tp-canal').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('canal'); });
     $('m-tp-lake').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('lake'); });
+    $('m-tp-lighthouse').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('lighthouse'); });
+    $('m-tp-island').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('island'); });
+    for (const k of ['cathedral', 'bridge', 'shipyard', 'campo']) $(`m-tp-${k}`).addEventListener('click', () => { this.closeMenu(); this.h.onTeleport(k); });
 
     this._seg('m-camera', settings.camera, (v) => this.h.onCamera(v));
     this._seg('m-quality', String(settings.quality), (v) => this.h.onQuality(Number(v)));

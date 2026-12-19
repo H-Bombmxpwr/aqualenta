@@ -1,55 +1,84 @@
 // Yacht party music: public/easter/boat-party.mp3, a clip you supply, played on
-// repeat and faded by distance to the yacht. Without the file the party is
+// repeat for as long as you are the yacht. Without the file the party is
 // silent. The clip is kept out of deploys by .railwayignore.
+//
+// One <audio> element is created once and reused: play() is called straight
+// from the key press (no await before it) so browsers count it as user-started,
+// and if a browser still refuses, the next key press or tap tries again.
 const CLIP = '/easter/boat-party.mp3';
-
-async function localClip() {
-  try {
-    const r = await fetch(CLIP, { method: 'HEAD' });
-    return r.ok && (r.headers.get('content-type') || '').includes('audio') ? CLIP : null;
-  } catch {
-    return null;
-  }
-}
 
 export class PartyMusic {
   constructor(audio) {
     this.audio = audio;
-    this.out = null;
     this.el = null;
+    this.out = null;
     this.playing = false;
+    this.level = 0.9;
+    this._stopTimer = 0;
+    this._retry = () => { if (this.playing) this._play(); };
+    for (const ev of ['keydown', 'pointerdown', 'touchend']) window.addEventListener(ev, this._retry, { passive: true });
   }
 
-  async start() {
+  _ensure() {
     const ctx = this.audio.ctx;
-    if (!ctx || this.playing) return;
-    this.playing = true;
-    this.out = ctx.createGain();
-    this.out.gain.value = 0;
-    this.out.connect(this.audio.master); // follows the master volume and mute
-    try {
-      const url = await localClip();
-      if (!url || !this.playing) return;
-      this.el = new Audio();
-      this.el.src = url;
+    if (!ctx) return false;
+    if (!this.el) {
+      this.el = new Audio(CLIP);
       this.el.loop = true;
+      this.el.preload = 'auto';
+      // belt and braces: if looping ever ends playback, start it again
+      this.el.addEventListener('ended', () => { if (this.playing) { this.el.currentTime = 0; this._play(); } });
+      this.out = ctx.createGain();
+      this.out.gain.value = 0;
       ctx.createMediaElementSource(this.el).connect(this.out);
-      await this.el.play();
-    } catch (e) {
-      console.warn('party: no music', e); // offline, or playback blocked: stay silent
+      this.out.connect(this.audio.master); // follows the master volume and mute
     }
+    return true;
+  }
+
+  /** load the clip ahead of time so L starts it instantly */
+  preload() {
+    this._ensure();
+  }
+
+  _play() {
+    const ctx = this.audio.ctx;
+    if (ctx && ctx.state !== 'running') ctx.resume();
+    const p = this.el.play();
+    if (p && p.catch) p.catch(() => { /* blocked or not loaded yet: the next input retries */ });
+  }
+
+  start() {
+    if (!this._ensure()) return;
+    clearTimeout(this._stopTimer);
+    if (!this.playing) this.el.currentTime = 0;
+    this.playing = true;
+    this.el.loop = true;
+    this._play();
+    this.out.gain.cancelScheduledValues(this.audio.ctx.currentTime);
+    this.out.gain.setTargetAtTime(this.level, this.audio.ctx.currentTime, 0.3);
   }
 
   stop() {
+    if (!this.playing) return;
     this.playing = false;
-    const el = this.el, o = this.out;
-    this.el = this.out = null;
-    if (o) o.gain.setTargetAtTime(0, this.audio.ctx.currentTime, 0.4);
-    setTimeout(() => { if (el) el.pause(); if (o) o.disconnect(); }, 2000);
+    if (!this.out) return;
+    this.out.gain.setTargetAtTime(0, this.audio.ctx.currentTime, 0.4);
+    clearTimeout(this._stopTimer);
+    this._stopTimer = setTimeout(() => { if (!this.playing) this.el.pause(); }, 2500);
   }
 
-  /** 0..1, e.g. by distance to the yacht */
+  /** 0..1 */
   setLevel(v) {
-    if (this.out) this.out.gain.setTargetAtTime(v, this.audio.ctx.currentTime, 0.25);
+    this.level = v;
+    if (this.out && this.playing) this.out.gain.setTargetAtTime(v, this.audio.ctx.currentTime, 0.25);
+  }
+
+  /** keep it going: called every frame while on the yacht */
+  update(dt = 1 / 60) {
+    this._t = (this._t || 0) + dt;
+    if (this._t < 1) return;
+    this._t = 0;
+    if (this.playing && this.el && this.el.paused && this.el.readyState >= 2) this._play();
   }
 }

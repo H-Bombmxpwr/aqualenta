@@ -7,7 +7,7 @@
 // nothing looks like a grid.
 
 import { hash, fbm, vnoise } from '../core/rng.js';
-import { islandSdf, resetIslands } from './islandLayout.js';
+import { islandSdf, resetIslands, lagoonOpen, giantShoreDist } from './islandLayout.js';
 
 export const S = 72; // cell size (m, grid space)
 export const SLAB_TOP = 0.8; // land height above water
@@ -68,7 +68,7 @@ function rawOpen(ci, cj) {
     if (Math.abs(ci) <= 2 && Math.abs(cj) <= 2) return false;
     const x = ((ci + 0.5) * S) / 1500, z = ((cj + 0.5) * S) / 1500;
     const n = vnoise(x, z, 77) * 0.8 + vnoise(x * 2.7, z * 2.7, 78) * 0.2;
-    return n > 0.41;
+    return n > 0.41 || lagoonOpen(ci, cj); // giant islands bring their own lagoon
   });
 }
 
@@ -284,5 +284,5 @@ export function findStart() {
 /** a lighthouse stands in this cell: rare, and only well out in a basin (all four neighbours open) */
 export function lighthouseCell(ci, cj) {
   return cellOpen(ci, cj) && cellOpen(ci - 1, cj) && cellOpen(ci + 1, cj) && cellOpen(ci, cj - 1) && cellOpen(ci, cj + 1)
-    && hash(ci, cj, 7100) < 0.017;
+    && hash(ci, cj, 7100) < 0.01 && giantShoreDist((ci + 0.5) * S, (cj + 0.5) * S) > 70;
 }

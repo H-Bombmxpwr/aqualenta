@@ -504,10 +504,23 @@ export function modelMainsail(b) {
   b.tri([0.4, 4.6, -1.0], [0.36, 3.9, -1.6], [0.38, 3.6, -0.75], SAIL_SUN, [1, 0, 0]);
   b.tri([0.4, 4.6, -1.0], [0.36, 3.9, -1.6], [0.33, 4.75, -1.7], SAIL_SUN, [1, 0, 0]);
 }
-// jib, built around the forestay foot at the origin, head back up the stay
-export function modelJib(b, stayLen = 2.35, stayH = 6.2) {
-  const T = [0, 0.05, 0], H = [0, stayH, -stayLen], C = [0, 0.5, -2.7];
-  const P = [0.32, 2.2, -1.5];
+// jib, built around the forestay foot at the origin with its luff along the
+// stay up to the mast. `angle` swings the clew out by turning the sail about
+// the stay itself, so the luff always stays on the wire.
+export function jibStayAxis(stayLen, stayH) {
+  const l = Math.hypot(stayH, stayLen);
+  return [0, stayH / l, -stayLen / l];
+}
+function aboutAxis(p, k, a) {
+  // Rodrigues rotation of point p about unit axis k through the origin
+  const c = Math.cos(a), s = Math.sin(a), d = p[0] * k[0] + p[1] * k[1] + p[2] * k[2];
+  const x = [k[1] * p[2] - k[2] * p[1], k[2] * p[0] - k[0] * p[2], k[0] * p[1] - k[1] * p[0]];
+  return [0, 1, 2].map((i) => p[i] * c + x[i] * s + k[i] * d * (1 - c));
+}
+export function modelJib(b, stayLen = 2.35, stayH = 6.2, angle = 0) {
+  const k = jibStayAxis(stayLen, stayH);
+  const T = [0, 0.05, 0], H = [0, stayH, -stayLen];
+  const C = aboutAxis([0, 0.5, -2.7], k, angle), P = aboutAxis([0.32, 2.2, -1.5], k, angle);
   b.tri(T, H, P, SAIL, [1, 0, 0]);
   b.tri(H, C, P, SAIL2, [1, 0.1, 0]);
   b.tri(C, T, P, SAIL, [1, -0.1, 0]);
@@ -519,7 +532,7 @@ export function modelWindex(b) {
 // whole rig with the boom fixed at `boom` rad toward +x (traffic boats)
 function bakedRig(b, info, boom) {
   b.withPlacement(0, info.deckY, info.mastZ, boom, () => modelMainsail(b));
-  b.withPlacement(0, info.bowY, info.bowZ, boom * 0.8, () => modelJib(b, info.bowZ - info.mastZ, info.deckY + 7.25 - info.bowY));
+  b.withPlacement(0, info.bowY, info.bowZ, 0, () => modelJib(b, info.bowZ - info.mastZ, info.deckY + 7.25 - info.bowY, boom * 0.8));
 }
 
 // canalOnly: small craft that keep to the canals (on open water only sailboats

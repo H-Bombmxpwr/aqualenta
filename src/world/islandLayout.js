@@ -15,7 +15,16 @@ import { hash, vnoise } from '../core/rng.js';
 import { S, cellOpen, lighthouseCell } from './layout.js';
 
 export const G = 144; // coarse island grid: 2 cells (a literal: layout.js and this module import each other)
+export const G2 = 8000; // much coarser grid for the giant islands
 const CLEAR = 24; // min distance (m) from an island to any city block
+
+// fits in open water: every cell within ext of (cx, cz) is lake, none has a lighthouse
+function fits(cx, cz, ext) {
+  for (let ci = Math.floor((cx - ext) / S); ci <= Math.floor((cx + ext) / S); ci++)
+    for (let cj = Math.floor((cz - ext) / S); cj <= Math.floor((cz + ext) / S); cj++)
+      if (!cellOpen(ci, cj) || lighthouseCell(ci, cj)) return false;
+  return true;
+}
 
 const memo = new Map();
 export function resetIslands() {
@@ -51,11 +60,101 @@ function candidate(I, J) {
   });
 }
 
+// ---- giant islands: 850-2000 m radius (1.7-4 km across), each sitting in a
+// lagoon of its own that the city wraps around (layout.rawOpen opens it).
+// Half are wild forest, half carry a sizeable village. They are built cell by
+// cell (giantIslands.js), so their size costs nothing extra.
+function hugeCandidate(I, J) {
+  return cached(`hc${I},${J}`, () => {
+    if (hash(I, J, 9600) > 0.27) return null; // plenty of open water stays island-free
+    const R = 850 + hash(I, J, 9601) * 1150;
+    const jit = G2 * 0.25;
+    const cx = (I + 0.5) * G2 + (hash(I, J, 9602) - 0.5) * 2 * jit, cz = (J + 0.5) * G2 + (hash(I, J, 9603) - 0.5) * 2 * jit;
+    if (Math.hypot(cx, cz) < R * 1.3 + 900) return null; // keep the start in the city
+    return { I, J, R, cx, cz };
+  });
+}
+
+export function hugeIslandAt(I, J) {
+  return cached(`h${I},${J}`, () => {
+    const c = hugeCandidate(I, J);
+    if (!c) return null;
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++) {
+        if (!a && !b) continue;
+        const n = hugeCandidate(I + a, J + b);
+        if (n && Math.hypot(n.cx - c.cx, n.cz - c.cz) < (n.R + c.R) * 1.3 + 600 && (n.R > c.R || (n.R === c.R && a + b > 0))) return null;
+      }
+    const R = c.R;
+    const h = (k) => hash(I, J, 9610 + k);
+    const isl = {
+      id: `H${I},${J}`, I, J, kind: 'huge', R, cx: c.cx, cz: c.cz,
+      peak: 110 + h(0) * 130, beach: 0.985, town: null, towns: [],
+      harm: [[0.14 * h(1), h(2) * 6.28], [0.09 * h(3), h(4) * 6.28], [0.06 * h(5), h(6) * 6.28], [0.035 * h(7), h(8) * 6.28]],
+      hill2: { a: h(10) * 6.28, d: 0.3 + h(11) * 0.3, s: 0.5 + h(12) * 0.4 },
+    };
+    // towns on levelled stretches of coast: one big town, and a village or two
+    // more on the larger islands. The rest is forest, farmland and mountains.
+    const nTowns = 2 + (R > 1300 ? 1 : 0) + (h(9) < 0.35 ? 1 : 0);
+    for (let k = 0; k < 16 && isl.towns.length < nTowns; k++) {
+      const th = hash(I, J, 9630 + k) * 6.28;
+      const r = isl.towns.length === 0 ? 150 + R * 0.08 : 75 + hash(I, J, 9640 + k) * 70;
+      const rr = shoreRadius(isl, th) - r * 0.85 - 20;
+      const t = { th, x: c.cx + Math.cos(th) * rr, z: c.cz + Math.sin(th) * rr, r, y: 2.4 + hash(I, J, 9645 + k) * 2.5, main: isl.towns.length === 0 };
+      if (isl.towns.some((o) => Math.hypot(o.x - t.x, o.z - t.z) < (o.r + t.r) * 1.6 + 250)) continue;
+      isl.towns.push(t);
+    }
+    isl.town = isl.towns[0] || null;
+    // rivers right across, shore to shore (two on the biggest), clear of the village
+    isl.rivers = [];
+    const want = R > 1200 ? 2 : 1;
+    for (let k = 0; k < 24 && isl.rivers.length < want; k++) {
+      const g = (n) => hash(I, J, 9650 + k * 7 + n);
+      const dir = g(0) * Math.PI;
+      if (isl.rivers.some((r) => Math.abs(Math.sin(r.dir - dir)) < 0.6)) continue;
+      const off = (g(1) - 0.5) * R * 0.5;
+      const rv = { dir, dx: Math.cos(dir), dz: Math.sin(dir), px: c.cx - Math.sin(dir) * off, pz: c.cz + Math.cos(dir) * off,
+        hw: 15 + g(2) * 4, amp: 40 + g(3) * 80, k: (Math.PI * 2) / (700 + g(4) * 700), ph: g(5) * 6.28 };
+      if (isl.towns.some((t) => riverDist(rv, t.x, t.z) < t.r * 1.45 + rv.hw + 15)) continue;
+      isl.rivers.push(rv);
+    }
+    return isl;
+  });
+}
+
+/** is grid cell (ci, cj) inside a giant island's lagoon (forced open water)? */
+export function lagoonOpen(ci, cj) {
+  const gx = (ci + 0.5) * S, gz = (cj + 0.5) * S;
+  return hugeNear(gx, gz).some((h) => Math.hypot(gx - h.cx, gz - h.cz) < h.R * 1.25 + 230);
+}
+/** distance (m, roughly) from a grid point to the nearest giant island's shore; negative on it */
+export function giantShoreDist(gx, gz) {
+  let d = 1e9;
+  for (const h of hugeNear(gx, gz)) {
+    const dx = gx - h.cx, dz = gz - h.cz;
+    d = Math.min(d, Math.hypot(dx, dz) - shoreRadius(h, Math.atan2(dz, dx)));
+  }
+  return d;
+}
+/** is a grid point on (or within `margin` of) a giant island? */
+export function nearGiant(gx, gz, margin = 0) {
+  return hugeNear(gx, gz).some((h) => Math.hypot(gx - h.cx, gz - h.cz) < h.R * 1.2 + margin);
+}
+
+export function hugeNear(gx, gz) {
+  const I = Math.floor(gx / G2), J = Math.floor(gz / G2);
+  const out = [];
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const h = hugeIslandAt(I + a, J + b); if (h) out.push(h); }
+  return out;
+}
+
 // Validated island for a coarse block (or null).
 export function islandAt(I, J) {
   return cached(`i${I},${J}`, () => {
     const c = candidate(I, J);
     if (!c) return null;
+    // islets are welcome in a giant's lagoon, just not touching its shore
+    if (giantShoreDist(c.cx, c.cz) < c.R * 1.3 + 35) return null;
     // bigger neighbours win overlaps
     for (let a = -1; a <= 1; a++)
       for (let b = -1; b <= 1; b++) {
@@ -68,12 +167,7 @@ export function islandAt(I, J) {
     for (const s of [1, 0.8, 0.64, 0.5, 0.38]) {
       const R = c.R * s;
       if (R < 3) break;
-      const ext = R * 1.25 + CLEAR;
-      let ok = true;
-      for (let ci = Math.floor((c.cx - ext) / S); ci <= Math.floor((c.cx + ext) / S) && ok; ci++)
-        for (let cj = Math.floor((c.cz - ext) / S); cj <= Math.floor((c.cz + ext) / S) && ok; cj++)
-          if (!cellOpen(ci, cj) || lighthouseCell(ci, cj)) ok = false;
-      if (!ok) continue;
+      if (!fits(c.cx, c.cz, R * 1.25 + CLEAR)) continue;
       const kind = R < 9 ? 'rock' : R < 24 ? 'small' : R < 44 ? 'medium' : 'large';
       const peak = kind === 'rock' ? 1.2 + hash(I, J, 9505) * 1.6
         : kind === 'small' ? 2.5 + hash(I, J, 9505) * 4
@@ -98,6 +192,27 @@ export function shoreRadius(isl, th) {
 }
 
 /** signed distance (grid space) to the nearest island shore; large when none */
+/** distance from a grid point to a river's (gently snaking) centre line */
+export function riverDist(rv, gx, gz) {
+  const ax = gx - rv.px, az = gz - rv.pz;
+  const along = ax * rv.dx + az * rv.dz, across = -ax * rv.dz + az * rv.dx;
+  return Math.abs(across - rv.amp * Math.sin(along * rv.k + rv.ph)) * 0.92;
+}
+/** how far a point is from open river water (negative = in the river) */
+export function riverEdge(isl, gx, gz) {
+  let e = 1e3;
+  for (const rv of isl.rivers || []) e = Math.min(e, riverDist(rv, gx, gz) - rv.hw);
+  return e;
+}
+
+/** how wooded a giant island is at a point: 0 = open farmland, 1 = deep forest */
+export function forestAt(isl, gx, gz, y) {
+  let f = vnoise(gx / 330, gz / 330, 9560) * 0.9 + vnoise(gx / 90, gz / 90, 9561) * 0.25 + 0.35;
+  if (y > isl.peak * 0.25) f += 0.35; // the mountains are wooded
+  if (y > isl.peak * 0.85) f -= 0.8; // bare rocky summits
+  return Math.max(0, Math.min(1, f * 1.6 - 0.2));
+}
+
 export function islandSdf(gx, gz) {
   const I = Math.floor(gx / G), J = Math.floor(gz / G);
   let d = 1e3;
@@ -110,6 +225,13 @@ export function islandSdf(gx, gz) {
       if (r - isl.R * 1.3 > d) continue;
       d = Math.min(d, (r - shoreRadius(isl, Math.atan2(dz, dx))) * 0.9);
     }
+  for (const isl of hugeNear(gx, gz)) {
+    const dx = gx - isl.cx, dz = gz - isl.cz;
+    const r = Math.hypot(dx, dz);
+    if (r - isl.R * 1.4 > d) continue;
+    // land is the island minus its rivers
+    d = Math.min(d, Math.max((r - shoreRadius(isl, Math.atan2(dz, dx))) * 0.9, -riverEdge(isl, gx, gz)));
+  }
   return d;
 }
 
@@ -117,11 +239,23 @@ export function islandsNear(gx, gz, rad = 1) {
   const I = Math.floor(gx / G), J = Math.floor(gz / G);
   const out = [];
   for (let a = -rad; a <= rad; a++) for (let b = -rad; b <= rad; b++) { const i = islandAt(I + a, J + b); if (i) out.push(i); }
-  return out;
+  return out.concat(hugeNear(gx, gz));
 }
 
 /** terrain height of an island at a grid point (below 0 = under water) */
 export function islandHeight(isl, gx, gz) {
+  let h = landHeight(isl, gx, gz);
+  if (isl.rivers && isl.rivers.length) {
+    // the river valley: a deep bed, then low banks rising gently into the hills.
+    // Applied to the beach and shallows too, so river mouths open cleanly to the lake.
+    const e = riverEdge(isl, gx, gz);
+    if (e < 0) h = Math.min(h, Math.max(-3, -0.6 + e * 0.35));
+    else h = Math.min(h, 0.3 + e * 0.12 + Math.max(0, e - 12) * 0.3);
+  }
+  return h;
+}
+
+function landHeight(isl, gx, gz) {
   const dx = gx - isl.cx, dz = gz - isl.cz;
   const th = Math.atan2(dz, dx);
   const rho = Math.hypot(dx, dz) / shoreRadius(isl, th);
@@ -130,8 +264,15 @@ export function islandHeight(isl, gx, gz) {
     const base = isl.peak * Math.pow(Math.max(0, 1 - rho * rho), 0.7);
     return rho > 1 ? -0.6 * (rho - 1) * 6 - 0.2 : base + vnoise(gx / 2.5, gz / 2.5, 9520) * 0.35 - 0.2;
   }
+  if (isl.kind === 'huge') {
+    // giants: the waterline sits exactly on the shore the collisions use
+    // (a 1.5 km island's beach is tens of metres wide, so work in metres)
+    const out = (rho - 1) * isl.R;
+    if (out >= 0) return -0.08 - Math.min(3, out * 0.12);
+    if (rho > isl.beach) return Math.min(0.55, -out * 0.03) - 0.02;
+  }
   if (rho >= 1) return -0.25 - (rho - 1) * 4;
-  const beach = 0.86;
+  const beach = isl.beach || 0.86;
   if (rho > beach) return 0.55 * (1 - (rho - beach) / (1 - beach)) - 0.25;
   const t = 1 - rho / beach;
   let h = 0.3 + (isl.peak - 0.3) * Math.pow(t * t * (3 - 2 * t), 1.25);
@@ -140,7 +281,26 @@ export function islandHeight(isl, gx, gz) {
     const e = Math.hypot(gx - hx, gz - hz) / (isl.R * 0.32);
     h += isl.peak * isl.hill2.s * Math.exp(-e * e) * t;
   }
-  h += vnoise(gx / 18, gz / 18, 9521) * isl.peak * 0.12 * t;
-  return Math.max(0.3, h);
+  if (isl.kind === 'huge') {
+    // a mountain range inland: sharp ridged peaks, rising out of rolling
+    // foothills, with a low coastal plain for the towns
+    const m = Math.min(1, Math.max(0, (t - 0.08) / 0.45));
+    const m2 = m * m * (3 - 2 * m);
+    const ridge = (s, seed) => { const v = 1 - Math.abs(vnoise(gx / s, gz / s, seed)); return v * v; };
+    h += (ridge(520, 9524) * 0.95 + ridge(190, 9525) * 0.35 + ridge(70, 9526) * 0.1) * isl.peak * m2;
+    h += vnoise(gx / 380, gz / 380, 9522) * isl.peak * 0.12 * t;
+    h += vnoise(gx / 110, gz / 110, 9523) * 6 * t;
+    h += vnoise(gx / 28, gz / 28, 9521) * 1.6 * Math.min(1, t * 4);
+  } else h += vnoise(gx / 18, gz / 18, 9521) * isl.peak * 0.12 * t;
+  h = Math.max(0.3, h);
+  for (const T of isl.towns || []) {
+    // level the town site, blending back into the hills at its edge
+    const e = Math.hypot(gx - T.x, gz - T.z) / T.r;
+    if (e < 1.5) {
+      const w = e < 1 ? 1 : 1 - (e - 1) / 0.5;
+      h += (T.y + Math.max(0, e - 0.6) * 4 - h) * w * w * (3 - 2 * w);
+    }
+  }
+  return h;
 }
 

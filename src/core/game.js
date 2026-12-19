@@ -5,6 +5,8 @@ import { setSeed, getSeed, seedFromHash, seedToHex, randomSeed } from './rng.js'
 import * as layout from '../world/layout.js';
 import { findStart, resetLayoutCache, sdfWorld, toGrid, cellOpen, S } from '../world/layout.js';
 import { World } from '../world/world.js';
+import { FarLod } from '../world/farLod.js';
+import { nearGiant } from '../world/islandLayout.js';
 import { Atmosphere } from '../environment/atmosphere.js';
 import { Water } from '../environment/water.js';
 import { PlayerBoat, wakeFor } from '../boats/player.js';
@@ -26,7 +28,7 @@ import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
 import { Trials, TRIALS } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
-import { nearestGrandCanal, nearestLake } from '../world/finder.js';
+import { nearestGrandCanal, nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark } from '../world/finder.js';
 import { IS_TOUCH } from './settings.js';
 
 const STEP = 1 / 60;
@@ -54,6 +56,7 @@ export class Game {
     this.atmosphere = new Atmosphere(this.scene);
     this.water = new Water(this.scene, this.renderer);
     this.world = new World(this.scene, this.renderer);
+    this.farLod = new FarLod(this.scene);
     this.boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     if (!PLAYER_BOATS[settings.boat]) settings.boat = 'dinghy';
     this.player = new PlayerBoat(this.scene, this.boatMat, settings.boat);
@@ -91,6 +94,12 @@ export class Game {
     });
     this.ui.setSeed(seedToHex(getSeed()));
     this.minimap = new Minimap(document.getElementById('minimap'));
+    document.getElementById('minimap').addEventListener('click', () => this.action('map'));
+    document.getElementById('bigmap-close').addEventListener('click', () => this._toggleMap(false));
+    document.getElementById('bigmap-in').addEventListener('click', () => this._zoomMap(0.5));
+    document.getElementById('bigmap-out').addEventListener('click', () => this._zoomMap(2));
+    document.getElementById('bigmap').addEventListener('click', (e) => { if (e.target.id === 'bigmap') this._toggleMap(false); });
+    document.getElementById('bigmap-canvas').addEventListener('wheel', (e) => { e.preventDefault(); this._zoomMap(Math.exp(e.deltaY * 0.0015)); }, { passive: false });
     this.minimap.setVisible(settings.minimap);
     this.ui.setMinimap(settings.minimap);
     this.trials = new Trials(this.scene, {
@@ -102,7 +111,7 @@ export class Game {
     this.homeBoat = settings.boat;
     this.ui.setReady(false);
 
-    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge', 'cycleBoat', 'windLeft', 'windRight', 'windSlower', 'windFaster', 'party']) this.input.on(a, () => this.action(a));
+    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge', 'cycleBoat', 'windLeft', 'windRight', 'windSlower', 'windFaster', 'party', 'map']) this.input.on(a, () => this.action(a));
     this.birds.onTakeoff = (d) => this.audio.flutter(d);
 
     this.started = false;
@@ -155,6 +164,7 @@ export class Game {
     resetLayoutCache();
     this._writeHash();
     this.world.reset();
+    this.farLod.reset();
     this.traffic.clear();
     this.pedestrians.clear();
     this.birds.clear();
@@ -197,6 +207,30 @@ export class Game {
     this.ui.setSeg('m-boat', type);
   }
 
+  // the large map (M, or tap the minimap): north-up, scroll / pinch / buttons to zoom
+  _toggleMap(open) {
+    const el = document.getElementById('bigmap');
+    this.bigMap = open;
+    el.classList.toggle('hidden', !open);
+    this.mapRange = this.mapRange || 400;
+    this._mapT = 1;
+    if (open) this.hints.done('map');
+  }
+
+  _zoomMap(f) {
+    this.mapRange = Math.max(120, Math.min(500, (this.mapRange || 500) * f));
+    this._mapT = 1;
+  }
+
+  _drawBigMap(dt) {
+    this._mapT = (this._mapT || 0) + dt;
+    if (this._mapT < 1 / 20) return; // a map needs only a few fps
+    this._mapT = 0;
+    this.minimap.drawBig(document.getElementById('bigmap-canvas'), {
+      player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this.jobs.markers,
+    }, this.mapRange);
+  }
+
   _configureWakes(spec) {
     const twin = !!spec.twinWake;
     this.wakes[0].configure(wakeFor(spec, twin ? -1 : 0));
@@ -210,15 +244,24 @@ export class Game {
     const p = this.player;
     // a different spot every time: skip the last few places this teleport used
     // (and where the boat is now); if everything nearby is used up, start over
-    const hist = (this._tpHistory ||= { lake: [], canal: [] })[kind === 'lake' ? 'lake' : 'canal'];
-    const find = (avoid) => (kind === 'lake' ? nearestLake(p.x, p.z, 40, avoid) : nearestGrandCanal(p.x, p.z, 40, avoid));
+    const hist = ((this._tpHistory ||= {})[kind] ||= []);
+    const landmark = (k) => (px, pz, d, av) => nearestLandmark(k, px, pz, d, av);
+    const finders = {
+      lake: nearestLake, canal: nearestGrandCanal, lighthouse: nearestLighthouse, island: nearestBigIsland,
+      cathedral: landmark('cathedral'), bridge: landmark('bridge'), shipyard: landmark('shipyard'), campo: landmark('campo'),
+    };
+    const find = (avoid) => (finders[kind] || nearestGrandCanal)(p.x, p.z, 40, avoid);
     let spot = find([...hist, { x: p.x, z: p.z }]);
     if (!spot) { hist.length = 0; spot = find([]); }
+    this.lastTeleport = spot;
     if (spot) { hist.push({ x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
-    if (!spot) return this.ui.toast(kind === 'lake' ? 'No big lake anywhere near this Venice' : 'No grand canal nearby');
+    if (!spot) {
+      const none = { lake: 'No big lake anywhere near this Venice', canal: 'No grand canal nearby', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby' };
+      return this.ui.toast(none[kind] || 'Nowhere to go');
+    }
     this.trials.cancel(null);
     this.jobs.cancelTaxi(null, p);
-    if (kind !== 'lake' && p.spec.openWaterOnly) this.setBoat(this.homeBoat);
+    if (kind === 'canal' && p.spec.openWaterOnly) this.setBoat(this.homeBoat);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
     p.place(spot.x, spot.z, spot.heading);
     p.throttle = 0;
@@ -256,6 +299,7 @@ export class Game {
     if (this.started) return;
     this.started = true;
     this.audio.start();
+    this.partyMusic.preload();
     this._applyVolumes();
     this.ui.hideTitle();
     this.rig.titleShots = false;
@@ -286,6 +330,7 @@ export class Game {
         break;
       case 'windSlower':
       case 'windFaster':
+        if (this.bigMap) { this._zoomMap(a === 'windFaster' ? 0.5 : 2); break; } // - / = zoom the big map
         if (this.player.spec.sail) {
           changeWind(a === 'windFaster' ? 1 : -1);
           const L = WIND_LEVELS[wind.level];
@@ -344,7 +389,11 @@ export class Game {
         this.ui.toast(this.audio.muted ? 'Muted' : 'Sound on');
         break;
       case 'menu':
-        this.ui.toggleMenu();
+        if (this.bigMap) this._toggleMap(false);
+        else this.ui.toggleMenu();
+        break;
+      case 'map':
+        this._toggleMap(!this.bigMap);
         break;
       case 'fullscreen':
         if (document.fullscreenElement) document.exitFullscreen();
@@ -511,7 +560,19 @@ export class Game {
     this.player.root.updateMatrixWorld(true);
     this.rig.update(dt, this.player, this.autopilot.enabled ? this.autopilot.path : null);
     this.atmosphere.update(dt, this.camera, this.player);
+    {
+      // around the giant islands the air clears: push the fog right back and
+      // fill the distance with low-detail scenery
+      const [pgx, pgz] = toGrid(this.player.x, this.player.z);
+      const base = this.atmosphere.baseFog;
+      const far = nearGiant(pgx, pgz, 900) ? Math.max(base, 1500) : base;
+      this.atmosphere.setFogTarget(far, dt);
+      const fog = this.atmosphere.fogFar;
+      this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.radius - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0);
+    }
     this.water.update(dt, this.camera.position, this.player.sea);
+    this.partyMusic.update(dt);
+    if (this.bigMap) this._drawBigMap(dt);
 
     const [gx, gz] = toGrid(this.player.x, this.player.z);
     const pci = Math.floor(gx / S), pcj = Math.floor(gz / S);

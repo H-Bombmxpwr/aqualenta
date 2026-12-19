@@ -8,9 +8,9 @@ import { merlons, flatRoof } from './roofs.js';
 const STONE = col('#e9e3d6');
 const DARK = col('#1c1c1c');
 
-export function campanile(plain, rng, x, z) {
-  const hw = 3 + rng() * 0.8;
-  const H = 36 + rng() * 18;
+export function campanile(plain, rng, x, z, scale = 1) {
+  const hw = (3 + rng() * 0.8) * Math.sqrt(scale);
+  const H = (36 + rng() * 18) * scale;
   const brick = col(rng() < 0.5 ? '#a8553f' : '#b5654a');
   // shaft with pilasters
   plain.box(x - hw, SLAB_TOP, z - hw, x + hw, H, z + hw, brick, { sideBottom: shade(brick, 0.8) });

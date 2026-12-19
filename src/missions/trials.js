@@ -3,9 +3,11 @@
 // by average speed); Time Attack is endless, and each gate buys more time.
 import { fmtTime } from '../ui/ui.js';
 import { PathFollower } from '../navigation/pathFollower.js';
+import { RiverPlanner } from '../navigation/riverPath.js';
 import { GateSet } from './gates.js';
 import { getSeed, seedToHex } from '../core/rng.js';
-import { sdfWorld } from '../world/layout.js';
+import { sdfWorld, toGrid } from '../world/layout.js';
+import { nearGiant } from '../world/islandLayout.js';
 
 export const TRIALS = {
   sprint: { name: 'Sprint', length: 600, gateEvery: 85 },
@@ -49,9 +51,15 @@ export class Trials {
     const def = TRIALS[type];
     this.type = type;
     this.def = def;
-    this.planner = new PathFollower({ lane: () => 0, straightBias: 1.3 });
-    if (!this.planner.startNear(player.x, player.z, player.heading)) return false;
-    this.cursor = { x: player.x, z: player.z, acc: 0, since: -30 };
+    // by a giant island the route runs up one of its rivers; otherwise through the canals
+    const [pgx, pgz] = toGrid(player.x, player.z);
+    this.planner = nearGiant(pgx, pgz, 900) ? RiverPlanner.near(player.x, player.z, 6000) : null;
+    if (!this.planner) {
+      this.planner = new PathFollower({ lane: () => 0, straightBias: 1.3 });
+      if (!this.planner.startNear(player.x, player.z, player.heading)) return false;
+    }
+    const from = this.planner.start ? { x: this.planner.start[0], z: this.planner.start[1] } : player;
+    this.cursor = { x: from.x, z: from.z, acc: 0, since: -30 };
     this.route = [];
     const target = def.length === Infinity ? 4 : Infinity;
     while (this.route.length < target) {

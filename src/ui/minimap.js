@@ -3,9 +3,11 @@
 // the route ahead, with the player arrow fixed in the centre.
 import { S, slab, toGrid, toWorld } from '../world/layout.js';
 import { islandsNear, shoreRadius } from '../world/islandLayout.js';
+import { lighthouseCell } from '../world/layout.js';
 
 const RANGE = 180; // metres from centre to edge
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
+const WATER = '#3d6f78';
 
 export class Minimap {
   constructor(canvas) {
@@ -51,35 +53,60 @@ export class Minimap {
         }
       }
     }
-    if (this.cache.size > 4000) this.cache.clear();
+    if (this.cache.size > 30000) this.cache.clear();
     this.cache.set(k, poly);
     return poly;
   }
 
-  draw({ player, traffic, world, gates, parkingDone, markers }) {
+  draw(state) {
     if (!this.visible) return;
-    const g = this.ctx, W = this.size, R = W / 2;
-    const k = R / RANGE;
-    const sh = Math.sin(player.heading), ch = Math.cos(player.heading);
+    this._render(this.ctx, this.size, state, { range: RANGE, headingUp: true, round: true });
+  }
+
+  // The large map (M): north-up, zoomable, drawn into its own canvas.
+  drawBig(canvas, state, range) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const css = canvas.clientWidth || 600;
+    if (canvas.width !== Math.round(css * dpr)) { canvas.width = canvas.height = Math.round(css * dpr); }
+    const g = canvas.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this._render(g, css, state, { range, headingUp: false, round: false, big: true });
+  }
+
+  _render(g, W, { player, traffic, world, gates, parkingDone, markers }, o) {
+    const R = W / 2;
+    const k = R / o.range;
+    const h = o.headingUp ? player.heading : 0;
+    const sh = Math.sin(h), ch = Math.cos(h);
     // world -> map (heading up; the boat's local +x, its left, is screen-left)
     const tx = (x, z) => {
       const dx = x - player.x, dz = z - player.z;
       const fwd = dx * sh + dz * ch, left = dx * ch - dz * sh;
       return [R - left * k, R - fwd * k];
     };
+    const onMap = (x, y, pad = 0) => (o.round ? Math.hypot(x - R, y - R) <= R + pad : x > -pad && y > -pad && x < W + pad && y < W + pad);
+    const path = (poly, close = true) => {
+      g.beginPath();
+      poly.forEach(([x, z], i) => {
+        const [px, py] = tx(x, z);
+        if (i) g.lineTo(px, py); else g.moveTo(px, py);
+      });
+      if (close) g.closePath();
+    };
+    const cells = [...world.cells.values()].map((c) => c.data);
 
     g.save();
     g.clearRect(0, 0, W, W);
     g.beginPath();
-    g.arc(R, R, R - 1, 0, Math.PI * 2);
+    if (o.round) g.arc(R, R, R - 1, 0, Math.PI * 2); else g.rect(0, 0, W, W);
     g.clip();
-    g.fillStyle = '#3d6f78';
+    g.fillStyle = WATER;
     g.fillRect(0, 0, W, W);
 
     // land blocks
     const [gx, gz] = toGrid(player.x, player.z);
     const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
-    const rc = Math.ceil(RANGE / S) + 1;
+    const rc = Math.ceil((o.range * (o.round ? 1 : 1.42)) / S) + 1;
     g.fillStyle = '#e3c79f';
     g.strokeStyle = 'rgba(120,80,50,0.45)';
     g.lineWidth = 1;
@@ -87,74 +114,114 @@ export class Minimap {
       for (let b = -rc; b <= rc; b++) {
         const poly = this._poly(ci + a, cj + b);
         if (!poly) continue;
-        g.beginPath();
-        poly.forEach(([x, z], i) => {
-          const [px, py] = tx(x, z);
-          if (i) g.lineTo(px, py); else g.moveTo(px, py);
-        });
-        g.closePath();
+        path(poly);
         g.fill();
-        g.stroke();
+        if (!o.big || k > 0.25) g.stroke();
       }
 
-    // islands
-    g.fillStyle = '#b8c47f';
-    g.strokeStyle = 'rgba(90,100,50,0.6)';
-    for (const isl of islandsNear(gx, gz, 2)) {
-      let poly = this.cache.get(`isl${isl.id}`);
+    // islands, with their rivers cut through
+    g.lineJoin = g.lineCap = 'round';
+    const isles = islandsNear(gx, gz, Math.ceil((o.range * 1.42) / 144) + 1);
+    for (const isl of isles) {
+      const key = `isl${isl.id}`;
+      let poly = this.cache.get(key);
       if (!poly) {
         poly = [];
-        for (let k = 0; k < 28; k++) {
-          const th = (k / 28) * Math.PI * 2, r = shoreRadius(isl, th);
+        const n = isl.kind === 'huge' ? 360 : 28;
+        for (let q = 0; q < n; q++) {
+          const th = (q / n) * Math.PI * 2, r = shoreRadius(isl, th);
           poly.push(toWorld(isl.cx + Math.cos(th) * r, isl.cz + Math.sin(th) * r));
         }
-        this.cache.set(`isl${isl.id}`, poly);
+        this.cache.set(key, poly);
       }
-      g.beginPath();
-      poly.forEach(([x, z], i) => {
-        const [px, py] = tx(x, z);
-        if (i) g.lineTo(px, py); else g.moveTo(px, py);
-      });
-      g.closePath();
+      g.fillStyle = '#b8c47f';
+      g.strokeStyle = 'rgba(90,100,50,0.6)';
+      g.lineWidth = 1;
+      path(poly);
       g.fill();
       g.stroke();
+      for (const T of isl.towns || []) {
+        g.fillStyle = 'rgba(214,150,105,0.6)';
+        const [x, y] = tx(...toWorld(T.x, T.z));
+        g.beginPath(); g.arc(x, y, Math.max(2, T.r * 0.9 * k), 0, Math.PI * 2); g.fill();
+      }
+      for (const rv of isl.rivers || []) {
+        let line = this.cache.get(`${key}r${rv.dir}`);
+        if (!line) {
+          line = [];
+          for (let t = -isl.R * 1.3; t <= isl.R * 1.3; t += 8) {
+            const off = rv.amp * Math.sin(t * rv.k + rv.ph);
+            line.push(toWorld(rv.px + rv.dx * t - rv.dz * off, rv.pz + rv.dz * t + rv.dx * off));
+          }
+          this.cache.set(`${key}r${rv.dir}`, line);
+        }
+        g.strokeStyle = WATER;
+        g.lineWidth = Math.max(2, rv.hw * 2 * k);
+        path(line, false);
+        g.stroke();
+      }
     }
+
+    // piers, pontoons and loading docks
+    g.strokeStyle = '#a5794a';
+    for (const d of cells)
+      for (const pr of d.piers || []) {
+        const a = tx(...toWorld(...pr.a)), b = tx(...toWorld(...pr.b));
+        if (!onMap(a[0], a[1], 20) && !onMap(b[0], b[1], 20)) continue;
+        g.lineWidth = Math.max(2, pr.w * k);
+        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+      }
 
     // bridges
     g.strokeStyle = '#f6ecd8';
     g.lineWidth = 2.5;
-    world.near(player.x, player.z, rc, (d) => {
+    for (const d of cells)
       for (const br of d.bridges) {
         const p0 = br.axis === 0 ? [br.line - br.hs, br.along] : [br.along, br.line - br.hs];
         const p1 = br.axis === 0 ? [br.line + br.hs, br.along] : [br.along, br.line + br.hs];
         const a = tx(...toWorld(...p0)), b = tx(...toWorld(...p1));
+        if (!onMap(a[0], a[1], 10)) continue;
         g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
       }
-    });
 
-    // parking berths (blue P) and lighthouses
-    world.near(player.x, player.z, rc, (d) => {
+    // lighthouses: from the layout, so the big map shows ones not built yet
+    const lc = Math.ceil((o.range * 1.42) / S) + 1;
+    for (let a = -lc; a <= lc; a++)
+      for (let b = -lc; b <= lc; b++) {
+        if (!lighthouseCell(ci + a, cj + b)) continue;
+        const [x, y] = tx(...toWorld((ci + a + 0.5) * S, (cj + b + 0.5) * S));
+        if (!onMap(x, y)) continue;
+        g.fillStyle = '#fff3c8'; g.strokeStyle = '#8a3b2b'; g.lineWidth = 1.2;
+        g.beginPath(); g.arc(x, y, o.big ? 4.5 : 3.2, 0, Math.PI * 2); g.fill(); g.stroke();
+      }
+
+    for (const d of cells)
+      for (const l of d.lights || []) {
+        const [x, y] = tx(...toWorld(l.g[0], l.g[1]));
+        if (!onMap(x, y)) continue;
+        g.fillStyle = '#fff3c8'; g.strokeStyle = '#8a3b2b'; g.lineWidth = 1.2;
+        g.beginPath(); g.arc(x, y, o.big ? 4.5 : 3.2, 0, Math.PI * 2); g.fill(); g.stroke();
+      }
+
+    // parking berths (blue P)
+    const ps = o.big ? 11 : 9;
+    for (const d of cells)
       for (const p of d.parkingW || []) {
         const [x, y] = tx(p.x, p.z);
+        if (!onMap(x, y, 6)) continue;
         g.fillStyle = parkingDone && parkingDone.has(p.id) ? 'rgba(125,255,154,0.9)' : '#2f6fb3';
-        g.fillRect(x - 4.5, y - 4.5, 9, 9);
+        g.fillRect(x - ps / 2, y - ps / 2, ps, ps);
         g.fillStyle = '#fff';
-        g.font = 'bold 8px sans-serif';
+        g.font = `bold ${ps - 1}px sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillText('P', x, y + 0.5);
       }
-      for (const l of d.lights || []) {
-        const [x, y] = tx(...toWorld(l.g[0], l.g[1]));
-        g.fillStyle = '#fff3c8';
-        g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
-      }
-    });
 
     // activities: taxi passengers, destination, bottles, viewpoints
     for (const m of markers || []) {
       const [x, y] = tx(m.x, m.z);
-      if (Math.hypot(x - R, y - R) > R + 6) continue;
+      if (!onMap(x, y, 6)) continue;
       if (m.kind === 'bottle') {
         g.fillStyle = '#7fe3a0';
         g.beginPath(); g.arc(x, y, 2.6, 0, Math.PI * 2); g.fill();
@@ -172,7 +239,8 @@ export class Minimap {
       if (m.kind !== 'dest') continue;
       let [x, y] = tx(m.x, m.z);
       const dx = x - R, dy = y - R, l = Math.hypot(dx, dy);
-      if (l > R - 8) { x = R + (dx / l) * (R - 8); y = R + (dy / l) * (R - 8); }
+      const lim = o.round ? R - 8 : (R - 8) / Math.max(Math.abs(dx), Math.abs(dy), 1e-6) * l;
+      if (l > lim) { x = R + (dx / l) * lim; y = R + (dy / l) * lim; }
       g.fillStyle = '#ffd24a'; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.closePath(); g.fill(); g.stroke();
     }
@@ -201,22 +269,41 @@ export class Minimap {
     // traffic
     for (const b of traffic.boats) {
       const [x, y] = tx(b.x, b.z);
-      if (Math.hypot(x - R, y - R) > R) continue;
+      if (!onMap(x, y)) continue;
       g.fillStyle = b.type === 'vaporetto' ? '#f2c14e' : b.type === 'police' ? '#6fb4ff' : b.type === 'gondola' ? '#1c1c1c' : '#ffffff';
       g.beginPath(); g.arc(x, y, b.type === 'vaporetto' ? 3.5 : 2.2, 0, Math.PI * 2); g.fill();
     }
 
     g.restore();
 
-    // player arrow
+    // scale bar on the big map
+    if (o.big) {
+      const nice = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+      const m = nice.find((v) => v * k > W * 0.12) || 20000;
+      const L = m * k, x0 = 16, y0 = W - 18;
+      g.fillStyle = 'rgba(30,22,16,0.55)';
+      g.fillRect(x0 - 8, y0 - 20, L + 16, 30);
+      g.strokeStyle = '#fbf3e6'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x0, y0 - 4); g.lineTo(x0, y0); g.lineTo(x0 + L, y0); g.lineTo(x0 + L, y0 - 4); g.stroke();
+      g.fillStyle = '#fbf3e6'; g.font = '11px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      g.fillText(m >= 1000 ? `${m / 1000} km` : `${m} m`, x0, y0 - 7);
+    }
+
+    // player arrow (turns with the boat on the north-up map)
+    g.save();
+    g.translate(R, R);
+    if (!o.headingUp) g.rotate(-player.heading);
+    const as = o.big ? 1.4 : 1;
     g.fillStyle = '#c8603f';
     g.strokeStyle = '#fbf3e6';
     g.lineWidth = 1.5;
     g.beginPath();
-    g.moveTo(R, R - 8); g.lineTo(R + 5.5, R + 6); g.lineTo(R, R + 3); g.lineTo(R - 5.5, R + 6);
+    g.moveTo(0, -8 * as); g.lineTo(5.5 * as, 6 * as); g.lineTo(0, 3 * as); g.lineTo(-5.5 * as, 6 * as);
     g.closePath();
     g.fill();
     g.stroke();
+    g.restore();
+    if (!o.round) return;
 
     // rim
     g.strokeStyle = 'rgba(251,243,230,0.7)';

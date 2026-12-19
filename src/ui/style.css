@@ -177,8 +177,8 @@ body:not(.playing) #touch-buttons, body:not(.playing) #touch-joystick { display:
   z-index: 10;
   border-radius: 50%;
   box-shadow: 0 6px 24px rgba(40, 20, 10, 0.35);
-  pointer-events: none;
   opacity: 0.92;
+  cursor: pointer;
 }
 body:not(.playing) #minimap { display: none !important; }
 body.touch #minimap { width: 120px; height: 120px; bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 60px); }
@@ -357,3 +357,24 @@ body.menu-open #job { visibility: hidden; }
 .lg.taxi { color: #ffd24a; } .lg.bottle { color: #7fe3a0; } .lg.view { color: #ff9a55; } .lg.park { color: #6fa8e8; }
 #toast { max-width: min(90vw, 720px); text-align: center; border-radius: 18px; }
 body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: calc(max(1rem, env(safe-area-inset-top)) + 9.5rem); }
+
+/* large map */
+#bigmap {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(30, 22, 16, 0.45);
+  backdrop-filter: blur(2px);
+}
+#bigmap.hidden { display: none; }
+#bigmap-canvas {
+  width: min(88vw, 88vh); height: min(88vw, 88vh);
+  border-radius: 18px;
+  box-shadow: 0 12px 48px rgba(20, 10, 5, 0.5);
+  border: 2px solid rgba(251, 243, 230, 0.7);
+  touch-action: none;
+}
+.bigmap-bar { position: absolute; top: max(1rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right)); display: flex; gap: 0.5rem; }
+.bigmap-bar button {
+  width: 42px; height: 42px; border-radius: 50%; border: none;
+  background: rgba(251, 243, 230, 0.9); color: #3a2a1e; font-size: 1.2rem; cursor: pointer;
+}

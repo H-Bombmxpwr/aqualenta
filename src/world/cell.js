@@ -8,10 +8,12 @@ import {
 import { MeshBuilder, col, shade, mix } from './meshbuilder.js';
 import { rowV } from './textures.js';
 import * as LM from './landmarks.js';
+import * as CD from './cityDetail.js';
 import { flatRoof, merlons, balustradeRoof, pyramidRoof } from './roofs.js';
 import { facadeRelief } from './facadeDetail.js';
 import { taxiStands } from '../missions/places.js';
 import { buildIslands, islandSdf } from './islands.js';
+import { buildGiants } from './giantIslands.js';
 
 const WALL_COLORS = [
   '#d9a55b', '#c8603f', '#e08f6a', '#e3a6a0', '#efdcb5', '#b5523b',
@@ -42,6 +44,38 @@ export function fondamenta(ci, cj, s) {
   if (!side.canal) return 1.3; // calle (alley) between blocks
   if (side.major || side.openBeyond) return 3.4;
   return hash(ci, cj, s + 4000) < 0.32 ? 2.6 : 0;
+}
+
+// ---- rare set pieces: pure functions of the layout, so the finder can locate them ----
+/** a grand piazza with a cathedral fills this whole block */
+export function grandPiazzaAt(ci, cj) {
+  const sl = slab(ci, cj);
+  if (!sl || sl.x1 - sl.x0 < 44 || sl.z1 - sl.z0 < 44) return false;
+  if (!sl.sides.some((d) => d.canal && (d.major || d.openBeyond))) return false;
+  return hash(ci, cj, 5200) < 0.012;
+}
+/** the side (0-3) a campo opens onto, or -1 */
+export function campoSide(ci, cj) {
+  if (hash(ci, cj, 5100) > 0.09 || grandPiazzaAt(ci, cj)) return -1;
+  const sl = slab(ci, cj);
+  if (!sl) return -1;
+  for (let k = 0; k < 4; k++) {
+    const s = (k + Math.floor(hash(ci, cj, 5101) * 4)) % 4;
+    const len = s < 2 ? sl.z1 - sl.z0 : sl.x1 - sl.x0;
+    if (sl.sides[s].canal && fondamenta(ci, cj, s) >= 2 && len > 36) return s;
+  }
+  return -1;
+}
+/** a run of boatsheds (a squero) along this side's waterfront */
+export function squeroSide(ci, cj, s) {
+  const sl = slab(ci, cj);
+  if (!sl || grandPiazzaAt(ci, cj)) return false;
+  const d = sl.sides[s];
+  return d.canal && !d.major && !d.openBeyond && fondamenta(ci, cj, s) === 0 && hash(ci * 5 + s, cj, 5300) < 0.07;
+}
+/** a grand canal bridge lined with shops */
+export function coveredBridgeOn(br) {
+  return br.major && hash(br.i, br.j, br.axis + 3005) < 0.16;
 }
 
 // Bridge on an edge, or null. along = grid coordinate along the edge.
@@ -88,7 +122,7 @@ export function buildCell(ci, cj, quality) {
   const terrain = new MeshBuilder(); // single-sided ground (island hills)
   const out = {
     facade, plain, glow, terrain,
-    walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], parking: [], loaders: [],
+    walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], parking: [], loaders: [], piers: [],
   };
   const rng = rngFrom(ci, cj, 9001);
   const sl = slab(ci, cj);
@@ -106,6 +140,7 @@ export function buildCell(ci, cj, quality) {
   if (!sl) {
     buildOpenWater(out, ci, cj, rng);
     buildIslands(out, ci, cj, quality, building);
+    buildGiants(out, ci, cj, quality, building);
     return out;
   }
 
@@ -122,8 +157,11 @@ export function buildCell(ci, cj, quality) {
         plain.quad([ax, SLAB_TOP, az], [bx, SLAB_TOP, az], [bx, SLAB_TOP, bz], [ax, SLAB_TOP, bz], PAVE, [0, 1, 0]);
       }
     const quay = (ax, az, bx, bz, nx, nz) => {
-      plain.wall(ax, az, bx, bz, 0.35, SLAB_TOP, STONE, [nx, nz], 6, mix(STONE, BRICK, 0.6));
-      plain.wall(ax, az, bx, bz, -0.05, 0.35, BRICK, [nx, nz], 6, ALGAE);
+      // white Istrian stone kerb, brick courses, a green algae line at the water
+      plain.wall(ax, az, bx, bz, SLAB_TOP - 0.2, SLAB_TOP, STONE, [nx, nz], 6);
+      plain.wall(ax, az, bx, bz, 0.48, SLAB_TOP - 0.2, shade(BRICK, 1.06), [nx, nz], 6, shade(BRICK, 0.96));
+      plain.wall(ax, az, bx, bz, 0.25, 0.48, shade(BRICK, 0.9), [nx, nz], 6, mix(BRICK, ALGAE, 0.45));
+      plain.wall(ax, az, bx, bz, -0.05, 0.25, mix(BRICK, ALGAE, 0.55), [nx, nz], 6, ALGAE);
       plain.wall(ax, az, bx, bz, -2.5, -0.05, ALGAE, [nx, nz], 6, DARK);
     };
     quay(x0, z0, x0, z1, -1, 0);
@@ -147,12 +185,24 @@ export function buildCell(ci, cj, quality) {
   const special = hash(ci, cj, 5000);
   const isMajorBlock = sides.some((s) => s.major);
 
-  // gaps where bridges land on this slab
+  // a campo opening onto one canal, or (rarely) a grand piazza filling the block
+  const piazza = grandPiazzaAt(ci, cj);
+  const cSide = piazza ? -1 : campoSide(ci, cj);
+  const mode = piazza ? 'piazza' : cSide >= 0 ? 'campo' : null;
+  const pAlong = (x1 - x0) >= (z1 - z0) ? 0 : 1; // the piazza's long axis
+
+  // gaps where bridges land on this slab (and the campo's opening)
   const gapsFor = (s) => {
     const side = sides[s];
-    if (!side.canal) return [];
+    const g = [];
+    if (s === cSide) {
+      const mid = s < 2 ? (z0 + z1) / 2 : (x0 + x1) / 2;
+      g.push([mid - 12, mid + 12]);
+    }
+    if (!side.canal) return g;
     const b = bridgeOnEdge(side.axis, side.i, side.j);
-    return b ? [[b.along - 2.6, b.along + 2.6]] : [];
+    if (b) g.push([b.along - 2.6, b.along + 2.6]);
+    return g;
   };
 
   for (let s = 0; s < 4; s++) {
@@ -176,6 +226,25 @@ export function buildCell(ci, cj, quality) {
 
     const dF = f[s];
     const onWater = side.canal && dF === 0;
+    // the grand piazza has no ordinary frontage: its long sides are arcaded
+    // ranges facing in, and its short ends open onto the water
+    if (piazza) {
+      if ((pAlong === 0) === (s >= 2)) {
+        const lo = s < 2 ? z0 + f[2] + 2 : x0 + f[0] + 2, hi = s < 2 ? z1 - f[3] - 2 : x1 - f[1] - 2;
+        const n = Math.max(1, Math.round((hi - lo) / 13));
+        const nIn = [-NRM[s][0], -NRM[s][1]];
+        for (let k = 0; k < n; k++) {
+          const ua = lo + ((hi - lo) * k) / n, ub = lo + ((hi - lo) * (k + 1)) / n;
+          const c = [P(s, ub, dF + D), P(s, ua, dF + D), P(s, ua, dF), P(s, ub, dF)];
+          building(out, rng, c, nIn, {
+            base: SLAB_TOP, frontDetails: true, quality, floors: 3, style: 1, roof: 'balustrade',
+            color: col('#ece3d2'), arcade: true, deepCornice: true, pilasters: false,
+          });
+        }
+      }
+      continue;
+    }
+    const squero = squeroSide(ci, cj, s);
     for (const [ra, rb] of runs) {
       let u = ra;
       while (u < rb - 0.01) {
@@ -185,14 +254,17 @@ export function buildCell(ci, cj, quality) {
         const dFace = onWater ? -0.06 : dF;
         const corners = [P(s, u, dFace), P(s, u + w, dFace), P(s, u + w, dF + D), P(s, u, dF + D)];
         const opts = frontageType(rng, side, w);
-        building(out, rng, corners, NRM[s], {
-          base: onWater ? -0.4 : SLAB_TOP,
+        const base = onWater ? -0.4 : SLAB_TOP;
+        if (squero && w >= 7) CD.boatshed(plain, rng, corners, NRM[s], base);
+        else if (opts.church) CD.churchFront(plain, glow, rng, corners, NRM[s], base);
+        else building(out, rng, corners, NRM[s], {
+          base,
           frontDetails: side.canal || side.openBeyond,
           quality,
           ...opts,
         });
         // mooring poles in front of water doors
-        if (side.canal && !side.openBeyond && rng() < 0.22) {
+        if (side.canal && !side.openBeyond && !squero && rng() < 0.38) {
           const pal = POLE_STRIPES[Math.floor(rng() * POLE_STRIPES.length)];
           for (const k of [-1, 1]) {
             const [px, pz] = P(s, u + w / 2 + k * 1.3, -1.0);
@@ -221,8 +293,36 @@ export function buildCell(ci, cj, quality) {
         const p = P(s, u, dF - 0.05);
         lamp(plain, glow, p, NRM[s], 3.6);
       }
-      // parking spot: a marked berth against the quay for the player to park in
       let parked = false;
+      const brg = bridgeOnEdge(side.axis, side.i, side.j);
+      const clearOf = (u, l) => !brg || u > brg.along + brg.bw / 2 + 4 || u + l < brg.along - brg.bw / 2 - 4;
+      const inCampo = (u, l) => s === cSide && u + l > (ua + ub) / 2 - 14 && u < (ua + ub) / 2 + 14;
+      // a gondola station on the grand waterfronts
+      if ((side.major || side.openBeyond) && len > 26 && hash(ci * 13 + s, cj, 5500) < 0.3) {
+        const u = ua + 3 + (len - 20) * hash(ci, cj * 13 + s, 5501);
+        if (clearOf(u, 15) && !inCampo(u, 15)) {
+          CD.gondolaStation(out, P, s, u, POLE_STRIPES[Math.floor(rng() * POLE_STRIPES.length)], pole);
+          parked = true;
+        }
+      }
+      // café terraces under striped awnings
+      if (dF >= 2.4 && len > 18 && hash(ci * 11 + s, cj, 5400) < 0.35) {
+        const L = 8 + rng() * 7;
+        const u = ua + 2 + (len - L - 4) * rng();
+        if (clearOf(u, L) && !inCampo(u, L)) CD.cafe(plain, rng, P, s, u, u + L, dF, NRM[s]);
+      }
+      // stone steps down into the water
+      if (rng() < 0.3) {
+        const u = ua + 3 + rng() * (len - 6);
+        if (clearOf(u, 3)) {
+          for (let k = 0; k < 4; k++) {
+            const a = P(s, u, -0.3 * (k + 1)), b2 = P(s, u + 2.4, -0.3 * k);
+            plain.box(Math.min(a[0], b2[0]), -0.6, Math.min(a[1], b2[1]), Math.max(a[0], b2[0]), SLAB_TOP - 0.2 - k * 0.25, Math.max(a[1], b2[1]), STONE);
+          }
+          out.obstacles.push({ g: P(s, u + 1.2, -0.7), r: 1.2 });
+        }
+      }
+      // parking spot: a marked berth against the quay for the player to park in
       if (side.hw >= 5 && hash(ci * 7 + s, cj, 8800) < 0.3 && len > 16) {
         const SL = 8, SW = 3;
         const lo = ua + 2, hi = ub - SL - 2;
@@ -297,15 +397,17 @@ export function buildCell(ci, cj, quality) {
   if (ix1 - ix0 > 6 && iz1 - iz0 > 6) {
     const cx = (ix0 + ix1) / 2, cz = (iz0 + iz1) / 2;
     const iw = ix1 - ix0, ih = iz1 - iz0;
-    if (special < 0.08 && iw > 9 && ih > 9) {
+    if (mode) {
+      // the campo / piazza keeps its interior open
+    } else if (special < 0.11 && iw > 9 && ih > 9) {
       LM.campanile(plain, rng, cx + (rng() - 0.5) * 4, cz + (rng() - 0.5) * 4);
-    } else if (special < 0.13 && iw > 16 && ih > 16) {
+    } else if (special < 0.18 && iw > 16 && ih > 16) {
       LM.domeChurch(plain, rng, cx, cz, Math.min(iw, ih));
-    } else if (special < 0.19 && Math.max(iw, ih) > 22 && Math.min(iw, ih) > 12) {
+    } else if (special < 0.25 && Math.max(iw, ih) > 22 && Math.min(iw, ih) > 12) {
       LM.brickChurch(plain, rng, cx, cz, iw, ih);
-    } else if (special < 0.26 && iw > 8 && ih > 8) {
+    } else if (special < 0.33 && iw > 8 && ih > 8) {
       towerHouses(out, rng, ix0, ix1, iz0, iz1, quality);
-    } else if (special < 0.3 && Math.max(iw, ih) > 24) {
+    } else if (special < 0.36 && Math.max(iw, ih) > 24) {
       LM.arsenaleTowers(plain, rng, cx, cz, Math.max(iw, ih));
     } else {
       // a few lower inner buildings leaving courtyards
@@ -315,7 +417,7 @@ export function buildCell(ci, cj, quality) {
         if (rng() < 0.55 && a1 - a0 > 4 && b1 - b0 > 4) {
           const ins = 0.8;
           building(out, rng, [[a0 + ins, b0 + ins], [a1 - ins, b0 + ins], [a1 - ins, b1 - ins], [a0 + ins, b1 - ins]], [0, -1], {
-            floors: 2 + Math.floor(rng() * 2), style: 3, base: SLAB_TOP,
+            floors: 2 + Math.floor(rng() * 4), style: 3, base: SLAB_TOP,
             color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)],
             frontDetails: false, quality,
           });
@@ -324,6 +426,29 @@ export function buildCell(ci, cj, quality) {
         }
       }
     }
+  }
+  if (mode === 'campo') {
+    CD.campo(plain, rng, ix0, iz0, ix1, iz1, (b, r, x, z) => tree(b, r, x, z));
+    out.walkPaths.push({ type: 'line', a: [ix0 + 2, (iz0 + iz1) / 2], b: [ix1 - 2, (iz0 + iz1) / 2], y: SLAB_TOP });
+    for (let k = 0; k < 6; k++) out.pigeonSpots.push({ g: [ix0 + rng() * (ix1 - ix0), iz0 + rng() * (iz1 - iz0)], y: SLAB_TOP });
+  }
+  if (mode === 'piazza') {
+    // the open square: between the arcades, from one end to the cathedral
+    const qx0 = x0 + f[0] + 2, qx1 = x1 - f[1] - 2, qz0 = z0 + f[2] + 2, qz1 = z1 - f[3] - 2;
+    const sx0 = pAlong === 0 ? qx0 : qx0 + D, sx1 = pAlong === 0 ? qx1 : qx1 - D;
+    const sz0 = pAlong === 0 ? qz0 + D : qz0, sz1 = pAlong === 0 ? qz1 - D : qz1;
+    // paving: a pale stone grid
+    for (let x = sx0 + 4; x < sx1 - 2; x += 5) plain.quad([x - 0.12, SLAB_TOP + 0.01, sz0], [x + 0.12, SLAB_TOP + 0.01, sz0], [x + 0.12, SLAB_TOP + 0.01, sz1], [x - 0.12, SLAB_TOP + 0.01, sz1], STONE, [0, 1, 0]);
+    for (let z = sz0 + 4; z < sz1 - 2; z += 5) plain.quad([sx0, SLAB_TOP + 0.012, z - 0.12], [sx1, SLAB_TOP + 0.012, z - 0.12], [sx1, SLAB_TOP + 0.012, z + 0.12], [sx0, SLAB_TOP + 0.012, z + 0.12], STONE, [0, 1, 0]);
+    const size = pAlong === 0 ? sz1 - sz0 : sx1 - sx0;
+    const Lh = Math.min(size * 0.45, 26);
+    const ccx = pAlong === 0 ? sx1 - Lh - 2 : (sx0 + sx1) / 2, ccz = pAlong === 0 ? (sz0 + sz1) / 2 : sz1 - Lh - 2;
+    CD.cathedral(plain, glow, rng, ccx, ccz, pAlong, size, (b, r, x, z) => LM.campanile(b, r, x, z, 1.45));
+    const fx = pAlong === 0 ? ccx - Lh - 26 : ccx, fz = pAlong === 0 ? ccz : ccz - Lh - 26;
+    CD.flagpoles(plain, fx, fz, pAlong === 0 ? 0 : 1, pAlong === 0 ? 1 : 0);
+    out.walkPaths.push({ type: 'line', a: [sx0 + 3, (sz0 + sz1) / 2], b: [sx1 - 3, (sz0 + sz1) / 2], y: SLAB_TOP });
+    for (let k = 0; k < 14; k++) out.pigeonSpots.push({ g: [sx0 + rng() * (sx1 - sx0) * 0.6, sz0 + rng() * (sz1 - sz0)], y: SLAB_TOP });
+    out.landmark = 'cathedral';
   }
   if (isMajorBlock) out.grand = true;
   return out;
@@ -343,6 +468,7 @@ function loadingDock(out, rng, P, s, u, PL, dF, vap) {
   };
   // pontoon + posts
   boxS(u, u + PL, -0.3, -0.3 - W, -0.3, 0.42, PONTOON, { top: PLANK });
+  out.piers.push({ a: P(s, u, -0.3 - W / 2), b: P(s, u + PL, -0.3 - W / 2), w: W });
   for (let k = 0; k <= Math.round(PL / 4); k++) {
     const uu = u + (PL * k) / Math.round(PL / 4);
     const [x, z] = P(s, uu, -0.45 - W);
@@ -443,17 +569,18 @@ const RENAISSANCE_COLORS = ['#e6dccb', '#d9cbb5', '#efe6d6', '#e2d2bf'].map(col)
 function frontageType(rng, side, w) {
   const grand = side.major || side.openBeyond;
   const r = rng();
+  if (side.canal && w >= 10.5 && rng() < 0.035) return { church: true };
   if (grand && w >= 8.5 && r < 0.13) {
-    return { floors: 5 + Math.floor(rng() * 2), style: 2, roof: 'crenel', color: GOTHIC_COLORS[Math.floor(rng() * 4)], pilasters: true };
+    return { floors: 6 + Math.floor(rng() * 3), style: 2, roof: 'crenel', color: GOTHIC_COLORS[Math.floor(rng() * 4)], pilasters: true, arcade: rng() < 0.45, loggia: rng() < 0.75 };
   }
-  if (grand && w >= 8.5 && r < 0.26) {
-    return { floors: 6 + Math.floor(rng() * 2), style: 1, roof: 'balustrade', color: RENAISSANCE_COLORS[Math.floor(rng() * 4)], rusticated: true, deepCornice: true };
+  if (grand && w >= 8.5 && r < 0.27) {
+    return { floors: 6 + Math.floor(rng() * 4), style: 1, roof: 'balustrade', color: RENAISSANCE_COLORS[Math.floor(rng() * 4)], rusticated: true, deepCornice: true, arcade: rng() < 0.55, loggia: rng() < 0.6 };
   }
-  if (!grand && w <= 9 && r < 0.05) {
-    return { floors: 7 + Math.floor(rng() * 3), style: 3, roof: 'pyramid', color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)] };
+  if (w <= 9.5 && r < (grand ? 0.31 : 0.08)) {
+    return { floors: 8 + Math.floor(rng() * 4), style: 3, roof: 'pyramid', color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)] };
   }
   return {
-    floors: (side.major ? 4 : 3) + Math.floor(rng() * (side.major ? 3 : 3.2)),
+    floors: (side.major ? 5 : 3) + Math.floor(rng() * 4),
     style: side.major && rng() < 0.45 ? 2 : rng() < 0.7 ? 1 : 3,
     color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)],
   };
@@ -521,6 +648,10 @@ function building(out, rng, c, nf, o) {
         rusticated: !!o.rusticated, pilasters: o.pilasters ?? rng() < 0.35,
         deepCornice: o.roof !== 'crenel' && (o.deepCornice ?? rng() < 0.5),
       });
+    }
+    if (isFront && o.frontDetails && o.quality > 0) {
+      if (o.arcade) CD.arcade(plain, A, B, nf, base, SLAB_TOP + GROUND_H, mix(tint, CORNICE, 0.7));
+      if (o.loggia && o.floors >= 3) CD.loggia(plain, A, B, nf, SLAB_TOP + GROUND_H, FLOOR_H * 0.92, mix(tint, CORNICE, 0.7));
     }
     // cornice band
     const ox = (mx / (Math.hypot(mx, mz) || 1)) * 0.18, oz = (mz / (Math.hypot(mx, mz) || 1)) * 0.18;
@@ -603,7 +734,7 @@ function building(out, rng, c, nf, o) {
       plain.cyl(p[0], p[1], ry + 2.3, ry + 2.55, 0.62, 0.55, 6, shade(cc, 0.8));
     }
     // altana (rooftop wooden terrace)
-    if (rng() < 0.09) {
+    if (rng() < 0.26) {
       const p = lerp2(lerp2(c[0], c[1], 0.5), lerp2(c[3], c[2], 0.5), 0.5);
       const py = ry + 0.4;
       plain.box(p[0] - 1.6, py, p[1] - 1.6, p[0] + 1.6, py + 0.18, p[1] + 1.6, WOOD);
@@ -612,6 +743,15 @@ function building(out, rng, c, nf, o) {
       }
       plain.box(p[0] - 1.6, py + 1.0, p[1] - 1.6, p[0] + 1.6, py + 1.1, p[1] - 1.5, WOOD_DARK);
       plain.box(p[0] - 1.6, py + 1.0, p[1] + 1.5, p[0] + 1.6, py + 1.1, p[1] + 1.6, WOOD_DARK);
+      // potted plants, and sometimes washing drying on a line
+      for (const [a, b2] of [[-1.1, -1.1], [1.1, 1.1]]) {
+        plain.box(p[0] + a - 0.25, py + 0.18, p[1] + b2 - 0.25, p[0] + a + 0.25, py + 0.55, p[1] + b2 + 0.25, col('#a0583a'));
+        plain.cyl(p[0] + a, p[1] + b2, py + 0.55, py + 1.25, 0.4, 0.15, 6, col(rng() < 0.5 ? '#5d8a3e' : '#7a9a4a'));
+      }
+      if (rng() < 0.5) for (let k = 0; k < 3; k++) {
+        const x = p[0] - 1.2 + k * 0.9;
+        plain.quad([x, py + 1.05, p[1] - 1.55], [x + 0.6, py + 1.05, p[1] - 1.55], [x + 0.6, py + 0.5, p[1] - 1.55], [x, py + 0.5, p[1] - 1.55], CLOTH[Math.floor(rng() * CLOTH.length)], [0, 0, -1]);
+      }
     }
   }
 }
@@ -680,10 +820,13 @@ function tree(plain, rng, x, z) {
 function buildBridge(b, br) {
   const N = br.major ? 22 : 16;
   const half = br.bw / 2;
-  const brick = col(br.major ? '#e6e0d2' : '#b06048');
+  const h = hash(br.i, br.j, br.axis + 3006);
+  // grand canals get white stone; smaller canals brick, iron railings or timber
+  const kind = br.major ? 'stone' : h < 0.6 ? 'brick' : h < 0.86 ? 'iron' : 'wood';
+  const brick = col(kind === 'stone' ? '#e6e0d2' : kind === 'wood' ? '#6b4a30' : kind === 'iron' ? '#c9b8a0' : '#b06048');
   const under = shade(brick, 0.6);
-  const top = col('#d8d0c0');
-  const cap = col('#efe9dc');
+  const top = col(kind === 'wood' ? '#8b6a44' : '#d8d0c0');
+  const cap = col(kind === 'wood' ? '#5a3e28' : '#efe9dc');
   const P = (a, y, w) => {
     const g = bridgePoint(br, a, w);
     return [g[0], y, g[1]];
@@ -692,23 +835,39 @@ function buildBridge(b, br) {
   for (let k = 0; k < N; k++) {
     const a0 = -br.hs + (2 * br.hs * k) / N, a1 = -br.hs + (2 * br.hs * (k + 1)) / N;
     const p0 = bridgeProfile(br, a0), p1 = bridgeProfile(br, a1);
-    // deck
-    b.quad(P(a0, p0.top, -half), P(a1, p1.top, -half), P(a1, p1.top, half), P(a0, p0.top, half), top, [0, 1, 0]);
-    // sides
+    // deck: alternating treads read as steps (planks on timber bridges)
+    b.quad(P(a0, p0.top, -half), P(a1, p1.top, -half), P(a1, p1.top, half), P(a0, p0.top, half), k % 2 ? shade(top, 0.86) : top, [0, 1, 0]);
+    // sides, with faint brick courses
+    const face = shade(brick, 0.95 + 0.07 * (k % 2));
     for (const sgn of [-1, 1]) {
       const n = [wx * sgn, 0, wz * sgn];
-      b.quad(P(a0, p0.bot, sgn * half), P(a1, p1.bot, sgn * half), P(a1, p1.top, sgn * half), P(a0, p0.top, sgn * half), [under, under, brick, brick], n);
-      // parapet
+      b.quad(P(a0, p0.bot, sgn * half), P(a1, p1.bot, sgn * half), P(a1, p1.top, sgn * half), P(a0, p0.top, sgn * half), [under, under, face, face], n);
+      // white Istrian stone trim round the arch
+      if ((Math.abs(a0) < br.hw || Math.abs(a1) < br.hw) && kind !== 'wood') {
+        const o = sgn * (half + 0.03);
+        b.quad(P(a0, p0.bot, o), P(a1, p1.bot, o), P(a1, Math.min(p1.top, p1.bot + 0.32), o), P(a0, Math.min(p0.top, p0.bot + 0.32), o), col('#efe9dc'), n);
+      }
       const pw = 0.22, ph = br.major ? 1.1 : 0.9;
       const inner = sgn * (half - pw);
-      b.quad(P(a0, p0.top, sgn * half), P(a1, p1.top, sgn * half), P(a1, p1.top + ph, sgn * half), P(a0, p0.top + ph, sgn * half), brick, n);
-      b.quad(P(a0, p0.top, inner), P(a1, p1.top, inner), P(a1, p1.top + ph, inner), P(a0, p0.top + ph, inner), brick, [-n[0], 0, -n[2]]);
+      if (kind === 'iron' || kind === 'wood') {
+        // railings: a top rail and uprights
+        const rc = kind === 'iron' ? col('#2b2b2b') : cap;
+        const rw = sgn * (half - 0.06);
+        b.rod(P(a0, p0.top + 0.95, rw), P(a1, p1.top + 0.95, rw), kind === 'iron' ? 0.035 : 0.06, rc);
+        b.rod(P(a0, p0.top, rw), P(a0, p0.top + 0.95, rw), kind === 'iron' ? 0.025 : 0.05, rc);
+        if (kind === 'iron') b.rod(P(a0, p0.top + 0.12, rw), P(a1, p1.top + 0.12, rw), 0.025, rc);
+        continue;
+      }
+      // parapet
+      b.quad(P(a0, p0.top, sgn * half), P(a1, p1.top, sgn * half), P(a1, p1.top + ph, sgn * half), P(a0, p0.top + ph, sgn * half), face, n);
+      b.quad(P(a0, p0.top, inner), P(a1, p1.top, inner), P(a1, p1.top + ph, inner), P(a0, p0.top + ph, inner), face, [-n[0], 0, -n[2]]);
       b.quad(P(a0, p0.top + ph, inner), P(a1, p1.top + ph, inner), P(a1, p1.top + ph, sgn * half), P(a0, p0.top + ph, sgn * half), cap, [0, 1, 0]);
     }
     // underside
     if (Math.abs(a0) < br.hw || Math.abs(a1) < br.hw)
       b.quad(P(a0, p0.bot, -half), P(a1, p1.bot, -half), P(a1, p1.bot, half), P(a0, p0.bot, half), under, [0, -1, 0]);
   }
+  if (coveredBridgeOn(br)) CD.coveredBridge(b, br, bridgeProfile, bridgePoint);
 }
 
 function bridgeWalk(br) {

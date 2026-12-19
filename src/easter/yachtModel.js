@@ -76,7 +76,10 @@ export function buildYacht(b) {
   return {
     sternZ: -L / 2, gunwale: H, noOutboard: true, partyCrew: true,
     driver: [0, H + 6.47, 7.5], // at the helm on the bridge deck
-    eye: [0, H + 8.2, 9.8],
+    partyFocus: [0, H + 1.4, (YACHT.partyZ[0] + YACHT.partyZ[1]) / 2], // cinematic camera target
+    // first person just in front of the bridge windscreen, looking out over the bow
+    // (inside the bridge the walls would block the view; on the roof, the roof would)
+    eye: [0, H + 8.0, 11.6],
   };
 }
 

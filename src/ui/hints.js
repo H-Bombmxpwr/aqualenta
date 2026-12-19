@@ -13,6 +13,7 @@ const HINTS = IS_TOUCH
     { id: 'camera', text: 'Tap ◉ to change the camera', action: 'camera' },
     { id: 'autopilot', text: 'Tap ⛵ to let the boat drive itself', action: 'autopilot' },
     { id: 'menu', text: 'Tap ☰ for boats, speed trials and teleports', action: 'menu' },
+    { id: 'map', text: 'Tap the minimap for the big map', action: 'map' },
   ]
   : [
     { id: 'drive', text: `${k('W')}${k('A')}${k('S')}${k('D')}drive and steer` },
@@ -22,6 +23,7 @@ const HINTS = IS_TOUCH
     { id: 'autopilot', text: `${k('P')}autopilot`, action: 'autopilot' },
     { id: 'trial', text: `${k('T')}start a speed trial`, action: 'trial' },
     { id: 'minimap', text: `${k('N')}minimap: the markers are things to do`, action: 'minimap' },
+    { id: 'map', text: `${k('M')}open the big map`, action: 'map' },
     { id: 'menu', text: `${k('Esc')}menu: teleports, seeds, settings`, action: 'menu' },
   ];
 

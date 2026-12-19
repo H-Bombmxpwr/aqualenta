@@ -1,8 +1,10 @@
 // Search the procedural layout for places to teleport to: the nearest grand
 // (major) canal, or the nearest big lake. Pure functions of the seed.
 import { S, toGrid, toWorld, edgeOn, edgeMajor, cellOpen, edgeHW, sdfWorld, lighthouseCell } from './layout.js';
-import { bridgeOnEdge } from './cell.js';
+import { bridgeOnEdge, grandPiazzaAt, campoSide, squeroSide, coveredBridgeOn } from './cell.js';
+import { slab } from './layout.js';
 import { hash } from '../core/rng.js';
+import { hugeIslandAt, shoreRadius, G2 } from './islandLayout.js';
 
 // Spots closer than this to one of the `avoid` points count as the same place,
 // so repeated teleports go somewhere genuinely new.
@@ -58,3 +60,110 @@ export function nearestLake(x, z, minDist = 0, avoid = []) {
     return { x: p[0], z: p[1], heading: Math.atan2(-p[0] + x, -p[1] + z) + Math.PI };
   });
 }
+
+/** {x, z, heading} out on the water near a lighthouse, facing it */
+export function nearestLighthouse(x, z, minDist = 0, avoid = []) {
+  const [ci, cj] = gridCell(x, z);
+  return rings(ci, cj, 140, (i, j) => {
+    if (!lighthouseCell(i, j)) return null;
+    const c = toWorld((i + 0.5) * S, (j + 0.5) * S);
+    if (Math.hypot(c[0] - x, c[1] - z) < minDist || avoided(c, avoid)) return null;
+    // stand off ~55 m in whichever direction has clear water
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + 0.3;
+      const p = [c[0] + Math.cos(a) * 55, c[1] + Math.sin(a) * 55];
+      if (sdfWorld(p[0], p[1]) > 15) return { x: p[0], z: p[1], heading: Math.atan2(c[0] - p[0], c[1] - p[1]) };
+    }
+    return null;
+  });
+}
+
+/** {x, z, heading} just off one of the huge islands (its village side if it has one), facing it */
+export function nearestBigIsland(x, z, minDist = 0, avoid = []) {
+  const [gx, gz] = toGrid(x, z);
+  const I0 = Math.floor(gx / G2), J0 = Math.floor(gz / G2);
+  for (let r = 0; r <= 3; r++) {
+    const found = [];
+    for (let a = -r; a <= r; a++)
+      for (let b = -r; b <= r; b++) {
+        if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue;
+        const isl = hugeIslandAt(I0 + a, J0 + b);
+        if (!isl) continue;
+        const c = toWorld(isl.cx, isl.cz);
+        if (Math.hypot(c[0] - x, c[1] - z) < minDist || avoided(c, avoid)) continue;
+        const angles = [];
+        for (const T of isl.towns || []) angles.push(T.th);
+        for (let k = 0; k < 12; k++) angles.push((k / 12) * Math.PI * 2);
+        for (const th of angles) {
+          const rr = shoreRadius(isl, th) + 60;
+          const p = toWorld(isl.cx + Math.cos(th) * rr, isl.cz + Math.sin(th) * rr);
+          if (avoided(p, avoid)) break; // been here recently: try another island
+          if (sdfWorld(p[0], p[1]) > 18 && cellOpen(...gridCell(p[0], p[1]))) {
+            found.push({ x: p[0], z: p[1], heading: Math.atan2(c[0] - p[0], c[1] - p[1]), d: Math.hypot(c[0] - x, c[1] - z) });
+            break;
+          }
+        }
+      }
+    if (found.length) return found.sort((u, v) => u.d - v.d)[0];
+  }
+  return null;
+}
+
+// a spot out on the canal off side s of block (ci, cj): `along` metres along
+// the canal from the side's middle, facing `face` ('block' or 'along')
+function offSide(ci, cj, s, along, face) {
+  const sl = slab(ci, cj);
+  const vertical = s < 2; // sides 0/1 run along z
+  const line = s === 0 ? ci * S : s === 1 ? (ci + 1) * S : s === 2 ? cj * S : (cj + 1) * S;
+  const mid = vertical ? (sl.z0 + sl.z1) / 2 : (sl.x0 + sl.x1) / 2;
+  const g = vertical ? [line, mid + along] : [mid + along, line];
+  const p = toWorld(...g);
+  const tgt = face === 'block' ? toWorld((sl.x0 + sl.x1) / 2, (sl.z0 + sl.z1) / 2) : toWorld(...(vertical ? [line, mid] : [mid, line]));
+  // the middle of that side's frontage, for anything that wants to look at it
+  const look = toWorld(...(vertical ? [s === 0 ? sl.x0 : sl.x1, mid] : [mid, s === 2 ? sl.z0 : sl.z1]));
+  return { x: p[0], z: p[1], heading: Math.atan2(tgt[0] - p[0], tgt[1] - p[1]), look };
+}
+
+/** {x, z, heading} near one of the city's rare set pieces */
+export function nearestLandmark(kind, x, z, minDist = 0, avoid = []) {
+  const [ci, cj] = gridCell(x, z);
+  const ok = (spot) => spot && sdfWorld(spot.x, spot.z) > 1.5 && Math.hypot(spot.x - x, spot.z - z) >= minDist && !avoided([spot.x, spot.z], avoid);
+  return rings(ci, cj, 120, (i, j) => {
+    if (kind === 'bridge') {
+      for (const axis of [0, 1]) {
+        const b = bridgeOnEdge(axis, i, j);
+        if (!b || !coveredBridgeOn(b)) continue;
+        const g = axis === 0 ? [b.line, b.along - 34] : [b.along - 34, b.line];
+        const c = axis === 0 ? [b.line, b.along] : [b.along, b.line];
+        const p = toWorld(...g), q = toWorld(...c);
+        const spot = { x: p[0], z: p[1], heading: Math.atan2(q[0] - p[0], q[1] - p[1]) };
+        if (ok(spot)) return spot;
+      }
+      return null;
+    }
+    const sl = slab(i, j);
+    if (!sl) return null;
+    if (kind === 'cathedral') {
+      if (!grandPiazzaAt(i, j)) return null;
+      // look in from an open end of the square, where the water is
+      const ends = (sl.x1 - sl.x0) >= (sl.z1 - sl.z0) ? [0, 1] : [2, 3];
+      for (const s of ends) if (sl.sides[s].canal) { const spot = offSide(i, j, s, 0, 'block'); if (ok(spot)) return spot; }
+      return null;
+    }
+    if (kind === 'campo') {
+      const s = campoSide(i, j);
+      if (s < 0) return null;
+      const spot = offSide(i, j, s, 0, 'block');
+      return ok(spot) ? spot : null;
+    }
+    if (kind === 'shipyard') {
+      for (let s = 0; s < 4; s++) {
+        if (!squeroSide(i, j, s)) continue;
+        const spot = offSide(i, j, s, -22, 'along');
+        if (ok(spot)) return spot;
+      }
+    }
+    return null;
+  });
+}
+

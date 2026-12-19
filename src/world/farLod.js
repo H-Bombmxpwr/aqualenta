@@ -1,0 +1,137 @@
+// Low-detail distant scenery, shown only when the fog is pushed back (around
+// the giant islands): the city as simple blocks with terracotta roofs, and the
+// giant islands as coarse terrain with a raised forest canopy and town roofs.
+// Built in chunks of 8 x 8 cells, a chunk or two per frame. A hole is cut
+// (in the shader) where the full-detail cells are, so the two never overlap.
+import * as THREE from 'three';
+import { hash } from '../core/rng.js';
+import { S, slab } from './layout.js';
+import { MeshBuilder, col, shade } from './meshbuilder.js';
+import { hugeNear, islandHeight, forestAt } from './islandLayout.js';
+import { groundColour } from './islands.js';
+
+const CH = 8; // cells per chunk side
+const WALLS = ['#e2c9a0', '#d9a77f', '#e8d5b5', '#cf8f66', '#e6c08c', '#d4b28c'].map(col);
+const ROOF = col('#b5624a'), CANOPY = col('#34502f'), CANOPY2 = col('#2c4530'), TOWN_ROOF = col('#b8664c');
+
+export class FarLod {
+  constructor(scene) {
+    this.scene = scene;
+    this.chunks = new Map();
+    this.uniforms = { uHoleC: { value: new THREE.Vector2() }, uHoleR: { value: 0 } };
+    this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.uniforms);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vFarXZ;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFarXZ = (modelMatrix * vec4(position, 1.0)).xz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vFarXZ;\nuniform vec2 uHoleC;\nuniform float uHoleR;')
+        .replace('void main() {', 'void main() {\n  if (distance(vFarXZ, uHoleC) < uHoleR) discard;');
+    };
+  }
+
+  reset() {
+    for (const c of this.chunks.values()) this._dispose(c);
+    this.chunks.clear();
+  }
+
+  _dispose(c) {
+    if (c.mesh) {
+      this.scene.remove(c.mesh);
+      c.mesh.geometry.dispose();
+    }
+  }
+
+  /**
+   * gx, gz: the player in grid space; x, z in world space; holeR: radius (m) of
+   * the full-detail area; far: how far to show (0 hides everything)
+   */
+  update(gx, gz, x, z, holeR, far) {
+    this.uniforms.uHoleC.value.set(x, z);
+    this.uniforms.uHoleR.value = holeR;
+    const want = new Set();
+    if (far > 0) {
+      const I = Math.floor(gx / (CH * S)), J = Math.floor(gz / (CH * S));
+      const r = Math.ceil(far / (CH * S)) + 1;
+      for (let a = -r; a <= r; a++)
+        for (let b = -r; b <= r; b++) {
+          const cx = (I + a + 0.5) * CH * S, cz = (J + b + 0.5) * CH * S;
+          if (Math.hypot(cx - gx, cz - gz) < far + CH * S * 0.75) want.add(`${I + a},${J + b}`);
+        }
+    }
+    for (const [k, c] of this.chunks) if (!want.has(k)) { this._dispose(c); this.chunks.delete(k); }
+    // build the nearest missing chunk (a little each frame)
+    let best = null, bd = Infinity;
+    for (const k of want) {
+      if (this.chunks.has(k)) continue;
+      const [a, b] = k.split(',').map(Number);
+      const d = Math.hypot((a + 0.5) * CH * S - gx, (b + 0.5) * CH * S - gz);
+      if (d < bd) { bd = d; best = [a, b, k]; }
+    }
+    if (best) this.chunks.set(best[2], this._build(best[0], best[1]));
+  }
+
+  _build(A, B) {
+    const b = new MeshBuilder(true);
+    for (let i = 0; i < CH; i++)
+      for (let j = 0; j < CH; j++) {
+        const ci = A * CH + i, cj = B * CH + j;
+        const s = slab(ci, cj);
+        if (s) {
+          // a block of houses: walls and a roof, a little lower than the real thing
+          const h = 10 + hash(ci, cj, 8800) * 9;
+          const wall = WALLS[Math.floor(hash(ci, cj, 8801) * WALLS.length)];
+          b.box(s.x0 + 1, 0, s.z0 + 1, s.x1 - 1, h, s.z1 - 1, wall, { top: ROOF });
+          if (hash(ci, cj, 8802) < 0.08) b.box(s.x0 + 6, h, s.z0 + 6, s.x0 + 12, h + 14, s.z0 + 12, shade(wall, 0.9), { top: ROOF }); // a tower
+          continue;
+        }
+        const mx = (ci + 0.5) * S, mz = (cj + 0.5) * S;
+        for (const isl of hugeNear(mx, mz)) {
+          if (Math.hypot(mx - isl.cx, mz - isl.cz) > isl.R * 1.12 + S) continue;
+          this._terrain(b, isl, ci, cj);
+        }
+      }
+    if (b.empty) return { mesh: null };
+    const mesh = new THREE.Mesh(b.build(), this.mat);
+    mesh.matrixAutoUpdate = false;
+    this.scene.add(mesh);
+    return { mesh };
+  }
+
+  // coarse island terrain for one cell: 3 x 3 quads, with the forest canopy and
+  // the towns' roofs raised as a surface over the ground
+  _terrain(b, isl, ci, cj) {
+    const n = 3, st = S / n, x0 = ci * S, z0 = cj * S;
+    const V = [];
+    let land = false;
+    for (let a = 0; a <= n; a++) {
+      V.push([]);
+      for (let c = 0; c <= n; c++) {
+        const x = x0 + a * st, z = z0 + c * st;
+        let y = islandHeight(isl, x, z);
+        let kind = 0;
+        if (y > 0.9) {
+          if (isl.towns.some((T) => Math.hypot(x - T.x, z - T.z) < T.r * 0.95)) { y += 9; kind = 2; }
+          else if (forestAt(isl, x, z, y) > 0.5) { y += 11; kind = 1; }
+        }
+        if (y > -1.2) land = true;
+        V[a].push([x, y - 0.6, z, kind]);
+      }
+    }
+    if (!land) return;
+    const colour = (p, q, r) => {
+      const k = Math.max(p[3], q[3], r[3]);
+      if (k === 2) return TOWN_ROOF;
+      if (k === 1) return (p[0] + p[2]) % 3 < 1.5 ? CANOPY : CANOPY2;
+      return groundColour(isl, p, q, r);
+    };
+    for (let a = 0; a < n; a++)
+      for (let c = 0; c < n; c++) {
+        const p = V[a][c], q = V[a + 1][c], r = V[a + 1][c + 1], u = V[a][c + 1];
+        if (Math.max(p[1], q[1], r[1], u[1]) < -1.5) continue;
+        b.tri(p, u, r, colour(p, u, r), [0, 1, 0]);
+        b.tri(p, r, q, colour(p, r, q), [0, 1, 0]);
+      }
+  }
+}

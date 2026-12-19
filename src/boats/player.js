@@ -2,7 +2,7 @@
 // soft collisions against quay walls (layout distance field) and obstacles.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar, modelMainsail, modelJib, modelWindex } from './models.js';
+import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar, modelMainsail, modelJib, modelWindex, jibStayAxis } from './models.js';
 import { wind, windRel, sailDrive, boomAngle, windStrength } from '../environment/wind.js';
 import { partyCrew, danceCrew } from '../easter/yachtModel.js';
 import { PLAYER_BOATS } from './playerBoats.js';
@@ -124,6 +124,7 @@ export class PlayerBoat {
     }
     // the yacht's party: performers and guests dancing on deck
     this.crew = info.partyCrew ? partyCrew(this.material) : null;
+    this.partyFocus = info.partyFocus || null;
     if (this.crew) this.tilt.add(this.crew);
     // sail rig: boom + mainsail and jib on their own pivots, plus a masthead pennant
     this.main = this.jib = this.windex = null;
@@ -131,7 +132,9 @@ export class PlayerBoat {
       const part = (fn) => { const g = new MeshBuilder(false); fn(g); const m = new THREE.Mesh(g.build(), this.material); m.castShadow = true; return m; };
       const pivot = (m, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); g.add(m); this.tilt.add(g); return g; };
       this.main = pivot(part(modelMainsail), 0, info.deckY, info.mastZ);
-      this.jib = pivot(part((g) => modelJib(g, info.bowZ - info.mastZ, info.deckY + 7.25 - info.bowY)), 0, info.bowY, info.bowZ);
+      const stayLen = info.bowZ - info.mastZ, stayH = info.deckY + 7.25 - info.bowY;
+      this.jib = pivot(part((g) => modelJib(g, stayLen, stayH)), 0, info.bowY, info.bowZ);
+      this.jibAxis = new THREE.Vector3(...jibStayAxis(stayLen, stayH));
       this.windex = pivot(part(modelWindex), 0, info.deckY + 9.25, info.mastZ);
       this.boom = 0.5;
       this.sailEff = 1;
@@ -407,10 +410,12 @@ export class PlayerBoat {
       const target = Math.sign(w || 1) * boomAngle(this.heading, 1 - Math.max(0, this.throttle));
       this.boom += (target - this.boom) * Math.min(1, dt * 1.6);
       this.main.rotation.y = this.boom;
-      this.jib.rotation.y = this.boom * 0.8;
-      // sails belly toward leeward
+      // sails belly toward leeward; the jib turns about its forestay
       const side = this.boom >= 0 ? -1 : 1;
-      this.main.children[0].scale.x = this.jib.children[0].scale.x = side;
+      this.main.children[0].scale.x = side;
+      const jm = this.jib.children[0];
+      jm.scale.x = side;
+      jm.setRotationFromAxisAngle(this.jibAxis, this.boom * 0.8);
       this.windex.rotation.y = w;
     }
     if (this.oar) {

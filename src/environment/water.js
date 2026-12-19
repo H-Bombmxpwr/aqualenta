@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
-const SIZE = 1400;
+const SIZE = 3600; // big enough for the long views around the giant islands
 
 export class Water {
   constructor(scene, renderer) {

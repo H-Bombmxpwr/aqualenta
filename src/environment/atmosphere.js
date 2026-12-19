@@ -60,8 +60,17 @@ export class Atmosphere {
         this.sun.shadow.map = null;
       }
     }
-    this.scene.fog.far = p.fogFar;
-    this.scene.fog.near = p.fogFar * 0.18;
+    this.baseFog = p.fogFar;
+    this.fogFar = this.fogFar || p.fogFar;
+    this.scene.fog.far = this.fogFar;
+    this.scene.fog.near = this.fogFar * 0.18;
+  }
+
+  /** ease the fog toward `far` (m): pushed back around the giant islands */
+  setFogTarget(far, dt) {
+    this.fogFar += (far - this.fogFar) * Math.min(1, dt * 0.6);
+    this.scene.fog.far = this.fogFar;
+    this.scene.fog.near = Math.min(this.fogFar * 0.18, this.baseFog * 0.18 + (this.fogFar - this.baseFog) * 0.25);
   }
 
   update(dt, camera, focus) {

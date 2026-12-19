@@ -4,7 +4,7 @@ import nipplejs from 'nipplejs';
 import { IS_TOUCH } from '../core/settings.js';
 
 const KEYMAP = {
-  KeyC: 'camera', KeyP: 'autopilot', KeyH: 'hud', KeyM: 'mute', Escape: 'menu', KeyF: 'fullscreen',
+  KeyC: 'camera', KeyP: 'autopilot', KeyH: 'hud', KeyM: 'map', KeyK: 'mute', Escape: 'menu', KeyF: 'fullscreen',
   KeyT: 'trial', KeyN: 'minimap', KeyB: 'barge', KeyV: 'cycleBoat', KeyL: 'party',
   BracketLeft: 'windLeft', BracketRight: 'windRight', Minus: 'windSlower', Equal: 'windFaster',
 };

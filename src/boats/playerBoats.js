@@ -18,35 +18,38 @@ const boxPts = (hl, hw) => [
 
 // top speeds: skiff ~35 kn, dinghy ~45 kn, runabout ~62 kn, barge (ship) 59 kn
 export const PLAYER_BOATS = {
+  // Sizes step up by 1.5x: skiff 2.3 m -> dinghy 3.4 m -> runabout 5.2 m.
+  // Top speeds follow (27.5 -> 41 -> 62 kn) and handling gets a little heavier at each step.
   skiff: {
     name: 'Skiff',
-    blurb: 'small and nimble, quick off the line',
+    blurb: 'tiny and the sharpest: made for the narrow canals',
     model: (b) => modelSmallSkiff(b),
-    thrust: 12.44, quadDrag: 0.03428, linDrag: 0.06, latDrag: 2.9, turn: 1.4, response: 5.2,
-    hull: hullPts(1.62, 0.66), halfBeam: 0.62, length: 3.3, camDist: 6.2, camHeight: 2.2,
+    // shown at 0.695x of the 3.3 m model: a 2.3 m skiff, ~27.5 kn, quick off the line
+    scale: 0.695,
+    thrust: 10, quadDrag: 0.04413, linDrag: 0.08, latDrag: 4.2, turn: 1.95, response: 10, speedDamp: 0.05, carve: 0.03,
+    hull: hullPts(1.62 * 0.695, 0.66 * 0.695), halfBeam: 0.43, length: 2.29, camDist: 5.2, camHeight: 1.9,
     pitchHz: 1.5, rollHz: 1.7, damp: 0.32, trim: 1.1, bank: 1.15,
   },
   dinghy: {
     name: 'Dinghy',
-    blurb: 'the smallest, and the sharpest in the turns',
+    blurb: 'the in-between: quick, handy, at home anywhere',
     model: (b) => {
       const info = modelDinghy(b);
       // driver sits centred on the stern thwart
       return { ...info, driver: [0, info.seatY, -1.55], motorScale: 1 };
     },
-    // sizes: skiff 3.3 m, dinghy 25% longer (4.1 m), runabout 25% longer again (5.2 m)
-    // shown at 0.982x of the 4.2 m model: a 4.1 m dinghy, ~40 kn
-    scale: 0.982,
-    // the smallest boat handles best: sharp, instant steering that grips at speed
-    thrust: 10.38, quadDrag: 0.02198, linDrag: 0.05, latDrag: 3.8, turn: 1.8, response: 9, speedDamp: 0.08, carve: 0.04,
-    hull: hullPts(2.05 * 0.982, 0.78 * 0.982), halfBeam: 0.77, length: 4.12, camDist: 6.9, camHeight: 2.3,
+    // shown at 0.819x of the 4.2 m model: a 3.4 m dinghy, ~40 kn
+    scale: 0.819,
+    // handles between the skiff and the runabout
+    thrust: 10.38, quadDrag: 0.02198, linDrag: 0.05, latDrag: 3.0, turn: 1.45, response: 6.5, speedDamp: 0.18, carve: 0.07,
+    hull: hullPts(2.05 * 0.819, 0.78 * 0.819), halfBeam: 0.64, length: 3.44, camDist: 6.2, camHeight: 2.1,
     pitchHz: 1.25, rollHz: 1.45, damp: 0.34, trim: 1, bank: 1,
   },
   runabout: {
     name: 'Runabout',
     blurb: 'bigger and fastest, but heavier in the turns',
     model: (b) => modelRunabout(b),
-    // shown at 0.889x of the 5.8 m model: a 5.2 m runabout
+    // shown at 0.889x of the 5.8 m model: a 5.2 m runabout (the heaviest handling of the three)
     scale: 0.889,
     thrust: 14.26, quadDrag: 0.01272, linDrag: 0.04, latDrag: 1.7, turn: 0.95, response: 3.4,
     twinWake: 0.40, // a wake behind each of the two outboards

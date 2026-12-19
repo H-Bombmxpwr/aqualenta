@@ -134,8 +134,45 @@ export class CameraRig {
     this.shot = shot;
   }
 
+  // The party yacht: every shot frames the dancers on the aft deck, coming in
+  // from astern, the sides and above, never from below deck level or from the
+  // bow looking back (the superstructure would block those).
+  _partyShot(dt, boat, snap) {
+    if (!this.shot || this.shot.t > this.shot.dur || this._shotBoat !== boat.type || !this.shot.party) {
+      this._shotBoat = boat.type;
+      const r = Math.random;
+      const a = (r() * 2 - 1) * 2.0; // up to ~115° either side of dead astern
+      this.shot = {
+        party: true, t: 0, dur: 6 + r() * 5,
+        a, spin: (r() < 0.5 ? -1 : 1) * (0.02 + r() * 0.05), // slow orbit
+        e: 0.12 + r() * 0.85, // elevation, rad
+        r0: 9 + r() * 18, dr: (r() - 0.5) * 1.6, // radius + dolly
+      };
+    }
+    const s = this.shot;
+    s.t += dt;
+    const [px, py, pz] = boat.partyFocus;
+    const a = Math.max(-2.0, Math.min(2.0, s.a + s.spin * s.t));
+    const rad = Math.max(7, s.r0 + s.dr * s.t);
+    // local offset from the party: astern is -z
+    let lx = Math.sin(a) * Math.cos(s.e) * rad, lz = pz - Math.cos(a) * Math.cos(s.e) * rad;
+    let ly = py + Math.sin(s.e) * rad;
+    ly = Math.max(py + 1.2, ly); // never below deck level
+    if (Math.abs(lx) < 7.2 && lz > -22) lz = -22; // stay aft of the superstructure
+    const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading), rx = fz, rz = -fx;
+    const tx = boat.x + rx * lx + fx * lz, tz = boat.z + rz * lx + fz * lz;
+    const k = snap || s.t < dt * 1.5 ? 1 : Math.min(1, dt * 3);
+    this.pos.x += (tx - this.pos.x) * k;
+    this.pos.y += (ly - this.pos.y) * k;
+    this.pos.z += (tz - this.pos.z) * k;
+    this.look.set(boat.x + rx * px + fx * pz, py, boat.z + rz * px + fz * pz);
+    this.camera.position.copy(this.pos);
+    this.camera.lookAt(this.look);
+  }
+
   _cinematic(dt, boat, path, snap) {
-    if (!this.shot || this.shot.t > this.shot.dur || this._shotBoat !== boat.type) this._newShot(boat, path);
+    if (boat.partyFocus) return this._partyShot(dt, boat, snap);
+    if (!this.shot || this.shot.t > this.shot.dur || this._shotBoat !== boat.type || this.shot.party) this._newShot(boat, path);
     const s = this.shot;
     s.t += dt;
     const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);

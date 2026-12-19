@@ -50,6 +50,14 @@
     </div>
 
     <canvas id="minimap"></canvas>
+    <div id="bigmap" class="hidden">
+      <canvas id="bigmap-canvas"></canvas>
+      <div class="bigmap-bar">
+        <button id="bigmap-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+        <button id="bigmap-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <button id="bigmap-close" aria-label="Close map">✕</button>
+      </div>
+    </div>
 
     <!-- sailboat only: the wind relative to your boat (bow = up); drag the dial or use the buttons -->
     <div id="wind" class="hidden">
@@ -158,6 +166,12 @@
         <div class="row">
           <button id="m-tp-canal">Grand canal</button>
           <button id="m-tp-lake">Open water</button>
+          <button id="m-tp-lighthouse">Lighthouse</button>
+          <button id="m-tp-island">Big island</button>
+          <button id="m-tp-cathedral">Cathedral</button>
+          <button id="m-tp-bridge">Covered bridge</button>
+          <button id="m-tp-shipyard">Shipyard</button>
+          <button id="m-tp-campo">Campo</button>
         </div>
         <div class="row hint">Jumps to the nearest wide canal or big lake (press again for the next one). Cancels any trial or fare.</div>
 
@@ -214,7 +228,7 @@
             <li>Taxi: stop next to a waiting passenger (yellow), then deliver them to the yellow beam before time runs out</li>
             <li>Bottles: drive through floating bottles. Viewpoints: stop inside the orange ring for a postcard</li>
             <li>Parking: find a berth with blue poles and a <b>P</b> sign, line up with the quay and stop inside it</li>
-            <li><kbd>C</kbd>: camera &nbsp; <kbd>N</kbd>: minimap &nbsp; <kbd>H</kbd>: hide HUD &nbsp; <kbd>M</kbd>: mute &nbsp; <kbd>F</kbd>: fullscreen</li>
+            <li><kbd>C</kbd>: camera &nbsp; <kbd>N</kbd>: minimap &nbsp; <kbd>H</kbd>: hide HUD &nbsp; <kbd>M</kbd>: map &nbsp; <kbd>K</kbd>: mute &nbsp; <kbd>F</kbd>: fullscreen</li>
             <li>Drag with the mouse to look around</li>
             <li>Gamepad: left stick steer, RT/LT throttle, A boost, X autopilot, Y camera, Start menu</li>
           </ul>
