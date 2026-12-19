@@ -1,0 +1,242 @@
+// Procedural Venice layout.
+//
+// The city lives on an infinite square grid in "grid space". Grid lines may hold
+// canals (edges between grid nodes). Each grid cell is a block of land ("slab")
+// shrunk away from the canals on its sides, or open water (a basin/lagoon).
+// Grid space is mapped to world space by a smooth warp, so canals curve and
+// nothing looks like a grid.
+
+import { hash, fbm, vnoise } from '../core/rng.js';
+
+export const S = 72; // cell size (m, grid space)
+export const SLAB_TOP = 0.8; // land height above water
+const P_EDGE = 0.38;
+
+// ---------- warp ----------
+const WA = 19, WF = 1 / 230, WA2 = 5, WF2 = 1 / 85;
+export function warp(gx, gz) {
+  return [
+    WA * vnoise(gx * WF, gz * WF, 1) + WA2 * vnoise(gx * WF2, gz * WF2, 3),
+    WA * vnoise(gx * WF, gz * WF, 2) + WA2 * vnoise(gx * WF2, gz * WF2, 4),
+  ];
+}
+export function toWorld(gx, gz) {
+  const w = warp(gx, gz);
+  return [gx + w[0], gz + w[1]];
+}
+export function toGrid(x, z) {
+  let gx = x, gz = z;
+  for (let k = 0; k < 6; k++) {
+    const w = warp(gx, gz);
+    gx = x - w[0];
+    gz = z - w[1];
+  }
+  return [gx, gz];
+}
+
+// ---------- memo ----------
+let memo = new Map();
+function memoGet(key, fn) {
+  let v = memo.get(key);
+  if (v === undefined) {
+    if (memo.size > 150000) memo = new Map();
+    v = fn();
+    memo.set(key, v);
+  }
+  return v;
+}
+export function resetLayoutCache() {
+  memo = new Map();
+}
+
+// ---------- lines / cells / edges ----------
+// axis 0 = "V": edge on line x=i*S spanning z in [j*S,(j+1)*S]
+// axis 1 = "H": edge on line z=j*S spanning x in [i*S,(i+1)*S]
+const isMajorRaw = (axis, k) => hash(k, axis, 501) < 0.11;
+export function majorLine(axis, k) {
+  return isMajorRaw(axis, k) && !isMajorRaw(axis, k - 1);
+}
+
+export function cellOpen(ci, cj) {
+  return memoGet(`o${ci},${cj}`, () => {
+    if (Math.abs(ci) <= 1 && Math.abs(cj) <= 1) return false;
+    const n = fbm(((ci + 0.5) * S) / 560, ((cj + 0.5) * S) / 560, 77, 2);
+    return n > 0.34;
+  });
+}
+
+const edgeHash = (axis, i, j) => hash(i, j, axis + 1000);
+
+// Every node gets at least two canals: if the random draw leaves a node with
+// fewer, its lowest-hash edges are switched on. No dead ends, and the network
+// stays connected.
+function nodeForced(i, j) {
+  return memoGet(`n${i},${j}`, () => {
+    const es = [
+      [0, i, j], [0, i, j - 1], [1, i, j], [1, i - 1, j],
+    ].map((e) => ({ e, h: edgeHash(e[0], e[1], e[2]), on: edgeBase(e[0], e[1], e[2]) }));
+    let deg = es.filter((x) => x.on).length;
+    const forced = [];
+    es.sort((a, b) => a.h - b.h);
+    for (const x of es) {
+      if (deg >= 2) break;
+      if (!x.on) { forced.push(x.e.join(',')); deg++; }
+    }
+    return forced;
+  });
+}
+// Canal regardless of neighbours: random draw, major line, or bordering open water.
+function edgeBase(axis, i, j) {
+  const [ca, cb] = edgeAdjCells(axis, i, j);
+  if (cellOpen(ca[0], ca[1]) || cellOpen(cb[0], cb[1])) return true;
+  if (majorLine(axis, axis === 0 ? i : j)) return true;
+  return edgeHash(axis, i, j) < P_EDGE;
+}
+
+export function edgeAdjCells(axis, i, j) {
+  return axis === 0 ? [[i - 1, j], [i, j]] : [[i, j - 1], [i, j]];
+}
+export function edgeNodes(axis, i, j) {
+  return axis === 0 ? [[i, j], [i, j + 1]] : [[i, j], [i + 1, j]];
+}
+
+export function edgeOn(axis, i, j) {
+  return memoGet(`e${axis},${i},${j}`, () => {
+    if (edgeBase(axis, i, j)) return true;
+    const key = `${axis},${i},${j}`;
+    const [na, nb] = edgeNodes(axis, i, j);
+    return nodeForced(na[0], na[1]).includes(key) || nodeForced(nb[0], nb[1]).includes(key);
+  });
+}
+
+export function edgeMajor(axis, i, j) {
+  return majorLine(axis, axis === 0 ? i : j);
+}
+
+// half width of the canal on an edge (0 if no canal)
+export function edgeHW(axis, i, j) {
+  if (!edgeOn(axis, i, j)) return 0;
+  const line = axis === 0 ? i : j;
+  if (majorLine(axis, line)) return 10.5 + 3.5 * hash(line, axis, 502);
+  const [ca, cb] = edgeAdjCells(axis, i, j);
+  if (cellOpen(ca[0], ca[1]) || cellOpen(cb[0], cb[1])) return 4;
+  return 3.3 + 2.1 * hash(i, j, axis + 2000);
+}
+
+// Land slab of a cell, in grid space. null if the cell is open water.
+// sides: 0 = -x (left), 1 = +x (right), 2 = -z (bottom), 3 = +z (top)
+export function slab(ci, cj) {
+  return memoGet(`s${ci},${cj}`, () => {
+    if (cellOpen(ci, cj)) return null;
+    const sides = [
+      sideInfo(0, ci, cj, ci - 1, cj),
+      sideInfo(0, ci + 1, cj, ci + 1, cj),
+      sideInfo(1, ci, cj, ci, cj - 1),
+      sideInfo(1, ci, cj + 1, ci, cj + 1),
+    ];
+    return {
+      ci, cj, sides,
+      x0: ci * S + sides[0].hw,
+      x1: (ci + 1) * S - sides[1].hw,
+      z0: cj * S + sides[2].hw,
+      z1: (cj + 1) * S - sides[3].hw,
+    };
+  });
+}
+function sideInfo(axis, i, j, nci, ncj) {
+  const hw = edgeHW(axis, i, j);
+  return {
+    axis, i, j, hw,
+    canal: hw > 0,
+    major: hw > 0 && edgeMajor(axis, i, j),
+    openBeyond: cellOpen(nci, ncj),
+  };
+}
+
+// ---------- distance field ----------
+function boxSdf(px, pz, s) {
+  const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
+  const hx = (s.x1 - s.x0) / 2, hz = (s.z1 - s.z0) / 2;
+  const dx = Math.abs(px - cx) - hx, dz = Math.abs(pz - cz) - hz;
+  const ox = Math.max(dx, 0), oz = Math.max(dz, 0);
+  return Math.hypot(ox, oz) + Math.min(Math.max(dx, dz), 0);
+}
+
+// Distance from a grid-space point to the nearest land (negative = on land).
+export function sdfGrid(gx, gz) {
+  const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
+  let d = 60;
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++) {
+      const s = slab(ci + a, cj + b);
+      if (s) d = Math.min(d, boxSdf(gx, gz, s));
+    }
+  return d;
+}
+export function sdfWorld(x, z) {
+  const g = toGrid(x, z);
+  return sdfGrid(g[0], g[1]);
+}
+export function sdfNormal(x, z, e = 0.25) {
+  const dx = sdfWorld(x + e, z) - sdfWorld(x - e, z);
+  const dz = sdfWorld(x, z + e) - sdfWorld(x, z - e);
+  const l = Math.hypot(dx, dz) || 1;
+  return [dx / l, dz / l];
+}
+
+// ---------- graph ----------
+export function nodeNeighbors(i, j) {
+  const out = [];
+  if (edgeOn(0, i, j)) out.push([i, j + 1]);
+  if (edgeOn(0, i, j - 1)) out.push([i, j - 1]);
+  if (edgeOn(1, i, j)) out.push([i + 1, j]);
+  if (edgeOn(1, i - 1, j)) out.push([i - 1, j]);
+  return out;
+}
+export function edgeBetween(a, b) {
+  if (a[0] === b[0]) return [0, a[0], Math.min(a[1], b[1])];
+  return [1, Math.min(a[0], b[0]), a[1]];
+}
+
+function segDist(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax, vz = bz - az;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
+  return [Math.hypot(px - ax - vx * t, pz - az - vz * t), t];
+}
+
+// Nearest canal edge to a grid point: { a:[i,j], b:[i,j], t, dist }
+export function nearestEdge(gx, gz) {
+  const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
+  let best = null;
+  for (let a = -1; a <= 2; a++)
+    for (let b = -1; b <= 2; b++) {
+      const i = ci + a, j = cj + b;
+      for (const [axis, ei, ej] of [[0, i, j], [1, i, j]]) {
+        if (!edgeOn(axis, ei, ej)) continue;
+        const [na, nb] = edgeNodes(axis, ei, ej);
+        const [d, t] = segDist(gx, gz, na[0] * S, na[1] * S, nb[0] * S, nb[1] * S);
+        if (!best || d < best.dist) best = { a: na, b: nb, t, dist: d };
+      }
+    }
+  return best;
+}
+
+// A good spawn: middle of a narrow canal near the origin.
+export function findStart() {
+  for (let r = 0; r < 8; r++)
+    for (let i = -r; i <= r; i++)
+      for (let j = -r; j <= r; j++) {
+        for (const axis of [0, 1]) {
+          if (!edgeOn(axis, i, j) || edgeMajor(axis, i, j)) continue;
+          const [ca, cb] = edgeAdjCells(axis, i, j);
+          if (cellOpen(...ca) || cellOpen(...cb)) continue;
+          const [na, nb] = edgeNodes(axis, i, j);
+          const gx = ((na[0] + nb[0]) / 2) * S, gz = ((na[1] + nb[1]) / 2) * S;
+          const [wx, wz] = toWorld(gx, gz);
+          const [ax, az] = toWorld(na[0] * S, na[1] * S);
+          const [bx, bz] = toWorld(nb[0] * S, nb[1] * S);
+          return { x: wx, z: wz, heading: Math.atan2(bx - ax, bz - az), a: na, b: nb };
+        }
+      }
+  return { x: 0, z: 0, heading: 0, a: [0, 0], b: [0, 1] };
+}

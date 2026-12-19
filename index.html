@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#d9b48e" />
+    <meta name="description" content="An endless, relaxing motorboat drive through procedurally generated Venetian canals." />
+    <title>Acqua Lenta: an endless drift through Venice</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="title" class="overlay">
+      <div class="title-card">
+        <h1>Acqua Lenta</h1>
+        <p class="tagline">an endless drift through the canals of Venice</p>
+        <button id="start-btn" class="primary">Cast off</button>
+        <p class="loading" id="loading">Building the city…</p>
+        <div class="controls-hint desktop-only">
+          <span><kbd>W</kbd><kbd>S</kbd> throttle</span>
+          <span><kbd>A</kbd><kbd>D</kbd> steer</span>
+          <span><kbd>P</kbd> autopilot</span>
+          <span><kbd>C</kbd> camera</span>
+          <span><kbd>Esc</kbd> menu</span>
+        </div>
+        <div class="controls-hint touch-only">
+          <span>Left thumb: drive</span>
+          <span>Right side: look around</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="speed"><span id="hud-speed">0</span><small id="hud-unit">kn</small></div>
+        <div class="throttle"><div id="hud-throttle"></div></div>
+        <div class="dist" id="hud-dist">0.00 km</div>
+      </div>
+      <div class="hud-badges">
+        <span id="hud-auto" class="badge hidden">Autopilot</span>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <div id="touch-joystick"></div>
+    <div id="touch-buttons" class="touch-only">
+      <button data-action="autopilot" aria-label="Autopilot">⛵</button>
+      <button data-action="camera" aria-label="Camera">◉</button>
+      <button data-action="menu" aria-label="Menu">☰</button>
+    </div>
+
+    <div id="menu" class="overlay hidden">
+      <div class="panel">
+        <h2>Acqua Lenta</h2>
+        <div class="row">
+          <button id="m-resume" class="primary">Resume</button>
+        </div>
+        <div class="row">
+          <label>Autopilot</label>
+          <button id="m-auto" class="toggle">Off</button>
+        </div>
+        <div class="row">
+          <label>Camera</label>
+          <div class="seg" id="m-camera">
+            <button data-v="chase">Chase</button><button data-v="cockpit">Cockpit</button><button data-v="cinematic">Cinematic</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>Graphics</label>
+          <div class="seg" id="m-quality">
+            <button data-v="0">Low</button><button data-v="1">Medium</button><button data-v="2">High</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>Speed units</label>
+          <div class="seg" id="m-units">
+            <button data-v="kn">kn</button><button data-v="kmh">km/h</button><button data-v="mph">mph</button>
+          </div>
+        </div>
+        <div class="row"><label for="m-master">Volume</label><input id="m-master" type="range" min="0" max="1" step="0.01" /></div>
+        <div class="row"><label for="m-engine">Engine</label><input id="m-engine" type="range" min="0" max="1" step="0.01" /></div>
+        <div class="row"><label for="m-ambience">Ambience</label><input id="m-ambience" type="range" min="0" max="1" step="0.01" /></div>
+        <div class="row seed-row">
+          <label>World</label>
+          <code id="m-seed"></code>
+          <button id="m-copy">Copy link</button>
+          <button id="m-new">New Venice</button>
+        </div>
+        <details class="help">
+          <summary>Controls</summary>
+          <ul>
+            <li><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd>: move the throttle lever (it stays put). <kbd>Space</kbd>: cut throttle</li>
+            <li><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd>: steer</li>
+            <li><kbd>P</kbd>: autopilot (steering or throttle takes back control)</li>
+            <li><kbd>C</kbd>: camera &nbsp; <kbd>H</kbd>: hide HUD &nbsp; <kbd>M</kbd>: mute &nbsp; <kbd>F</kbd>: fullscreen</li>
+            <li>Drag with the mouse to look around</li>
+            <li>Gamepad: left stick steer, RT/LT throttle, X autopilot, Y camera, Start menu</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

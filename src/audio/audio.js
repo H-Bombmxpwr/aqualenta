@@ -1,0 +1,284 @@
+// All sound is synthesized with the Web Audio API (no audio files):
+// a two-stroke outboard engine, water lapping and hull splash, canal reverb
+// that grows between close walls, distant church bells, gulls, pigeon flutter,
+// and soft bumps.
+
+function noiseBuffer(ctx, seconds, brown = false) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    if (brown) {
+      last = (last + 0.02 * w) / 1.02;
+      d[i] = last * 3.5;
+    } else d[i] = w;
+  }
+  return buf;
+}
+
+function impulse(ctx, seconds, decay) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+  }
+  return buf;
+}
+
+export class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.vol = { master: 0.8, engine: 0.7, ambience: 0.8 };
+    this.nextBell = 25;
+    this.nextGull = 12;
+    this.t = 0;
+  }
+
+  // Must be called from a user gesture.
+  start() {
+    if (this.ctx) {
+      this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = (this.ctx = new AC());
+    this.white = noiseBuffer(ctx, 2);
+    this.brown = noiseBuffer(ctx, 4, true);
+
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 3;
+    comp.connect(ctx.destination);
+    this.master = ctx.createGain();
+    this.master.connect(comp);
+
+    this.reverb = ctx.createConvolver();
+    this.reverb.buffer = impulse(ctx, 2.6, 3);
+    this.wet = ctx.createGain();
+    this.wet.gain.value = 0.2;
+    this.reverb.connect(this.wet).connect(this.master);
+
+    this.engineBus = ctx.createGain();
+    this.engineBus.connect(this.master);
+    this.engineSend = ctx.createGain();
+    this.engineSend.gain.value = 0.5;
+    this.engineBus.connect(this.engineSend).connect(this.reverb);
+
+    this.ambBus = ctx.createGain();
+    this.ambBus.connect(this.master);
+    this.ambSend = ctx.createGain();
+    this.ambSend.gain.value = 0.6;
+    this.ambBus.connect(this.ambSend).connect(this.reverb);
+
+    this._buildEngine();
+    this._buildWater();
+    this.applyVolumes();
+  }
+
+  _loop(buf) {
+    const s = this.ctx.createBufferSource();
+    s.buffer = buf;
+    s.loop = true;
+    s.start();
+    return s;
+  }
+
+  _buildEngine() {
+    const ctx = this.ctx;
+    this.eOsc = ctx.createOscillator();
+    this.eOsc.type = 'sawtooth';
+    this.eSub = ctx.createOscillator();
+    this.eSub.type = 'square';
+    const oscG = ctx.createGain(); oscG.gain.value = 0.25;
+    const subG = ctx.createGain(); subG.gain.value = 0.35;
+
+    // pulsed noise: noise amplitude-modulated at the firing frequency
+    const n = this._loop(this.white);
+    const nbp = ctx.createBiquadFilter();
+    nbp.type = 'bandpass'; nbp.frequency.value = 900; nbp.Q.value = 0.8;
+    this.eAM = ctx.createGain(); this.eAM.gain.value = 0.25;
+    const amDepth = ctx.createGain(); amDepth.gain.value = 0.25;
+    this.eSub.connect(amDepth).connect(this.eAM.gain);
+    n.connect(nbp).connect(this.eAM);
+
+    const shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(x * 2.2); }
+    shaper.curve = curve;
+
+    this.eLP = ctx.createBiquadFilter();
+    this.eLP.type = 'lowpass'; this.eLP.Q.value = 1.2;
+    this.eGain = ctx.createGain(); this.eGain.gain.value = 0;
+
+    this.eOsc.connect(oscG).connect(shaper);
+    this.eSub.connect(subG).connect(shaper);
+    this.eAM.connect(shaper);
+    shaper.connect(this.eLP).connect(this.eGain).connect(this.engineBus);
+    this.eOsc.start(); this.eSub.start();
+  }
+
+  _buildWater() {
+    const ctx = this.ctx;
+    const lap = this._loop(this.brown);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+    this.lapGain = ctx.createGain(); this.lapGain.gain.value = 0.35;
+    lap.connect(lp).connect(this.lapGain).connect(this.ambBus);
+
+    const sp = this._loop(this.white);
+    const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1500; hp.Q.value = 0.5;
+    this.splashGain = ctx.createGain(); this.splashGain.gain.value = 0;
+    sp.connect(hp).connect(this.splashGain).connect(this.ambBus);
+  }
+
+  applyVolumes() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol.master, t, 0.1);
+    this.engineBus.gain.setTargetAtTime(this.vol.engine, t, 0.1);
+    this.ambBus.gain.setTargetAtTime(this.vol.ambience, t, 0.1);
+  }
+
+  setMuted(m) {
+    this.muted = m;
+    this.applyVolumes();
+  }
+
+  // enclosure: 0 = open water, 1 = tight canal between walls
+  update(dt, boat, enclosure, nearOpenWater) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    this.t += dt;
+    const rpm = boat.rpm;
+    const f = 16 + rpm * 82;
+    this.eOsc.frequency.setTargetAtTime(f * 2, t, 0.05);
+    this.eSub.frequency.setTargetAtTime(f, t, 0.05);
+    this.eLP.frequency.setTargetAtTime(260 + rpm * 2400, t, 0.08);
+    this.eGain.gain.setTargetAtTime(0.1 + rpm * 0.32, t, 0.08);
+
+    const s = boat.speed;
+    this.splashGain.gain.setTargetAtTime(Math.min(0.35, s * s * 0.006), t, 0.15);
+    const lap = 0.22 + 0.12 * Math.sin(this.t * 0.37) * Math.sin(this.t * 0.23 + 1);
+    this.lapGain.gain.setTargetAtTime(lap, t, 0.3);
+
+    this.wet.gain.setTargetAtTime(0.06 + enclosure * 0.55, t, 0.4);
+
+    this.nextBell -= dt;
+    if (this.nextBell <= 0) {
+      this.bells();
+      this.nextBell = 50 + Math.random() * 70;
+    }
+    this.nextGull -= dt;
+    if (this.nextGull <= 0) {
+      this.gull();
+      this.nextGull = (nearOpenWater ? 8 : 20) + Math.random() * 20;
+    }
+  }
+
+  _panner(pan) {
+    const p = this.ctx.createStereoPanner();
+    p.pan.value = pan;
+    return p;
+  }
+
+  bells() {
+    const ctx = this.ctx;
+    const base = 180 + Math.random() * 200;
+    const strikes = 3 + Math.floor(Math.random() * 6);
+    const pan = this._panner(Math.random() * 1.6 - 0.8);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+    const g = ctx.createGain(); g.gain.value = 0.18;
+    lp.connect(pan).connect(g);
+    g.connect(this.ambBus);
+    g.connect(this.reverb);
+    const partials = [[0.5, 0.5, 5], [1, 1, 4], [1.19, 0.5, 3], [1.5, 0.35, 2.5], [2, 0.4, 2], [2.52, 0.2, 1.5], [3.01, 0.15, 1.2]];
+    for (let k = 0; k < strikes; k++) {
+      const t0 = ctx.currentTime + 0.3 + k * (2.1 + Math.random() * 0.3);
+      for (const [r, a, d] of partials) {
+        const o = ctx.createOscillator();
+        o.frequency.value = base * r * (1 + (Math.random() - 0.5) * 0.004);
+        const e = ctx.createGain();
+        e.gain.setValueAtTime(0, t0);
+        e.gain.linearRampToValueAtTime(a * 0.25, t0 + 0.01);
+        e.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+        o.connect(e).connect(lp);
+        o.start(t0);
+        o.stop(t0 + d + 0.1);
+      }
+    }
+  }
+
+  gull() {
+    const ctx = this.ctx;
+    const pan = this._panner(Math.random() * 1.8 - 0.9);
+    const g = ctx.createGain(); g.gain.value = 0.05;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 3;
+    bp.connect(pan).connect(g);
+    g.connect(this.ambBus);
+    g.connect(this.reverb);
+    const calls = 2 + Math.floor(Math.random() * 3);
+    for (let k = 0; k < calls; k++) {
+      const t0 = ctx.currentTime + k * 0.38;
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      const f0 = 1300 + Math.random() * 300;
+      o.frequency.setValueAtTime(f0, t0);
+      o.frequency.linearRampToValueAtTime(f0 * 1.45, t0 + 0.08);
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.7, t0 + 0.32);
+      const e = ctx.createGain();
+      e.gain.setValueAtTime(0, t0);
+      e.gain.linearRampToValueAtTime(1, t0 + 0.04);
+      e.gain.exponentialRampToValueAtTime(0.001, t0 + 0.34);
+      o.connect(e).connect(bp);
+      o.start(t0);
+      o.stop(t0 + 0.4);
+    }
+  }
+
+  flutter(distance = 10) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.white;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.7;
+    const am = ctx.createGain(); am.gain.value = 0;
+    const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 17;
+    const depth = ctx.createGain(); depth.gain.value = 0.5;
+    lfo.connect(depth).connect(am.gain);
+    const env = ctx.createGain();
+    const v = Math.min(0.5, 4 / Math.max(3, distance));
+    env.gain.setValueAtTime(v, t0);
+    env.gain.exponentialRampToValueAtTime(0.001, t0 + 1.4);
+    src.connect(bp).connect(am).connect(env).connect(this.ambBus);
+    src.start(t0); lfo.start(t0);
+    src.stop(t0 + 1.5); lfo.stop(t0 + 1.5);
+  }
+
+  bump(strength) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime;
+    const v = Math.min(0.8, strength * 0.25);
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(95, t0);
+    o.frequency.exponentialRampToValueAtTime(45, t0 + 0.25);
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(v, t0);
+    e.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
+    o.connect(e).connect(this.ambBus);
+    o.start(t0); o.stop(t0 + 0.4);
+    const n = ctx.createBufferSource();
+    n.buffer = this.white;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+    const ne = ctx.createGain();
+    ne.gain.setValueAtTime(v * 0.6, t0);
+    ne.gain.exponentialRampToValueAtTime(0.001, t0 + 0.15);
+    n.connect(lp).connect(ne).connect(this.ambBus);
+    n.start(t0); n.stop(t0 + 0.2);
+  }
+}

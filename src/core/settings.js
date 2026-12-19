@@ -1,0 +1,47 @@
+// User settings + graphics quality presets, persisted in localStorage.
+
+export const IS_TOUCH = typeof window !== 'undefined' &&
+  (('ontouchstart' in window) || navigator.maxTouchPoints > 0) &&
+  window.matchMedia('(pointer: coarse)').matches;
+
+const DPR = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+
+export const QUALITY_PRESETS = [
+  { name: 'Low', radius: 3, shadows: false, shadowSize: 0, reflections: false, reflScale: 0, pixelRatio: Math.min(DPR, 1), traffic: 6, walkers: 12, detail: 0, fogFar: 230 },
+  { name: 'Medium', radius: 4, shadows: true, shadowSize: 1024, reflections: true, reflScale: 0.35, pixelRatio: Math.min(DPR, 1.5), traffic: 10, walkers: 26, detail: 1, fogFar: 300 },
+  { name: 'High', radius: 6, shadows: true, shadowSize: 2048, reflections: true, reflScale: 0.5, pixelRatio: Math.min(DPR, 2), traffic: 16, walkers: 45, detail: 1, fogFar: 430 },
+];
+
+export const CAMERA_MODES = ['chase', 'cockpit', 'cinematic'];
+export const CAMERA_NAMES = { chase: 'Chase', cockpit: 'Cockpit', cinematic: 'Cinematic' };
+
+const KEY = 'acqua-lenta-settings-v1';
+
+const defaults = {
+  quality: IS_TOUCH ? 0 : 2,
+  master: 0.8,
+  engine: 0.7,
+  ambience: 0.8,
+  camera: 'chase',
+  units: 'kn',
+};
+
+export const settings = { ...defaults };
+
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}'));
+} catch {
+  /* ignore corrupt settings */
+}
+
+export function saveSettings() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    /* storage may be unavailable (private mode) */
+  }
+}
+
+export function preset() {
+  return QUALITY_PRESETS[settings.quality] || QUALITY_PRESETS[1];
+}

@@ -1,0 +1,100 @@
+// Minimal zero-dependency static file server for the built game (dist/).
+// The game runs entirely in the browser, so this only hands out files.
+// Responses are gzip-compressed once and cached in memory to keep CPU near zero.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
+const PORT = Number(process.env.PORT) || 3000;
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
+  '.txt': 'text/plain; charset=utf-8',
+};
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt', '.webmanifest']);
+
+const cache = new Map(); // filePath -> { raw, gz, type }
+
+function load(filePath) {
+  if (cache.has(filePath)) return cache.get(filePath);
+  let raw;
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile()) return null;
+    raw = fs.readFileSync(filePath);
+  } catch {
+    return null;
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  const entry = {
+    raw,
+    gz: COMPRESSIBLE.has(ext) ? zlib.gzipSync(raw, { level: 9 }) : null,
+    type: TYPES[ext] || 'application/octet-stream',
+  };
+  cache.set(filePath, entry);
+  return entry;
+}
+
+const server = http.createServer((req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' });
+    return res.end();
+  }
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    return res.end('ok');
+  }
+
+  let rel = decodeURIComponent(url.pathname);
+  if (rel.endsWith('/')) rel += 'index.html';
+  const filePath = path.normalize(path.join(ROOT, rel));
+  if (!filePath.startsWith(ROOT)) {
+    res.writeHead(403);
+    return res.end();
+  }
+
+  let entry = load(filePath);
+  let isIndex = false;
+  if (!entry) {
+    // Unknown paths fall back to the game page.
+    entry = load(path.join(ROOT, 'index.html'));
+    isIndex = true;
+    if (!entry) {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      return res.end('Build missing: run `npm run build` first.');
+    }
+  }
+
+  const immutable = rel.startsWith('/assets/') && !isIndex;
+  const headers = {
+    'Content-Type': entry.type,
+    'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+    Vary: 'Accept-Encoding',
+  };
+  const wantsGzip = entry.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  const body = wantsGzip ? entry.gz : entry.raw;
+  if (wantsGzip) headers['Content-Encoding'] = 'gzip';
+  headers['Content-Length'] = body.length;
+  res.writeHead(200, headers);
+  res.end(req.method === 'HEAD' ? undefined : body);
+});
+
+server.keepAliveTimeout = 5000;
+server.listen(PORT, () => console.log(`Acqua Lenta serving dist/ on :${PORT}`));
+
+const shutdown = () => server.close(() => process.exit(0));
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

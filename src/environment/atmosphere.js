@@ -1,0 +1,77 @@
+// Fixed golden-hour atmosphere: physically based sky (three.js Sky addon),
+// warm low sun with a shadow camera that follows the boat, hemisphere fill, fog.
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+
+export const SUN_ELEVATION = 9; // degrees above horizon
+export const SUN_AZIMUTH = 235; // degrees
+export const FOG_COLOR = new THREE.Color('#d9b48e');
+
+export class Atmosphere {
+  constructor(scene) {
+    this.scene = scene;
+    const phi = THREE.MathUtils.degToRad(90 - SUN_ELEVATION);
+    const theta = THREE.MathUtils.degToRad(SUN_AZIMUTH);
+    this.sunDir = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
+
+    // sky
+    this.sky = new Sky();
+    this.sky.scale.setScalar(4000);
+    const u = this.sky.material.uniforms;
+    u.turbidity.value = 6.5;
+    u.rayleigh.value = 1.6;
+    u.mieCoefficient.value = 0.006;
+    u.mieDirectionalG.value = 0.86;
+    u.sunPosition.value.copy(this.sunDir);
+    if (u.cloudCoverage) {
+      u.cloudCoverage.value = 0.32;
+      u.cloudDensity.value = 0.45;
+      u.cloudElevation.value = 0.6;
+    }
+    this.sky.frustumCulled = false;
+    scene.add(this.sky);
+
+    // fog matches the hazy horizon
+    scene.fog = new THREE.Fog(FOG_COLOR, 60, 430);
+    scene.background = FOG_COLOR.clone();
+
+    // lights
+    this.hemi = new THREE.HemisphereLight('#c4d4e6', '#b08a62', 1.45);
+    scene.add(this.hemi);
+
+    this.sun = new THREE.DirectionalLight('#ffcf9a', 2.6);
+    this.sun.castShadow = true;
+    const sc = this.sun.shadow.camera;
+    sc.left = -95; sc.right = 95; sc.top = 95; sc.bottom = -95;
+    sc.near = 1; sc.far = 600;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.6;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    scene.add(this.sun);
+    scene.add(this.sun.target);
+  }
+
+  setQuality(p) {
+    this.sun.castShadow = p.shadows;
+    if (p.shadows && this.sun.shadow.mapSize.x !== p.shadowSize) {
+      this.sun.shadow.mapSize.set(p.shadowSize, p.shadowSize);
+      if (this.sun.shadow.map) {
+        this.sun.shadow.map.dispose();
+        this.sun.shadow.map = null;
+      }
+    }
+    this.scene.fog.far = p.fogFar;
+    this.scene.fog.near = p.fogFar * 0.18;
+  }
+
+  update(dt, camera, focus) {
+    this.sky.position.copy(camera.position);
+    const u = this.sky.material.uniforms;
+    if (u.time) u.time.value += dt;
+    // keep the shadow camera centred on the boat, snapped to texels to avoid shimmer
+    const size = 190 / this.sun.shadow.mapSize.x;
+    const fx = Math.round(focus.x / size) * size, fz = Math.round(focus.z / size) * size;
+    this.sun.target.position.set(fx, 0, fz);
+    this.sun.position.set(fx + this.sunDir.x * 300, this.sunDir.y * 300, fz + this.sunDir.z * 300);
+  }
+}

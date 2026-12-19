@@ -1,0 +1,165 @@
+// Camera modes: chase (with drag-to-orbit and wall avoidance), cockpit
+// (driver's eyes, drag to look around) and cinematic (auto-cut shots).
+import * as THREE from 'three';
+import { sdfWorld } from '../world/layout.js';
+
+const SHOTS = ['side', 'drone', 'fixed', 'front', 'low'];
+
+export class CameraRig {
+  constructor(camera) {
+    this.camera = camera;
+    this.mode = 'chase';
+    this.pos = new THREE.Vector3(0, 3, -8);
+    this.look = new THREE.Vector3();
+    this.orbitYaw = 0;
+    this.orbitPitch = 0;
+    this.orbitIdle = 0;
+    this.dist = 7;
+    this.shake = 0;
+    this.shot = null;
+    this.shotTime = 0;
+    this._v = new THREE.Vector3();
+    this._head = new THREE.Vector3();
+  }
+
+  setMode(m) {
+    this.mode = m;
+    this.orbitYaw = this.orbitPitch = 0;
+    this.shot = null;
+    this.camera.fov = m === 'cockpit' ? 72 : 60;
+    this.camera.updateProjectionMatrix();
+  }
+
+  // drag input (radians)
+  orbit(dx, dy) {
+    this.orbitYaw -= dx;
+    this.orbitPitch = Math.max(-0.5, Math.min(0.9, this.orbitPitch + dy));
+    this.orbitIdle = 0;
+  }
+
+  addShake(s) {
+    this.shake = Math.min(0.6, this.shake + s);
+  }
+
+  snap(boat) {
+    this.update(0, boat, null, true);
+  }
+
+  update(dt, boat, path, snap = false) {
+    this.orbitIdle += dt;
+    if (this.orbitIdle > 2.5 && this.mode !== 'cockpit') {
+      const k = Math.min(1, dt * 1.5);
+      this.orbitYaw -= this.orbitYaw * k;
+      this.orbitPitch -= this.orbitPitch * k;
+    }
+    if (this.mode === 'chase') this._chase(dt, boat, snap);
+    else if (this.mode === 'cockpit') this._cockpit(dt, boat);
+    else this._cinematic(dt, boat, path, snap);
+
+    if (this.shake > 0.001) {
+      const s = this.shake;
+      this.camera.position.x += (Math.random() - 0.5) * s * 0.3;
+      this.camera.position.y += (Math.random() - 0.5) * s * 0.3;
+      this.shake *= Math.max(0, 1 - dt * 6);
+    }
+  }
+
+  _chase(dt, boat, snap) {
+    const yaw = boat.heading + Math.PI + this.orbitYaw;
+    const speed = boat.speed;
+    let want = 7 + Math.min(2.5, speed * 0.25);
+    const h = 2.4 + this.orbitPitch * 4 + Math.min(0.8, speed * 0.06);
+    // pull in if a building is between boat and camera
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    for (let k = 1; k <= 8; k++) {
+      const t = (k / 8) * want;
+      if (sdfWorld(boat.x + dx * t, boat.z + dz * t) < 0.6) {
+        want = Math.max(2.8, t - 0.8);
+        break;
+      }
+    }
+    this.dist += (want - this.dist) * Math.min(1, snap ? 1 : dt * (want < this.dist ? 6 : 1.5));
+    const tx = boat.x + dx * this.dist, tz = boat.z + dz * this.dist;
+    const k = snap ? 1 : Math.min(1, dt * 4);
+    this.pos.x += (tx - this.pos.x) * k;
+    this.pos.z += (tz - this.pos.z) * k;
+    this.pos.y += (h - this.pos.y) * k;
+    const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
+    const lx = boat.x + fx * 3, lz = boat.z + fz * 3;
+    const kl = snap ? 1 : Math.min(1, dt * 6);
+    this.look.x += (lx - this.look.x) * kl;
+    this.look.z += (lz - this.look.z) * kl;
+    this.look.y += (1.0 - this.look.y) * kl;
+    this.camera.position.copy(this.pos);
+    this.camera.lookAt(this.look);
+  }
+
+  _cockpit(dt, boat) {
+    boat.headWorld(this._head);
+    this.camera.position.copy(this._head);
+    const yaw = boat.heading + this.orbitYaw;
+    const pitch = -0.06 + this.orbitPitch * 0.8 - boat.pitch;
+    this._v.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(this._head);
+    this.camera.lookAt(this._v);
+    this.camera.rotateZ(-boat.roll * 0.8);
+    this.pos.copy(this.camera.position);
+  }
+
+  _newShot(boat, path) {
+    const pool = this.titleShots ? ['drone', 'fixed', 'drone'] : SHOTS;
+    const type = pool[Math.floor(Math.random() * pool.length)];
+    const shot = { type, side: Math.random() < 0.5 ? -1 : 1, t: 0, dur: 8 + Math.random() * 5 };
+    if (type === 'fixed') {
+      const p = path ? path.pointAhead(boat.x, boat.z, 45) : { x: boat.x + Math.sin(boat.heading) * 40, z: boat.z + Math.cos(boat.heading) * 40 };
+      shot.x = p.x; shot.z = p.z; shot.y = 1.2 + Math.random() * 3;
+      if (sdfWorld(p.x, p.z) < 1) shot.type = 'drone';
+    }
+    this.shot = shot;
+  }
+
+  _cinematic(dt, boat, path, snap) {
+    if (!this.shot || this.shot.t > this.shot.dur) this._newShot(boat, path);
+    const s = this.shot;
+    s.t += dt;
+    const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
+    const rx = fz, rz = -fx;
+    let tx, ty, tz, lx = boat.x, ly = 0.8, lz = boat.z, k = Math.min(1, dt * 2);
+    let sideOff = 7;
+    if (s.type === 'side') {
+      while (sideOff > 2 && sdfWorld(boat.x + rx * sideOff * s.side, boat.z + rz * sideOff * s.side) < 0.8) sideOff -= 1;
+      if (sideOff < 4.5) s.type = 'low'; // canal too narrow for a side shot
+    }
+    switch (s.type) {
+      case 'side': {
+        const off = sideOff;
+        tx = boat.x + rx * off * s.side + fx * 1.5; tz = boat.z + rz * off * s.side + fz * 1.5; ty = 1.3;
+        break;
+      }
+      case 'drone':
+        tx = boat.x - fx * (14 + s.t); tz = boat.z - fz * (14 + s.t); ty = 22 + s.t * 1.5;
+        lx = boat.x + fx * 10; lz = boat.z + fz * 10;
+        k = Math.min(1, dt * 1.2);
+        break;
+      case 'fixed':
+        tx = s.x; ty = s.y; tz = s.z; k = 1;
+        if (Math.hypot(boat.x - s.x, boat.z - s.z) > 60 || ((boat.x - s.x) * fx + (boat.z - s.z) * fz > 25)) s.t = s.dur + 1;
+        break;
+      case 'front':
+        tx = boat.x + fx * 9; tz = boat.z + fz * 9; ty = 1.6;
+        if (sdfWorld(tx, tz) < 0.8) { tx = boat.x + fx * 5; tz = boat.z + fz * 5; ty = 3; }
+        lx = boat.x; lz = boat.z; ly = 1.0;
+        break;
+      default: // low: water-level chase
+        tx = boat.x - fx * 4.5 + rx * s.side * 0.8; tz = boat.z - fz * 4.5 + rz * s.side * 0.8; ty = 0.55;
+        lx = boat.x + fx * 6; lz = boat.z + fz * 6; ly = 0.9;
+        k = Math.min(1, dt * 5);
+    }
+    if (snap || s.t < dt * 1.5) k = 1;
+    this.pos.x += (tx - this.pos.x) * k;
+    this.pos.y += (ty - this.pos.y) * k;
+    this.pos.z += (tz - this.pos.z) * k;
+    this.look.set(lx, ly, lz);
+    this.camera.position.copy(this.pos);
+    this.camera.lookAt(this.look);
+  }
+}
