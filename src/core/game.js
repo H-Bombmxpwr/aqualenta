@@ -19,7 +19,7 @@ import { AudioEngine } from '../audio/audio.js';
 import { UI } from '../ui/ui.js';
 import { Minimap } from '../ui/minimap.js';
 import { Spray } from '../boats/spray.js';
-import { PLAYER_BOATS } from '../boats/playerBoats.js';
+import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
 import { Trials, TRIALS } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
@@ -93,7 +93,7 @@ export class Game {
     this.homeBoat = settings.boat;
     this.ui.setReady(false);
 
-    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge']) this.input.on(a, () => this.action(a));
+    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge', 'cycleBoat']) this.input.on(a, () => this.action(a));
     this.birds.onTakeoff = (d) => this.audio.flutter(d);
 
     this.started = false;
@@ -249,6 +249,13 @@ export class Game {
         else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
         else if (!this.ui.menuOpen && !this.ui.resultOpen) this.startTrial('sprint');
         break;
+      case 'cycleBoat': {
+        const cur = BOAT_ORDER.indexOf(this.player.type === 'barge' ? this.homeBoat : this.player.type);
+        const next = BOAT_ORDER[(cur + 1) % BOAT_ORDER.length];
+        this.setBoat(next);
+        this.ui.toast(PLAYER_BOATS[next].name);
+        break;
+      }
       case 'barge':
         if (this.player.type === 'barge') {
           this.setBoat(this.homeBoat);
@@ -441,6 +448,8 @@ export class Game {
 
     const [ox, oy] = this.input.takeOrbit();
     if (ox || oy) this.rig.orbit(ox, oy);
+    // in the cockpit you are the driver: hide their body so it never blocks the view
+    this.player.driver.visible = this.rig.mode !== 'cockpit';
     this.player.root.updateMatrixWorld(true);
     this.rig.update(dt, this.player, this.autopilot.enabled ? this.autopilot.path : null);
     this.atmosphere.update(dt, this.camera, this.player);
@@ -452,7 +461,7 @@ export class Game {
     // how open is the water around us: drives swell; a "lake" = open cell with all 8 neighbours open
     let openN = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (cellOpen(pci + a, pcj + b)) openN++;
-    this._inLake = openN === 9;
+    this._inLake = openN === 9 && sdfWorld(this.player.x, this.player.z) > 40; // room for the barge
     const seaT = Math.min(1, 0.12 + openN / 9);
     this.player.sea += ((nearOpen ? seaT : 0.12) - this.player.sea) * Math.min(1, dt * 0.5);
     if (this.started && !paused) this._prompts(dt);

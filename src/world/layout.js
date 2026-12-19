@@ -7,6 +7,7 @@
 // nothing looks like a grid.
 
 import { hash, fbm, vnoise } from '../core/rng.js';
+import { islandSdf, resetIslands } from './islandLayout.js';
 
 export const S = 72; // cell size (m, grid space)
 export const SLAB_TOP = 0.8; // land height above water
@@ -47,6 +48,7 @@ function memoGet(key, fn) {
 }
 export function resetLayoutCache() {
   memo = new Map();
+  resetIslands();
 }
 
 // ---------- lines / cells / edges ----------
@@ -123,11 +125,27 @@ export function edgeNodes(axis, i, j) {
 
 export function edgeOn(axis, i, j) {
   return memoGet(`e${axis},${i},${j}`, () => {
-    if (edgeBase(axis, i, j)) return true;
-    const key = `${axis},${i},${j}`;
-    const [na, nb] = edgeNodes(axis, i, j);
-    return nodeForced(na[0], na[1]).includes(key) || nodeForced(nb[0], nb[1]).includes(key);
+    let on = edgeBase(axis, i, j);
+    if (!on) {
+      const key = `${axis},${i},${j}`;
+      const [na, nb] = edgeNodes(axis, i, j);
+      on = nodeForced(na[0], na[1]).includes(key) || nodeForced(nb[0], nb[1]).includes(key);
+    }
+    return on && !edgeBlockedByIsland(axis, i, j);
   });
+}
+
+// Lake edges that run through (or too close to) an island are taken out of the
+// boat network, so AI boats, the autopilot and trial routes go around islands.
+function edgeBlockedByIsland(axis, i, j) {
+  const [ca, cb] = edgeAdjCells(axis, i, j);
+  if (!cellOpen(ca[0], ca[1]) || !cellOpen(cb[0], cb[1])) return false; // islands never touch the city
+  for (let k = 0; k <= 12; k++) {
+    const t = k / 12;
+    const gx = axis === 0 ? i * S : (i + t) * S, gz = axis === 0 ? (j + t) * S : j * S;
+    if (islandSdf(gx, gz) < 8) return true;
+  }
+  return false;
 }
 
 export function edgeMajor(axis, i, j) {
@@ -192,6 +210,7 @@ export function sdfGrid(gx, gz) {
       const s = slab(ci + a, cj + b);
       if (s) d = Math.min(d, boxSdf(gx, gz, s));
     }
+  if (d > 20) d = Math.min(d, islandSdf(gx, gz)); // islands sit >= 24 m from the city
   return d;
 }
 export function sdfWorld(x, z) {

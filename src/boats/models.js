@@ -121,7 +121,7 @@ export function modelSeatedDriver(b) {
 
 // ---------- player dinghy ----------
 export const DINGHY_PALETTES = [
-  { bottom: '#9c3b2f', side: '#efece4', stripe: '#2f5d8c' }, // player
+  { bottom: '#1f3f66', side: '#3f93cf', stripe: '#f4f1ea' }, // player: sky blue + white
   { bottom: '#2f3b4f', side: '#c8463a', stripe: '#efece4' },
   { bottom: '#3a3a3a', side: '#2f6b52', stripe: '#e8c547' },
   { bottom: '#7a2f2a', side: '#e9d9a8', stripe: '#3c6e8c' },
@@ -278,7 +278,7 @@ export function modelSkiff(b) {
 }
 
 // ---------- player boat variants ----------
-export function modelSmallSkiff(b, pal = { bottom: '#2f4f6a', side: '#e6dcc4', stripe: '#b8463a' }) {
+export function modelSmallSkiff(b, pal = { bottom: '#2f5a3a', side: '#f0d27a', stripe: '#e0662e' }) { // sunny yellow + orange
   const sec = hull(b, {
     L: 3.3, stations: 12,
     w: (t) => (t < 0.6 ? 0.6 + (0.06 * t) / 0.6 : 0.66 * Math.sqrt(Math.max(0, 1 - ((t - 0.6) / 0.4) ** 2))),
@@ -297,7 +297,7 @@ export function modelSmallSkiff(b, pal = { bottom: '#2f4f6a', side: '#e6dcc4', s
   return { sternZ: -1.65, gunwale: sec(0).h, driver: [0.2, sec(0.12).h - 0.15, -1.2], motorScale: 0.85 };
 }
 
-export function modelRunabout(b, pal = { bottom: '#1f2f4f', side: '#f1eee6', stripe: '#b8312f' }) {
+export function modelRunabout(b, pal = { bottom: '#141414', side: '#a3221f', stripe: '#d8b04a' }) { // racing red + gold
   const sec = hull(b, {
     L: 5.8, stations: 16,
     w: (t) => (t < 0.55 ? 0.95 + (0.07 * t) / 0.55 : 1.02 * Math.sqrt(Math.max(0, 1 - ((t - 0.55) / 0.45) ** 2))),
@@ -318,7 +318,7 @@ export function modelRunabout(b, pal = { bottom: '#1f2f4f', side: '#f1eee6', str
   const c = sec(0.42);
   const cx = -0.42; // starboard side console
   b.box(cx - 0.3, c.k + 0.2, c.z - 0.25, cx + 0.3, c.h + 0.25, c.z + 0.35, col('#f1eee6'));
-  b.quad([cx - 0.33, c.h + 0.25, c.z + 0.35], [cx + 0.33, c.h + 0.25, c.z + 0.35], [cx + 0.28, c.h + 0.7, c.z + 0.2], [cx - 0.28, c.h + 0.7, c.z + 0.2], col('#2a343c'), [0, 0.4, 1]);
+  b.quad([cx - 0.33, c.h + 0.25, c.z + 0.35], [cx + 0.33, c.h + 0.25, c.z + 0.35], [cx + 0.28, c.h + 0.52, c.z + 0.24], [cx - 0.28, c.h + 0.52, c.z + 0.24], col('#2a343c'), [0, 0.4, 1]);
   b.cyl(cx, c.z - 0.05, c.h + 0.3, c.h + 0.34, 0.2, 0.2, 10, col('#1c1c1c'));
   // passenger seat on the port side
   b.box(0.2, c.k + 0.2, c.z - 0.9, 0.75, c.h - 0.1, c.z - 0.4, col('#e9e2d0'));
@@ -326,7 +326,8 @@ export function modelRunabout(b, pal = { bottom: '#1f2f4f', side: '#f1eee6', str
   const st = sec(0.12);
   b.box(-st.w + 0.1, st.k + 0.2, st.z - 0.25, st.w - 0.1, st.h - 0.15, st.z + 0.25, col('#e9e2d0'));
   b.box(-st.w + 0.1, st.h - 0.15, st.z - 0.3, st.w - 0.1, st.h + 0.25, st.z - 0.2, col('#e9e2d0'));
-  return { sternZ: -2.85, gunwale: sec(0).h, driver: [cx, sec(0.3).h - 0.25, c.z - 0.75], passenger: [0.47, sec(0.3).h - 0.25, c.z - 0.62], motorScale: 1.35 };
+  return { sternZ: -2.85, gunwale: sec(0).h, driver: [cx, sec(0.3).h - 0.25, c.z - 0.75], passenger: [0.47, sec(0.3).h - 0.25, c.z - 0.62], motorScale: 1.25, twin: 0.45,
+    eye: [cx, sec(0.3).h + 1.0, c.z - 0.7] }; // eye clears the windscreen
 }
 
 // Motor barge for open water: long, flat, steel, with cargo and an aft wheelhouse.

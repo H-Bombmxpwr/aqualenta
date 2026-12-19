@@ -2,6 +2,7 @@
 // also shows streets not yet built in 3D), bridges, traffic, trial gates and
 // the route ahead, with the player arrow fixed in the centre.
 import { S, slab, toGrid, toWorld } from '../world/layout.js';
+import { islandsNear, shoreRadius } from '../world/islandLayout.js';
 
 const RANGE = 180; // metres from centre to edge
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
@@ -95,6 +96,29 @@ export class Minimap {
         g.fill();
         g.stroke();
       }
+
+    // islands
+    g.fillStyle = '#b8c47f';
+    g.strokeStyle = 'rgba(90,100,50,0.6)';
+    for (const isl of islandsNear(gx, gz, 2)) {
+      let poly = this.cache.get(`isl${isl.id}`);
+      if (!poly) {
+        poly = [];
+        for (let k = 0; k < 28; k++) {
+          const th = (k / 28) * Math.PI * 2, r = shoreRadius(isl, th);
+          poly.push(toWorld(isl.cx + Math.cos(th) * r, isl.cz + Math.sin(th) * r));
+        }
+        this.cache.set(`isl${isl.id}`, poly);
+      }
+      g.beginPath();
+      poly.forEach(([x, z], i) => {
+        const [px, py] = tx(x, z);
+        if (i) g.lineTo(px, py); else g.moveTo(px, py);
+      });
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
 
     // bridges
     g.strokeStyle = '#f6ecd8';

@@ -81,6 +81,9 @@ export class Traffic {
       const wide = isWide(axis, ci, cj);
       let type = pickType(wide);
       if (TRAFFIC_SPECS[type].wideOnly && !wide) type = 'gondola';
+      // keep clear of every existing boat (their length plus ours, with room to spare)
+      const L = TRAFFIC_SPECS[type].L;
+      if (this.boats.some((o) => Math.hypot(o.x - x, o.z - z) < (o.spec.L + L) / 2 + 8)) continue;
       const fwd = Math.random() < 0.5;
       const [a, b] = fwd ? [na, nb] : [nb, na];
       this._create(type, a, b, fwd ? t : 1 - t, x, z);
@@ -162,7 +165,20 @@ export class Traffic {
         }
       };
       check(player.x, player.z, 1.2);
-      for (const o of this.boats) if (o !== b) check(o.x, o.z, o.spec.beam * 0.6);
+      // other boats: check their bow, middle and stern, not just the centre, so long
+      // hulls are respected. When two boats each wait for the other (crossing at a
+      // junction) the lower id goes first, so they never deadlock.
+      const blocker = b.blocker;
+      b.blocker = null;
+      for (const o of this.boats) {
+        if (o === b || Math.abs(o.x - b.x) + Math.abs(o.z - b.z) > 80) continue;
+        if (o.blockerPrev === b && b.id < o.id) continue;
+        const before = target;
+        const ofx = Math.sin(o.heading) * o.spec.L * 0.45, ofz = Math.cos(o.heading) * o.spec.L * 0.45;
+        for (const k of [-1, 0, 1]) check(o.x + ofx * k, o.z + ofz * k, o.spec.beam * 0.6);
+        if (target < before) b.blocker = o;
+      }
+      b.blockerPrev = blocker;
       b.speed += (target - b.speed) * Math.min(1, dt * (target < b.speed ? 1.2 : 0.6));
       b.x += fx * b.speed * dt;
       b.z += fz * b.speed * dt;
@@ -181,6 +197,36 @@ export class Traffic {
       if (b.wake) b.wake.update(dt, state);
       if (b.spec.spray && this.spray && Math.hypot(b.x - player.x, b.z - player.z) < 150) this.spray.emitBoat(b.id, dt, state, 0.55);
     }
+    this._separate(dt);
+  }
+
+  // Gently push apart any boats whose hulls overlap (sampled bow / middle / stern).
+  _separate(dt) {
+    const pts = (b) => {
+      const fx = Math.sin(b.heading) * (b.spec.L - b.spec.beam) * 0.5, fz = Math.cos(b.heading) * (b.spec.L - b.spec.beam) * 0.5;
+      return [[b.x - fx, b.z - fz], [b.x, b.z], [b.x + fx, b.z + fz]];
+    };
+    const bs = this.boats;
+    for (let i = 0; i < bs.length; i++)
+      for (let j = i + 1; j < bs.length; j++) {
+        const A = bs[i], B = bs[j];
+        if (Math.hypot(A.x - B.x, A.z - B.z) > (A.spec.L + B.spec.L) / 2 + 2) continue;
+        const minD = (A.spec.beam + B.spec.beam) * 0.5 + 0.3;
+        let best = null;
+        for (const p of pts(A)) for (const q of pts(B)) {
+          const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+          if (d < minD && (!best || d < best.d)) best = { d, dx: p[0] - q[0], dz: p[1] - q[1] };
+        }
+        if (!best) continue;
+        const len = best.d || 1e-3;
+        const ux = best.d ? best.dx / len : 1, uz = best.d ? best.dz / len : 0;
+        const push = Math.min(minD - best.d, 3 * dt + (minD - best.d) * 0.3);
+        A.x += ux * push * 0.5; A.z += uz * push * 0.5;
+        B.x -= ux * push * 0.5; B.z -= uz * push * 0.5;
+        // the one behind slows down
+        const behind = (Math.sin(A.heading) * (B.x - A.x) + Math.cos(A.heading) * (B.z - A.z)) > 0 ? A : B;
+        behind.speed *= 0.9;
+      }
   }
 
   // Collision circles along each hull, for the player.

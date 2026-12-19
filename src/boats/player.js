@@ -81,6 +81,14 @@ export class PlayerBoat {
     this.motor.position.set(0, info.gunwale - 0.12, info.sternZ);
     this.motor.visible = !info.noOutboard;
     this.tilt.add(this.motor);
+    // twin outboards on the fastest boats
+    this.motor2 = null;
+    if (info.twin) {
+      this.motor.position.x = -info.twin;
+      this.motor2 = this.motor.clone();
+      this.motor2.position.x = info.twin;
+      this.tilt.add(this.motor2);
+    }
 
     const db = new MeshBuilder(false);
     if (info.gondolier) modelGondolier(db);
@@ -280,6 +288,7 @@ export class PlayerBoat {
         }
       }
       for (const o of obstacles) {
+        if (this.spec.phaseSmall && o.r < 1.5) continue; // the barge ploughs straight through posts and piles
         for (const lz of [hl, -hl]) {
           const px = this.x + fx * lz, pz = this.z + fz * lz;
           const dx = px - o.x, dz = pz - o.z;
@@ -332,6 +341,7 @@ export class PlayerBoat {
     // tiller swings opposite to the turn
     this.motor.rotation.y += (this.steer * 0.5 - this.motor.rotation.y) * Math.min(1, dt * 6);
     this.driver.rotation.y = this.motor.rotation.y * 0.25;
+    if (this.motor2) this.motor2.rotation.y = this.motor.rotation.y;
   }
 
   headWorld(target) {

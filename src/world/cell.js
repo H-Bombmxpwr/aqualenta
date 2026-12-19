@@ -12,6 +12,7 @@ import * as LM from './landmarks.js';
 import { flatRoof, merlons, balustradeRoof, pyramidRoof } from './roofs.js';
 import { facadeRelief } from './facadeDetail.js';
 import { taxiStands } from '../missions/places.js';
+import { buildIslands, islandSdf } from './islands.js';
 
 const WALL_COLORS = [
   '#d9a55b', '#c8603f', '#e08f6a', '#e3a6a0', '#efdcb5', '#b5523b',
@@ -85,8 +86,9 @@ export function buildCell(ci, cj, quality) {
   const facade = new MeshBuilder();
   const plain = new MeshBuilder();
   const glow = new MeshBuilder();
+  const terrain = new MeshBuilder(); // single-sided ground (island hills)
   const out = {
-    facade, plain, glow,
+    facade, plain, glow, terrain,
     walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], parking: [], loaders: [],
   };
   const rng = rngFrom(ci, cj, 9001);
@@ -104,6 +106,7 @@ export function buildCell(ci, cj, quality) {
 
   if (!sl) {
     buildOpenWater(out, ci, cj, rng);
+    buildIslands(out, ci, cj, quality, building);
     return out;
   }
 
@@ -727,6 +730,7 @@ function buildOpenWater(out, ci, cj, rng) {
   const n = rng() < 0.88 ? 0 : 1;
   for (let k = 0; k < n; k++) {
     const x = (ci + 0.15 + rng() * 0.7) * S, z = (cj + 0.15 + rng() * 0.7) * S;
+    if (islandSdf(x, z) < 8) continue;
     const lean = 0.35;
     const wood = shade(WOOD, 0.8 + rng() * 0.3);
     const parts = 3;

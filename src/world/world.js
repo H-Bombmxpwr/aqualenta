@@ -19,6 +19,7 @@ export class World {
       facade: new THREE.MeshLambertMaterial({ map: this.tex.map, vertexColors: true }),
       plain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 1.8, 1.3) }),
+      terrain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide }),
     };
     this.center = [Infinity, Infinity];
     this.queue = [];
@@ -160,7 +161,7 @@ export class World {
       data.plain.clearPlacement();
     }
     const meshes = [];
-    for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow]]) {
+    for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow], ['terrain', data.terrain]]) {
       if (b.empty) continue;
       const m = new THREE.Mesh(b.build(), this.mats[key]);
       m.castShadow = this.shadows && key !== 'glow';

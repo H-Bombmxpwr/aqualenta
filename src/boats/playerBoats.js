@@ -30,10 +30,13 @@ export const PLAYER_BOATS = {
     blurb: 'the classic all-rounder',
     model: (b) => {
       const info = modelDinghy(b);
-      return { ...info, driver: [0.22, info.seatY, -1.62], motorScale: 1 };
+      // driver sits centred on the stern thwart
+      return { ...info, driver: [0, info.seatY, -1.55], motorScale: 1 };
     },
-    thrust: 11.53, quadDrag: 0.01978, linDrag: 0.05, latDrag: 2.1, turn: 1.18, response: 4.5,
-    hull: hullPts(2.05, 0.78), halfBeam: 0.75, length: 4.2, camDist: 7, camHeight: 2.4,
+    // shown at 0.86x (a 3.6 m dinghy), ~40 kn
+    scale: 0.86,
+    thrust: 10.38, quadDrag: 0.02198, linDrag: 0.05, latDrag: 2.1, turn: 1.22, response: 4.7,
+    hull: hullPts(2.05 * 0.86, 0.78 * 0.86), halfBeam: 0.65, length: 3.6, camDist: 6.4, camHeight: 2.2,
     pitchHz: 1.25, rollHz: 1.45, damp: 0.34, trim: 1, bank: 1,
   },
   runabout: {
@@ -72,6 +75,7 @@ export const PLAYER_BOATS = {
     hull: boxPts(52, 17.2), halfBeam: 17.2, length: 104, camDist: 120, camHeight: 40,
     pitchHz: 0.22, rollHz: 0.28, damp: 0.6, trim: 0.15, bank: 0.2,
     openWaterOnly: true,
+    phaseSmall: true,
   },
 };
 

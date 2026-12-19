@@ -5,7 +5,7 @@ import { IS_TOUCH } from '../core/settings.js';
 
 const KEYMAP = {
   KeyC: 'camera', KeyP: 'autopilot', KeyH: 'hud', KeyM: 'mute', Escape: 'menu', KeyF: 'fullscreen',
-  KeyT: 'trial', KeyN: 'minimap', KeyB: 'barge',
+  KeyT: 'trial', KeyN: 'minimap', KeyB: 'barge', KeyV: 'cycleBoat',
 };
 
 export class Input {
