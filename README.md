@@ -28,14 +28,15 @@ npm run preview    # production build + server.js, http://localhost:3000
 | Camera (chase / cockpit / cinematic) | `C` | Y | ◉ |
 | Speed trial / cancel trial or fare | `T` | | menu |
 | Cycle boats | `V` | | menu |
+| Wind direction / strength (sailboat) | `[` `]` / `-` `=` | | wind panel |
 | Barge (on a big lake) | `B` | | tap prompt |
 | Minimap, HUD, mute, fullscreen | `N`, `H`, `M`, `F` | | |
 | Menu | `Esc` | Start | ☰ |
 
 ## What's in it
 
-- **Boats:** skiff (yellow, ~35 kn), dinghy (sky blue, ~40 kn), twin-engine runabout (racing red, ~62 kn), gondola
-  (rowed, ~4.5 kn), and a 104 m barge on the lakes.
+- **Boats:** skiff (yellow, ~35 kn), dinghy (sky blue, ~40 kn), twin-engine runabout (racing red, ~62 kn), sailboat
+  (wind-driven, ~14 kn on a reach), gondola (rowed, ~4.5 kn), and a 104 m barge on the lakes.
 - **Things to do** (all on the minimap): speed trials, water-taxi fares, parking berths, message bottles, postcard viewpoints.
 - **World:** canal mazes, lakes with islands, docks, vaporetto stops, traffic, pigeons, bells, rotating lighthouses.
 - **Menu:** boat choice, teleport to a grand canal or open water, seed entry / random world, graphics, spray, volumes, logbook.

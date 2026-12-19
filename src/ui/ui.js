@@ -56,6 +56,18 @@ export class UI {
     $('res-close').addEventListener('click', () => this.hideResult());
     $('job-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
     $('trial-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
+    // wind panel: buttons, and drag the dial to point the wind
+    for (const [id, a] of [['wind-left', 'windLeft'], ['wind-right', 'windRight'], ['wind-slower', 'windSlower'], ['wind-faster', 'windFaster']]) {
+      $(id).addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction(a); });
+    }
+    const dial = $('wind-dial');
+    const aim = (e) => {
+      const r = dial.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      if (Math.hypot(dx, dy) > 4) this.h.onWindAim(Math.atan2(dx, -dy)); // clockwise from the bow
+    };
+    dial.addEventListener('pointerdown', (e) => { e.stopPropagation(); dial.setPointerCapture(e.pointerId); aim(e); });
+    dial.addEventListener('pointermove', (e) => { if (dial.hasPointerCapture(e.pointerId)) aim(e); });
     $('prompt').addEventListener('click', (e) => {
       e.stopPropagation();
       if (this._promptAction) this.h.onAction(this._promptAction);
@@ -96,6 +108,19 @@ export class UI {
 
   setSeg(id, v) {
     $(id)._set(String(v));
+  }
+
+  // ---- sailboat wind panel ----
+  /** rel: wind direction relative to the bow (+ = from the right); power 0..1 */
+  setWind(show, rel = 0, name = '', power = 0, irons = false) {
+    const el = $('wind');
+    el.classList.toggle('hidden', !show);
+    if (!show) return;
+    // the arrow points the way the wind blows: from `rel` (clockwise from the bow) across the dial
+    $('wind-arrow').style.transform = `rotate(${(rel * 180) / Math.PI}deg)`;
+    $('wind-arrow').classList.toggle('irons', irons);
+    if (name !== this._windName) { $('wind-name').textContent = name; this._windName = name; }
+    $('wind-power').style.width = `${Math.round(power * 100)}%`;
   }
 
   setBoatBlurb(type) {

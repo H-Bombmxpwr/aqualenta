@@ -4,8 +4,7 @@
 // moored boats and static obstacles for collisions.
 import { hash, rngFrom } from '../core/rng.js';
 import {
-  S, SLAB_TOP, slab, cellOpen, edgeOn, edgeHW, edgeMajor, edgeAdjCells, toWorld,
-} from './layout.js';
+  S, SLAB_TOP, slab, cellOpen, edgeOn, edgeHW, edgeMajor, edgeAdjCells, toWorld, lighthouseCell } from './layout.js';
 import { MeshBuilder, col, shade, mix } from './meshbuilder.js';
 import { rowV } from './textures.js';
 import * as LM from './landmarks.js';
@@ -718,13 +717,12 @@ function bridgeWalk(br) {
 
 function buildOpenWater(out, ci, cj, rng) {
   const { plain } = out;
-  // lighthouses: rare, and only well out in a basin (all four neighbours open)
-  const deep = cellOpen(ci - 1, cj) && cellOpen(ci + 1, cj) && cellOpen(ci, cj - 1) && cellOpen(ci, cj + 1);
-  if (deep && hash(ci, cj, 7100) < 0.028) {
+  // lighthouses: rare, and only well out in a basin (see layout.lighthouseCell)
+  if (lighthouseCell(ci, cj)) {
     const x = (ci + 0.3 + rng() * 0.4) * S, z = (cj + 0.3 + rng() * 0.4) * S;
-    const top = LM.lighthouse(plain, out.glow, rng, x, z);
-    out.obstacles.push({ g: [x, z], r: 4.3 });
-    out.lights.push({ g: [x, z], y: top });
+    const { lamp, r } = LM.lighthouse(plain, out.glow, rng, x, z);
+    out.obstacles.push({ g: [x, z], r });
+    out.lights.push({ g: [x, z], y: lamp });
   }
   // a few clusters of bricole (mooring piles) marking channels
   const n = rng() < 0.88 ? 0 : 1;

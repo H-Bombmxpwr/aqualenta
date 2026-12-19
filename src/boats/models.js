@@ -3,11 +3,11 @@
 import { col, shade } from '../world/meshbuilder.js';
 
 // Generic hull from stations along the length. t=0 stern (transom), t=1 bow.
-function hull(b, o) {
+export function hull(b, o) {
   const N = o.stations || 12;
   const L = o.L;
   const sec = (t) => {
-    const w = Math.max(0.015, o.w(t)), h = o.h(t), k = o.k(t);
+    const w = t >= 0.9999 ? Math.max(0, o.w(1)) : Math.max(0.015, o.w(t)), h = o.h(t), k = o.k(t);
     const z = -L / 2 + t * L;
     return {
       z, w, h, k,
@@ -18,8 +18,11 @@ function hull(b, o) {
   const C = o.colors;
   const segCol = [C.bottom, C.bottom, C.side, C.stripe || C.side];
   const segN = [[0.3, -1], [1, -0.4], [1, 0], [1, 0.1]];
+  // stations bunch up toward the bow, where the plan curves fastest, so the
+  // bow comes to a smooth, closed point instead of a blunt last step
+  const st = (i) => 1 - (1 - i / N) ** 1.7;
   for (let i = 0; i < N; i++) {
-    const A = sec(i / N), B = sec((i + 1) / N);
+    const A = sec(st(i)), B = sec(st(i + 1));
     for (const sg of [-1, 1]) {
       for (let s = 0; s < 4; s++) {
         const a0 = A.out[s], a1 = A.out[s + 1], b0 = B.out[s], b1 = B.out[s + 1];
@@ -41,9 +44,9 @@ function hull(b, o) {
   {
     const pts = [];
     let yMask = Infinity;
-    for (let i = 0; i <= N; i++) yMask = Math.min(yMask, sec(i / N).h - 0.12);
+    for (let i = 0; i <= N; i++) yMask = Math.min(yMask, sec(st(i)).h - 0.12);
     for (let i = 0; i <= N; i++) {
-      const S2 = sec(i / N);
+      const S2 = sec(st(i));
       const [a, c] = [S2.inn[1], S2.inn[2]];
       let x;
       if (yMask <= a[1]) x = a[0];
@@ -51,6 +54,14 @@ function hull(b, o) {
       pts.push([Math.max(0, x - 0.02), S2.z]);
     }
     b.waterMask = { y: yMask, pts };
+  }
+  // bow: close off any width left at the stem (blunt bows like the barge's)
+  const F = sec(1);
+  if (F.w > 0.005) {
+    const fp = [...F.out.map(([x, y]) => [x, y]), ...F.out.slice().reverse().map(([x, y]) => [-x, y])];
+    const fy = (F.k + F.h) / 2;
+    for (let i = 0; i < fp.length - 1; i++) b.tri([0, fy, F.z], [fp[i + 1][0], fp[i + 1][1], F.z], [fp[i][0], fp[i][1], F.z], C.side, [0, 0, 1]);
+    if (o.inner !== false) b.quad([-F.w, F.h + 0.02, F.z], [F.w, F.h + 0.02, F.z], [F.inn[2][0], F.inn[2][1] + 0.02, F.z - 0.06], [-F.inn[2][0], F.inn[2][1] + 0.02, F.z - 0.06], C.rim, [0, 1, 0]);
   }
   // transom
   const T = sec(0);
@@ -334,7 +345,7 @@ export function modelRunabout(b, pal = { bottom: '#141414', side: '#a3221f', str
 export function modelBarge(b) {
   const sec = hull(b, {
     L: 13, stations: 14,
-    w: (t) => (t < 0.86 ? 2.15 : 2.15 * Math.sqrt(Math.max(0.05, 1 - ((t - 0.86) / 0.14) ** 2))),
+    w: (t) => (t < 0.86 ? 2.15 : 2.15 * Math.sqrt(Math.max(0, 1 - ((t - 0.86) / 0.14) ** 2))),
     h: (t) => 0.95 + 0.25 * Math.max(0, (t - 0.85) / 0.15) ** 2,
     k: (t) => -0.55 + 0.6 * Math.max(0, (t - 0.88) / 0.12) ** 2,
     stripeH: 0.14,
@@ -449,21 +460,89 @@ export function modelVaporetto(b) {
   }
 }
 
+// ---------- sailboat ----------
+// A Venetian lagoon daysailer: white hull, varnished deck forward, ochre sails.
+export function modelSailboat(b, pal = { bottom: '#2b3a4f', side: '#f3efe6', stripe: '#1f3f66' }) {
+  const sec = hull(b, {
+    L: 7.2, stations: 16,
+    w: (t) => (t < 0.5 ? 1.18 + (0.07 * t) / 0.5 : 1.25 * Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.5) ** 2))),
+    h: (t) => 0.85 + 0.3 * Math.max(0, (t - 0.5) / 0.5) ** 2,
+    k: (t) => -0.35 + 0.65 * Math.max(0, (t - 0.7) / 0.3) ** 2,
+    colors: {
+      bottom: col(pal.bottom), side: col(pal.side), stripe: col(pal.stripe),
+      rim: col('#8b5a34'), inner: col('#e8e2d4'), floor: col('#a7835a'), transom: col(pal.side),
+    },
+  });
+  const teak = col('#b07a45');
+  // foredeck from the mast to the bow
+  for (let i = 0; i < 10; i++) {
+    const A = sec(0.62 + i * 0.038), B = sec(0.62 + (i + 1) * 0.038);
+    b.quad([-A.w, A.h + 0.03, A.z], [A.w, A.h + 0.03, A.z], [B.w, B.h + 0.03, B.z], [-B.w, B.h + 0.03, B.z], shade(teak, i % 2 ? 1 : 0.94), [0, 1, 0]);
+  }
+  // cockpit benches and the tiller
+  const c = sec(0.18);
+  for (const sg of [-1, 1]) b.box(sg * (c.w - 0.35) - 0.2, c.h - 0.35, -2.9, sg * (c.w - 0.35) + 0.2, c.h - 0.28, -0.6, teak);
+  b.rod([0, sec(0).h + 0.05, -3.55], [0, sec(0).h + 0.25, -2.5], 0.04, col('#7a5232'));
+  // mast and forestay
+  const mz = 1.0, deck = sec(0.64).h;
+  b.cyl(0, mz, deck - 0.2, deck + 9.2, 0.08, 0.05, 8, col('#cfc8b8'));
+  b.rod([0, sec(0.97).h + 0.1, 3.35], [0, deck + 7.3, mz + 0.05], 0.012, col('#5d5d5d'));
+  return { mastZ: mz, deckY: deck, bowZ: 3.35, bowY: sec(0.97).h + 0.1, seatY: c.h - 0.28, gunwale: sec(0).h };
+}
+
+const SAIL = col('#c8692e'), SAIL2 = col('#b55a24'), SAIL_SUN = col('#e8b64a');
+// mainsail + boom, built around the mast foot at the origin (deck level 0),
+// swinging to +x; the sail bellies toward +x
+export function modelMainsail(b) {
+  b.rod([0, 1.0, 0.05], [0, 1.0, -3.6], 0.05, col('#8b6a44'));
+  const T = [0, 1.08, -0.06], H = [0, 8.9, -0.06], C = [0, 1.08, -3.5];
+  const P = [0.42, 3.8, -1.25];
+  b.tri(T, H, P, SAIL, [1, 0, 0]);
+  b.tri(H, C, P, SAIL2, [1, 0.1, 0]);
+  b.tri(C, T, P, SAIL, [1, -0.1, 0]);
+  // a sun emblem, the way lagoon sails are painted
+  b.tri([0.4, 4.6, -1.0], [0.36, 3.9, -1.6], [0.38, 3.6, -0.75], SAIL_SUN, [1, 0, 0]);
+  b.tri([0.4, 4.6, -1.0], [0.36, 3.9, -1.6], [0.33, 4.75, -1.7], SAIL_SUN, [1, 0, 0]);
+}
+// jib, built around the forestay foot at the origin, head back up the stay
+export function modelJib(b, stayLen = 2.35, stayH = 6.2) {
+  const T = [0, 0.05, 0], H = [0, stayH, -stayLen], C = [0, 0.5, -2.7];
+  const P = [0.32, 2.2, -1.5];
+  b.tri(T, H, P, SAIL, [1, 0, 0]);
+  b.tri(H, C, P, SAIL2, [1, 0.1, 0]);
+  b.tri(C, T, P, SAIL, [1, -0.1, 0]);
+}
+// masthead wind pennant, pointing along +z
+export function modelWindex(b) {
+  b.tri([0, 0, 0], [0, 0.12, 0.6], [0, -0.12, 0.6], col('#d83a2f'), [1, 0, 0]);
+}
+// whole rig with the boom fixed at `boom` rad toward +x (traffic boats)
+function bakedRig(b, info, boom) {
+  b.withPlacement(0, info.deckY, info.mastZ, boom, () => modelMainsail(b));
+  b.withPlacement(0, info.bowY, info.bowZ, boom * 0.8, () => modelJib(b, info.bowZ - info.mastZ, info.deckY + 7.25 - info.bowY));
+}
+
+// canalOnly: small craft that keep to the canals (on open water only sailboats
+// represent the small boats)
 export const TRAFFIC_SPECS = {
-  gondola: { L: 10.8, beam: 1.4, speed: 1.5, turn: 0.45, model: modelGondola, wake: false },
+  gondola: { canalOnly: true, L: 10.8, beam: 1.4, speed: 1.5, turn: 0.45, model: modelGondola, wake: false },
   taxi: { L: 9, beam: 2.3, speed: 5.0, turn: 0.8, model: modelTaxi, wake: true },
   topo: { L: 8, beam: 2.1, speed: 3.0, turn: 0.7, model: modelTopo, wake: true },
-  speedboat: { L: 7, beam: 2.2, speed: 10.5, narrowSpeed: 5.5, turn: 1.1, model: modelSpeedboat, wake: true, spray: true },
+  speedboat: { canalOnly: true, L: 7, beam: 2.2, speed: 10.5, narrowSpeed: 5.5, turn: 1.1, model: modelSpeedboat, wake: true, spray: true },
   police: { L: 9, beam: 2.4, speed: 8, narrowSpeed: 5, turn: 0.9, model: (b) => modelService(b, 'police'), wake: true, spray: true },
   ambulance: { L: 9, beam: 2.4, speed: 8.5, narrowSpeed: 5, turn: 0.9, model: (b) => modelService(b, 'ambulance'), wake: true, spray: true },
   vaporetto: { L: 22, beam: 4.1, speed: 4.2, turn: 0.32, model: modelVaporetto, wake: true, wideOnly: true },
+  // lake sailboats: the rig is baked with the boom out to +x (wind from the left);
+  // traffic mirrors the boat so the sail always sits on the side away from the wind
+  sailboat: { L: 7.2, beam: 2.5, speed: 4.2, turn: 0.5, wake: true, lakeOnly: true, sail: true,
+    model: (b) => { const info = modelSailboat(b, { bottom: '#3a2a22', side: '#e9dfc9', stripe: '#7a2f2a' }); bakedRig(b, info, -0.75); b.withPlacement(-0.45, info.seatY, -2.4, 0, () => modelSeatedDriver(b)); } },
   // the 104 m lake freighter (the player's barge model at 8x); rare, lakes only
   barge: { L: 104, beam: 34, speed: 9, turn: 0.07, model: modelBarge, scale: 8, wake: { life: 26, spread: 0.32, scale: 6, churn: 1 }, lakeOnly: true },
-  dinghy1: { L: 4.2, beam: 1.6, speed: 7, narrowSpeed: 4.5, turn: 1.2, wake: true, spray: true,
+  dinghy1: { canalOnly: true, L: 4.2, beam: 1.6, speed: 7, narrowSpeed: 4.5, turn: 1.2, wake: true, spray: true,
     model: (b) => { modelDinghy(b, DINGHY_PALETTES[1]); b.withPlacement(0.22, 0.38, -1.62, 0, () => modelSeatedDriver(b)); b.withPlacement(0, 0.43, -2.1, 0, () => modelOutboard(b)); } },
-  dinghy2: { L: 4.2, beam: 1.6, speed: 6.5, narrowSpeed: 4.5, turn: 1.2, wake: true, spray: true,
+  dinghy2: { canalOnly: true, L: 4.2, beam: 1.6, speed: 6.5, narrowSpeed: 4.5, turn: 1.2, wake: true, spray: true,
     model: (b) => { modelDinghy(b, DINGHY_PALETTES[2]); b.withPlacement(0.22, 0.38, -1.62, 0, () => modelSeatedDriver(b)); b.withPlacement(0, 0.43, -2.1, 0, () => modelOutboard(b)); } },
-  dinghy3: { L: 4.2, beam: 1.6, speed: 7.5, narrowSpeed: 4.5, turn: 1.2, wake: true, spray: true,
+  dinghy3: { canalOnly: true, L: 4.2, beam: 1.6, speed: 7.5, narrowSpeed: 4.5, turn: 1.2, wake: true, spray: true,
     model: (b) => { modelDinghy(b, DINGHY_PALETTES[3]); b.withPlacement(0.22, 0.38, -1.62, 0, () => modelSeatedDriver(b)); b.withPlacement(0, 0.43, -2.1, 0, () => modelOutboard(b)); } },
 };
 

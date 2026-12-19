@@ -71,7 +71,8 @@ export class Wake {
    * scale widens the arms and the speed at which they open; churn (0..1) makes the
    * propeller wash down the middle wider, brighter and longer lived (big ships).
    */
-  configure({ halfBeam = 0.75, sternOffset = -2.0, life = 7, spread = 0.55, scale = 1, churn = 0 } = {}) {
+  configure({ halfBeam = 0.75, sternOffset = -2.0, life = 7, spread = 0.55, scale = 1, churn = 0, lateral = 0 } = {}) {
+    this.lateral = lateral; // offset from the centreline (+ = right), for twin engines
     this.halfBeam = halfBeam;
     this.sternOffset = sternOffset;
     this.life = life;
@@ -79,7 +80,6 @@ export class Wake {
     this.scale = scale;
     this.churn = churn;
     this.emitEvery = Math.max(0.09, life / (MAX * 0.95)); // the strip always covers the whole life
-    if (this.samples) this.samples.length = 0;
   }
 
   clear() {
@@ -96,7 +96,7 @@ export class Wake {
       this.emitTimer = this.emitEvery;
       const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
       this.samples.unshift({
-        x: boat.x + fx * this.sternOffset, z: boat.z + fz * this.sternOffset,
+        x: boat.x + fx * this.sternOffset + fz * this.lateral, z: boat.z + fz * this.sternOffset - fx * this.lateral,
         rx: fz, rz: -fx, age: 0,
         str: Math.min(1, speed / (6 + this.churn * 4)), v: speed,
       });

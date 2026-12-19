@@ -9,6 +9,8 @@ import { Atmosphere } from '../environment/atmosphere.js';
 import { Water } from '../environment/water.js';
 import { PlayerBoat, wakeFor } from '../boats/player.js';
 import { Hints } from '../ui/hints.js';
+import { PartyMusic } from '../easter/partyMusic.js';
+import { wind, WIND_LEVELS, windRel, turnWind, setWindFrom, changeWind } from '../environment/wind.js';
 import { Wake } from '../boats/wake.js';
 import { Traffic } from '../boats/traffic.js';
 import { Pedestrians } from '../life/pedestrians.js';
@@ -55,7 +57,9 @@ export class Game {
     this.boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     if (!PLAYER_BOATS[settings.boat]) settings.boat = 'dinghy';
     this.player = new PlayerBoat(this.scene, this.boatMat, settings.boat);
-    this.wake = new Wake(this.scene, wakeFor(PLAYER_BOATS[settings.boat]));
+    // [main wake, second wake for twin-engine boats]
+    this.wakes = [new Wake(this.scene), new Wake(this.scene)];
+    this._configureWakes(PLAYER_BOATS[settings.boat]);
     this.hints = new Hints();
     this.spray = new Spray(this.scene);
     this.spray.level = settings.spray ?? 0.5;
@@ -66,10 +70,13 @@ export class Game {
     this.rig = new CameraRig(this.camera);
     this.input = new Input(this.renderer.domElement);
     this.audio = new AudioEngine();
+    this.partyMusic = new PartyMusic(this.audio);
 
     this.ui = new UI({
       onStart: () => this.start(),
       onAction: (a) => this.action(a),
+      // dial angle is relative to the bow: turn it into a world wind direction
+      onWindAim: (rel) => { if (this.player.spec.sail) setWindFrom(this.player.heading + rel); },
       onCamera: (m) => this.setCamera(m),
       onQuality: (q) => this.setQuality(q),
       onVolume: () => this._applyVolumes(),
@@ -88,14 +95,14 @@ export class Game {
     this.ui.setMinimap(settings.minimap);
     this.trials = new Trials(this.scene, {
       ui: this.ui, audio: this.audio,
-      onTeleport: () => { this.wake.clear(); this.spray.clear(); this.player.updateVisual(0); this.rig.snap(this.player); },
+      onTeleport: () => { this.wakes.forEach((w) => w.clear()); this.spray.clear(); this.player.updateVisual(0); this.rig.snap(this.player); },
     });
     this.parking = new Parking(this.scene, { ui: this.ui, audio: this.audio });
     this.jobs = new Jobs(this.scene, { ui: this.ui, audio: this.audio });
     this.homeBoat = settings.boat;
     this.ui.setReady(false);
 
-    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge', 'cycleBoat']) this.input.on(a, () => this.action(a));
+    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge', 'cycleBoat', 'windLeft', 'windRight', 'windSlower', 'windFaster', 'party']) this.input.on(a, () => this.action(a));
     this.birds.onTakeoff = (d) => this.audio.flutter(d);
 
     this.started = false;
@@ -118,6 +125,7 @@ export class Game {
 
     if (new URLSearchParams(location.search).has('autostart')) setTimeout(() => this.start(), 50);
     window.__game = this; // handy for debugging in the console
+    this.debug = { toGrid, cellOpen };
     this.layout = layout;
     this.renderer.setAnimationLoop(() => this.frame());
   }
@@ -131,7 +139,7 @@ export class Game {
     this.player.place(s.x, s.z, s.heading);
     this.player.updateVisual(0);
     this.player.root.updateMatrixWorld(true);
-    this.wake.clear();
+    this.wakes.forEach((w) => w.clear());
     this.spray.clear();
     this.world.buildAllNow(s.x, s.z);
     this.autopilot.enable(this.player);
@@ -157,7 +165,7 @@ export class Game {
     this.parking.reset();
     this.jobs.reset();
     this.player.setPassenger(false);
-    if (this.player.type === 'barge') this.setBoat(this.homeBoat);
+    if (this.player.spec.openWaterOnly) this.setBoat(this.homeBoat);
   }
 
   seedFromText(text) {
@@ -179,11 +187,22 @@ export class Game {
       this.homeBoat = type;
       saveSettings();
     }
-    this.player.setType(type);
+    // keep your speed when swapping boats, but not into or out of the barge / yacht
+    const keep = !PLAYER_BOATS[type].openWaterOnly && !this.player.spec.openWaterOnly;
+    this.player.setType(type, keep);
     this.player.updateVisual(0);
-    this.wake.configure(wakeFor(PLAYER_BOATS[type]));
+    this._configureWakes(PLAYER_BOATS[type]);
+    if (type === 'yacht') { this.partyMusic.start(); this.partyMusic.setLevel(0.9); } else this.partyMusic.stop();
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
+  }
+
+  _configureWakes(spec) {
+    const twin = !!spec.twinWake;
+    this.wakes[0].configure(wakeFor(spec, twin ? -1 : 0));
+    this.wakes[1].configure(wakeFor(spec, 1));
+    this.wakes[1].mesh.visible = twin;
+    if (!twin) this.wakes[1].clear();
   }
 
   teleport(kind) {
@@ -199,12 +218,12 @@ export class Game {
     if (!spot) return this.ui.toast(kind === 'lake' ? 'No big lake anywhere near this Venice' : 'No grand canal nearby');
     this.trials.cancel(null);
     this.jobs.cancelTaxi(null, p);
-    if (kind !== 'lake' && p.type === 'barge') this.setBoat(this.homeBoat);
+    if (kind !== 'lake' && p.spec.openWaterOnly) this.setBoat(this.homeBoat);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
     p.place(spot.x, spot.z, spot.heading);
     p.throttle = 0;
     p.updateVisual(0);
-    this.wake.clear();
+    this.wakes.forEach((w) => w.clear());
     this.spray.clear();
     this.world.buildAllNow(spot.x, spot.z);
     this.rig.snap(p);
@@ -260,8 +279,28 @@ export class Game {
         else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
         else if (!this.ui.menuOpen && !this.ui.resultOpen) this.startTrial('sprint');
         break;
+      // wind controls only do anything with the sailboat out
+      case 'windLeft':
+      case 'windRight':
+        if (this.player.spec.sail) turnWind(a === 'windLeft' ? -Math.PI / 12 : Math.PI / 12);
+        break;
+      case 'windSlower':
+      case 'windFaster':
+        if (this.player.spec.sail) {
+          changeWind(a === 'windFaster' ? 1 : -1);
+          const L = WIND_LEVELS[wind.level];
+          this.ui.toast(`${L.name} · ${L.kn} kn`);
+        }
+        break;
+      case 'party':
+        // hidden: become the party yacht out on open water; L again to go back.
+        // Never announced anywhere.
+        if (!this.started) break;
+        if (this.player.type === 'yacht') this.setBoat(this.homeBoat);
+        else if (this._openWater && sdfWorld(this.player.x, this.player.z) > 45) this.setBoat('yacht');
+        break;
       case 'cycleBoat': {
-        const cur = BOAT_ORDER.indexOf(this.player.type === 'barge' ? this.homeBoat : this.player.type);
+        const cur = BOAT_ORDER.indexOf(this.player.spec.openWaterOnly ? this.homeBoat : this.player.type);
         const next = BOAT_ORDER[(cur + 1) % BOAT_ORDER.length];
         this.setBoat(next);
         this.ui.toast(PLAYER_BOATS[next].name);
@@ -373,8 +412,12 @@ export class Game {
     if (this.trials.active) return this.ui.setPrompt(null);
     if (jobMsg) return this.ui.setPrompt(jobMsg);
     if (parkMsg) return this.ui.setPrompt(parkMsg);
+    if (this.player.type === 'yacht') return this.ui.setPrompt(null); // the hidden yacht: no prompts at all
     if (this.player.type === 'barge') {
       return this.ui.setPrompt(`${key('B')}Back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
+    }
+    if (this.player.spec.sail && this.player.throttle > 0.4 && this.player.sailEff < 0.3) {
+      return this.ui.setPrompt('In irons: turn across the wind to fill the sails');
     }
     if (this._inLake) return this.ui.setPrompt(`${key('B')}Take the barge`, 'barge');
     // first-run shortcut hints, until each has been tried
@@ -445,7 +488,7 @@ export class Game {
       }, 1);
       this.player.bump = 0;
       this.player.updateVisual(dt);
-      this.wake.update(dt, this.player);
+      for (const w of this.wakes) if (w.mesh.visible) w.update(dt, this.player);
       this.traffic.update(dt, this.player);
       this.pedestrians.update(dt, this.world, this.player);
       this.birds.update(dt, this.world, this.player);
@@ -468,7 +511,7 @@ export class Game {
     this.player.root.updateMatrixWorld(true);
     this.rig.update(dt, this.player, this.autopilot.enabled ? this.autopilot.path : null);
     this.atmosphere.update(dt, this.camera, this.player);
-    this.water.update(dt, this.camera.position);
+    this.water.update(dt, this.camera.position, this.player.sea);
 
     const [gx, gz] = toGrid(this.player.x, this.player.z);
     const pci = Math.floor(gx / S), pcj = Math.floor(gz / S);
@@ -477,9 +520,17 @@ export class Game {
     let openN = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (cellOpen(pci + a, pcj + b)) openN++;
     this._inLake = openN === 9 && sdfWorld(this.player.x, this.player.z) > 40; // room for the barge
+    this._openWater = openN === 9;
     const seaT = Math.min(1, 0.12 + openN / 9);
     this.player.sea += ((nearOpen ? seaT : 0.12) - this.player.sea) * Math.min(1, dt * 0.5);
     if (this.started && !paused) this._prompts(dt);
+    // sailboat wind panel (only while sailing)
+    const sailing = this.started && !!this.player.spec.sail;
+    if (sailing) {
+      const L = WIND_LEVELS[wind.level], pl = this.player;
+      this.ui.setWind(true, windRel(pl.heading), `${L.name} · ${L.kn} kn`, Math.max(0, pl.throttle) * pl.sailEff, pl.sailEff < 0.3);
+    } else if (this._windShown) this.ui.setWind(false);
+    this._windShown = sailing;
     this.audio.update(dt, this.player, this._enclosure(), nearOpen);
 
     this.ui.updateHud(

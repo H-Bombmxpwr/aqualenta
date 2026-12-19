@@ -18,6 +18,7 @@ export class Water {
       textureMatrix: { value: new THREE.Matrix4() },
       tNormals: { value: this.normals },
       uTime: { value: 0 },
+      uChop: { value: 0.55 }, // normal-map strength: calm canals .. choppy open water
       uSkyCol: { value: new THREE.Color('#7fa6c2') },
     };
     this.mesh = null;
@@ -47,6 +48,7 @@ export class Water {
           uniform sampler2D tRefl;
           uniform sampler2D tNormals;
           uniform float uTime;
+          uniform float uChop;
           uniform vec3 uSkyCol;
           varying vec4 vReflUv;
           varying vec3 vWPos;
@@ -56,7 +58,7 @@ export class Water {
             vec2 uv2 = p / 61.0 + vec2(-uTime / 101.0, uTime / 89.0);
             vec3 n = texture2D(tNormals, uv0).rgb + texture2D(tNormals, uv1).rgb + texture2D(tNormals, uv2).rgb * 0.7;
             n = n / 2.7 * 2.0 - 1.0;
-            return normalize(vec3(n.x * 0.55, 1.0, n.y * 0.55));
+            return normalize(vec3(n.x * uChop, 1.0, n.y * uChop));
           }`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           vec3 wN = waterNormal(vWPos.xz);
@@ -117,8 +119,10 @@ export class Water {
     }
   }
 
-  update(dt, focus) {
+  /** sea 0..1 (sheltered canal .. open lagoon) */
+  update(dt, focus, sea = 0.2) {
     this.uniforms.uTime.value += dt;
+    this.uniforms.uChop.value = 0.5 + 0.42 * sea;
     if (this.mesh) {
       // follow the camera in 20 m steps (keeps texture coordinates stable)
       this.mesh.position.set(Math.round(focus.x / 20) * 20, 0, Math.round(focus.z / 20) * 20);

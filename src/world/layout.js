@@ -280,3 +280,9 @@ export function findStart() {
       }
   return { x: 0, z: 0, heading: 0, a: [0, 0], b: [0, 1] };
 }
+
+/** a lighthouse stands in this cell: rare, and only well out in a basin (all four neighbours open) */
+export function lighthouseCell(ci, cj) {
+  return cellOpen(ci, cj) && cellOpen(ci - 1, cj) && cellOpen(ci + 1, cj) && cellOpen(ci, cj - 1) && cellOpen(ci, cj + 1)
+    && hash(ci, cj, 7100) < 0.017;
+}

@@ -1,6 +1,6 @@
 // Search the procedural layout for places to teleport to: the nearest grand
 // (major) canal, or the nearest big lake. Pure functions of the seed.
-import { S, toGrid, toWorld, edgeOn, edgeMajor, cellOpen, edgeHW, sdfWorld } from './layout.js';
+import { S, toGrid, toWorld, edgeOn, edgeMajor, cellOpen, edgeHW, sdfWorld, lighthouseCell } from './layout.js';
 import { bridgeOnEdge } from './cell.js';
 import { hash } from '../core/rng.js';
 
@@ -51,7 +51,7 @@ export function nearestLake(x, z, minDist = 0, avoid = []) {
   const [ci, cj] = gridCell(x, z);
   return rings(ci, cj, 110, (i, j) => {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!cellOpen(i + a, j + b)) return null;
-    if (hash(i, j, 7100) < 0.03) return null; // a lighthouse stands here
+    if (lighthouseCell(i, j)) return null; // a lighthouse stands here
     const p = toWorld((i + 0.5) * S, (j + 0.5) * S);
     if (Math.hypot(p[0] - x, p[1] - z) < minDist || avoided(p, avoid)) return null;
     if (sdfWorld(p[0], p[1]) < 45) return null; // keep clear of islands

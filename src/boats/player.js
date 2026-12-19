@@ -2,7 +2,9 @@
 // soft collisions against quay walls (layout distance field) and obstacles.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar } from './models.js';
+import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar, modelMainsail, modelJib, modelWindex } from './models.js';
+import { wind, windRel, sailDrive, boomAngle, windStrength } from '../environment/wind.js';
+import { partyCrew, danceCrew } from '../easter/yachtModel.js';
 import { PLAYER_BOATS } from './playerBoats.js';
 import { sdfWorld, sdfNormal } from '../world/layout.js';
 
@@ -25,8 +27,11 @@ const WAVES = [
   { kx: 1.6, kz: -0.9, a: 0.15 },
 ].map((w) => ({ ...w, w: Math.sqrt(9.8 * Math.hypot(w.kx, w.kz)) }));
 /** wake settings for a player boat, from its size (or spec.wake overrides) */
-export function wakeFor(spec) {
-  return { halfBeam: spec.halfBeam * 0.85, sternOffset: -spec.length * 0.47, life: 7, spread: 0.55, ...(spec.wake || {}) };
+export function wakeFor(spec, side = 0) {
+  const w = { halfBeam: spec.halfBeam * 0.85, sternOffset: -spec.length * 0.47, life: 7, spread: 0.55, ...(spec.wake || {}) };
+  // twin engines: one narrower wake behind each motor
+  if (spec.twinWake && side) Object.assign(w, { lateral: side * spec.twinWake, halfBeam: spec.halfBeam * 0.45 });
+  return w;
 }
 
 export function swell(x, z, t) {
@@ -34,6 +39,8 @@ export function swell(x, z, t) {
   for (const w of WAVES) h += w.a * Math.sin(w.kx * x + w.kz * z - w.w * t);
   return h;
 }
+
+const CARRY_DECEL = 1.2; // m/s² while a carried-over speed fades
 
 export class PlayerBoat {
   constructor(scene, material, type = 'dinghy') {
@@ -59,19 +66,26 @@ export class PlayerBoat {
     this.setType(type);
   }
 
-  setType(type) {
+  /** keepMomentum: carry the current speed over (drag then settles it to the new boat's pace) */
+  setType(type, keepMomentum = false) {
     this.type = PLAYER_BOATS[type] ? type : 'dinghy';
     this.spec = PLAYER_BOATS[this.type];
     for (const m of [...this.tilt.children]) {
       this.tilt.remove(m);
-      m.geometry.dispose();
+      m.traverse((o) => o.geometry && o.geometry.dispose()); // parts may be groups (sail pivots)
     }
     const hb = new MeshBuilder(false);
     const info = this.spec.model(hb);
     const sc = this.spec.scale || 1;
     this.tilt.scale.setScalar(sc);
-    this.throttle = 0;
-    this.vx = this.vz = this.yawRate = 0;
+    if (!keepMomentum) {
+      this.throttle = 0;
+      this.vx = this.vz = this.yawRate = 0;
+    }
+    // speed carried over from a faster boat bleeds off gently (see step)
+    this.carry = keepMomentum;
+    const { thrust: T, quadDrag: q, linDrag: l } = this.spec;
+    this.vTop = (-l + Math.sqrt(l * l + 4 * q * T)) / (2 * q);
     this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
     const hull = new THREE.Mesh(hb.build(), this.material);
     hull.castShadow = hull.receiveShadow = true;
@@ -108,6 +122,23 @@ export class PlayerBoat {
       this.tilt.add(this.oar);
       this.stroke = 0;
     }
+    // the yacht's party: performers and guests dancing on deck
+    this.crew = info.partyCrew ? partyCrew(this.material) : null;
+    if (this.crew) this.tilt.add(this.crew);
+    // sail rig: boom + mainsail and jib on their own pivots, plus a masthead pennant
+    this.main = this.jib = this.windex = null;
+    if (info.sail) {
+      const part = (fn) => { const g = new MeshBuilder(false); fn(g); const m = new THREE.Mesh(g.build(), this.material); m.castShadow = true; return m; };
+      const pivot = (m, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); g.add(m); this.tilt.add(g); return g; };
+      this.main = pivot(part(modelMainsail), 0, info.deckY, info.mastZ);
+      this.jib = pivot(part((g) => modelJib(g, info.bowZ - info.mastZ, info.deckY + 7.25 - info.bowY)), 0, info.bowY, info.bowZ);
+      this.windex = pivot(part(modelWindex), 0, info.deckY + 9.25, info.mastZ);
+      this.boom = 0.5;
+      this.sailEff = 1;
+    }
+    // people stay life-size on slightly scaled small boats (not on the 8x barge)
+    const people = sc > 0.6 && sc < 1.6 ? 1 / sc : 1;
+    this.driver.scale.setScalar(people);
     this.driver.castShadow = true;
     this.driver.position.set(info.driver[0], info.driver[1] + (info.standing ? 0.45 : 0), info.driver[2]);
     this.tilt.add(this.driver);
@@ -116,6 +147,7 @@ export class PlayerBoat {
     modelSeatedDriver(pb);
     this.passenger = new THREE.Mesh(pb.build(), this.material);
     this.passenger.castShadow = true;
+    this.passenger.scale.setScalar(people);
     const pp = info.passenger || [-info.driver[0] * 0.9 || 0.25, info.driver[1], info.driver[2] + Math.max(0.9, this.spec.length * 0.22 / sc)];
     this.passenger.position.set(...pp);
     this.passenger.visible = !!this.hasPassenger;
@@ -194,8 +226,25 @@ export class PlayerBoat {
     let vf = this.vx * fx + this.vz * fz;
     let vl = this.vx * rx + this.vz * rz;
 
-    const thrust = this.throttle >= 0 ? this.throttle * sp.thrust * bt : this.throttle * sp.thrust * (sp.reverse || REVERSE);
+    // sails only drive across the wind; head to wind ("in irons") you barely move
+    // ...and stronger wind drives harder (a gale roughly doubles the top speed of a calm)
+    const drive = sp.sail ? (this.sailEff = sailDrive(this.heading)) * windStrength() ** 1.3 : 1;
+    const thrust = this.throttle >= 0 ? this.throttle * sp.thrust * bt * drive : this.throttle * sp.thrust * (sp.reverse || REVERSE);
+    const vf0 = vf;
     vf += (thrust - sp.quadDrag * bd * vf * Math.abs(vf) - sp.linDrag * vf) * dt;
+    // switched from a faster boat: keep that speed and let it fade over ~10 s,
+    // instead of this hull's drag killing it at once (reverse still brakes hard)
+    if (this.carry) {
+      if (vf0 > this.vTop + 0.1 && this.throttle >= 0) vf = Math.max(vf, vf0 - CARRY_DECEL * dt);
+      else this.carry = false;
+    }
+    // the wind pushes a sailboat downwind, sheet in or out, and makes it slip sideways
+    if (sp.sail) {
+      const k = windStrength();
+      const tx = -Math.sin(wind.from), tz = -Math.cos(wind.from); // direction the wind blows toward
+      vf += (tx * fx + tz * fz) * 0.3 * k * k * dt;
+      vl += (tx * rx + tz * rz) * 0.9 * k * k * dt;
+    }
     vl -= vl * Math.min(1, sp.latDrag * dt);
     // heavy hulls slow down when you come off the throttle
     if (sp.coastDrag && this.throttle < 0.1) vf -= vf * sp.coastDrag * (1 - Math.max(0, this.throttle) * 10) * dt;
@@ -248,7 +297,7 @@ export class PlayerBoat {
     let pitchT = -sp.trim * (hump + run + (this.boosting ? 0.035 : 0));
     pitchT -= sp.trim * Math.max(-0.07, Math.min(0.09, this.accel * 0.014));
     // swell
-    const amp = 0.035 + 0.17 * this.sea;
+    const amp = 0.035 + 0.26 * this.sea;
     const hl = sp.length * 0.42, hb = sp.halfBeam;
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading), rx = fz, rz = -fx;
     const hBow = swell(this.x + fx * hl, this.z + fz * hl, t) * amp;
@@ -263,6 +312,11 @@ export class PlayerBoat {
     rollT += Math.max(-0.06, Math.min(0.06, vl * 0.03)); // side-slip trips the chine
     rollT -= 0.012 * this.throttle * (1 - plane); // prop torque at low speed
     rollT += Math.atan2(hL - hR, hb * 2) * 0.8;
+    // the wind heels a sailboat away from it, hardest close-hauled with the sheet in
+    if (sp.sail) {
+      const w = windRel(this.heading);
+      rollT += Math.sign(w) * 0.26 * windStrength() * Math.max(0, this.throttle) * Math.sin(Math.abs(w)) * Math.min(1, this.sailEff + 0.35);
+    }
 
     if (sp.heavy) {
       // a 104 m steel hull: no springing or bouncing, it just eases slowly into a
@@ -346,6 +400,19 @@ export class PlayerBoat {
     this.root.rotation.y = this.heading;
     this.tilt.position.y = this.heave + 0.02;
     this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll, 'YXZ');
+    if (this.crew) danceCrew(this.crew, this.time);
+    if (this.main) {
+      // the boom swings out to the side away from the wind (gybing across smoothly)
+      const w = windRel(this.heading);
+      const target = Math.sign(w || 1) * boomAngle(this.heading, 1 - Math.max(0, this.throttle));
+      this.boom += (target - this.boom) * Math.min(1, dt * 1.6);
+      this.main.rotation.y = this.boom;
+      this.jib.rotation.y = this.boom * 0.8;
+      // sails belly toward leeward
+      const side = this.boom >= 0 ? -1 : 1;
+      this.main.children[0].scale.x = this.jib.children[0].scale.x = side;
+      this.windex.rotation.y = w;
+    }
     if (this.oar) {
       // the gondolier leans into slow strokes; faster with throttle, a lazy drift when idle
       this.stroke += dt * (0.7 + 1.6 * Math.abs(this.throttle) + (this.boosting ? 0.8 : 0));

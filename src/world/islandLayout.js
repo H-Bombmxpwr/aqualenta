@@ -12,7 +12,7 @@
 // so there is always free water. Their signed distance joins the city's in
 // layout.sdfGrid, so collisions, the camera, AI routes and the minimap all agree.
 import { hash, vnoise } from '../core/rng.js';
-import { S, cellOpen } from './layout.js';
+import { S, cellOpen, lighthouseCell } from './layout.js';
 
 export const G = 144; // coarse island grid: 2 cells (a literal: layout.js and this module import each other)
 const CLEAR = 24; // min distance (m) from an island to any city block
@@ -31,8 +31,6 @@ function cached(key, fn) {
   return v;
 }
 
-const lighthouseCell = (ci, cj) =>
-  cellOpen(ci - 1, cj) && cellOpen(ci + 1, cj) && cellOpen(ci, cj - 1) && cellOpen(ci, cj + 1) && hash(ci, cj, 7100) < 0.03;
 
 // Raw candidate for a coarse block, before checking it fits in the water.
 function candidate(I, J) {

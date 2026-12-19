@@ -201,7 +201,8 @@ body.touch #minimap { width: 120px; height: 120px; bottom: auto; top: calc(max(1
 .trial-time { font-size: 2.1rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .trial-time.low { color: #ffb08a; }
 .trial-row { display: flex; gap: 0.9rem; justify-content: center; align-items: center; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
-.trial-arrow { display: inline-block; color: #ff9a55; font-size: 1.2rem; transition: transform 0.1s linear; }
+.trial-arrow { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; color: #ff9a55; transition: transform 0.1s linear; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
+.trial-arrow svg { display: block; }
 .trial-best { font-size: 0.8rem; opacity: 0.75; min-height: 1em; }
 
 #countdown {
@@ -265,7 +266,57 @@ body.touch.playing #touch-boost { display: block; }
 body.menu-open #minimap,
 body.menu-open #touch-buttons,
 body.menu-open #touch-boost,
-body.menu-open #trial { visibility: hidden; }
+body.menu-open #trial,
+body.menu-open #wind { visibility: hidden; }
+
+/* sailboat wind panel */
+#wind {
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 12;
+  width: 132px;
+  padding: 0.45rem 0.6rem 0.55rem;
+  border-radius: 16px;
+  background: var(--glass);
+  text-align: center;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+.wind-title { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+.wind-dial {
+  position: relative;
+  width: 84px; height: 84px; margin: 0.3rem auto 0.25rem;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 245, 230, 0.55);
+  background: rgba(20, 40, 60, 0.25);
+  cursor: grab; touch-action: none;
+}
+.wind-dial:active { cursor: grabbing; }
+/* your boat, bow up */
+.wind-boat {
+  position: absolute; left: 50%; top: 50%; width: 12px; height: 26px; transform: translate(-50%, -50%);
+  background: var(--cream); opacity: 0.8; clip-path: polygon(50% 0, 100% 40%, 85% 100%, 15% 100%, 0 40%);
+}
+/* "no-go" sector: wind from within ~35° of the bow will not fill the sails */
+.wind-nogo {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from -32deg, rgba(255, 110, 80, 0.28) 0 64deg, transparent 64deg);
+}
+.wind-arrow {
+  position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center;
+  color: #8fd3ff; transition: color 0.3s;
+}
+.wind-arrow svg { margin-top: 1px; width: 22px; height: 38px; transform: rotate(180deg); filter: drop-shadow(0 1px 1px rgba(0,0,0,0.4)); }
+.wind-arrow.irons { color: #ff8a6a; }
+.wind-name { font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.wind-power { height: 4px; margin: 0.3rem 0.2rem 0.4rem; border-radius: 2px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+#wind-power { height: 100%; width: 0; background: #ffd27a; border-radius: 2px; transition: width 0.2s; }
+.wind-btns { display: flex; justify-content: space-between; gap: 4px; }
+.wind-btns button {
+  flex: 1; padding: 0.15rem 0; border: 0; border-radius: 8px; font: inherit; font-size: 0.95rem;
+  color: var(--cream); background: rgba(255, 255, 255, 0.14); cursor: pointer;
+}
+.wind-btns button:hover { background: rgba(255, 255, 255, 0.26); }
 
 .trial-cancel {
   pointer-events: auto;

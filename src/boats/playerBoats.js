@@ -4,7 +4,8 @@
 // sample points (local x, z). Attitude: pitchHz/rollHz = natural frequency of
 // the hull rocking, damp = damping ratio (lower = bouncier), trim/bank = how
 // much the bow lifts and the hull leans into turns.
-import { modelDinghy, modelSmallSkiff, modelRunabout, modelBarge, modelGondola } from './models.js';
+import { modelDinghy, modelSmallSkiff, modelRunabout, modelBarge, modelGondola, modelSailboat } from './models.js';
+import { buildYacht } from '../easter/yachtModel.js';
 
 const hullPts = (hl, hw) => [
   [0, hl], [hw * 0.58, hl * 0.72], [-hw * 0.58, hl * 0.72], [hw, hl * 0.2], [-hw, hl * 0.2],
@@ -33,19 +34,23 @@ export const PLAYER_BOATS = {
       // driver sits centred on the stern thwart
       return { ...info, driver: [0, info.seatY, -1.55], motorScale: 1 };
     },
-    // shown at 0.86x (a 3.6 m dinghy), ~40 kn
-    scale: 0.86,
+    // sizes: skiff 3.3 m, dinghy 25% longer (4.1 m), runabout 25% longer again (5.2 m)
+    // shown at 0.982x of the 4.2 m model: a 4.1 m dinghy, ~40 kn
+    scale: 0.982,
     // the smallest boat handles best: sharp, instant steering that grips at speed
     thrust: 10.38, quadDrag: 0.02198, linDrag: 0.05, latDrag: 3.8, turn: 1.8, response: 9, speedDamp: 0.08, carve: 0.04,
-    hull: hullPts(2.05 * 0.86, 0.78 * 0.86), halfBeam: 0.65, length: 3.6, camDist: 6.4, camHeight: 2.2,
+    hull: hullPts(2.05 * 0.982, 0.78 * 0.982), halfBeam: 0.77, length: 4.12, camDist: 6.9, camHeight: 2.3,
     pitchHz: 1.25, rollHz: 1.45, damp: 0.34, trim: 1, bank: 1,
   },
   runabout: {
     name: 'Runabout',
     blurb: 'bigger and fastest, but heavier in the turns',
     model: (b) => modelRunabout(b),
+    // shown at 0.889x of the 5.8 m model: a 5.2 m runabout
+    scale: 0.889,
     thrust: 14.26, quadDrag: 0.01272, linDrag: 0.04, latDrag: 1.7, turn: 0.95, response: 3.4,
-    hull: hullPts(2.9, 1.0), halfBeam: 0.98, length: 5.8, camDist: 8.5, camHeight: 2.9,
+    twinWake: 0.40, // a wake behind each of the two outboards
+    hull: hullPts(2.9 * 0.889, 1.0 * 0.889), halfBeam: 0.87, length: 5.16, camDist: 8, camHeight: 2.8,
     pitchHz: 1.0, rollHz: 1.15, damp: 0.38, trim: 1.25, bank: 1.2,
   },
   gondola: {
@@ -64,6 +69,23 @@ export const PLAYER_BOATS = {
     pitchHz: 0.6, rollHz: 0.75, damp: 0.5, trim: 0.1, bank: 0.25,
     noEngine: true, spool: 0.5,
   },
+  sailboat: {
+    name: 'Sailboat',
+    blurb: 'no engine: sail across the wind, not into it',
+    model: (b) => {
+      const info = modelSailboat(b);
+      return {
+        ...info, sternZ: -3.5, noOutboard: true, sail: true,
+        driver: [-0.45, info.seatY, -2.6], passenger: [0.45, info.seatY, -1.6],
+      };
+    },
+    // ~14 kn on a beam reach, crawling head to wind (see environment/wind.js)
+    sail: true,
+    thrust: 3.2, quadDrag: 0.05, linDrag: 0.08, latDrag: 2.6, turn: 0.95, response: 2.6, spool: 0.6, reverse: 0.12,
+    hull: hullPts(3.6, 1.2), halfBeam: 1.2, length: 7.2, camDist: 15, camHeight: 5.5,
+    pitchHz: 0.7, rollHz: 0.5, damp: 0.45, trim: 0.25, bank: 0.15,
+    noEngine: true,
+  },
   barge: {
     name: 'Barge',
     blurb: 'a heavy motor barge for open water: surprisingly quick, slow to turn',
@@ -76,6 +98,8 @@ export const PLAYER_BOATS = {
     spool: 0.22, coastDrag: 0.045, reverse: 1.6,
     hull: boxPts(52, 17.2), halfBeam: 17.2, length: 104, camDist: 120, camHeight: 40,
     heavy: true, // no spring pitch / roll: see PlayerBoat._attitude
+    // a big slow diesel: about an octave and a half lower, darker, much louder, with sub-bass
+    engineSound: { pitch: 0.35, tone: 0.3, gain: 2.4, rumble: 1 },
     pitchHz: 0.22, rollHz: 0.28, damp: 0.6, trim: 0.15, bank: 0.2,
     openWaterOnly: true,
     phaseSmall: true,
@@ -83,4 +107,19 @@ export const PLAYER_BOATS = {
   },
 };
 
-export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'gondola'];
+// hidden (L on open water): the 73 m party yacht. Not in BOAT_ORDER or the menu.
+PLAYER_BOATS.yacht = {
+  name: 'Yacht',
+  blurb: '',
+  model: (b) => buildYacht(b),
+  // built life-size; ~32 kn flat out, slow to get going and to turn
+  thrust: 1.6, quadDrag: 0.0055, linDrag: 0.01, latDrag: 0.5, turn: 0.2, response: 0.45,
+  spool: 0.3, coastDrag: 0.03, reverse: 0.6,
+  hull: boxPts(35.5, 6.6), halfBeam: 6.8, length: 73, camDist: 92, camHeight: 30,
+  pitchHz: 0.25, rollHz: 0.3, damp: 0.6, trim: 0.1, bank: 0.1,
+  heavy: true, openWaterOnly: true, phaseSmall: true, hidden: true,
+  wake: { life: 22, spread: 0.32, scale: 4.5, churn: 0.8 },
+  engineSound: { pitch: 0.5, tone: 0.45, gain: 1.6, rumble: 0.7 },
+};
+
+export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'sailboat', 'gondola'];

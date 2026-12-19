@@ -170,20 +170,63 @@ export function arsenaleTowers(b, rng, cx, cz, size) {
 }
 
 // Lighthouse on a little stone islet in open water.
+// Lighthouses vary: height, paint scheme, round / octagonal / square towers,
+// and sometimes a keeper's house and a boat shed on a wider stone base.
+const LH_SCHEMES = [
+  ['#b8312f', '#f1eee6'], // red & white bands
+  ['#1f1f24', '#f1eee6'], // black & white
+  ['#2f6b52', '#f1eee6'], // green & white
+  ['#f1eee6', '#f1eee6', '#b8312f'], // all white, red lantern
+  ['#e2b23a', '#2b2b2b'], // yellow & black
+  ['#d9cdb4', '#d9cdb4', '#3f5a7a'], // plain stone, blue lantern
+];
 export function lighthouse(b, glow, rng, x, z) {
-  const red = col('#b8312f'), white = col('#f1eee6');
-  b.cyl(x, z, -1.2, 0.9, 4.2, 3.8, 12, col('#c9c1b0'));
-  b.cyl(x, z, 0.9, 2.2, 2.4, 2.2, 10, STONE);
-  const H = 18 + rng() * 6;
-  const bands = 7;
+  const [c1, c2, cap] = LH_SCHEMES[Math.floor(rng() * LH_SCHEMES.length)];
+  const a = col(c1), w = col(c2), top = col(cap || c1);
+  const shape = rng() < 0.55 ? 'round' : rng() < 0.6 ? 'octagon' : 'square';
+  const seg = shape === 'round' ? 12 : shape === 'octagon' ? 8 : 4;
+  const H = 12 + rng() * 18; // 12-30 m
+  const R0 = 1.5 + H * 0.025;
+  const house = rng() < 0.5;
+  const baseR = house ? 9.5 : 4.2;
+  // stone base platform (wider when there are buildings on it)
+  b.cyl(x, z, -1.2, 0.9, baseR, baseR - 0.4, 14, col('#c9c1b0'));
+  b.cyl(x, z, 0.9, 2.2, R0 + 0.6, R0 + 0.4, seg, STONE);
+  const bands = shape === 'square' ? 1 : 3 + Math.floor(rng() * 5);
   for (let k = 0; k < bands; k++) {
     const y0 = 2.2 + ((H - 2.2) * k) / bands, y1 = 2.2 + ((H - 2.2) * (k + 1)) / bands;
-    const r0 = 1.9 - (0.5 * k) / bands, r1 = 1.9 - (0.5 * (k + 1)) / bands;
-    b.cyl(x, z, y0, y1, r0, r1, 10, k % 2 ? red : white, { noTop: true });
+    const r0 = R0 - (0.45 * k) / bands, r1 = R0 - (0.45 * (k + 1)) / bands;
+    b.cyl(x, z, y0, y1, r0, r1, seg, k % 2 ? a : w, { noTop: true });
   }
-  b.cyl(x, z, H, H + 0.35, 2.1, 2.1, 12, col('#2b2b2b'));
-  glow.cyl(x, z, H + 0.35, H + 2.0, 1.05, 1.05, 10, col('#ffe3a0'));
-  b.cyl(x, z, H + 2.0, H + 3.4, 1.35, 0.1, 10, red);
+  if (shape === 'square') {
+    // painted corner stripe band near the top
+    b.cyl(x, z, H - 3, H - 1.6, R0 - 0.43, R0 - 0.45, seg, a, { noTop: true });
+  }
+  // gallery, lantern, cap
+  b.cyl(x, z, H, H + 0.35, R0 + 0.25, R0 + 0.25, 12, col('#2b2b2b'));
+  for (let k = 0; k < 10; k++) {
+    const t = (k / 10) * Math.PI * 2;
+    b.rod([x + Math.cos(t) * (R0 + 0.2), H + 0.35, z + Math.sin(t) * (R0 + 0.2)], [x + Math.cos(t) * (R0 + 0.2), H + 1.1, z + Math.sin(t) * (R0 + 0.2)], 0.03, col('#2b2b2b'));
+  }
+  const LR = R0 * 0.55;
+  glow.cyl(x, z, H + 0.35, H + 2.0, LR, LR, 10, col('#ffe3a0'));
+  b.cyl(x, z, H + 2.0, H + 3.4, LR + 0.3, 0.1, seg === 4 ? 4 : 10, top);
   b.box(x - 0.05, H + 3.4, z - 0.05, x + 0.05, H + 4.4, z + 0.05, col('#2b2b2b'));
-  return H + 1.2; // lamp height, for the rotating beam
+  if (house) {
+    // keeper's cottage with a red roof, and a small boat shed by the steps
+    const ang = rng() * Math.PI * 2, d = R0 + 4.2;
+    const hx = x + Math.cos(ang) * d, hz = z + Math.sin(ang) * d;
+    const wall = col(['#efe6d2', '#e8cf9f', '#dcd5c5'][Math.floor(rng() * 3)]), roof = col('#a8452e');
+    const hw = 2.4, hd = 2.0, hh = 3.2;
+    b.box(hx - hw, 0.9, hz - hd, hx + hw, 0.9 + hh, hz + hd, wall);
+    for (const sg of [-1, 1]) b.quad([hx - hw - 0.3, 0.9 + hh, hz + sg * (hd + 0.3)], [hx + hw + 0.3, 0.9 + hh, hz + sg * (hd + 0.3)], [hx + hw + 0.3, 0.9 + hh + 1.5, hz], [hx - hw - 0.3, 0.9 + hh + 1.5, hz], roof, [0, 1, sg]);
+    for (const sg of [-1, 1]) b.tri([hx + sg * hw, 0.9 + hh, hz - hd], [hx + sg * hw, 0.9 + hh, hz + hd], [hx + sg * hw, 0.9 + hh + 1.5, hz], wall, [sg, 0, 0]);
+    b.box(hx - 0.5, 0.9, hz + hd - 0.02, hx + 0.5, 2.9, hz + hd + 0.04, col('#4a3424')); // door
+    b.box(hx + 1.1, 2.2, hz + hd - 0.02, hx + 1.9, 3.2, hz + hd + 0.04, col('#2b3440')); // window
+    b.box(hx + hw - 0.7, 0.9 + hh, hz - 0.8, hx + hw - 0.2, 0.9 + hh + 2.2, hz - 0.3, col('#8a5a3c')); // chimney
+    const bx = x + Math.cos(ang + 2.2) * (R0 + 4.5), bz = z + Math.sin(ang + 2.2) * (R0 + 4.5);
+    b.box(bx - 1.6, 0.9, bz - 1.4, bx + 1.6, 2.9, bz + 1.4, col('#8b6a44'));
+    b.box(bx - 1.8, 2.9, bz - 1.6, bx + 1.8, 3.2, bz + 1.6, col('#5b4a3a'));
+  }
+  return { lamp: H + 1.2, r: house ? baseR : 4.3 }; // lamp height for the beam; collision radius
 }

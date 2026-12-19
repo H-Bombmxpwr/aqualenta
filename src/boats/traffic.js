@@ -6,8 +6,9 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { TRAFFIC_SPECS, TRAFFIC_WEIGHTS, modelGondolier, modelOar } from './models.js';
 import { PathFollower } from '../navigation/pathFollower.js';
-import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween, cellOpen, sdfWorld } from '../world/layout.js';
+import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween, cellOpen, sdfWorld, edgeAdjCells } from '../world/layout.js';
 import { Wake } from './wake.js';
+import { windRel } from '../environment/wind.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const isWide = (axis, i, j) => edgeMajor(axis, i, j) || edgeHW(axis, i, j) >= 7;
@@ -24,6 +25,12 @@ function lakeEdge(axis, i, j) {
     if (sdfWorld(x, z) < 30) return false;
   }
   return true;
+}
+
+// open water: both cells beside the edge are lake
+function openEdge(axis, i, j) {
+  const [ca, cb] = edgeAdjCells(axis, i, j);
+  return cellOpen(ca[0], ca[1]) && cellOpen(cb[0], cb[1]);
 }
 
 function pickType(wide) {
@@ -59,6 +66,7 @@ export class Traffic {
     this.geo.oar = ob.build();
     this.spawnTimer = 0;
     this.bargeChance = 0.05; // per spawn on a suitable lake edge, and at most one about
+    this.sailChance = 0.2; // lake sailboats, up to three at a time
   }
 
   setMax(n) {
@@ -97,9 +105,20 @@ export class Traffic {
       const wide = isWide(axis, ci, cj);
       let type = pickType(wide);
       if (TRAFFIC_SPECS[type].wideOnly && !wide) type = 'gondola';
-      if (Math.random() < this.bargeChance && !this.boats.some((o) => o.type === 'barge') && lakeEdge(axis, ci, cj)) {
+      const lake = lakeEdge(axis, ci, cj);
+      if (lake && Math.random() < this.bargeChance && !this.boats.some((o) => o.type === 'barge')) {
         if (dp < 200) continue; // big ships appear far off
         type = 'barge';
+      } else if (lake && Math.random() < this.sailChance && this.boats.filter((o) => o.type === 'sailboat').length < 4) {
+        type = 'sailboat';
+      } else if (TRAFFIC_SPECS[type].lakeOnly) continue;
+      else if (TRAFFIC_SPECS[type].canalOnly && openEdge(axis, ci, cj)) {
+        // no gondolas or small motorboats out on open water: a sailboat, or a bigger boat
+        if (lake && this.boats.filter((o) => o.type === 'sailboat').length < 4) type = 'sailboat';
+        else {
+          for (let k = 0; k < 12 && (TRAFFIC_SPECS[type].canalOnly || TRAFFIC_SPECS[type].lakeOnly); k++) type = pickType(true);
+          if (TRAFFIC_SPECS[type].canalOnly || TRAFFIC_SPECS[type].lakeOnly) continue;
+        }
       }
       // keep clear of every existing boat (their length plus ours, with room to spare)
       const L = TRAFFIC_SPECS[type].L;
@@ -132,7 +151,8 @@ export class Traffic {
       lane: (hw) => (type === 'barge' ? 0 : type === 'gondola' ? hw * 0.25 : Math.min(hw * 0.42, hw - spec.beam * 0.6 - 0.4)),
       straightBias: type === 'vaporetto' ? 3 : 1.4,
       allow: spec.lakeOnly ? (p, q) => lakeEdge(...edgeBetween(p, q))
-        : spec.wideOnly ? (p, q) => isWide(...edgeBetween(p, q)) : null,
+        : spec.wideOnly ? (p, q) => isWide(...edgeBetween(p, q))
+          : spec.canalOnly ? (p, q) => !openEdge(...edgeBetween(p, q)) : null,
     });
     path.startEdge(a, b, t);
     const wp = path.wps[0];
@@ -208,7 +228,14 @@ export class Traffic {
       const s = b.speed;
       const pitch = b.spec.spray ? -Math.min(0.07, s * 0.007) : 0;
       b.root.position.set(b.x, Math.sin(b.phase * 1.4) * 0.03, b.z);
-      b.root.rotation.set(pitch + Math.sin(b.phase * 0.9) * 0.01, b.heading, Math.sin(b.phase * 1.1) * 0.015 - b.yawRate * 0.08, 'YXZ');
+      let heel = 0;
+      if (b.spec.sail) {
+        // sail on the side away from the wind (the rig is baked to +x), heeled over
+        const w = windRel(b.heading);
+        b.hull.scale.x = w > 0 ? -1 : 1;
+        heel = Math.sign(w) * 0.1 * Math.sin(Math.abs(w));
+      }
+      b.root.rotation.set(pitch + Math.sin(b.phase * 0.9) * 0.01, b.heading, heel + Math.sin(b.phase * 1.1) * 0.015 - b.yawRate * 0.08, 'YXZ');
       if (b.gondolier) {
         const stroke = Math.sin(b.phase * 1.6);
         b.gondolier.rotation.x = stroke * 0.12;

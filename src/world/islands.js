@@ -29,6 +29,19 @@ function umbrellaPine(b, x, z, y, s = 1, lean = [0, 0]) {
   b.cyl(tx, tz, y + h - 0.2, y + h + 0.9, R * 0.85, R, 10, PINE);
   b.cyl(tx, tz, y + h + 0.9, y + h + 1.6, R, R * 0.45, 10, shade(PINE, 1.1));
 }
+// fir / spruce: stacked tiers of cones, dark blue-green, each tree a little different
+const FIR = ['#2c4a3a', '#274536', '#35553f', '#2f4d44'].map(col);
+function conifer(b, x, z, y, s = 1, tint = 0) {
+  const h = 6 + s * 6, R = 1.5 + s * 1.1, c = FIR[tint % FIR.length];
+  b.cyl(x, z, y - 0.3, y + h * 0.22, 0.2, 0.16, 5, TRUNK);
+  const tiers = h > 9 ? 4 : 3;
+  for (let k = 0; k < tiers; k++) {
+    const f = k / tiers;
+    const y0 = y + h * (0.16 + f * 0.62), y1 = y0 + h * (0.42 - f * 0.08);
+    b.cyl(x, z, y0, y1, R * (1 - f * 0.62), 0.05, 8, shade(c, 0.92 + f * 0.14));
+  }
+}
+
 function olive(b, x, z, y, s = 1) {
   const R = 1.2 + s * 0.7;
   b.cyl(x, z, y - 0.2, y + 1.1, 0.16, 0.12, 5, TRUNK);
@@ -116,7 +129,9 @@ function buildIsland(out, isl, quality, building) {
     }
     if (isl.R > 5 && rng() < 0.8) {
       const y = H(isl.cx, isl.cz) - 0.2;
-      if (rng() < 0.6) cypress(plain, isl.cx, isl.cz, y, 0.3 + rng() * 0.4);
+      const pick = rng();
+      if (pick < 0.45) cypress(plain, isl.cx, isl.cz, y, 0.3 + rng() * 0.4);
+      else if (pick < 0.7) conifer(plain, isl.cx, isl.cz, y, 0.2 + rng() * 0.3, Math.floor(rng() * 4));
       else umbrellaPine(plain, isl.cx, isl.cz, y, 0.3 + rng() * 0.3, [rng() - 0.5, rng() - 0.5]);
     }
     return;
@@ -247,9 +262,13 @@ function buildIsland(out, isl, quality, building) {
         continue;
       }
       const r = rng();
-      if (r > 0.55 * density) continue;
-      if (r < 0.22 * density) cypress(plain, tx, tz, y - 0.2, rng());
-      else if (r < 0.4 * density) umbrellaPine(plain, tx, tz, y - 0.2, rng(), [rng() - 0.5, rng() - 0.5]);
+      // firs gather on the high ground, and a few are sprinkled everywhere else
+      const high = y > isl.peak * 0.6;
+      if (high && rng() < 0.3 * density) { conifer(plain, tx, tz, y - 0.2, rng(), Math.floor(rng() * 4)); continue; }
+      if (r > 0.6 * density) continue;
+      if (r < 0.2 * density) cypress(plain, tx, tz, y - 0.2, rng());
+      else if (r < 0.31 * density) conifer(plain, tx, tz, y - 0.2, rng(), Math.floor(rng() * 4));
+      else if (r < 0.44 * density) umbrellaPine(plain, tx, tz, y - 0.2, rng(), [rng() - 0.5, rng() - 0.5]);
       else olive(plain, tx, tz, y - 0.1, rng());
     }
 }

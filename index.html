@@ -51,12 +51,30 @@
 
     <canvas id="minimap"></canvas>
 
+    <!-- sailboat only: the wind relative to your boat (bow = up); drag the dial or use the buttons -->
+    <div id="wind" class="hidden">
+      <div class="wind-title">Wind</div>
+      <div class="wind-dial" id="wind-dial" title="Drag to change the wind direction">
+        <div class="wind-boat"></div>
+        <div class="wind-nogo"></div>
+        <span class="wind-arrow" id="wind-arrow"><svg viewBox="0 0 16 28" width="18" height="31" aria-hidden="true"><path d="M8 0 L15 11 L10 10 L10 28 L6 28 L6 10 L1 11 Z" fill="currentColor"/></svg></span>
+      </div>
+      <div class="wind-name" id="wind-name">Breeze · 12 kn</div>
+      <div class="wind-power"><div id="wind-power"></div></div>
+      <div class="wind-btns">
+        <button id="wind-left" title="Turn the wind left ([)">⟲</button>
+        <button id="wind-slower" title="Less wind (-)">−</button>
+        <button id="wind-faster" title="More wind (=)">+</button>
+        <button id="wind-right" title="Turn the wind right (])">⟳</button>
+      </div>
+    </div>
+
     <div id="trial" class="hidden">
       <div class="trial-name" id="trial-name">Sprint</div>
       <div class="trial-time" id="trial-time">0:00.0</div>
       <div class="trial-row">
         <span id="trial-gates">Gate 1/6</span>
-        <span class="trial-arrow" id="trial-arrow">▲</span>
+        <span class="trial-arrow" id="trial-arrow"><svg viewBox="0 0 16 28" width="18" height="31" aria-hidden="true"><path d="M8 0 L15 11 L10 10 L10 28 L6 28 L6 10 L1 11 Z" fill="currentColor"/></svg></span>
         <span id="trial-dist">0 m</span>
       </div>
       <div class="trial-best" id="trial-best"></div>
@@ -69,7 +87,7 @@
       <div class="trial-name" id="job-title">Taxi</div>
       <div class="trial-time" id="job-time">0:00.0</div>
       <div class="trial-row">
-        <span class="trial-arrow" id="job-arrow">▲</span>
+        <span class="trial-arrow" id="job-arrow"><svg viewBox="0 0 16 28" width="18" height="31" aria-hidden="true"><path d="M8 0 L15 11 L10 10 L10 28 L6 28 L6 10 L1 11 Z" fill="currentColor"/></svg></span>
         <span id="job-dist">0 m</span>
       </div>
       <div class="trial-best" id="job-sub"></div>
@@ -113,7 +131,7 @@
         <div class="row">
           <label>Boat</label>
           <div class="seg" id="m-boat">
-            <button data-v="skiff">Skiff</button><button data-v="dinghy">Dinghy</button><button data-v="runabout">Runabout</button><button data-v="gondola">Gondola</button>
+            <button data-v="skiff">Skiff</button><button data-v="dinghy">Dinghy</button><button data-v="runabout">Runabout</button><button data-v="sailboat">Sailboat</button><button data-v="gondola">Gondola</button>
           </div>
         </div>
         <div class="row hint" id="m-boat-blurb"></div>
@@ -191,7 +209,7 @@
             <li><kbd>Shift</kbd>: boost (uses the meter under the throttle; it refills)</li>
             <li><kbd>P</kbd>: autopilot (steering or throttle takes back control)</li>
             <li><kbd>T</kbd>: start a sprint trial / cancel the current trial</li>
-            <li><kbd>V</kbd>: cycle boats (skiff, dinghy, runabout, gondola)</li>
+            <li><kbd>V</kbd>: cycle boats (skiff, dinghy, runabout, sailboat, gondola)</li>
             <li><kbd>B</kbd>: take the barge (out on a big lake) / back to your boat</li>
             <li>Taxi: stop next to a waiting passenger (yellow), then deliver them to the yellow beam before time runs out</li>
             <li>Bottles: drive through floating bottles. Viewpoints: stop inside the orange ring for a postcard</li>

@@ -119,7 +119,13 @@ export class AudioEngine {
     this.eSub.connect(subG).connect(shaper);
     this.eAM.connect(shaper);
     shaper.connect(this.eLP).connect(this.eGain).connect(this.engineBus);
-    this.eOsc.start(); this.eSub.start();
+    // sub-bass rumble for big diesels (silent unless the boat asks for it)
+    this.eRumble = ctx.createOscillator();
+    this.eRumble.type = 'triangle';
+    const rlp = ctx.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 140;
+    this.eRumbleG = ctx.createGain(); this.eRumbleG.gain.value = 0;
+    this.eRumble.connect(rlp).connect(this.eRumbleG).connect(this.engineBus);
+    this.eOsc.start(); this.eSub.start(); this.eRumble.start();
   }
 
   _buildWater() {
@@ -154,11 +160,16 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     this.t += dt;
     const rpm = boat.rpm;
-    const f = 16 + rpm * 82;
+    // per-boat engine voice: pitch, tone (low-pass) and loudness multipliers, plus rumble
+    const es = (boat.spec && boat.spec.engineSound) || {};
+    const f = (16 + rpm * 82) * (es.pitch ?? 1);
     this.eOsc.frequency.setTargetAtTime(f * 2, t, 0.05);
     this.eSub.frequency.setTargetAtTime(f, t, 0.05);
-    this.eLP.frequency.setTargetAtTime(260 + rpm * 2600 + (boat.boosting ? 900 : 0), t, 0.08);
-    this.eGain.gain.setTargetAtTime(boat.spec && boat.spec.noEngine ? 0 : 0.1 + rpm * 0.32, t, 0.15);
+    this.eLP.frequency.setTargetAtTime((260 + rpm * 2600 + (boat.boosting ? 900 : 0)) * (es.tone ?? 1), t, 0.08);
+    const off = boat.spec && boat.spec.noEngine;
+    this.eGain.gain.setTargetAtTime(off ? 0 : (0.1 + rpm * 0.32) * (es.gain ?? 1), t, 0.15);
+    this.eRumble.frequency.setTargetAtTime(26 + rpm * 20, t, 0.1);
+    this.eRumbleG.gain.setTargetAtTime(off || !es.rumble ? 0 : (0.3 + rpm * 0.4) * es.rumble, t, 0.2);
 
     const s = boat.speed;
     this.splashGain.gain.setTargetAtTime(Math.min(0.35, s * s * 0.006), t, 0.15);
