@@ -2,14 +2,11 @@
 // then spread outward and fade. Rebuilt into one dynamic strip mesh per frame.
 import * as THREE from 'three';
 
-const MAX = 90;
+const MAX = 120;
 
 export class Wake {
-  constructor(scene, { halfBeam = 0.75, sternOffset = -2.0, life = 7, spread = 0.55 } = {}) {
-    this.halfBeam = halfBeam;
-    this.sternOffset = sternOffset;
-    this.life = life;
-    this.spread = spread;
+  constructor(scene, opts = {}) {
+    this.configure(opts);
     this.samples = [];
     this.emitTimer = 0;
 
@@ -70,6 +67,21 @@ export class Wake {
     scene.add(this.mesh);
   }
 
+  /**
+   * scale widens the arms and the speed at which they open; churn (0..1) makes the
+   * propeller wash down the middle wider, brighter and longer lived (big ships).
+   */
+  configure({ halfBeam = 0.75, sternOffset = -2.0, life = 7, spread = 0.55, scale = 1, churn = 0 } = {}) {
+    this.halfBeam = halfBeam;
+    this.sternOffset = sternOffset;
+    this.life = life;
+    this.spread = spread;
+    this.scale = scale;
+    this.churn = churn;
+    this.emitEvery = Math.max(0.09, life / (MAX * 0.95)); // the strip always covers the whole life
+    if (this.samples) this.samples.length = 0;
+  }
+
   clear() {
     this.samples.length = 0;
   }
@@ -81,12 +93,12 @@ export class Wake {
 
     this.emitTimer -= dt;
     if (this.emitTimer <= 0 && speed > 0.4) {
-      this.emitTimer = 0.09;
+      this.emitTimer = this.emitEvery;
       const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
       this.samples.unshift({
         x: boat.x + fx * this.sternOffset, z: boat.z + fz * this.sternOffset,
         rx: fz, rz: -fx, age: 0,
-        str: Math.min(1, speed / 6), v: speed,
+        str: Math.min(1, speed / (6 + this.churn * 4)), v: speed,
       });
       if (this.samples.length > MAX) this.samples.pop();
     }
@@ -99,14 +111,16 @@ export class Wake {
       const life = 1 - s.age / this.life;
       const fade = Math.max(0, life) ** 1.6 * s.str * Math.min(1, s.age * 6 + 0.3);
       const spread = this.halfBeam + s.age * this.spread * s.v * 0.5;
-      const w = 0.22 + s.age * 0.3;
+      const w = (0.22 + s.age * 0.3) * this.scale;
       for (let strip = 0; strip < 3; strip++) {
         let c, hw, a;
         if (strip < 2) {
           const sg = strip === 0 ? -1 : 1;
           c = sg * spread; hw = w; a = fade;
         } else {
-          c = 0; hw = this.halfBeam * (0.45 + s.age * 0.5); a = fade * Math.max(0, 1 - s.age / (this.life * 0.3)) * 0.55;
+          const cl = 0.3 + this.churn * 0.4;
+          c = 0; hw = this.halfBeam * (0.45 + this.churn * 0.25 + s.age * 0.5 / this.scale);
+          a = fade * Math.max(0, 1 - s.age / (this.life * cl)) * (0.55 + this.churn * 0.4);
         }
         const k = (strip * MAX + i) * 2;
         for (let e = 0; e < 2; e++) {

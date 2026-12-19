@@ -24,6 +24,11 @@ const WAVES = [
   { kx: -0.31, kz: 1.05, a: 0.3 },
   { kx: 1.6, kz: -0.9, a: 0.15 },
 ].map((w) => ({ ...w, w: Math.sqrt(9.8 * Math.hypot(w.kx, w.kz)) }));
+/** wake settings for a player boat, from its size (or spec.wake overrides) */
+export function wakeFor(spec) {
+  return { halfBeam: spec.halfBeam * 0.85, sternOffset: -spec.length * 0.47, life: 7, spread: 0.55, ...(spec.wake || {}) };
+}
+
 export function swell(x, z, t) {
   let h = 0;
   for (const w of WAVES) h += w.a * Math.sin(w.kx * x + w.kz * z - w.w * t);

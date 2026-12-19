@@ -457,6 +457,8 @@ export const TRAFFIC_SPECS = {
   police: { L: 9, beam: 2.4, speed: 8, narrowSpeed: 5, turn: 0.9, model: (b) => modelService(b, 'police'), wake: true, spray: true },
   ambulance: { L: 9, beam: 2.4, speed: 8.5, narrowSpeed: 5, turn: 0.9, model: (b) => modelService(b, 'ambulance'), wake: true, spray: true },
   vaporetto: { L: 22, beam: 4.1, speed: 4.2, turn: 0.32, model: modelVaporetto, wake: true, wideOnly: true },
+  // the 104 m lake freighter (the player's barge model at 8x); rare, lakes only
+  barge: { L: 104, beam: 34, speed: 9, turn: 0.07, model: modelBarge, scale: 8, wake: { life: 26, spread: 0.32, scale: 6, churn: 1 }, lakeOnly: true },
   dinghy1: { L: 4.2, beam: 1.6, speed: 7, narrowSpeed: 4.5, turn: 1.2, wake: true, spray: true,
     model: (b) => { modelDinghy(b, DINGHY_PALETTES[1]); b.withPlacement(0.22, 0.38, -1.62, 0, () => modelSeatedDriver(b)); b.withPlacement(0, 0.43, -2.1, 0, () => modelOutboard(b)); } },
   dinghy2: { L: 4.2, beam: 1.6, speed: 6.5, narrowSpeed: 4.5, turn: 1.2, wake: true, spray: true,

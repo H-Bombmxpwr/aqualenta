@@ -6,11 +6,25 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { TRAFFIC_SPECS, TRAFFIC_WEIGHTS, modelGondolier, modelOar } from './models.js';
 import { PathFollower } from '../navigation/pathFollower.js';
-import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween } from '../world/layout.js';
+import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween, cellOpen, sdfWorld } from '../world/layout.js';
 import { Wake } from './wake.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const isWide = (axis, i, j) => edgeMajor(axis, i, j) || edgeHW(axis, i, j) >= 7;
+
+// open-water edge with room for a 104 m barge: every cell around both ends is
+// water and nothing (islands, lighthouses) is close to the line
+function lakeEdge(axis, i, j) {
+  if (!edgeOn(axis, i, j)) return false;
+  for (const [ni, nj] of edgeNodes(axis, i, j))
+    for (let a = -1; a <= 0; a++) for (let b = -1; b <= 0; b++) if (!cellOpen(ni + a, nj + b)) return false;
+  const [na, nb] = edgeNodes(axis, i, j);
+  for (const t of [0, 0.5, 1]) {
+    const [x, z] = toWorld((na[0] + (nb[0] - na[0]) * t) * S, (na[1] + (nb[1] - na[1]) * t) * S);
+    if (sdfWorld(x, z) < 30) return false;
+  }
+  return true;
+}
 
 function pickType(wide) {
   const col = wide ? 0 : 1;
@@ -35,6 +49,7 @@ export class Traffic {
       const b = new MeshBuilder(false);
       spec.model(b);
       this.geo[k] = b.build();
+      if (spec.scale) this.geo[k].scale(spec.scale, spec.scale, spec.scale);
     }
     const gb = new MeshBuilder(false);
     modelGondolier(gb);
@@ -43,6 +58,7 @@ export class Traffic {
     modelOar(ob);
     this.geo.oar = ob.build();
     this.spawnTimer = 0;
+    this.bargeChance = 0.05; // per spawn on a suitable lake edge, and at most one about
   }
 
   setMax(n) {
@@ -81,6 +97,10 @@ export class Traffic {
       const wide = isWide(axis, ci, cj);
       let type = pickType(wide);
       if (TRAFFIC_SPECS[type].wideOnly && !wide) type = 'gondola';
+      if (Math.random() < this.bargeChance && !this.boats.some((o) => o.type === 'barge') && lakeEdge(axis, ci, cj)) {
+        if (dp < 200) continue; // big ships appear far off
+        type = 'barge';
+      }
       // keep clear of every existing boat (their length plus ours, with room to spare)
       const L = TRAFFIC_SPECS[type].L;
       if (this.boats.some((o) => Math.hypot(o.x - x, o.z - z) < (o.spec.L + L) / 2 + 8)) continue;
@@ -109,9 +129,10 @@ export class Traffic {
     }
     this.scene.add(root);
     const path = new PathFollower({
-      lane: (hw) => (type === 'gondola' ? hw * 0.25 : Math.min(hw * 0.42, hw - spec.beam * 0.6 - 0.4)),
+      lane: (hw) => (type === 'barge' ? 0 : type === 'gondola' ? hw * 0.25 : Math.min(hw * 0.42, hw - spec.beam * 0.6 - 0.4)),
       straightBias: type === 'vaporetto' ? 3 : 1.4,
-      allow: spec.wideOnly ? (p, q) => isWide(...edgeBetween(p, q)) : null,
+      allow: spec.lakeOnly ? (p, q) => lakeEdge(...edgeBetween(p, q))
+        : spec.wideOnly ? (p, q) => isWide(...edgeBetween(p, q)) : null,
     });
     path.startEdge(a, b, t);
     const wp = path.wps[0];
@@ -119,7 +140,7 @@ export class Traffic {
       type, spec, root, hull, gondolier, oar, path,
       x, z, heading: Math.atan2(wp.x - x, wp.z - z),
       speed: spec.speed * 0.7, phase: Math.random() * 10, yawRate: 0,
-      wake: spec.wake ? new Wake(this.scene, { halfBeam: spec.beam * 0.45, sternOffset: -spec.L * 0.45, life: type === 'vaporetto' ? 7 : 5, spread: 0.45 }) : null,
+      wake: spec.wake ? new Wake(this.scene, { halfBeam: spec.beam * 0.45, sternOffset: -spec.L * 0.45, life: type === 'vaporetto' ? 7 : 5, spread: 0.45, ...(typeof spec.wake === 'object' ? spec.wake : {}) }) : null,
       id: Math.random(),
     });
   }
@@ -232,7 +253,7 @@ export class Traffic {
   // Collision circles along each hull, for the player.
   obstacles(px, pz, out) {
     for (const b of this.boats) {
-      if (Math.hypot(b.x - px, b.z - pz) > 26) continue;
+      if (Math.hypot(b.x - px, b.z - pz) > b.spec.L / 2 + 26) continue;
       const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
       const n = Math.max(2, Math.round(b.spec.L / 2.4));
       for (let k = 0; k < n; k++) {

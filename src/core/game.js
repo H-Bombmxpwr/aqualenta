@@ -7,7 +7,8 @@ import { findStart, resetLayoutCache, sdfWorld, toGrid, cellOpen, S } from '../w
 import { World } from '../world/world.js';
 import { Atmosphere } from '../environment/atmosphere.js';
 import { Water } from '../environment/water.js';
-import { PlayerBoat } from '../boats/player.js';
+import { PlayerBoat, wakeFor } from '../boats/player.js';
+import { Hints } from '../ui/hints.js';
 import { Wake } from '../boats/wake.js';
 import { Traffic } from '../boats/traffic.js';
 import { Pedestrians } from '../life/pedestrians.js';
@@ -54,7 +55,8 @@ export class Game {
     this.boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     if (!PLAYER_BOATS[settings.boat]) settings.boat = 'dinghy';
     this.player = new PlayerBoat(this.scene, this.boatMat, settings.boat);
-    this.wake = new Wake(this.scene);
+    this.wake = new Wake(this.scene, wakeFor(PLAYER_BOATS[settings.boat]));
+    this.hints = new Hints();
     this.spray = new Spray(this.scene);
     this.spray.level = settings.spray ?? 0.5;
     this.traffic = new Traffic(this.scene, this.boatMat, this.spray);
@@ -178,6 +180,7 @@ export class Game {
     }
     this.player.setType(type);
     this.player.updateVisual(0);
+    this.wake.configure(wakeFor(PLAYER_BOATS[type]));
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
   }
@@ -237,6 +240,7 @@ export class Game {
   }
 
   action(a) {
+    this.hints.done(a);
     if (!this.started && a !== 'fullscreen') return;
     switch (a) {
       case 'camera': {
@@ -366,7 +370,11 @@ export class Game {
       return this.ui.setPrompt(`${key('B')}Back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
     }
     if (this._inLake) return this.ui.setPrompt(`${key('B')}Take the barge`, 'barge');
-    this.ui.setPrompt(null);
+    // first-run shortcut hints, until each has been tried
+    if (this.input.boost) this.hints.done('boost');
+    if (Math.abs(this.input.throttle) > 0.3 && Math.abs(this.input.steer) > 0.3) this.hints.done('drive');
+    const hint = this.autopilot.enabled ? null : this.hints.update(dt);
+    this.ui.setPrompt(hint ? hint.text : null, hint ? hint.action : null);
   }
 
   // 0 in open water, 1 squeezed between close walls (drives reverb)

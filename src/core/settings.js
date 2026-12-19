@@ -36,6 +36,9 @@ try {
 } catch {
   /* ignore corrupt settings */
 }
+// every visit starts in the dinghy with the chase camera (V / C to change)
+settings.boat = 'dinghy';
+settings.camera = 'chase';
 
 export function saveSettings() {
   try {

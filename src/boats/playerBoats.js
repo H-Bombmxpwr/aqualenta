@@ -70,12 +70,14 @@ export const PLAYER_BOATS = {
     // the 13 m model is shown at 8x: a 104 m lake freighter. Slow to get going
     // (low thrust, low drag) but it still reaches 59 kn given room.
     scale: 8,
-    thrust: 0.91, quadDrag: 0.00087, linDrag: 0.0036, latDrag: 0.8, turn: 0.32, response: 0.9,
+    // heavy steering: slow to start a turn, slow to stop one, and it slides wide
+    thrust: 0.91, quadDrag: 0.00087, linDrag: 0.0036, latDrag: 0.35, turn: 0.15, response: 0.32,
     spool: 0.22, coastDrag: 0.045, reverse: 1.6,
     hull: boxPts(52, 17.2), halfBeam: 17.2, length: 104, camDist: 120, camHeight: 40,
     pitchHz: 0.22, rollHz: 0.28, damp: 0.6, trim: 0.15, bank: 0.2,
     openWaterOnly: true,
     phaseSmall: true,
+    wake: { life: 26, spread: 0.32, scale: 6, churn: 1 },
   },
 };
 
