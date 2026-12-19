@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar, modelMainsail, modelJib, modelWindex, jibStayAxis } from './models.js';
+import { modelTopoCargo, modelSpinnaker } from './workboats.js';
 import { wind, windRel, sailDrive, boomAngle, windStrength } from '../environment/wind.js';
 import { partyCrew, danceCrew } from '../easter/yachtModel.js';
 import { PLAYER_BOATS } from './playerBoats.js';
@@ -41,6 +42,9 @@ export function swell(x, z, t) {
 }
 
 const CARRY_DECEL = 1.2; // m/s² while a carried-over speed fades
+const GRAVITY = 9.8;
+// per-step handling multipliers a boat's quirk can set (see abilities.js)
+const NO_MODS = { thrust: 1, boost: 1, drag: 1, latDrag: 1, turn: 1, response: 1 };
 
 export class PlayerBoat {
   constructor(scene, material, type = 'dinghy') {
@@ -63,6 +67,8 @@ export class PlayerBoat {
     this.boost = 1; // meter 0..1
     this.boosting = false;
     this.boostIdle = 0;
+    this.mods = NO_MODS;
+    this.air = 0; this.airVel = 0; // height of a hop off the water
     this.setType(type);
   }
 
@@ -84,6 +90,8 @@ export class PlayerBoat {
     }
     // speed carried over from a faster boat bleeds off gently (see step)
     this.carry = keepMomentum;
+    this.mods = NO_MODS;
+    this.air = this.airVel = 0;
     const { thrust: T, quadDrag: q, linDrag: l } = this.spec;
     this.vTop = (-l + Math.sqrt(l * l + 4 * q * T)) / (2 * q);
     this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
@@ -138,12 +146,27 @@ export class PlayerBoat {
       this.windex = pivot(part(modelWindex), 0, info.deckY + 9.25, info.mastZ);
       this.boom = 0.5;
       this.sailEff = 1;
+      // spinnaker (the sailboat's boost): flies forward of the mast, hidden until hoisted
+      this.spinnaker = pivot(part((g) => modelSpinnaker(g, info.bowZ - info.mastZ, 1)), 0, info.deckY, info.mastZ);
+      this.spinnaker.visible = false;
+      this.spinnaker.scale.setScalar(0.01);
+    } else this.spinnaker = null;
+    // the topo's hold: cargo is its own part so it can be unloaded and loaded again
+    this.cargo = null;
+    if (this.spec.cargo) {
+      const cb = new MeshBuilder(false);
+      modelTopoCargo(cb);
+      this.cargo = new THREE.Mesh(cb.build(), this.material);
+      this.cargo.castShadow = true;
+      this.tilt.add(this.cargo);
     }
+    this.info = info;
     // people stay life-size on slightly scaled small boats (not on the 8x barge)
     const people = sc > 0.6 && sc < 1.6 ? 1 / sc : 1;
     this.driver.scale.setScalar(people);
     this.driver.castShadow = true;
     this.driver.position.set(info.driver[0], info.driver[1] + (info.standing ? 0.45 : 0), info.driver[2]);
+    this.driver.visible = !info.hideDriver; // helms inside a cabin
     this.tilt.add(this.driver);
     // a taxi passenger seat: opposite side from the driver, a little forward
     const pb = new MeshBuilder(false);
@@ -213,7 +236,7 @@ export class PlayerBoat {
     const wantBoost = held && this.throttle > 0.1 && !this.boostLatch;
     if (wantBoost && this.boost > (this.boosting ? 0 : 0.06)) {
       this.boosting = true;
-      this.boost = Math.max(0, this.boost - BOOST_DRAIN * dt);
+      if (!this.unlimitedBoost) this.boost = Math.max(0, this.boost - BOOST_DRAIN * dt); // only trials ration boost
       this.boostIdle = 0;
       if (this.boost <= 0) this.boostLatch = true;
     } else {
@@ -221,8 +244,9 @@ export class PlayerBoat {
       this.boostIdle += dt;
       if (this.boostIdle > BOOST_DELAY) this.boost = Math.min(1, this.boost + BOOST_RECHARGE * dt);
     }
-    const bt = this.boosting ? BOOST_THRUST : 1;
-    const bd = this.boosting ? BOOST_DRAG : 1;
+    const md = this.mods;
+    const bt = (this.boosting ? BOOST_THRUST * md.boost : 1) * md.thrust;
+    const bd = (this.boosting ? BOOST_DRAG : 1) * md.drag;
 
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const rx = fz, rz = -fx; // local +x
@@ -248,7 +272,7 @@ export class PlayerBoat {
       vf += (tx * fx + tz * fz) * 0.3 * k * k * dt;
       vl += (tx * rx + tz * rz) * 0.9 * k * k * dt;
     }
-    vl -= vl * Math.min(1, sp.latDrag * dt);
+    vl -= vl * Math.min(1, sp.latDrag * md.latDrag * dt);
     // heavy hulls slow down when you come off the throttle
     if (sp.coastDrag && this.throttle < 0.1) vf -= vf * sp.coastDrag * (1 - Math.max(0, this.throttle) * 10) * dt;
 
@@ -256,8 +280,8 @@ export class PlayerBoat {
     const authority = 0.35 + 0.85 * Math.min(1, Math.abs(vf) / 3.5) + 0.35 * Math.abs(this.throttle);
     const highSpeedDamp = 1 - (sp.speedDamp ?? 0.35) * Math.min(1, Math.max(0, vf - 6) / 10);
     const dir = vf < -0.3 ? -1 : 1;
-    const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn;
-    this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response);
+    const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn * md.turn;
+    this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response * md.response);
     this.heading += this.yawRate * dt;
 
     // carving: some forward speed slides sideways in hard turns
@@ -277,6 +301,25 @@ export class PlayerBoat {
     this.rpm += (targetRpm - this.rpm) * Math.min(1, dt * 2.8);
 
     this._attitude(dt, vf, vl);
+    // airborne after a hop: fall back and land with a splash of pitch
+    if (this.air > 0 || this.airVel > 0) {
+      this.airVel -= GRAVITY * dt;
+      this.air += this.airVel * dt;
+      if (this.air <= 0) {
+        this.pitchVel += Math.min(0.6, -this.airVel * 0.12);
+        this.landed = -this.airVel;
+        this.air = this.airVel = 0;
+      }
+    }
+  }
+
+  /** launch off the water at v m/s (no double jumps) */
+  hop(v) {
+    if (this.air > 0.05) return false;
+    this.airVel = v;
+    this.air = 0.001;
+    this.pitchVel -= v * 0.12;
+    return true;
   }
 
   // Hull attitude as two damped springs (pitch, roll) plus heave:
@@ -378,11 +421,12 @@ export class PlayerBoat {
     this.z += nz * pen;
     const vn = this.vx * nx + this.vz * nz;
     if (vn < 0) {
-      const e = 0.25;
+      // quirks: rubber fenders bounce back and keep their speed; heavy hits cost the runabout more
+      const e = this.mods.bounce ?? this.spec.bounce ?? 0.25, keep = this.mods.keep ?? this.spec.bumpKeep ?? 0.94;
       this.vx -= (1 + e) * vn * nx;
       this.vz -= (1 + e) * vn * nz;
-      this.vx *= 0.94;
-      this.vz *= 0.94;
+      this.vx *= keep;
+      this.vz *= keep;
       // glancing hits at bow/stern turn the boat away from the wall
       const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
       const side = fx * nz - fz * nx;
@@ -401,7 +445,7 @@ export class PlayerBoat {
   updateVisual(dt) {
     this.root.position.set(this.x, 0, this.z);
     this.root.rotation.y = this.heading;
-    this.tilt.position.y = this.heave + 0.02;
+    this.tilt.position.y = this.heave + 0.02 + this.air;
     this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll, 'YXZ');
     if (this.crew) danceCrew(this.crew, this.time);
     if (this.main) {

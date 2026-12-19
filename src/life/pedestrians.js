@@ -94,8 +94,11 @@ export class Pedestrians {
     }
 
     let n = 0;
+    const L = this.listen; // a gondolier singing nearby: people stop and turn to listen
     for (const w of this.walkers) {
       const before = this._pos(w);
+      const hear = L && Math.hypot(before.x - L.x, before.z - L.z) < 40;
+      if (hear) w.pause = Math.max(w.pause, 1.5);
       if (w.pause > 0) w.pause -= dt;
       else {
         w.t += (w.dir * w.speed * dt) / Math.max(1, before.len);
@@ -111,7 +114,7 @@ export class Pedestrians {
       w.t += 0.01 * w.dir;
       const q = this._pos(w);
       w.t = ahead.t;
-      const yaw = Math.atan2(q.x - p.x, q.z - p.z);
+      const yaw = hear ? Math.atan2(L.x - p.x, L.z - p.z) : Math.atan2(q.x - p.x, q.z - p.z);
       const walking = w.pause <= 0;
       const swing = walking ? Math.sin(w.phase) * 0.45 : 0;
       const bob = walking ? Math.abs(Math.cos(w.phase)) * 0.04 : 0;

@@ -1,0 +1,343 @@
+// Every boat's quirk: one thing it does that no other boat does. Some ride on
+// boost (skiff snap turn, runabout rooster tail, sailboat spinnaker, gondola
+// hard rowing); most have an action on E. Quirks change handling only through
+// player.mods (per-step multipliers) and act on the world through the game's
+// traffic, jobs, audio, pedestrians and spray.
+import * as THREE from 'three';
+import { MeshBuilder } from '../world/meshbuilder.js';
+import { modelWaterSkier } from './workboats.js';
+import { windRel } from '../environment/wind.js';
+import { sdfWorld } from '../world/layout.js';
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** name + one-line description of each boat's quirk (key: what E does, if anything) */
+export const QUIRKS = {
+  skiff: { name: 'Snap turn', text: 'Tap boost while steering hard to flick round in a sliding 180°.' },
+  dinghy: { name: 'Rubber fender', key: 'hop', text: 'Bounces off walls without losing speed and hops off other boats’ wakes. E: hop.' },
+  runabout: { name: 'Rooster tail', text: 'Boost throws a huge plume of spray that rocks the boats around you. Hard knocks cost it more speed.' },
+  speedboat: { name: 'Water-skier', key: 'skier', text: 'E: send a water-skier out on the tow line. They swing wide in the turns, so mind the walls.' },
+  taxi: { name: 'Radio dispatch', key: 'radio', text: 'E: radio for a fare from wherever you are. Fares pay 1.5×.' },
+  topo: { name: 'Cargo hold', key: 'cargo', text: 'E: unload the hold to run light and quick. Stop by a quay and press E to load up: loaded, nothing knocks you about.' },
+  police: { name: 'Siren', key: 'siren', text: 'E: blue lights and siren. Boats ahead pull over and wait.' },
+  ambulance: { name: 'Emergency call', key: 'call', text: 'E: take an emergency call and race the patient to hospital; the siren clears the way.' },
+  gondola: { name: 'Serenade', key: 'sing', text: 'E: your gondolier sings and people on the quays stop to listen. Fares pay double; boost rows hard.' },
+  sailboat: { name: 'Spinnaker', key: 'tack', text: 'Boost hoists a spinnaker that pulls hard with the wind behind you. E: quick tack.' },
+  vaporetto: { name: 'Water bus', key: 'horn', text: 'Stop at a yellow taxi stand and riders get on and off (€1.50 a ticket). E: horn.' },
+  barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Small boats just get shoved aside.' },
+  yacht: { name: 'Party', text: '' },
+};
+
+const STOP_NAMES = ['San Marco', 'Rialto', 'Accademia', 'San Zaccaria', 'Ca’ d’Oro', 'Arsenale', 'Giardini', 'San Tomà', 'Salute', 'Zattere'];
+
+export class Abilities {
+  constructor(game) {
+    this.g = game;
+    this.lightMats = [0x3f8cff, 0x3f8cff].map((c) => new THREE.SpriteMaterial({ color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const sb = new MeshBuilder(false);
+    modelWaterSkier(sb);
+    this.skierMesh = new THREE.Mesh(sb.build(), game.boatMat);
+    this.skierMesh.castShadow = true;
+    this.rope = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1), new THREE.MeshBasicMaterial({ color: 0xf2efe6 }));
+    this.t = 0;
+    this.reset();
+  }
+
+  reset() {
+    this._sirenOff();
+    if (this.singing) this.g.audio.serenade(false);
+    this.singing = false;
+    this._skierOff();
+    this.snap = 0; this.snapCool = 0; this.prevBoost = false;
+    this.tack = null;
+    this.hopCool = 0;
+    this.clearCool = 0;
+    this.riders = 0;
+    this.served = new Map(); // stand id -> time it was last served
+    this.spin = 0;
+    if (this.g.pedestrians) this.g.pedestrians.listen = null;
+  }
+
+  /** a new boat: drop the old boat's quirk state */
+  onBoat(p) {
+    this.reset();
+    if (p.cargo) { p.loaded = true; p.cargo.visible = true; }
+  }
+
+  get quirk() {
+    return QUIRKS[this.g.player.type] || QUIRKS.dinghy;
+  }
+
+  // ---- E ----
+  trigger(p) {
+    const g = this.g, ui = g.ui, q = QUIRKS[p.type];
+    switch (q && q.key) {
+      case 'hop':
+        if (p.speed > 3 && p.hop(2.4 + Math.min(1.5, p.speed * 0.08))) g.audio.whoosh();
+        return;
+      case 'skier':
+        if (this.skier) { this._skierOff(); ui.toast('Skier back aboard'); } else this._skierOn(p);
+        return;
+      case 'radio':
+        if (g.trials.active) return ui.toast('Not during a trial');
+        if (!g.jobs.dispatch(p, 'taxi')) ui.toast(g.jobs.taxi ? 'You already have a fare' : 'No calls right now: try again in a moment');
+        return;
+      case 'cargo':
+        if (p.loaded) {
+          p.loaded = false; p.cargo.visible = false;
+          ui.toast('Hold unloaded: running light and quick');
+        } else if (p.speed < 1 && sdfWorld(p.x, p.z) < p.beam * 0.5 + 3) {
+          p.loaded = true; p.cargo.visible = true;
+          g.audio.chime(2);
+          ui.toast('Cargo loaded: heavy and steady');
+        } else ui.toast('Stop alongside a quay to load cargo');
+        return;
+      case 'siren':
+        if (this.siren) this._sirenOff(); else this._sirenOn(p);
+        return;
+      case 'call':
+        if (g.jobs.taxi && g.jobs.taxi.kind === 'emergency') { if (this.siren) this._sirenOff(); else this._sirenOn(p); return; }
+        if (g.trials.active) return ui.toast('Not during a trial');
+        if (!g.jobs.dispatch(p, 'emergency')) ui.toast(g.jobs.taxi ? 'Finish this fare first' : 'All quiet: no emergencies right now');
+        return;
+      case 'sing':
+        this.singing = !this.singing;
+        g.audio.serenade(this.singing);
+        ui.toast(this.singing ? '♪ Your gondolier starts to sing' : 'The song ends');
+        if (!this.singing) g.pedestrians.listen = null;
+        return;
+      case 'tack': {
+        const w = windRel(p.heading);
+        this.tack = { target: wrap(p.heading + 2 * w), t: 3 };
+        return;
+      }
+      case 'horn':
+        g.audio.horn(false);
+        g.traffic.clearWay(p, { radius: 70, hold: 3, shift: 1.5 });
+        return;
+      case 'foghorn':
+        if (this.clearCool > 0) return;
+        this.clearCool = 2.5;
+        g.audio.horn(true);
+        g.traffic.clearWay(p, { radius: 330, cone: true, hold: 9, shift: 7 });
+        ui.toast('BWAAAH');
+        return;
+      default:
+        ui.toast(`${q ? q.name : 'Quirk'}: ${q ? q.text : ''}`, 3200);
+    }
+  }
+
+  // ---- before each physics step: handling mods and assisted steering ----
+  preStep(dt, p, ctrl) {
+    const m = { thrust: 1, boost: 1, drag: 1, latDrag: 1, turn: 1, response: 1 };
+    const boostEdge = ctrl.boost && !this.prevBoost;
+    this.prevBoost = !!ctrl.boost;
+    this.snapCool -= dt;
+    switch (p.type) {
+      case 'skiff':
+        // snap turn: a fresh boost press while steering hard at speed
+        if (boostEdge && Math.abs(ctrl.steer) > 0.7 && p.forwardSpeed > 4 && this.snapCool <= 0) {
+          this.snap = 0.62;
+          this.snapCool = 1;
+          p.yawRate = -Math.sign(ctrl.steer) * 5;
+          this.g.audio.whoosh();
+        }
+        if (this.snap > 0) {
+          this.snap -= dt;
+          Object.assign(m, { thrust: 0.45, boost: 1 / 1.6, latDrag: 0.12, response: 0.06 });
+        }
+        break;
+      case 'topo':
+        if (!p.loaded) Object.assign(m, { thrust: 1.35, turn: 1.2, response: 1.25 });
+        else Object.assign(m, { keep: 0.99, bounce: 0.08 });
+        break;
+      case 'sailboat': {
+        // the spinnaker only draws with the wind from astern; elsewhere boost does little
+        const k = smooth(1.75, 2.6, Math.abs(windRel(p.heading)));
+        m.boost = (1 + 1.5 * k) / 1.6;
+        this.spin = k;
+        if (this.tack) {
+          const err = wrap(this.tack.target - p.heading);
+          this.tack.t -= dt;
+          if (Math.abs(err) < 0.08 || this.tack.t <= 0) this.tack = null;
+          else {
+            ctrl = { ...ctrl, steer: Math.max(-1, Math.min(1, -err * 2)) };
+            Object.assign(m, { turn: 2.2, response: 2.5, drag: 0.4 });
+          }
+        }
+        break;
+      }
+    }
+    p.mods = m;
+    return ctrl;
+  }
+
+  // ---- every frame, after physics ----
+  update(dt, p) {
+    const g = this.g;
+    this.t += dt;
+    this.hopCool -= dt;
+    this.clearCool -= dt;
+    if (p.landed) { if (p.landed > 2.5) g.spray.burst(p.x, p.z, 0, 0, Math.min(3, p.landed * 0.5)); p.landed = 0; }
+
+    // spinnaker up while boosting downwind
+    if (p.spinnaker) {
+      const up = p.boosting && this.spin > 0.3;
+      const s = p.spinnaker.scale.y + ((up ? 1 : 0.01) - p.spinnaker.scale.y) * Math.min(1, dt * 2.5);
+      p.spinnaker.visible = s > 0.05;
+      p.spinnaker.scale.set(-Math.sign(p.boom || 1) * s, s, s);
+    }
+
+    switch (p.type) {
+      case 'dinghy': this._wakeHop(p); break;
+      case 'runabout': if (p.boosting && p.speed > 7) this._roosterTail(dt, p); break;
+      case 'speedboat': if (this.skier) this._skierUpdate(dt, p); break;
+      case 'gondola':
+        if (this.singing) { g.audio.serenadeTick(); g.pedestrians.listen = { x: p.x, z: p.z }; }
+        break;
+      case 'ambulance': {
+        const call = g.jobs.taxi && g.jobs.taxi.kind === 'emergency';
+        if (call && !this.siren && !this._autoSiren) { this._sirenOn(p); this._autoSiren = true; }
+        if (!call && this._autoSiren) { this._sirenOff(); this._autoSiren = false; }
+        break;
+      }
+      case 'vaporetto': this._busStop(p); break;
+      case 'barge': g.traffic.shove(p); break;
+    }
+    if (this.siren) {
+      // alternate the two light pods; boats ahead keep pulling over
+      const on = Math.floor(this.t * 6) % 2;
+      this.lights.forEach((l, k) => { l.material.opacity = (k % 2) === on ? 1 : 0.1; });
+      g.traffic.clearWay(p, { radius: 90, cone: true, hold: 1.2, shift: 1.8 });
+    }
+  }
+
+  // ---- dinghy: hop when crossing another boat's wake at speed ----
+  _wakeHop(p) {
+    if (this.hopCool > 0 || p.speed < 6.5 || p.air > 0) return;
+    for (const b of this.g.traffic.boats) {
+      if (!b.wake || b.speed < 3) continue;
+      const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
+      const dx = p.x - b.x, dz = p.z - b.z;
+      const along = -(dx * fx + dz * fz) - b.spec.L * 0.5; // metres behind the stern
+      if (along < 1 || along > 28) continue;
+      const lat = Math.abs(dx * fz - dz * fx);
+      const edge = b.spec.beam * 0.5 + along * 0.35; // the V of the wake
+      const crossing = Math.abs(Math.sin(p.heading - b.heading)) > 0.35;
+      if (crossing && Math.abs(lat - edge) < 1.2) {
+        if (p.hop(1.4 + Math.min(1.6, p.speed * 0.07))) this.hopCool = 0.8;
+        return;
+      }
+    }
+  }
+
+  // ---- runabout: rooster tail plume + rocking the neighbours ----
+  _roosterTail(dt, p) {
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
+    const sx = p.x - fx * p.L * 0.55, sz = p.z - fz * p.L * 0.55;
+    const n = Math.round(90 * dt);
+    for (let i = 0; i < n; i++) {
+      const r = (Math.random() - 0.5) * 1.4;
+      this.g.spray.spawn(sx + fz * r * 0.3, 0.3, sz - fx * r * 0.3,
+        -fx * p.speed * 0.35 + fz * r, 5 + Math.random() * 4, -fz * p.speed * 0.35 - fx * r, 1.1 + Math.random() * 0.5, 0.55 + Math.random() * 0.35);
+    }
+    for (const b of this.g.traffic.boats) {
+      const dx = b.x - p.x, dz = b.z - p.z;
+      if (dx * dx + dz * dz < 22 * 22) b.rock = Math.max(b.rock || 0, 1);
+    }
+  }
+
+  // ---- speedboat: water-skier on a tow line ----
+  _skierOn(p) {
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
+    this.skier = { x: p.x - fx * 18, z: p.z - fz * 18, heading: p.heading, swing: 0, y: -0.6, down: 0 };
+    this.g.scene.add(this.skierMesh, this.rope);
+    p.camExtra = 12; // pull the chase camera back to keep the skier in shot
+    this.g.ui.toast('Skier out! Keep it above 12 kn and away from the walls');
+  }
+
+  _skierOff() {
+    if (!this.skier) return;
+    this.skier = null;
+    this.g.player.camExtra = 0;
+    this.g.scene.remove(this.skierMesh, this.rope);
+  }
+
+  _skierUpdate(dt, p) {
+    const s = this.skier;
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
+    const sc = p.spec.scale || 1;
+    const tow = p.info.tow || [0, 1.2, -p.L * 0.45];
+    const tx = p.x + fx * tow[2] * sc, tz = p.z + fz * tow[2] * sc, ty = tow[1] * sc + p.heave;
+    // swing out wide on the turns (opposite the turn), easing back to straight behind
+    s.swing += (Math.max(-1.1, Math.min(1.1, p.yawRate * 1.6)) - s.swing) * Math.min(1, dt * 1.3);
+    const LEN = 13;
+    const a = p.heading + Math.PI + s.swing;
+    const wx = tx + Math.sin(a) * LEN, wz = tz + Math.cos(a) * LEN;
+    s.x += (wx - s.x) * Math.min(1, dt * 4);
+    s.z += (wz - s.z) * Math.min(1, dt * 4);
+    s.heading = Math.atan2(tx - s.x, tz - s.z);
+    const up = s.down <= 0 && p.speed > 6;
+    s.y += ((up ? 0 : -0.95) - s.y) * Math.min(1, dt * 2.5);
+    if (s.down > 0) s.down -= dt;
+    // wipe out on a wall or a boat
+    if (s.down <= 0 && s.y > -0.3 && sdfWorld(s.x, s.z) < 0.6) {
+      s.down = 3;
+      this.g.spray.burst(s.x, s.z, 0, 0, 2.2);
+      this.g.audio.bump(2);
+      this.g.ui.toast('Wipe out! The skier’s fine, just wet');
+    }
+    const lean = up ? -0.35 - Math.abs(s.swing) * 0.2 : 0;
+    this.skierMesh.position.set(s.x, s.y, s.z);
+    this.skierMesh.rotation.set(lean, s.heading, -s.swing * 0.5, 'YXZ');
+    if (up && p.speed > 8) this.g.spray.emitBoat('skier', dt, { x: s.x, z: s.z, heading: s.heading, speed: p.speed, yawRate: 0, throttle: 0.4, L: 1.6, beam: 0.5 }, 0.4);
+    // rope from the tow post to the handle
+    const hx = s.x + Math.sin(s.heading) * 0.45, hz = s.z + Math.cos(s.heading) * 0.45, hy = s.y + 1.05;
+    const dx = tx - hx, dy = ty - hy, dz = tz - hz;
+    const len = Math.hypot(dx, dy, dz);
+    this.rope.position.set((tx + hx) / 2, (ty + hy) / 2, (tz + hz) / 2);
+    this.rope.scale.set(1, 1, len);
+    this.rope.lookAt(tx, ty, tz);
+    void rx; void rz;
+  }
+
+  // ---- police / ambulance: lights + siren ----
+  _sirenOn(p) {
+    const pts = (p.info && p.info.lights) || [[0, 2, 0.5]];
+    this.lights = pts.map((pt, k) => {
+      const sp = new THREE.Sprite(this.lightMats[k % 2].clone());
+      sp.scale.setScalar(2.2);
+      sp.position.set(...pt);
+      p.tilt.add(sp);
+      return sp;
+    });
+    this.siren = this.g.audio.siren(p.type === 'police' ? 'wail' : 'hilo');
+    this.sirenBoat = p;
+  }
+
+  _sirenOff() {
+    if (this.siren) this.siren.stop();
+    this.siren = null;
+    for (const l of this.lights || []) { l.parent && l.parent.remove(l); l.material.dispose(); }
+    this.lights = [];
+  }
+
+  // ---- vaporetto: riders at the taxi stands ----
+  _busStop(p) {
+    if (p.speed > 0.8) return;
+    const st = this.g.jobs.nearStand(p.x, p.z, 8 + p.beam * 0.5);
+    if (!st) return;
+    const last = this.served.get(st.id);
+    if (last !== undefined && this.t - last < 90) return;
+    this.served.set(st.id, this.t);
+    const off = Math.min(this.riders, Math.floor(Math.random() * 6));
+    const on = 2 + Math.floor(Math.random() * 8);
+    this.riders += on - off;
+    const fare = Math.round(on * 1.5 * 10) / 10;
+    this.g.jobs.earn(fare);
+    this.g.audio.chime(1);
+    const name = STOP_NAMES[Math.abs(Math.round(st.quay[0] * 7 + st.quay[1] * 13)) % STOP_NAMES.length];
+    this.g.ui.toast(`${name}: ${on} on, ${off} off · ${this.riders} aboard · +€${fare.toFixed(2)}`, 3000);
+  }
+}

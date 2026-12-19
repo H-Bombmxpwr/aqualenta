@@ -22,6 +22,7 @@ const defaults = {
   master: 0.8,
   engine: 0.7,
   ambience: 0.8,
+  music: 0.45,
   camera: 'chase',
   units: 'kn',
   boat: 'dinghy',

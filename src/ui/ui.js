@@ -1,7 +1,9 @@
 // DOM overlay: title screen, fading HUD, toasts, settings menu, speed-trial
 // HUD and results, touch buttons.
 import { settings, saveSettings, IS_TOUCH, CAMERA_NAMES } from '../core/settings.js';
-import { PLAYER_BOATS } from '../boats/playerBoats.js';
+import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
+import { QUIRKS } from '../boats/abilities.js';
+import { boatStats } from '../boats/boatStats.js';
 
 const $ = (id) => document.getElementById(id);
 const UNIT = { kn: ['kn', 1.94384], kmh: ['km/h', 3.6], mph: ['mph', 2.23694] };
@@ -33,7 +35,6 @@ export class UI {
       if (e.key === 'Enter') this.h.onSeed($('m-seed-input').value);
     });
     $('m-minimap').addEventListener('click', () => this.h.onAction('minimap'));
-    $('m-tp-canal').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('canal'); });
     $('m-tp-lake').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('lake'); });
     $('m-tp-lighthouse').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('lighthouse'); });
     $('m-tp-island').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('island'); });
@@ -42,6 +43,7 @@ export class UI {
     this._seg('m-camera', settings.camera, (v) => this.h.onCamera(v));
     this._seg('m-quality', String(settings.quality), (v) => this.h.onQuality(Number(v)));
     this._seg('m-units', settings.units, (v) => { settings.units = v; saveSettings(); });
+    $('m-boat').innerHTML = BOAT_ORDER.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('');
     this._seg('m-boat', settings.boat, (v) => this.h.onBoat(v));
     this._seg('m-spray', String(settings.spray), (v) => this.h.onSpray(Number(v)));
     this.setBoatBlurb(settings.boat);
@@ -76,7 +78,7 @@ export class UI {
       if (this._promptAction) this.h.onAction(this._promptAction);
     });
 
-    for (const k of ['master', 'engine', 'ambience']) {
+    for (const k of ['master', 'engine', 'ambience', 'music']) {
       const el = $(`m-${k}`);
       el.value = settings[k];
       el.addEventListener('input', () => {
@@ -129,6 +131,14 @@ export class UI {
   setBoatBlurb(type) {
     const b = PLAYER_BOATS[type];
     $('m-boat-blurb').textContent = b ? `${b.name}: ${b.blurb}` : '';
+    const q = QUIRKS[type];
+    if (!b || b.hidden || !q) { $('m-boat-card').innerHTML = ''; return; }
+    const st = boatStats(type);
+    const bar = (label, v, note) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.round(v * 100)}%"></b></i><em>${note}</em></div>`;
+    $('m-boat-card').innerHTML =
+      `<div class="quirk"><strong>★ ${q.name}</strong> ${q.text}</div>` +
+      bar('Speed', st.speed, `${st.kn} kn`) + bar('Acceleration', st.accel, '') +
+      bar('Handling', st.handling, '') + bar('Size', st.size, `${st.m < 10 ? st.m.toFixed(1) : Math.round(st.m)} m`);
   }
 
   setLoading(text) {

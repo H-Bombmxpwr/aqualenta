@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { S, toGrid, toWorld } from './layout.js';
 import { buildCell } from './cell.js';
 import { makeFacadeTextures } from './textures.js';
-import { modelGondola, modelSkiff, modelTopo, modelVaporetto } from '../boats/models.js';
+import { modelGondola } from '../boats/models.js';
+import { modelSkiff, modelTopo, modelVaporetto } from '../boats/workboats.js';
 import { DockWorkers } from '../life/dockWorkers.js';
 
 export class World {

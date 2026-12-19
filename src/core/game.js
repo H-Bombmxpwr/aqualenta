@@ -12,6 +12,7 @@ import { Water } from '../environment/water.js';
 import { PlayerBoat, wakeFor } from '../boats/player.js';
 import { Hints } from '../ui/hints.js';
 import { PartyMusic } from '../easter/partyMusic.js';
+import { Music } from '../audio/music.js';
 import { wind, WIND_LEVELS, windRel, turnWind, setWindFrom, changeWind } from '../environment/wind.js';
 import { Wake } from '../boats/wake.js';
 import { Traffic } from '../boats/traffic.js';
@@ -25,10 +26,11 @@ import { UI } from '../ui/ui.js';
 import { Minimap } from '../ui/minimap.js';
 import { Spray } from '../boats/spray.js';
 import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
+import { Abilities, QUIRKS } from '../boats/abilities.js';
 import { Trials, TRIALS } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
-import { nearestGrandCanal, nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark } from '../world/finder.js';
+import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark } from '../world/finder.js';
 import { IS_TOUCH } from './settings.js';
 
 const STEP = 1 / 60;
@@ -74,6 +76,7 @@ export class Game {
     this.input = new Input(this.renderer.domElement);
     this.audio = new AudioEngine();
     this.partyMusic = new PartyMusic(this.audio);
+    this.music = new Music(this.audio); // the background waltz
 
     this.ui = new UI({
       onStart: () => this.start(),
@@ -108,10 +111,12 @@ export class Game {
     });
     this.parking = new Parking(this.scene, { ui: this.ui, audio: this.audio });
     this.jobs = new Jobs(this.scene, { ui: this.ui, audio: this.audio });
+    this.abilities = new Abilities(this);
+    this.abilities.onBoat(this.player);
     this.homeBoat = settings.boat;
     this.ui.setReady(false);
 
-    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge', 'cycleBoat', 'windLeft', 'windRight', 'windSlower', 'windFaster', 'party', 'map']) this.input.on(a, () => this.action(a));
+    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge', 'cycleBoat', 'ability', 'windLeft', 'windRight', 'windSlower', 'windFaster', 'party', 'map']) this.input.on(a, () => this.action(a));
     this.birds.onTakeoff = (d) => this.audio.flutter(d);
 
     this.started = false;
@@ -169,6 +174,7 @@ export class Game {
     this.pedestrians.clear();
     this.birds.clear();
     this.spawn();
+    this.abilities.onBoat(this.player);
     if (this.started) this.autopilot.disable(), this.ui.setAutopilot(false);
     this.ui.setSeed(seedToHex(seed));
     this.minimap.reset();
@@ -200,6 +206,7 @@ export class Game {
     // keep your speed when swapping boats, but not into or out of the barge / yacht
     const keep = !PLAYER_BOATS[type].openWaterOnly && !this.player.spec.openWaterOnly;
     this.player.setType(type, keep);
+    this.abilities.onBoat(this.player);
     this.player.updateVisual(0);
     this._configureWakes(PLAYER_BOATS[type]);
     if (type === 'yacht') { this.partyMusic.start(); this.partyMusic.setLevel(0.9); } else this.partyMusic.stop();
@@ -212,13 +219,13 @@ export class Game {
     const el = document.getElementById('bigmap');
     this.bigMap = open;
     el.classList.toggle('hidden', !open);
-    this.mapRange = this.mapRange || 400;
+    this.mapRange = this.mapRange || 600;
     this._mapT = 1;
     if (open) this.hints.done('map');
   }
 
   _zoomMap(f) {
-    this.mapRange = Math.max(120, Math.min(500, (this.mapRange || 500) * f));
+    this.mapRange = Math.max(120, Math.min(1500, (this.mapRange || 600) * f)); // fully out, the scale bar reads 500 m
     this._mapT = 1;
   }
 
@@ -247,30 +254,33 @@ export class Game {
     const hist = ((this._tpHistory ||= {})[kind] ||= []);
     const landmark = (k) => (px, pz, d, av) => nearestLandmark(k, px, pz, d, av);
     const finders = {
-      lake: nearestLake, canal: nearestGrandCanal, lighthouse: nearestLighthouse, island: nearestBigIsland,
+      lake: nearestLake, lighthouse: nearestLighthouse, island: nearestBigIsland,
       cathedral: landmark('cathedral'), bridge: landmark('bridge'), shipyard: landmark('shipyard'), campo: landmark('campo'),
     };
-    const find = (avoid) => (finders[kind] || nearestGrandCanal)(p.x, p.z, 40, avoid);
+    if (!finders[kind]) return;
+    const find = (avoid) => finders[kind](p.x, p.z, 40, avoid);
     let spot = find([...hist, { x: p.x, z: p.z }]);
     if (!spot) { hist.length = 0; spot = find([]); }
     this.lastTeleport = spot;
     if (spot) { hist.push({ x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
     if (!spot) {
-      const none = { lake: 'No big lake anywhere near this Venice', canal: 'No grand canal nearby', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby' };
+      const none = { lake: 'No big lake anywhere near this Venice', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby' };
       return this.ui.toast(none[kind] || 'Nowhere to go');
     }
     this.trials.cancel(null);
     this.jobs.cancelTaxi(null, p);
-    if (kind === 'canal' && p.spec.openWaterOnly) this.setBoat(this.homeBoat);
+    // a 104 m barge can't go up a canal: swap back to the usual boat for city spots
+    if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo'].includes(kind)) this.setBoat(this.homeBoat);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
     p.place(spot.x, spot.z, spot.heading);
+    this.abilities._skierOff();
     p.throttle = 0;
     p.updateVisual(0);
     this.wakes.forEach((w) => w.clear());
     this.spray.clear();
     this.world.buildAllNow(spot.x, spot.z);
     this.rig.snap(p);
-    this.ui.toast(kind === 'lake' ? 'Out on the open water' : 'On the grand canal');
+    this.ui.toast({ lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo' }[kind]);
   }
 
   startTrial(type) {
@@ -299,6 +309,7 @@ export class Game {
     if (this.started) return;
     this.started = true;
     this.audio.start();
+    this.music.start();
     this.partyMusic.preload();
     this._applyVolumes();
     this.ui.hideTitle();
@@ -348,9 +359,12 @@ export class Game {
         const cur = BOAT_ORDER.indexOf(this.player.spec.openWaterOnly ? this.homeBoat : this.player.type);
         const next = BOAT_ORDER[(cur + 1) % BOAT_ORDER.length];
         this.setBoat(next);
-        this.ui.toast(PLAYER_BOATS[next].name);
+        this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name}${QUIRKS[next].key ? ' (E)' : ''}`);
         break;
       }
+      case 'ability':
+        if (this.started) this.abilities.trigger(this.player);
+        break;
       case 'barge':
         if (this.player.type === 'barge') {
           this.setBoat(this.homeBoat);
@@ -439,7 +453,9 @@ export class Game {
     this.audio.vol.master = settings.master;
     this.audio.vol.engine = settings.engine;
     this.audio.vol.ambience = settings.ambience;
+    this.audio.vol.music = settings.music ?? 0.45;
     this.audio.applyVolumes();
+    this.music.apply();
   }
 
   resize() {
@@ -512,11 +528,15 @@ export class Game {
         this.world.near(this.player.x, this.player.z, 1, (d) => {
           for (const o of d.obstaclesW) this.obstacles.push(o);
         });
-        this.traffic.obstacles(this.player.x, this.player.z, this.obstacles);
+        // the barge shoves traffic aside instead of stopping for it (see abilities)
+        if (!this.player.spec.shoves) this.traffic.obstacles(this.player.x, this.player.z, this.obstacles);
         const ctrl = this.autopilot.enabled
           ? this.autopilot.drive(this.player, this.obstacles, STEP)
           : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };
-        this.player.step(STEP, ctrl, this.obstacles);
+        this.player.unlimitedBoost = !this.trials.active;
+        if (this.player.unlimitedBoost) this.player.boost = 1;
+        const qctrl = this.abilities.preStep(STEP, this.player, ctrl);
+        this.player.step(STEP, qctrl, this.obstacles);
         this.distance += this.player.speed * STEP;
       }
       const pl = this.player;
@@ -539,6 +559,7 @@ export class Game {
       this.player.updateVisual(dt);
       for (const w of this.wakes) if (w.mesh.visible) w.update(dt, this.player);
       this.traffic.update(dt, this.player);
+      if (this.started) this.abilities.update(dt, this.player);
       this.pedestrians.update(dt, this.world, this.player);
       this.birds.update(dt, this.world, this.player);
       this.spray.update(dt);
@@ -593,6 +614,8 @@ export class Game {
     } else if (this._windShown) this.ui.setWind(false);
     this._windShown = sailing;
     this.audio.update(dt, this.player, this._enclosure(), nearOpen);
+    this.music.duck(this.player.type === 'yacht' ? 0 : 1); // the yacht brings its own song
+    this.music.tick();
 
     this.ui.updateHud(
       this.player.speed, this.distance,

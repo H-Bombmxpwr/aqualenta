@@ -27,7 +27,9 @@
           <span><kbd>T</kbd> speed trial</span>
           <span><kbd>V</kbd> change boat</span>
           <span><kbd>B</kbd> barge (lakes)</span>
+          <span><kbd>E</kbd> quirk</span>
           <span><kbd>C</kbd> camera</span>
+          <span><kbd>M</kbd> map</span>
           <span><kbd>Esc</kbd> menu</span>
         </div>
         <div class="controls-hint touch-only">
@@ -123,6 +125,7 @@
     <div id="touch-joystick"></div>
     <div id="touch-buttons" class="touch-only">
       <button data-action="autopilot" aria-label="Autopilot">⛵</button>
+      <button data-action="ability" aria-label="Quirk">★</button>
       <button data-action="camera" aria-label="Camera">◉</button>
       <button data-action="menu" aria-label="Menu">☰</button>
     </div>
@@ -138,11 +141,10 @@
         <h3>Drive</h3>
         <div class="row">
           <label>Boat</label>
-          <div class="seg" id="m-boat">
-            <button data-v="skiff">Skiff</button><button data-v="dinghy">Dinghy</button><button data-v="runabout">Runabout</button><button data-v="sailboat">Sailboat</button><button data-v="gondola">Gondola</button>
-          </div>
+          <div class="seg boats" id="m-boat"></div>
         </div>
         <div class="row hint" id="m-boat-blurb"></div>
+        <div class="boat-card" id="m-boat-card"></div>
         <div class="row">
           <label>Autopilot</label>
           <button id="m-auto" class="toggle">Off</button>
@@ -164,7 +166,6 @@
 
         <h3>Teleport</h3>
         <div class="row">
-          <button id="m-tp-canal">Grand canal</button>
           <button id="m-tp-lake">Open water</button>
           <button id="m-tp-lighthouse">Lighthouse</button>
           <button id="m-tp-island">Big island</button>
@@ -173,7 +174,7 @@
           <button id="m-tp-shipyard">Shipyard</button>
           <button id="m-tp-campo">Campo</button>
         </div>
-        <div class="row hint">Jumps to the nearest wide canal or big lake (press again for the next one). Cancels any trial or fare.</div>
+        <div class="row hint">Jumps to the nearest one (press again for the next). Cancels any trial or fare.</div>
 
         <h3>Logbook</h3>
         <div class="row hint" id="m-log"></div>
@@ -214,6 +215,7 @@
         <div class="row"><label for="m-master">Volume</label><input id="m-master" type="range" min="0" max="1" step="0.01" /></div>
         <div class="row"><label for="m-engine">Engine</label><input id="m-engine" type="range" min="0" max="1" step="0.01" /></div>
         <div class="row"><label for="m-ambience">Ambience</label><input id="m-ambience" type="range" min="0" max="1" step="0.01" /></div>
+        <div class="row"><label for="m-music">Music</label><input id="m-music" type="range" min="0" max="1" step="0.01" /></div>
 
         <details class="help">
           <summary>Controls</summary>
@@ -223,7 +225,7 @@
             <li><kbd>Shift</kbd>: boost (uses the meter under the throttle; it refills)</li>
             <li><kbd>P</kbd>: autopilot (steering or throttle takes back control)</li>
             <li><kbd>T</kbd>: start a sprint trial / cancel the current trial</li>
-            <li><kbd>V</kbd>: cycle boats (skiff, dinghy, runabout, sailboat, gondola)</li>
+            <li><kbd>V</kbd>: cycle boats. <kbd>E</kbd>: your boat's quirk (each boat has its own; see Drive above)</li>
             <li><kbd>B</kbd>: take the barge (out on a big lake) / back to your boat</li>
             <li>Taxi: stop next to a waiting passenger (yellow), then deliver them to the yellow beam before time runs out</li>
             <li>Bottles: drive through floating bottles. Viewpoints: stop inside the orange ring for a postcard</li>

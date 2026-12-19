@@ -271,7 +271,7 @@ export class Minimap {
       const [x, y] = tx(b.x, b.z);
       if (!onMap(x, y)) continue;
       g.fillStyle = b.type === 'vaporetto' ? '#f2c14e' : b.type === 'police' ? '#6fb4ff' : b.type === 'gondola' ? '#1c1c1c' : '#ffffff';
-      g.beginPath(); g.arc(x, y, b.type === 'vaporetto' ? 3.5 : 2.2, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(x, y, b.type === 'vaporetto' || b.type === 'barge' ? 3.5 : 2.2, 0, Math.PI * 2); g.fill();
     }
 
     g.restore();

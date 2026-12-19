@@ -248,9 +248,10 @@ export class Jobs {
       this.beam.position.set(f.dest.water[0], 35, f.dest.water[1]);
       this.beam.material.opacity = 0.16 + 0.07 * Math.sin(this.t * 3);
       this.ui.jobUpdate({
-        title: `Taxi to ${f.dest.name}`,
+        title: f.kind === 'emergency' ? `🚑 Emergency: ${f.dest.name}` : `Taxi to ${f.dest.name}`,
         time: f.time, dist: d, bearing: Math.atan2(dx, dz) - player.heading,
-        sub: f.time > 0 ? `Fare €${f.fare} + tip if on time` : `Late: fare €${f.fare}, no tip`,
+        sub: f.kind === 'emergency' ? (f.time > 0 ? 'Hurry: the bonus runs out with the clock' : 'Late! Get there anyway')
+          : f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : `Late: fare €${f.fare}, no tip`,
       });
       if (d < 7 + player.beam * 0.5 && player.speed < 1.5) this._dropoff(player);
       else if (d < 40) prompt = `Pull up at ${f.dest.name} and stop`;
@@ -277,30 +278,67 @@ export class Jobs {
   }
 
   _pickup(st, player) {
-    // choose a destination stand 250-900 m away (computed from the seed, built or not)
+    if (!this._book(st, player, 'taxi')) return;
+    this.cooldown.set(st.id, 60);
+    this.ui.toast(`Passenger aboard: “${this.taxi.dest.name}, please!”`, 2600);
+  }
+
+  // a fare from `from` to a stand 250-900 m away (computed from the seed, built or not).
+  // kind: taxi, or emergency (the ambulance: a tighter clock and a bigger fee)
+  _book(from, player, kind) {
     const cands = [];
-    this._around(st.quay[0], st.quay[1], 12, (c) => {
+    this._around(from.quay[0], from.quay[1], 12, (c) => {
       for (const s of c.stands) {
-        if (s.id === st.id) continue;
-        const d = Math.hypot(s.quay[0] - st.quay[0], s.quay[1] - st.quay[1]);
-        if (d > 250 && d < 900) cands.push([d, s]);
+        if (s.id === from.id) continue;
+        const d = Math.hypot(s.quay[0] - from.quay[0], s.quay[1] - from.quay[1]);
+        if (d > (kind === 'emergency' ? 350 : 250) && d < 900) cands.push([d, s]);
       }
     });
-    if (!cands.length) return;
-    const [dist, dest] = cands[Math.floor(Math.abs(Math.sin(st.quay[0] * 3.1 + this.t)) * cands.length) % cands.length];
-    this.cooldown.set(st.id, 60);
-    const time = Math.round(dist * 1.4 / 10 + 20);
-    this.taxi = { from: st, dest, dist, time, total: time, fare: Math.round(6 + dist / 40) };
+    if (!cands.length) return false;
+    const [dist, dest] = cands[Math.floor(Math.abs(Math.sin(from.quay[0] * 3.1 + this.t)) * cands.length) % cands.length];
+    const emergency = kind === 'emergency';
+    const time = emergency ? Math.round(dist * 1.05 / 10 + 12) : Math.round(dist * 1.4 / 10 + 20);
+    this.taxi = { kind, from, dest, dist, time, total: time, fare: emergency ? Math.round(18 + dist / 22) : Math.round(6 + dist / 40) };
     player.setPassenger(true);
     this.audio.chime(1);
     this.ui.jobShow();
-    this.ui.toast(`Passenger aboard: “${dest.name}, please!”`, 2600);
+    return true;
+  }
+
+  /** radio work booked from wherever the boat is (the taxi's and ambulance's quirks) */
+  dispatch(player, kind) {
+    if (this.taxi) return false;
+    if (!this._book({ id: 'radio', quay: [player.x, player.z], water: [player.x, player.z] }, player, kind)) return false;
+    const d = this.taxi.dest.name;
+    this.ui.toast(kind === 'emergency' ? `🚑 Emergency! Get the patient to the hospital stand at ${d}` : `📻 Radio fare: “Pick-up done, ${d} please!”`, 3000);
+    return true;
+  }
+
+  /** nearest taxi stand whose water spot is within r m, or null */
+  nearStand(x, z, r) {
+    let best = null, bd = r;
+    this._around(x, z, 1, (c) => {
+      for (const st of c.stands) {
+        const d = Math.hypot(st.water[0] - x, st.water[1] - z);
+        if (d < bd) { bd = d; best = st; }
+      }
+    });
+    return best;
+  }
+
+  /** money from other work (vaporetto tickets) */
+  earn(eur) {
+    this.earned = Math.round((this.earned + eur) * 100) / 100;
+    this._save();
   }
 
   _dropoff(player) {
     const f = this.taxi;
-    const tip = f.time > 0 ? Math.round(2 + (f.time / f.total) * f.fare * 0.8) : 0;
-    this.earned += f.fare + tip;
+    // the taxi's and the gondola's quirks: their fares pay more
+    const mult = player.spec.fareMult || 1;
+    const fare = Math.round(f.fare * mult);
+    const tip = f.time > 0 ? Math.round((2 + (f.time / f.total) * f.fare * 0.8) * mult) : 0;
+    this.earned += fare + tip;
     this.fares++;
     this._save();
     this.taxi = null;
@@ -308,7 +346,8 @@ export class Jobs {
     player.setPassenger(false);
     this.ui.jobHide();
     this.audio.fanfare(tip > 0);
-    this.ui.toast(tip ? `Fare €${f.fare} + €${tip} tip! (€${this.earned} earned)` : `Fare €${f.fare}. A bit late, no tip. (€${this.earned} earned)`, 3500);
+    if (f.kind === 'emergency') this.ui.toast(tip ? `Patient delivered in time! €${fare} + €${tip} bonus (€${this.earned} earned)` : `Patient delivered, but late. €${fare} (€${this.earned} earned)`, 3500);
+    else this.ui.toast(tip ? `Fare €${fare} + €${tip} tip! (€${this.earned} earned)` : `Fare €${fare}. A bit late, no tip. (€${this.earned} earned)`, 3500);
   }
 
   cancelTaxi(reason, player) {

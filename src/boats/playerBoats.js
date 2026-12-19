@@ -5,6 +5,7 @@
 // the hull rocking, damp = damping ratio (lower = bouncier), trim/bank = how
 // much the bow lifts and the hull leans into turns.
 import { modelDinghy, modelSmallSkiff, modelRunabout, modelBarge, modelGondola, modelSailboat } from './models.js';
+import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } from './workboats.js';
 import { buildYacht } from '../easter/yachtModel.js';
 
 const hullPts = (hl, hw) => [
@@ -15,6 +16,9 @@ const boxPts = (hl, hw) => [
   [0, hl], [hw * 0.8, hl * 0.9], [-hw * 0.8, hl * 0.9], [hw, hl * 0.6], [-hw, hl * 0.6], [hw, 0], [-hw, 0],
   [hw, -hl * 0.6], [-hw, -hl * 0.6], [hw, -hl], [-hw, -hl],
 ];
+
+// quadratic drag for a top speed of v m/s (thrust T, linear drag l)
+const dragFor = (v, T, l) => (T - l * v) / (v * v);
 
 // top speeds: skiff ~35 kn, dinghy ~45 kn, runabout ~62 kn, barge (ship) 59 kn
 export const PLAYER_BOATS = {
@@ -44,6 +48,7 @@ export const PLAYER_BOATS = {
     thrust: 10.38, quadDrag: 0.02198, linDrag: 0.05, latDrag: 3.0, turn: 1.45, response: 6.5, speedDamp: 0.18, carve: 0.07,
     hull: hullPts(2.05 * 0.819, 0.78 * 0.819), halfBeam: 0.64, length: 3.44, camDist: 6.2, camHeight: 2.1,
     pitchHz: 1.25, rollHz: 1.45, damp: 0.34, trim: 1, bank: 1,
+    bounce: 0.6, bumpKeep: 1, // rubber fenders (its quirk)
   },
   runabout: {
     name: 'Runabout',
@@ -55,6 +60,7 @@ export const PLAYER_BOATS = {
     twinWake: 0.40, // a wake behind each of the two outboards
     hull: hullPts(2.9 * 0.889, 1.0 * 0.889), halfBeam: 0.87, length: 5.16, camDist: 8, camHeight: 2.8,
     pitchHz: 1.0, rollHz: 1.15, damp: 0.38, trim: 1.25, bank: 1.2,
+    bumpKeep: 0.82, // knocks cost it more speed
   },
   gondola: {
     name: 'Gondola',
@@ -71,6 +77,7 @@ export const PLAYER_BOATS = {
     hull: hullPts(5.3, 0.72), halfBeam: 0.72, length: 10.8, camDist: 12, camHeight: 3.6,
     pitchHz: 0.6, rollHz: 0.75, damp: 0.5, trim: 0.1, bank: 0.25,
     noEngine: true, spool: 0.5,
+    fareMult: 2, // the serenade: fares pay double
   },
   sailboat: {
     name: 'Sailboat',
@@ -106,9 +113,68 @@ export const PLAYER_BOATS = {
     pitchHz: 0.22, rollHz: 0.28, damp: 0.6, trim: 0.15, bank: 0.2,
     openWaterOnly: true,
     phaseSmall: true,
+    shoves: true, // pushes small boats aside (its quirk)
     wake: { life: 26, spread: 0.32, scale: 6, churn: 1 },
+  },  // ---- Venice's working boats ----
+  taxi: {
+    name: 'Water taxi',
+    blurb: 'varnished mahogany limousine: smooth, quick and steady',
+    model: (b) => modelTaxi(b),
+    // ~38 kn; a long keel: steady at speed, wide in the turns
+    thrust: 7, linDrag: 0.04, quadDrag: dragFor(19.5, 7, 0.04), latDrag: 2.2, turn: 0.85, response: 2.6, speedDamp: 0.25,
+    hull: hullPts(4.5, 1.2), halfBeam: 1.2, length: 9, camDist: 13, camHeight: 4.2,
+    pitchHz: 0.85, rollHz: 0.9, damp: 0.42, trim: 0.8, bank: 0.7,
+    fareMult: 1.5,
+  },
+  topo: {
+    name: 'Topo',
+    blurb: 'the cargo boat that keeps the city fed: sturdy, slow and unflappable',
+    model: (b) => modelTopo(b, { cargo: false }),
+    // ~22 kn with a full hold (see the cargo quirk)
+    thrust: 4, linDrag: 0.05, quadDrag: dragFor(11.3, 4, 0.05), latDrag: 2.8, turn: 0.8, response: 2.2,
+    hull: hullPts(4, 1.05), halfBeam: 1.05, length: 8, camDist: 12, camHeight: 4.4,
+    pitchHz: 0.75, rollHz: 0.8, damp: 0.5, trim: 0.4, bank: 0.35,
+    cargo: true,
+  },
+  speedboat: {
+    name: 'Speedboat',
+    blurb: 'a lacquered sports boat: the fastest thing that fits a canal',
+    model: (b) => modelSpeedboat(b),
+    // ~70 kn: savage acceleration, skittish at the top end
+    thrust: 16, linDrag: 0.04, quadDrag: dragFor(36, 16, 0.04), latDrag: 1.5, turn: 1.0, response: 3.6, speedDamp: 0.45, carve: 0.12,
+    hull: hullPts(3.5, 1.1), halfBeam: 1.1, length: 7, camDist: 11, camHeight: 3.4,
+    pitchHz: 1.0, rollHz: 1.1, damp: 0.36, trim: 1.4, bank: 1.3,
+  },
+  police: {
+    name: 'Polizia',
+    blurb: 'the police launch: punchy, planted, and everyone makes way',
+    model: (b) => modelService(b, 'police'),
+    // ~50 kn
+    thrust: 11, linDrag: 0.04, quadDrag: dragFor(25.7, 11, 0.04), latDrag: 2.6, turn: 1.0, response: 3.4,
+    hull: hullPts(4.5, 1.23), halfBeam: 1.23, length: 9, camDist: 13, camHeight: 4.4,
+    pitchHz: 0.9, rollHz: 1.0, damp: 0.4, trim: 0.9, bank: 0.9,
+  },
+  ambulance: {
+    name: 'Ambulanza',
+    blurb: 'the water ambulance: answer emergency calls against the clock',
+    model: (b) => modelService(b, 'ambulance'),
+    // ~46 kn, a touch softer than the police boat
+    thrust: 10.5, linDrag: 0.04, quadDrag: dragFor(23.7, 10.5, 0.04), latDrag: 2.4, turn: 0.95, response: 3.0,
+    hull: hullPts(4.5, 1.23), halfBeam: 1.23, length: 9, camDist: 13, camHeight: 4.4,
+    pitchHz: 0.9, rollHz: 1.0, damp: 0.42, trim: 0.9, bank: 0.85,
+  },
+  vaporetto: {
+    name: 'Vaporetto',
+    blurb: 'the 22 m water bus: stop at the stands to pick up riders',
+    model: (b) => modelVaporetto(b),
+    // ~18 kn; long and slow to answer the helm (best on the wide canals and the lagoon)
+    thrust: 1.8, linDrag: 0.03, quadDrag: dragFor(9.3, 1.8, 0.03), latDrag: 1.0, turn: 0.42, response: 0.9, spool: 0.6,
+    hull: boxPts(11, 2.05), halfBeam: 2.05, length: 22, camDist: 30, camHeight: 10,
+    pitchHz: 0.45, rollHz: 0.5, damp: 0.55, trim: 0.2, bank: 0.2,
+    engineSound: { pitch: 0.55, tone: 0.45, gain: 1.4, rumble: 0.5 },
   },
 };
+
 
 // hidden (L on open water): the 73 m party yacht. Not in BOAT_ORDER or the menu.
 PLAYER_BOATS.yacht = {
@@ -125,4 +191,4 @@ PLAYER_BOATS.yacht = {
   engineSound: { pitch: 0.5, tone: 0.45, gain: 1.6, rumble: 0.7 },
 };
 
-export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'sailboat', 'gondola'];
+export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'taxi', 'topo', 'police', 'ambulance', 'gondola', 'sailboat', 'vaporetto'];

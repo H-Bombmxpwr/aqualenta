@@ -334,6 +334,104 @@ export class AudioEngine {
     n.stop(t0 + 0.75);
   }
 
+  // ---- boat quirks ----
+  // horn: deep = the barge's foghorn, else the vaporetto's toot
+  horn(deep) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime, dur = deep ? 2.6 : 0.9;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = deep ? 420 : 1100;
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0, t0);
+    e.gain.linearRampToValueAtTime(deep ? 0.5 : 0.3, t0 + 0.12);
+    e.gain.setValueAtTime(deep ? 0.5 : 0.3, t0 + dur - 0.3);
+    e.gain.linearRampToValueAtTime(0, t0 + dur);
+    lp.connect(e); e.connect(this.master); e.connect(this.reverb);
+    for (const f of deep ? [73, 110, 146.5] : [233, 294]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.004);
+      o.connect(lp); o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+  }
+
+  // looping siren; wail = police sweep, hilo = two-tone ambulance. Returns { stop }
+  siren(kind) {
+    if (!this.ctx) return { stop() {} };
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'square';
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1800;
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0, t0);
+    e.gain.linearRampToValueAtTime(0.05, t0 + 0.2);
+    o.connect(lp).connect(e).connect(this.master);
+    const lfo = ctx.createOscillator(), depth = ctx.createGain();
+    if (kind === 'wail') { lfo.type = 'triangle'; lfo.frequency.value = 0.33; o.frequency.value = 900; depth.gain.value = 320; }
+    else { lfo.type = 'square'; lfo.frequency.value = 0.8; o.frequency.value = 800; depth.gain.value = 130; }
+    lfo.connect(depth).connect(o.frequency);
+    o.start(t0); lfo.start(t0);
+    return {
+      stop: () => {
+        const t = ctx.currentTime;
+        e.gain.cancelScheduledValues(t);
+        e.gain.setValueAtTime(e.gain.value, t);
+        e.gain.linearRampToValueAtTime(0, t + 0.25);
+        o.stop(t + 0.3); lfo.stop(t + 0.3);
+      },
+    };
+  }
+
+  // the gondolier's song: a slow, lilting original barcarolle in 6/8, looped
+  serenade(on) {
+    this.song = on && this.ctx ? { next: this.ctx.currentTime + 0.3, i: 0 } : null;
+  }
+
+  serenadeTick() {
+    const s = this.song;
+    if (!s || !this.ctx) return;
+    // [semitones above A3, eighth notes]
+    const TUNE = [
+      [7, 3], [9, 1], [7, 2], [5, 3], [4, 3], [5, 2], [7, 1], [9, 3], [7, 3],
+      [12, 3], [11, 1], [9, 2], [7, 3], [5, 2], [4, 1], [2, 3], [0, 3],
+      [4, 3], [5, 1], [7, 2], [9, 3], [12, 3], [11, 2], [9, 1], [7, 6],
+      [5, 3], [7, 1], [5, 2], [4, 3], [2, 3], [4, 2], [2, 1], [0, 6],
+    ];
+    const EIGHTH = 0.24;
+    while (s.next < this.ctx.currentTime + 0.4) {
+      const [n, len] = TUNE[s.i % TUNE.length];
+      const f = 220 * Math.pow(2, n / 12), dur = len * EIGHTH;
+      this._voice(f, s.next, dur * 0.95);
+      s.next += dur;
+      s.i++;
+      if (s.i % TUNE.length === 0) s.next += 1.2; // a breath between verses
+    }
+  }
+
+  _voice(freq, t0, dur) {
+    const ctx = this.ctx;
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0, t0);
+    e.gain.linearRampToValueAtTime(0.09, t0 + 0.08);
+    e.gain.setValueAtTime(0.09, t0 + Math.max(0.1, dur - 0.12));
+    e.gain.linearRampToValueAtTime(0, t0 + dur);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1500;
+    const vib = ctx.createOscillator(), vd = ctx.createGain();
+    vib.frequency.value = 5.2; vd.gain.value = freq * 0.012;
+    vib.connect(vd);
+    for (const [type, mul, g] of [['sawtooth', 1, 0.5], ['triangle', 2, 0.35]]) {
+      const o = ctx.createOscillator();
+      o.type = type; o.frequency.value = freq * mul;
+      vd.connect(o.frequency);
+      const og = ctx.createGain(); og.gain.value = g;
+      o.connect(og).connect(lp);
+      o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+    lp.connect(e); e.connect(this.master); e.connect(this.reverb);
+    vib.start(t0); vib.stop(t0 + dur + 0.05);
+  }
+
   bump(strength) {
     if (!this.ctx) return;
     const ctx = this.ctx;

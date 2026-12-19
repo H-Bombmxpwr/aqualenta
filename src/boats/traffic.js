@@ -1,12 +1,15 @@
-// AI boats wandering the canal network around the player: gondolas (with a
-// rowing gondolier), water taxis, topi, speedboats, other dinghies, police and
-// ambulance boats, and vaporetti on the wide canals. They keep right, slow for
-// boats ahead (including the player), and spawn/despawn out of sight.
+
+// AI boats wandering the canals and lagoons around the player: the same boats
+// the player can drive (see trafficSpecs.js). They keep right, slow for boats
+// ahead (including the player), pull over for sirens and horns, now and then
+// launch out of a shipyard's boatsheds, and spawn/despawn out of sight.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { TRAFFIC_SPECS, TRAFFIC_WEIGHTS, modelGondolier, modelOar } from './models.js';
+import { modelGondolier, modelOar } from './models.js';
+import { TRAFFIC_SPECS, TRAFFIC_WEIGHTS, SHIPYARD_TYPES } from './trafficSpecs.js';
+import { squeroSide } from '../world/cell.js';
 import { PathFollower } from '../navigation/pathFollower.js';
-import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween, cellOpen, sdfWorld, edgeAdjCells } from '../world/layout.js';
+import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween, cellOpen, sdfWorld, edgeAdjCells, slab } from '../world/layout.js';
 import { Wake } from './wake.js';
 import { windRel } from '../environment/wind.js';
 
@@ -65,6 +68,8 @@ export class Traffic {
     modelOar(ob);
     this.geo.oar = ob.build();
     this.spawnTimer = 0;
+    this.launched = new Map(); // boatshed side -> time of its last launch
+    this.time = 0;
     this.bargeChance = 0.05; // per spawn on a suitable lake edge, and at most one about
     this.sailChance = 0.2; // lake sailboats, up to three at a time
   }
@@ -89,6 +94,7 @@ export class Traffic {
   }
 
   _spawn(player) {
+    if (Math.random() < 0.15 && this._launch(player)) return;
     const [gx, gz] = toGrid(player.x, player.z);
     const pci = Math.floor(gx / S), pcj = Math.floor(gz / S);
     for (let attempt = 0; attempt < 12; attempt++) {
@@ -113,7 +119,7 @@ export class Traffic {
         type = 'sailboat';
       } else if (TRAFFIC_SPECS[type].lakeOnly) continue;
       else if (TRAFFIC_SPECS[type].canalOnly && openEdge(axis, ci, cj)) {
-        // no gondolas or small motorboats out on open water: a sailboat, or a bigger boat
+        // no gondolas out on open water: a sailboat, or a motorboat
         if (lake && this.boats.filter((o) => o.type === 'sailboat').length < 4) type = 'sailboat';
         else {
           for (let k = 0; k < 12 && (TRAFFIC_SPECS[type].canalOnly || TRAFFIC_SPECS[type].lakeOnly); k++) type = pickType(true);
@@ -161,11 +167,13 @@ export class Traffic {
       x, z, heading: Math.atan2(wp.x - x, wp.z - z),
       speed: spec.speed * 0.7, phase: Math.random() * 10, yawRate: 0,
       wake: spec.wake ? new Wake(this.scene, { halfBeam: spec.beam * 0.45, sternOffset: -spec.L * 0.45, life: type === 'vaporetto' ? 7 : 5, spread: 0.45, ...(typeof spec.wake === 'object' ? spec.wake : {}) }) : null,
-      id: Math.random(),
+      id: Math.random(), yieldT: 0, shifted: 0, shiftMax: 0, rock: 0,
     });
+    return this.boats[this.boats.length - 1];
   }
 
   update(dt, player) {
+    this.time += dt;
     for (let i = this.boats.length - 1; i >= 0; i--) {
       const b = this.boats[i];
       if (Math.hypot(b.x - player.x, b.z - player.z) > 380) {
@@ -174,7 +182,10 @@ export class Traffic {
       }
     }
     this.spawnTimer -= dt;
-    if (this.boats.length < this.max && this.spawnTimer <= 0) {
+    // open water feels crowded fast: half as many boats out there
+    const [pgx, pgz] = toGrid(player.x, player.z);
+    const lim = cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(this.max / 2) : this.max;
+    if (this.boats.length < lim && this.spawnTimer <= 0) {
       this._spawn(player);
       this.spawnTimer = 0.4;
     }
@@ -194,6 +205,21 @@ export class Traffic {
       const up = b.path.upcoming(b.x, b.z, 25);
       if (up.turn > 0.5) target = Math.min(target, Math.max(2, b.spec.speed * 0.45));
       if (Math.abs(err) > 0.5) target *= 0.5;
+      // pulled over for a siren or a horn: ease toward the right-hand side and wait
+      if (b.yieldT > 0) {
+        b.yieldT -= dt;
+        target = Math.min(target, b.yieldSlow ?? 0.3);
+        if (b.shifted < b.shiftMax) {
+          const rx = Math.cos(b.heading), rz = -Math.sin(b.heading), step = Math.min(b.shiftMax - b.shifted, 1.6 * dt);
+          if (sdfWorld(b.x + rx * (step + b.spec.beam * 0.5 + 0.6), b.z + rz * (step + b.spec.beam * 0.5 + 0.6)) > 0) {
+            b.x += rx * step; b.z += rz * step; b.shifted += step;
+          }
+        }
+      } else if (b.shifted > 0) {
+        // back into the lane
+        const rx = Math.cos(b.heading), rz = -Math.sin(b.heading), step = Math.min(b.shifted, 0.8 * dt);
+        b.x -= rx * step; b.z -= rz * step; b.shifted -= step;
+      }
 
       // give way to anything ahead
       const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
@@ -235,7 +261,10 @@ export class Traffic {
         b.hull.scale.x = w > 0 ? -1 : 1;
         heel = Math.sign(w) * 0.1 * Math.sin(Math.abs(w));
       }
-      b.root.rotation.set(pitch + Math.sin(b.phase * 0.9) * 0.01, b.heading, heel + Math.sin(b.phase * 1.1) * 0.015 - b.yawRate * 0.08, 'YXZ');
+      // rocked by a runabout's rooster tail or a barge's shove
+      let rock = 0;
+      if (b.rock > 0) { b.rock = Math.max(0, b.rock - dt * 0.6); rock = Math.sin(b.phase * 5) * 0.16 * b.rock; }
+      b.root.rotation.set(pitch + Math.sin(b.phase * 0.9) * 0.01, b.heading, heel + rock + Math.sin(b.phase * 1.1) * 0.015 - b.yawRate * 0.08, 'YXZ');
       if (b.gondolier) {
         const stroke = Math.sin(b.phase * 1.6);
         b.gondolier.rotation.x = stroke * 0.12;
@@ -275,6 +304,76 @@ export class Traffic {
         const behind = (Math.sin(A.heading) * (B.x - A.x) + Math.cos(A.heading) * (B.z - A.z)) > 0 ? A : B;
         behind.speed *= 0.9;
       }
+  }
+
+  /** Boats near the player pull over: radius m, cone = only ahead, hold s, shift m to the side. */
+  clearWay(p, { radius, cone = false, hold = 2, shift = 2 }) {
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
+    for (const b of this.boats) {
+      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
+      if (d > radius || (cone && dx * fx + dz * fz < Math.abs(dx * fz - dz * fx) * 0.3 - 10)) continue;
+      if (b.type === 'barge') continue;
+      b.yieldT = Math.max(b.yieldT, hold);
+      b.shiftMax = Math.max(b.shiftMax, Math.min(shift, b.spec.L < 12 ? shift : shift * 0.5));
+    }
+  }
+
+  /** The barge's momentum: small boats overlapping its hull are pushed out to the side. */
+  shove(p) {
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
+    const hl = p.L * 0.5, hb = p.beam * 0.5;
+    for (const b of this.boats) {
+      if (b.type === 'barge') continue;
+      const dx = b.x - p.x, dz = b.z - p.z;
+      const lz = dx * fx + dz * fz, lx = dx * rx + dz * rz;
+      const r = b.spec.beam * 0.5 + 0.5;
+      if (Math.abs(lz) > hl + b.spec.L * 0.4 || Math.abs(lx) > hb + r) continue;
+      const out = (hb + r - Math.abs(lx)) * Math.sign(lx || 1);
+      b.x += rx * out; b.z += rz * out;
+      b.speed *= 0.6;
+      b.rock = 1;
+    }
+  }
+
+  // Now and then a small boat noses out of a shipyard's boatshed: it starts at the
+  // shed door facing across the canal and turns into the lane (small boats only:
+  // nothing longer makes that turn).
+  _launch(player) {
+    const [gx, gz] = toGrid(player.x, player.z);
+    const pci = Math.floor(gx / S), pcj = Math.floor(gz / S);
+    const sheds = [];
+    for (let di = -3; di <= 3; di++) for (let dj = -3; dj <= 3; dj++) for (let s = 0; s < 4; s++) {
+      const ci = pci + di, cj = pcj + dj, key = `${ci},${cj},${s}`;
+      if ((this.launched.get(key) ?? -1e9) > this.time - 40) continue;
+      if (squeroSide(ci, cj, s)) sheds.push([ci, cj, s, key]);
+    }
+    if (!sheds.length) return false;
+    const [ci, cj, s, key] = sheds[Math.floor(Math.random() * sheds.length)];
+    const sl = slab(ci, cj);
+    const vertical = s < 2;
+    const line = s === 0 ? ci * S : s === 1 ? (ci + 1) * S : s === 2 ? cj * S : (cj + 1) * S;
+    const face = s === 0 ? sl.x0 : s === 1 ? sl.x1 : s === 2 ? sl.z0 : sl.z1;
+    const lo = vertical ? sl.z0 : sl.x0, hi = vertical ? sl.z1 : sl.x1;
+    if (hi - lo < 14) return false;
+    const along = lo + 6 + Math.random() * (hi - lo - 12);
+    const out = Math.sign(line - face) * 1.6; // just outside the shed door
+    const g0 = vertical ? [face + out, along] : [along, face + out];
+    const [x, z] = toWorld(...g0);
+    const dp = Math.hypot(x - player.x, z - player.z);
+    if (dp < 25 || dp > 260 || sdfWorld(x, z) < 0.6) return false;
+    const a = vertical ? [ci + (s === 1 ? 1 : 0), cj] : [ci, cj + (s === 3 ? 1 : 0)];
+    const bN = vertical ? [a[0], a[1] + 1] : [a[0] + 1, a[1]];
+    if (!edgeOn(...edgeBetween(a, bN))) return false;
+    const t = Math.max(0.05, Math.min(0.95, (along - (vertical ? a[1] : a[0]) * S) / S));
+    const type = SHIPYARD_TYPES[Math.floor(Math.random() * SHIPYARD_TYPES.length)];
+    if (this.boats.some((o) => Math.hypot(o.x - x, o.z - z) < (o.spec.L + 4) / 2 + 4)) return false;
+    const fwd = Math.random() < 0.5;
+    const b = this._create(type, fwd ? a : bN, fwd ? bN : a, fwd ? t : 1 - t, x, z);
+    const [cx, cz] = toWorld(...(vertical ? [line, along] : [along, line]));
+    b.heading = Math.atan2(cx - x, cz - z); // nose out across the canal
+    b.speed = 0.6;
+    this.launched.set(key, this.time);
+    return true;
   }
 
   // Collision circles along each hull, for the player.

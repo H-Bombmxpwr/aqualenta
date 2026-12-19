@@ -238,8 +238,9 @@ export function cathedral(b, glow, rng, cx, cz, along, size, campanile) {
   const H = 22;
   const stone = col('#efe7d6');
   b.box(cx - ax, SLAB_TOP, cz - az, cx + ax, H, cz + az, stone, { sideBottom: shade(stone, 0.85) });
-  // transept
-  b.box(cx - az * 1.6, SLAB_TOP, cz - az * 1.6, cx + az * 1.6, H - 2, cz + az * 1.6, shade(stone, 0.97));
+  // transept: arms as long as the nave is wide, across the nave
+  const nw = Math.min(ax, az);
+  b.box(cx - nw * 1.6, SLAB_TOP, cz - nw * 1.6, cx + nw * 1.6, H - 2, cz + nw * 1.6, shade(stone, 0.97));
   b.box(cx - ax - 0.4, H, cz - az - 0.4, cx + ax + 0.4, H + 0.8, cz + az + 0.4, STONE2);
   // five domes on drums
   const dome = (x, z, r, y) => {
@@ -253,8 +254,8 @@ export function cathedral(b, glow, rng, cx, cz, along, size, campanile) {
   for (const k of [-1, 1]) {
     if (along === 0) dome(cx + k * off, cz, dr, H + 0.8);
     else dome(cx, cz + k * off, dr, H + 0.8);
-    if (along === 0) dome(cx, cz + k * az * 1.2, dr * 0.85, H - 1.2);
-    else dome(cx + k * az * 1.2, cz, dr * 0.85, H - 1.2);
+    if (along === 0) dome(cx, cz + k * nw * 1.2, dr * 0.85, H - 1.2);
+    else dome(cx + k * nw * 1.2, cz, dr * 0.85, H - 1.2);
   }
   // golden mosaic band and dark portals on both ends
   for (const k of [-1, 1]) {

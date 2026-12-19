@@ -82,8 +82,8 @@ export class CameraRig {
     const yaw = boat.heading + Math.PI + this.orbitYaw;
     const speed = boat.speed;
     const spec = boat.spec || { camDist: 7, camHeight: 2.4 };
-    let want = spec.camDist + Math.min(3, speed * 0.2) + (boat.boosting ? 1.2 : 0);
-    const h = spec.camHeight + this.orbitPitch * 4 + Math.min(0.9, speed * 0.05);
+    let want = spec.camDist + Math.min(3, speed * 0.2) + (boat.boosting ? 1.2 : 0) + (boat.camExtra || 0);
+    const h = spec.camHeight + this.orbitPitch * 4 + Math.min(0.9, speed * 0.05) + (boat.camExtra || 0) * 0.25;
     // pull in if a building is between boat and camera
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
     for (let k = 1; k <= 8; k++) {
@@ -122,7 +122,7 @@ export class CameraRig {
 
   _newShot(boat, path) {
     this._shotBoat = boat.type;
-    const pool = this.titleShots ? ['drone', 'fixed', 'drone'] : SHOTS;
+    const pool = this.titleShots ? ['drone'] : SHOTS;
     const type = pool[Math.floor(Math.random() * pool.length)];
     const shot = { type, side: Math.random() < 0.5 ? -1 : 1, t: 0, dur: 8 + Math.random() * 5 };
     if (type === 'fixed') {
@@ -192,8 +192,9 @@ export class CameraRig {
         break;
       }
       case 'drone':
-        tx = boat.x - fx * (14 + s.t) * m; tz = boat.z - fz * (14 + s.t) * m; ty = 22 + s.t * 1.5 + 3 * (m - 1);
-        lx = boat.x + fx * 10 * m; lz = boat.z + fz * 10 * m;
+        // above the skyline (canal fronts reach ~32 m), looking down the canal to the horizon
+        tx = boat.x - fx * (34 + s.t) * m + rx * s.side * 6; tz = boat.z - fz * (34 + s.t) * m + rz * s.side * 6; ty = 44 + s.t * 0.8 + 3 * (m - 1);
+        lx = boat.x + fx * 70 * m; lz = boat.z + fz * 70 * m; ly = 4;
         k = Math.min(1, dt * 1.2);
         break;
       case 'fixed':
