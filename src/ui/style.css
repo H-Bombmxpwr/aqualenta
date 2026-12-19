@@ -50,7 +50,7 @@ html, body {
 .tagline { font-size: clamp(1rem, 2.4vw, 1.35rem); margin: 0.4rem 0 2rem; opacity: 0.9; font-style: italic; }
 .loading { font-size: 0.95rem; opacity: 0.75; margin-top: 1rem; min-height: 1.2em; }
 
-button {
+button, a.btn {
   font-family: var(--serif);
   font-size: 1rem;
   color: var(--cream);
@@ -61,7 +61,8 @@ button {
   cursor: pointer;
   transition: background 0.2s, transform 0.1s;
 }
-button:hover { background: rgba(255, 245, 230, 0.24); }
+button:hover, a.btn:hover { background: rgba(255, 245, 230, 0.24); }
+a.btn { display: inline-block; text-decoration: none; font-size: 0.9rem; padding: 0.35rem 0.95rem; }
 button:active { transform: scale(0.97); }
 button.primary {
   background: var(--accent);

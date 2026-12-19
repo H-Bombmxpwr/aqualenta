@@ -252,7 +252,9 @@ export class Game {
     this.abilities.onBoat(this.player);
     this.player.updateVisual(0);
     this._configureWakes(PLAYER_BOATS[type]);
-    if (type === 'yacht') { this.partyMusic.start(); this.partyMusic.setLevel(0.9); } else this.partyMusic.stop();
+    // the yacht's song replaces whatever is playing, right away, and loops until you leave it
+    if (type === 'yacht') { this.music.duck(0); this.partyMusic.start(); this.partyMusic.setLevel(0.9); }
+    else { this.partyMusic.stop(); this.music.duck(1); }
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
   }

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Credits · Acqua Lenta</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <style>
+    /* Same palette and serif as the game (src/ui/style.css), on a paper page */
+    :root {
+      --cream: #fbf3e6;
+      --paper: #f4e8d4;
+      --ink: #2a2420;
+      --muted: #6b5a4c;
+      --accent: #c8603f;
+      --line: rgba(42, 36, 32, 0.15);
+      --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: 1.05rem;
+      line-height: 1.55;
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+    h1 { font-style: italic; font-weight: 400; font-size: clamp(2rem, 6vw, 2.8rem); margin: 0 0 0.4rem; }
+    .lede { color: var(--muted); margin: 0 0 2rem; }
+    ol { list-style: none; padding: 0; margin: 0; counter-reset: track; }
+    li {
+      counter-increment: track;
+      background: var(--cream);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem 1.2rem 1rem 3.2rem;
+      margin-bottom: 0.8rem;
+      position: relative;
+    }
+    li::before {
+      content: counter(track);
+      position: absolute; left: 1.1rem; top: 0.95rem;
+      font-style: italic; font-size: 1.4rem; color: var(--accent);
+    }
+    .piece { font-size: 1.1rem; margin: 0; }
+    .piece b { font-weight: 600; }
+    .meta { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.95rem; }
+    .license {
+      display: inline-block;
+      font-size: 0.8rem;
+      padding: 0.05rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      margin-right: 0.4rem;
+    }
+    a { color: var(--accent); }
+    .notes { margin-top: 2rem; color: var(--muted); font-size: 0.95rem; }
+    .back {
+      display: inline-block;
+      margin-top: 1.5rem;
+      text-decoration: none;
+      color: var(--cream);
+      background: var(--accent);
+      border-radius: 999px;
+      padding: 0.5rem 1.3rem;
+    }
+    .back:hover { background: #d66e4b; }
+    header { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.4rem; }
+    header img { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 6px 20px rgba(60, 30, 10, 0.25); }
+    h1 { margin: 0; }
+    h2 { font-style: italic; font-weight: 400; font-size: 1.6rem; margin: 2.6rem 0 0.8rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--line); }
+    .card { background: var(--cream); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.2rem; margin-bottom: 0.8rem; }
+    .card p { margin: 0; }
+    .card p + p { margin-top: 0.35rem; }
+    .pill { display: inline-block; text-decoration: none; color: var(--cream); background: var(--ink); border-radius: 999px; padding: 0.4rem 1.1rem; margin-top: 0.7rem; }
+    code { font-family: ui-monospace, Menlo, monospace; font-size: 0.85em; background: rgba(42, 36, 32, 0.08); padding: 0.05rem 0.35rem; border-radius: 5px; }
+    .pill:hover { background: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/favicon.svg" alt="" />
+      <h1>Credits</h1>
+    </header>
+    <p class="lede">Acqua Lenta is an endless motorboat drive through a procedurally generated Venice. The buildings, boats, textures and sound effects are all generated in code. Here is everyone and everything else it's built on.</p>
+
+    <h2>Made by</h2>
+    <div class="card">
+      <p>Designed and built by the creator of <a href="https://hxr.life" rel="noopener">hxr.life</a>, where you can find more projects.</p>
+      <a class="pill" href="https://hxr.life" rel="noopener">Visit hxr.life ↗</a>
+    </div>
+
+    <h2>Source code</h2>
+    <div class="card">
+      <p>Acqua Lenta is open source on GitHub. Have a look under the hood, report a bug or suggest something.</p>
+      <a class="pill" href="https://github.com/H-Bombmxpwr/aqualenta" rel="noopener">View on GitHub ↗</a>
+    </div>
+
+    <h2>Music</h2>
+    <p class="lede">The background music is seven freely licensed recordings from Wikimedia Commons. The compositions are long out of copyright. The licences below are for the recordings.</p>
+    <ol>
+      <li>
+        <p class="piece"><b>Mendelssohn</b>, Songs Without Words Op. 30 No. 6, “Venetian Gondola Song”</p>
+        <p class="meta"><span class="license">CC0 1.0</span>Performed by Membeth · <a href="https://commons.wikimedia.org/wiki/File:Mendelssohn.Venetianisches.Gondellied.opus.30.6.ogg" rel="noopener">Source</a></p>
+      </li>
+      <li>
+        <p class="piece"><b>Vivaldi</b>, The Four Seasons, Spring RV 269, II. Largo</p>
+        <p class="meta"><span class="license">Public domain</span>Performed by The Modena Chamber Orchestra · <a href="https://commons.wikimedia.org/wiki/File:The_Modena_Chamber_Orchestra_-_Vivaldi%27s_Spring,_RV_269_-_II._Largo.ogg" rel="noopener">Source</a></p>
+      </li>
+      <li>
+        <p class="piece"><b>Chopin</b>, Barcarolle in F-sharp major, Op. 60</p>
+        <p class="meta"><span class="license">CC BY 3.0</span>Performed by Musopen · <a href="https://commons.wikimedia.org/wiki/File:Chopin_-_Barcarole-op-60.ogg" rel="noopener">Source</a></p>
+      </li>
+      <li>
+        <p class="piece"><b>Vivaldi</b>, Lute Concerto in D major RV 93, II. Largo (accordion orchestra)</p>
+        <p class="meta"><span class="license">CC BY 4.0</span>Performed by Paul De Bra · <a href="https://commons.wikimedia.org/wiki/File:Paul_De_Bra_-_Vivaldi%27s_Lute_Concerto_in_D_major,_RV_93_-_II._Largo_(Accordion_Orchestra).ogg" rel="noopener">Source</a></p>
+      </li>
+      <li>
+        <p class="piece"><b>Mendelssohn</b>, Songs Without Words Op. 19 No. 6, “Venetian Boat Song No. 1”</p>
+        <p class="meta"><span class="license">CC BY 3.0</span>Performed by FAE Piano cafe · <a href="https://commons.wikimedia.org/wiki/File:FAE_Piano_cafe_-_Mendelssohn%27s_Songs_Without_Words,_Book_1,_Op._19b,_No._6,_Andante_sostenuto_(Venetian_Boat_Song_No._1),_MWV_U_78.ogg" rel="noopener">Source</a></p>
+      </li>
+      <li>
+        <p class="piece"><b>Vivaldi</b>, The Four Seasons, Autumn RV 293, II. Adagio molto</p>
+        <p class="meta"><span class="license">Public domain</span>Performed by The Modena Chamber Orchestra · <a href="https://commons.wikimedia.org/wiki/File:The_Modena_Chamber_Orchestra_-_Vivaldi%27s_Autumn,_RV_293_-_II._Adagio_molto.ogg" rel="noopener">Source</a></p>
+      </li>
+      <li>
+        <p class="piece"><b>Vivaldi</b>, The Four Seasons, Winter RV 297, II. Largo</p>
+        <p class="meta"><span class="license">Public domain</span>Performed by The Modena Chamber Orchestra · <a href="https://commons.wikimedia.org/wiki/File:The_Modena_Chamber_Orchestra_-_Vivaldi%27s_Winter,_RV_297_-_II._Largo.ogg" rel="noopener">Source</a></p>
+      </li>
+    </ol>
+
+    <p class="notes">All tracks were converted from Ogg Vorbis to MP3 at 128 kbps and loudness-matched (EBU R128, −20 LUFS) with a short fade-in. Licences: <a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener">CC BY 3.0</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noopener">CC0 1.0</a>.</p>
+
+
+    <h2>Software</h2>
+    <div class="card">
+      <p><b><a href="https://threejs.org" rel="noopener">three.js</a></b>: the 3D engine that draws the world. MIT licence.</p>
+      <p class="meta">The water surface uses <code>waternormals.jpg</code> from the three.js examples (MIT).</p>
+    </div>
+    <div class="card">
+      <p><b><a href="https://github.com/yoannmoinet/nipplejs" rel="noopener">nipplejs</a></b>: the on-screen joystick on phones and tablets. MIT licence.</p>
+    </div>
+    <div class="card">
+      <p><b><a href="https://vite.dev" rel="noopener">Vite</a></b>: builds and bundles the game. MIT licence.</p>
+    </div>
+
+    <h2>Everything else</h2>
+    <div class="card">
+      <p>The canals, islands, buildings, boats, sky, textures, engine noise, bells, gulls and ambience are generated in code as you play, so no two worlds are the same.</p>
+    </div>
+
+    <a class="back" href="/">← Back to the canals</a>
+  </main>
+</body>
+</html>

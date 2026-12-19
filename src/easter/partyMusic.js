@@ -28,6 +28,9 @@ export class PartyMusic {
       this.el.preload = 'auto';
       // belt and braces: if looping ever ends playback, start it again
       this.el.addEventListener('ended', () => { if (this.playing) { this.el.currentTime = 0; this._play(); } });
+      // still loading when the yacht appeared: start the moment it can play
+      this.el.addEventListener('canplay', () => { if (this.playing && this.el.paused) this._play(); });
+      this.el.addEventListener('error', () => console.warn(`Party yacht: couldn't load ${CLIP}, so the party is silent.`));
       this.out = ctx.createGain();
       this.out.gain.value = 0;
       ctx.createMediaElementSource(this.el).connect(this.out);
