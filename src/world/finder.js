@@ -4,6 +4,11 @@ import { S, toGrid, toWorld, edgeOn, edgeMajor, cellOpen, edgeHW, sdfWorld } fro
 import { bridgeOnEdge } from './cell.js';
 import { hash } from '../core/rng.js';
 
+// Spots closer than this to one of the `avoid` points count as the same place,
+// so repeated teleports go somewhere genuinely new.
+const AVOID_R = 220;
+const avoided = (p, avoid) => avoid.some((a) => Math.hypot(a.x - p[0], a.z - p[1]) < AVOID_R);
+
 // Visit cells in growing square rings around (ci, cj); stop when fn returns a value.
 function rings(ci, cj, maxR, fn) {
   for (let r = 0; r <= maxR; r++) {
@@ -23,7 +28,7 @@ function gridCell(x, z) {
 }
 
 /** {x, z, heading} in the middle of the nearest major canal, away from bridges */
-export function nearestGrandCanal(x, z, minDist = 0) {
+export function nearestGrandCanal(x, z, minDist = 0, avoid = []) {
   const [ci, cj] = gridCell(x, z);
   return rings(ci, cj, 80, (i, j) => {
     for (const axis of [0, 1]) {
@@ -34,7 +39,7 @@ export function nearestGrandCanal(x, z, minDist = 0) {
       const g0 = axis === 0 ? [i * S, (j + t) * S] : [(i + t) * S, j * S];
       const g1 = axis === 0 ? [i * S, (j + t) * S + 2] : [(i + t) * S + 2, j * S];
       const p = toWorld(...g0), q = toWorld(...g1);
-      if (Math.hypot(p[0] - x, p[1] - z) < minDist) continue;
+      if (Math.hypot(p[0] - x, p[1] - z) < minDist || avoided(p, avoid)) continue;
       return { x: p[0], z: p[1], heading: Math.atan2(q[0] - p[0], q[1] - p[1]) };
     }
     return null;
@@ -42,13 +47,13 @@ export function nearestGrandCanal(x, z, minDist = 0) {
 }
 
 /** {x, z, heading} at the centre of the nearest open cell whose 8 neighbours are open too */
-export function nearestLake(x, z, minDist = 0) {
+export function nearestLake(x, z, minDist = 0, avoid = []) {
   const [ci, cj] = gridCell(x, z);
   return rings(ci, cj, 110, (i, j) => {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!cellOpen(i + a, j + b)) return null;
     if (hash(i, j, 7100) < 0.03) return null; // a lighthouse stands here
     const p = toWorld((i + 0.5) * S, (j + 0.5) * S);
-    if (Math.hypot(p[0] - x, p[1] - z) < minDist) return null;
+    if (Math.hypot(p[0] - x, p[1] - z) < minDist || avoided(p, avoid)) return null;
     if (sdfWorld(p[0], p[1]) < 45) return null; // keep clear of islands
     return { x: p[0], z: p[1], heading: Math.atan2(-p[0] + x, -p[1] + z) + Math.PI };
   });

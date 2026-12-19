@@ -27,7 +27,7 @@ export const PLAYER_BOATS = {
   },
   dinghy: {
     name: 'Dinghy',
-    blurb: 'the classic all-rounder',
+    blurb: 'the smallest, and the sharpest in the turns',
     model: (b) => {
       const info = modelDinghy(b);
       // driver sits centred on the stern thwart
@@ -35,7 +35,8 @@ export const PLAYER_BOATS = {
     },
     // shown at 0.86x (a 3.6 m dinghy), ~40 kn
     scale: 0.86,
-    thrust: 10.38, quadDrag: 0.02198, linDrag: 0.05, latDrag: 2.1, turn: 1.22, response: 4.7,
+    // the smallest boat handles best: sharp, instant steering that grips at speed
+    thrust: 10.38, quadDrag: 0.02198, linDrag: 0.05, latDrag: 3.8, turn: 1.8, response: 9, speedDamp: 0.08, carve: 0.04,
     hull: hullPts(2.05 * 0.86, 0.78 * 0.86), halfBeam: 0.65, length: 3.6, camDist: 6.4, camHeight: 2.2,
     pitchHz: 1.25, rollHz: 1.45, damp: 0.34, trim: 1, bank: 1,
   },
@@ -74,6 +75,7 @@ export const PLAYER_BOATS = {
     thrust: 0.91, quadDrag: 0.00087, linDrag: 0.0036, latDrag: 0.35, turn: 0.15, response: 0.32,
     spool: 0.22, coastDrag: 0.045, reverse: 1.6,
     hull: boxPts(52, 17.2), halfBeam: 17.2, length: 104, camDist: 120, camHeight: 40,
+    heavy: true, // no spring pitch / roll: see PlayerBoat._attitude
     pitchHz: 0.22, rollHz: 0.28, damp: 0.6, trim: 0.15, bank: 0.2,
     openWaterOnly: true,
     phaseSmall: true,

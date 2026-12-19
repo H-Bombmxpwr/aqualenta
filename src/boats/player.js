@@ -202,14 +202,14 @@ export class PlayerBoat {
 
     // outboard steering: works with thrust even at low speed; right input = turn right
     const authority = 0.35 + 0.85 * Math.min(1, Math.abs(vf) / 3.5) + 0.35 * Math.abs(this.throttle);
-    const highSpeedDamp = 1 - 0.35 * Math.min(1, Math.max(0, vf - 6) / 10);
+    const highSpeedDamp = 1 - (sp.speedDamp ?? 0.35) * Math.min(1, Math.max(0, vf - 6) / 10);
     const dir = vf < -0.3 ? -1 : 1;
     const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn;
     this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response);
     this.heading += this.yawRate * dt;
 
     // carving: some forward speed slides sideways in hard turns
-    vl += this.yawRate * vf * 0.1 * dt;
+    vl += this.yawRate * vf * (sp.carve ?? 0.1) * dt;
 
     const nfx = Math.sin(this.heading), nfz = Math.cos(this.heading);
     const nrx = nfz, nrz = -nfx;
@@ -264,6 +264,17 @@ export class PlayerBoat {
     rollT -= 0.012 * this.throttle * (1 - plane); // prop torque at low speed
     rollT += Math.atan2(hL - hR, hb * 2) * 0.8;
 
+    if (sp.heavy) {
+      // a 104 m steel hull: no springing or bouncing, it just eases slowly into a
+      // slight squat, list or swell angle and stays there
+      const k = Math.min(1, dt * 0.5);
+      this.pitch += (pitchT * 0.25 - this.pitch) * k;
+      this.roll += (rollT * 0.25 - this.roll) * k;
+      this.pitchVel = this.rollVel = 0;
+      this.heave += ((hBow + hSt + hL + hR) * 0.25 * 0.3 - this.heave) * Math.min(1, dt * 0.8);
+      this.buzz = 0;
+      return;
+    }
     const wp = 2 * Math.PI * sp.pitchHz, wr = 2 * Math.PI * sp.rollHz, z = sp.damp;
     this.pitchVel += (wp * wp * (pitchT - this.pitch) - 2 * z * wp * this.pitchVel) * dt;
     this.rollVel += (wr * wr * (rollT - this.roll) - 2 * z * wr * this.rollVel) * dt;

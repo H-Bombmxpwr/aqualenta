@@ -1,6 +1,7 @@
 // Speed trials: a route of floating gates generated along the canal network
 // from wherever you are. Sprint and Grand Tour are against the clock (medals
 // by average speed); Time Attack is endless, and each gate buys more time.
+import { fmtTime } from '../ui/ui.js';
 import { PathFollower } from '../navigation/pathFollower.js';
 import { GateSet } from './gates.js';
 import { getSeed, seedToHex } from '../core/rng.js';
@@ -206,7 +207,7 @@ export class Trials {
     this.ui.trialResult({
       name: this.def.name, type: this.type, time: this.time, medal, record, best: this.bests[key],
       detail: `${(len / 1000).toFixed(2)} km at ${(avg * 1.94384).toFixed(1)} kn average`,
-      targets: MEDALS.map(([m, v]) => `${m} ${(len / v).toFixed(1)} s`).join(' · '),
+      targets: MEDALS.map(([m, v]) => `${m} ${fmtTime(len / v)}`).join(' · '),
     });
   }
 

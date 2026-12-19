@@ -140,6 +140,7 @@ export class Game {
   }
 
   regenerate(seed) {
+    this._tpHistory = null; // a new city: teleport spots start fresh
     this.trials.cancel(null);
     this.ui.hideResult();
     setSeed(seed);
@@ -188,7 +189,13 @@ export class Game {
   teleport(kind) {
     if (!this.started) return;
     const p = this.player;
-    const spot = kind === 'lake' ? nearestLake(p.x, p.z, 40) : nearestGrandCanal(p.x, p.z, 40);
+    // a different spot every time: skip the last few places this teleport used
+    // (and where the boat is now); if everything nearby is used up, start over
+    const hist = (this._tpHistory ||= { lake: [], canal: [] })[kind === 'lake' ? 'lake' : 'canal'];
+    const find = (avoid) => (kind === 'lake' ? nearestLake(p.x, p.z, 40, avoid) : nearestGrandCanal(p.x, p.z, 40, avoid));
+    let spot = find([...hist, { x: p.x, z: p.z }]);
+    if (!spot) { hist.length = 0; spot = find([]); }
+    if (spot) { hist.push({ x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
     if (!spot) return this.ui.toast(kind === 'lake' ? 'No big lake anywhere near this Venice' : 'No grand canal nearby');
     this.trials.cancel(null);
     this.jobs.cancelTaxi(null, p);
