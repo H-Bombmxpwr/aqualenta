@@ -157,7 +157,7 @@ export class AudioEngine {
     const f = 16 + rpm * 82;
     this.eOsc.frequency.setTargetAtTime(f * 2, t, 0.05);
     this.eSub.frequency.setTargetAtTime(f, t, 0.05);
-    this.eLP.frequency.setTargetAtTime(260 + rpm * 2400, t, 0.08);
+    this.eLP.frequency.setTargetAtTime(260 + rpm * 2600 + (boat.boosting ? 900 : 0), t, 0.08);
     this.eGain.gain.setTargetAtTime(0.1 + rpm * 0.32, t, 0.08);
 
     const s = boat.speed;
@@ -257,6 +257,70 @@ export class AudioEngine {
     src.connect(bp).connect(am).connect(env).connect(this.ambBus);
     src.start(t0); lfo.start(t0);
     src.stop(t0 + 1.5); lfo.stop(t0 + 1.5);
+  }
+
+  _tone(freq, t0, dur, type = 'sine', vol = 0.2) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = freq;
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0, t0);
+    e.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+    e.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(e);
+    e.connect(this.master);
+    e.connect(this.reverb);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+
+  beep(freq, dur) {
+    if (!this.ctx) return;
+    this._tone(freq, this.ctx.currentTime, dur, 'triangle', 0.18);
+  }
+
+  // checkpoint chime, rising a little with each gate
+  chime(i) {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    const base = 660 * Math.pow(2, ((i % 8) * 2) / 12);
+    this._tone(base, t0, 0.5, 'sine', 0.16);
+    this._tone(base * 1.5, t0 + 0.07, 0.6, 'sine', 0.1);
+  }
+
+  fanfare(good) {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    const notes = good ? [523, 659, 784, 1047] : [440, 523, 587];
+    notes.forEach((f, k) => this._tone(f, t0 + k * 0.13, 0.9, 'triangle', 0.15));
+  }
+
+  fail() {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    this._tone(330, t0, 0.35, 'triangle', 0.14);
+    this._tone(247, t0 + 0.18, 0.6, 'triangle', 0.14);
+  }
+
+  // rising whoosh when boost kicks in
+  whoosh() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime;
+    const n = ctx.createBufferSource();
+    n.buffer = this.white;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(400, t0);
+    bp.frequency.exponentialRampToValueAtTime(2400, t0 + 0.5);
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0, t0);
+    e.gain.linearRampToValueAtTime(0.22, t0 + 0.08);
+    e.gain.exponentialRampToValueAtTime(0.001, t0 + 0.7);
+    n.connect(bp).connect(e).connect(this.engineBus);
+    n.start(t0);
+    n.stop(t0 + 0.75);
   }
 
   bump(strength) {

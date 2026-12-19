@@ -15,13 +15,33 @@ function rnd(seed) {
   };
 }
 
+// Colour palette for the albedo map, and a height palette for the bump map:
+// glass and doors are recessed (dark), frames and sills stand proud (light).
+const COLOR = {
+  wall: '#f4efe6', dark: (a) => `rgba(120,100,80,${a})`, light: (a) => `rgba(255,255,255,${a})`,
+  brick: '#d9a48c', mortar: 'rgba(240,225,210,0.8)', streak: (a) => `rgba(90,80,70,${a})`,
+  shutter: '#4f6a4e', slat: 'rgba(25,40,25,0.6)', glass0: '#2b2f36', glass1: '#14161a',
+  plinth: '#e8e4dc', algae1: 'rgba(70,90,60,0.55)', algae2: 'rgba(40,55,40,0.6)',
+  frame: '#ece6da', frameHi: '#f7f3ea', sill: '#e2dccf', door: '#5a3b26', doorLine: '#3a2516',
+  mullion: 'rgba(230,225,215,0.5)', grain: false,
+};
+const BUMP = {
+  wall: '#808080', dark: (a) => `rgba(0,0,0,${a * 3})`, light: (a) => `rgba(255,255,255,${a * 3})`,
+  brick: '#909090', mortar: 'rgba(40,40,40,0.9)', streak: () => 'rgba(0,0,0,0)',
+  shutter: '#6a6a6a', slat: 'rgba(20,20,20,0.8)', glass0: '#000000', glass1: '#000000',
+  plinth: '#a8a8a8', algae1: 'rgba(0,0,0,0)', algae2: 'rgba(0,0,0,0)',
+  frame: '#d8d8d8', frameHi: '#ffffff', sill: '#ffffff', door: '#303030', doorLine: '#101010',
+  mullion: 'rgba(200,200,200,0.9)', grain: true,
+};
+let PAL = COLOR;
+
 function stucco(g, x, y, w, h, r) {
-  g.fillStyle = '#f4efe6';
+  g.fillStyle = PAL.wall;
   g.fillRect(x, y, w, h);
   // mottled plaster
   for (let i = 0; i < 260; i++) {
     const a = 0.012 + r() * 0.025;
-    g.fillStyle = r() < 0.5 ? `rgba(120,100,80,${a})` : `rgba(255,255,255,${a})`;
+    g.fillStyle = r() < 0.5 ? PAL.dark(a) : PAL.light(a);
     const s = 4 + r() * 22;
     g.beginPath();
     g.ellipse(x + r() * w, y + r() * h, s, s * (0.5 + r()), r() * 3, 0, Math.PI * 2);
@@ -34,9 +54,9 @@ function stucco(g, x, y, w, h, r) {
     g.beginPath();
     g.ellipse(px + pw / 2, py + ph / 2, pw / 2, ph / 2, 0, 0, Math.PI * 2);
     g.clip();
-    g.fillStyle = '#d9a48c';
+    g.fillStyle = PAL.brick;
     g.fillRect(px, py, pw, ph);
-    g.strokeStyle = 'rgba(240,225,210,0.8)';
+    g.strokeStyle = PAL.mortar;
     g.lineWidth = 1;
     for (let by = py; by < py + ph; by += 5) {
       g.beginPath(); g.moveTo(px, by); g.lineTo(px + pw, by); g.stroke();
@@ -46,17 +66,27 @@ function stucco(g, x, y, w, h, r) {
     }
     g.restore();
   }
+  // fine plaster grain (bump map only)
+  if (PAL.grain) {
+    for (let i = 0; i < 2600; i++) {
+      // separate random source so the shared stream (and shapes) stay in sync with the albedo
+      const q = Math.random;
+      const v = 100 + Math.floor(q() * 56);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(x + q() * w, y + q() * h, 1 + q() * 2, 1 + q() * 2);
+    }
+  }
   // vertical rain streaks
   for (let i = 0; i < 10; i++) {
-    g.fillStyle = `rgba(90,80,70,${0.015 + r() * 0.025})`;
+    g.fillStyle = PAL.streak(0.015 + r() * 0.025);
     g.fillRect(x + r() * w, y, 2 + r() * 5, h * (0.3 + r() * 0.7));
   }
 }
 
 function shutter(g, x, y, w, h) {
-  g.fillStyle = '#4f6a4e';
+  g.fillStyle = PAL.shutter;
   g.fillRect(x, y, w, h);
-  g.strokeStyle = 'rgba(25,40,25,0.6)';
+  g.strokeStyle = PAL.slat;
   g.lineWidth = 1.5;
   for (let sy = y + 4; sy < y + h; sy += 6) {
     g.beginPath(); g.moveTo(x + 2, sy); g.lineTo(x + w - 2, sy); g.stroke();
@@ -66,14 +96,15 @@ function shutter(g, x, y, w, h) {
 
 function glass(g, path) {
   const grd = g.createLinearGradient(0, 0, 0, 256);
-  grd.addColorStop(0, '#2b2f36');
-  grd.addColorStop(1, '#14161a');
+  grd.addColorStop(0, PAL.glass0);
+  grd.addColorStop(1, PAL.glass1);
   g.fillStyle = grd;
   path();
   g.fill();
 }
 
-export function makeFacadeTexture(renderer) {
+function paintFacade(pal) {
+  PAL = pal;
   const W = 256, R = 256;
   const c = document.createElement('canvas');
   c.width = W;
@@ -86,15 +117,15 @@ export function makeFacadeTexture(renderer) {
     const y = 0;
     stucco(g, 0, y, W, R, r);
     // stone plinth and algae line at the waterline
-    g.fillStyle = '#e8e4dc';
+    g.fillStyle = PAL.plinth;
     g.fillRect(0, y + R - 70, W, 70);
-    g.fillStyle = 'rgba(70,90,60,0.55)';
+    g.fillStyle = PAL.algae1;
     g.fillRect(0, y + R - 34, W, 34);
-    g.fillStyle = 'rgba(40,55,40,0.6)';
+    g.fillStyle = PAL.algae2;
     g.fillRect(0, y + R - 16, W, 16);
     // arched doorway
     const dx = 93, dw = 70, top = y + 95;
-    g.fillStyle = '#ece6da';
+    g.fillStyle = PAL.frame;
     g.beginPath();
     g.moveTo(dx - 10, y + R);
     g.lineTo(dx - 10, top + 50);
@@ -110,9 +141,9 @@ export function makeFacadeTexture(renderer) {
       g.closePath();
     });
     // wooden door
-    g.fillStyle = '#5a3b26';
+    g.fillStyle = PAL.door;
     g.fillRect(dx + 8, top + 60, dw - 16, y + R - (top + 60) - 8);
-    g.strokeStyle = '#3a2516';
+    g.strokeStyle = PAL.doorLine;
     g.lineWidth = 2;
     for (let i = 1; i < 5; i++) {
       g.beginPath(); g.moveTo(dx + 8 + i * ((dw - 16) / 5), top + 60); g.lineTo(dx + 8 + i * ((dw - 16) / 5), y + R - 10); g.stroke();
@@ -126,7 +157,7 @@ export function makeFacadeTexture(renderer) {
     const wx = 88, ww = 80, wt = y + 50, wb = y + 200;
     shutter(g, wx - 40, wt + 30, 38, wb - wt - 30);
     shutter(g, wx + ww + 2, wt + 30, 38, wb - wt - 30);
-    g.fillStyle = '#ebe5d8';
+    g.fillStyle = PAL.frame;
     g.beginPath();
     g.moveTo(wx - 8, wb + 8);
     g.lineTo(wx - 8, wt + 40);
@@ -141,10 +172,10 @@ export function makeFacadeTexture(renderer) {
       g.lineTo(wx + ww, wb);
       g.closePath();
     });
-    g.strokeStyle = 'rgba(230,225,215,0.5)';
+    g.strokeStyle = PAL.mullion;
     g.lineWidth = 3;
     g.beginPath(); g.moveTo(wx + ww / 2, wt); g.lineTo(wx + ww / 2, wb); g.stroke();
-    g.fillStyle = '#e2dccf';
+    g.fillStyle = PAL.sill;
     g.fillRect(wx - 14, wb + 4, ww + 28, 10); // sill
   }
 
@@ -161,17 +192,17 @@ export function makeFacadeTexture(renderer) {
       g.lineTo(cx + w / 2, bot);
       g.closePath();
     };
-    g.fillStyle = '#efeae0';
+    g.fillStyle = PAL.frame;
     g.fillRect(36, y + 40, 184, 180);
     for (const cx of [86, 170]) {
       glass(g, () => drawOgee(cx, 62, y + 52, y + 205));
-      g.strokeStyle = '#f7f3ea';
+      g.strokeStyle = PAL.frameHi;
       g.lineWidth = 4;
       drawOgee(cx, 62, y + 52, y + 205);
       g.stroke();
     }
     // little balcony balustrade
-    g.fillStyle = '#e9e4da';
+    g.fillStyle = PAL.sill;
     g.fillRect(30, y + 205, 196, 8);
     g.fillRect(30, y + 238, 196, 8);
     for (let bx = 36; bx < 224; bx += 12) g.fillRect(bx, y + 213, 6, 25);
@@ -182,22 +213,31 @@ export function makeFacadeTexture(renderer) {
     const y = R * 3;
     stucco(g, 0, y, W, R, r);
     const wx = 92, ww = 72, wt = y + 70, wb = y + 190;
-    g.fillStyle = '#ebe5d8';
+    g.fillStyle = PAL.frame;
     g.fillRect(wx - 8, wt - 8, ww + 16, wb - wt + 16);
     glass(g, () => { g.beginPath(); g.rect(wx, wt, ww, wb - wt); });
     shutter(g, wx, wt, ww / 2 - 1, wb - wt);
-    g.fillStyle = '#e2dccf';
+    g.fillStyle = PAL.sill;
     g.fillRect(wx - 12, wb + 6, ww + 24, 8);
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  tex.generateMipmaps = true;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  return tex;
+  PAL = COLOR;
+  return c;
+}
+
+// Returns { map, bump }: albedo and a matching bump map (used on High).
+export function makeFacadeTextures(renderer) {
+  const mk = (canvas, srgb) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    return tex;
+  };
+  return { map: mk(paintFacade(COLOR), true), bump: mk(paintFacade(BUMP), false) };
 }
 
 // v range for a row (canvas row 0 is at the top, and textures flip Y)

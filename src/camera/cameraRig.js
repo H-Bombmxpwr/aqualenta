@@ -56,6 +56,14 @@ export class CameraRig {
     else if (this.mode === 'cockpit') this._cockpit(dt, boat);
     else this._cinematic(dt, boat, path, snap);
 
+    // sense of speed: widen the view as you go faster / boost
+    const baseFov = this.mode === 'cockpit' ? 72 : 60;
+    const targetFov = baseFov + Math.min(10, boat.speed * 0.55) + (boat.boosting ? 7 : 0);
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 3);
+      this.camera.updateProjectionMatrix();
+    }
+
     if (this.shake > 0.001) {
       const s = this.shake;
       this.camera.position.x += (Math.random() - 0.5) * s * 0.3;
@@ -67,8 +75,9 @@ export class CameraRig {
   _chase(dt, boat, snap) {
     const yaw = boat.heading + Math.PI + this.orbitYaw;
     const speed = boat.speed;
-    let want = 7 + Math.min(2.5, speed * 0.25);
-    const h = 2.4 + this.orbitPitch * 4 + Math.min(0.8, speed * 0.06);
+    const spec = boat.spec || { camDist: 7, camHeight: 2.4 };
+    let want = spec.camDist + Math.min(3, speed * 0.2) + (boat.boosting ? 1.2 : 0);
+    const h = spec.camHeight + this.orbitPitch * 4 + Math.min(0.9, speed * 0.05);
     // pull in if a building is between boat and camera
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
     for (let k = 1; k <= 8; k++) {

@@ -5,6 +5,7 @@ import { IS_TOUCH } from '../core/settings.js';
 
 const KEYMAP = {
   KeyC: 'camera', KeyP: 'autopilot', KeyH: 'hud', KeyM: 'mute', Escape: 'menu', KeyF: 'fullscreen',
+  KeyT: 'trial', KeyN: 'minimap', KeyB: 'barge',
 };
 
 export class Input {
@@ -20,6 +21,8 @@ export class Input {
     this.orbitDelta = [0, 0];
     this.enabled = true;
     this.lever = 0;
+    this.boost = false;
+    this.touchBoost = false;
 
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -55,6 +58,11 @@ export class Input {
     window.addEventListener('pointercancel', end);
 
     if (IS_TOUCH) this._initTouch();
+    const tb = document.getElementById('touch-boost');
+    if (tb) {
+      tb.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touchBoost = true; this.activity(); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) tb.addEventListener(ev, () => { this.touchBoost = false; });
+    }
   }
 
   _initTouch() {
@@ -115,6 +123,7 @@ export class Input {
       if (p && !this.pad.prev[i]) this.emit(act);
       this.pad.prev[i] = p;
     };
+    this.pad.boost = !!(gp.buttons[0] && gp.buttons[0].pressed); // A
     press(3, 'camera'); // Y
     press(2, 'autopilot'); // X
     press(9, 'menu'); // Start
@@ -154,6 +163,7 @@ export class Input {
     if (this.touch.active) { throttle = this.touch.y; steer = this.touch.x; }
     this.throttle = throttle;
     this.steer = steer;
+    this.boost = k.has('ShiftLeft') || k.has('ShiftRight') || !!this.pad.boost || this.touchBoost;
     this.manual = keyActive || this.pad.active || this.touch.active;
   }
 }

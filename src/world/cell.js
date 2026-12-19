@@ -8,6 +8,9 @@ import {
 } from './layout.js';
 import { MeshBuilder, col, shade, mix } from './meshbuilder.js';
 import { rowV } from './textures.js';
+import * as LM from './landmarks.js';
+import { flatRoof, merlons, balustradeRoof, pyramidRoof } from './roofs.js';
+import { facadeRelief } from './facadeDetail.js';
 
 const WALL_COLORS = [
   '#d9a55b', '#c8603f', '#e08f6a', '#e3a6a0', '#efdcb5', '#b5523b',
@@ -83,7 +86,7 @@ export function buildCell(ci, cj, quality) {
   const glow = new MeshBuilder();
   const out = {
     facade, plain, glow,
-    walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [],
+    walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], parking: [], loaders: [],
   };
   const rng = rngFrom(ci, cj, 9001);
   const sl = slab(ci, cj);
@@ -175,16 +178,15 @@ export function buildCell(ci, cj, quality) {
       while (u < rb - 0.01) {
         let w = 5.5 + rng() * 7;
         if (rb - (u + w) < 4.5) w = rb - u;
-        const floors = (side.major ? 4 : 3) + Math.floor(rng() * (side.major ? 3 : 3.2));
-        const style = side.major && rng() < 0.45 ? 2 : rng() < 0.7 ? 1 : 3;
         // water-front facades sit 6 cm proud of the quay wall to avoid z-fighting
         const dFace = onWater ? -0.06 : dF;
         const corners = [P(s, u, dFace), P(s, u + w, dFace), P(s, u + w, dF + D), P(s, u, dF + D)];
+        const opts = frontageType(rng, side, w);
         building(out, rng, corners, NRM[s], {
-          floors, style, base: onWater ? -0.4 : SLAB_TOP,
-          color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)],
+          base: onWater ? -0.4 : SLAB_TOP,
           frontDetails: side.canal || side.openBeyond,
           quality,
+          ...opts,
         });
         // mooring poles in front of water doors
         if (side.canal && rng() < 0.22) {
@@ -216,8 +218,33 @@ export function buildCell(ci, cj, quality) {
         const p = P(s, u, dF - 0.05);
         lamp(plain, glow, p, NRM[s], 3.6);
       }
+      // parking spot: a marked berth against the quay for the player to park in
+      let parked = false;
+      if (side.hw >= 5 && hash(ci * 7 + s, cj, 8800) < 0.3 && len > 16) {
+        const SL = 8, SW = 3;
+        const lo = ua + 2, hi = ub - SL - 2;
+        let u = lo + (hi - lo) * hash(ci, cj * 5 + s, 8801);
+        const b = bridgeOnEdge(side.axis, side.i, side.j);
+        if (b && u < b.along + b.bw / 2 + 4 && u + SL > b.along - b.bw / 2 - 4) u = -1e9;
+        if (u > lo - 1) {
+          parked = true;
+          parkingSpot(out, P, s, u, SL, SW, NRM[s]);
+        }
+      }
+      // loading docks: a pontoon with a cargo boat or a vaporetto stop
+      if (!parked && side.hw >= 6 && len > 26 && hash(ci * 3 + s, cj, 8900) < 0.28) {
+        const bridge = bridgeOnEdge(side.axis, side.i, side.j);
+        const vap = side.hw >= 10 && len > 36 && hash(ci, cj * 3 + s, 8901) < 0.3;
+        const PL = vap ? 16 : 11;
+        let u = ua + 3 + (len - PL - 6) * hash(ci, cj, 8902 + s);
+        if (bridge && u < bridge.along + bridge.bw / 2 + 5 && u + PL > bridge.along - bridge.bw / 2 - 5) u = -1e9;
+        if (u > ua) {
+          parked = true;
+          loadingDock(out, rng, P, s, u, PL, dF, vap);
+        }
+      }
       // moored boats along this quay
-      if (!side.openBeyond || rng() < 0.5) {
+      if (!parked && (!side.openBeyond || rng() < 0.5)) {
         for (let u = ua + 4; u < ub - 8; u += 9 + rng() * 14) {
           if (rng() < 0.55) {
             const p = P(s, u + 4, -1.1);
@@ -257,10 +284,17 @@ export function buildCell(ci, cj, quality) {
   const ix0 = x0 + f[0] + D, ix1 = x1 - f[1] - D, iz0 = z0 + f[2] + D, iz1 = z1 - f[3] - D;
   if (ix1 - ix0 > 6 && iz1 - iz0 > 6) {
     const cx = (ix0 + ix1) / 2, cz = (iz0 + iz1) / 2;
-    if (special < 0.11 && ix1 - ix0 > 9 && iz1 - iz0 > 9) {
-      campanile(plain, rng, cx + (rng() - 0.5) * 4, cz + (rng() - 0.5) * 4);
-    } else if (special < 0.2 && ix1 - ix0 > 16 && iz1 - iz0 > 16) {
-      church(plain, rng, cx, cz, Math.min(ix1 - ix0, iz1 - iz0));
+    const iw = ix1 - ix0, ih = iz1 - iz0;
+    if (special < 0.08 && iw > 9 && ih > 9) {
+      LM.campanile(plain, rng, cx + (rng() - 0.5) * 4, cz + (rng() - 0.5) * 4);
+    } else if (special < 0.13 && iw > 16 && ih > 16) {
+      LM.domeChurch(plain, rng, cx, cz, Math.min(iw, ih));
+    } else if (special < 0.19 && Math.max(iw, ih) > 22 && Math.min(iw, ih) > 12) {
+      LM.brickChurch(plain, rng, cx, cz, iw, ih);
+    } else if (special < 0.26 && iw > 8 && ih > 8) {
+      towerHouses(out, rng, ix0, ix1, iz0, iz1, quality);
+    } else if (special < 0.3 && Math.max(iw, ih) > 24) {
+      LM.arsenaleTowers(plain, rng, cx, cz, Math.max(iw, ih));
     } else {
       // a few lower inner buildings leaving courtyards
       const mx = ix0 + (ix1 - ix0) * (0.35 + rng() * 0.3);
@@ -281,6 +315,151 @@ export function buildCell(ci, cj, quality) {
   }
   if (isMajorBlock) out.grand = true;
   return out;
+}
+
+// A loading dock against the quay: a wooden pontoon on posts with a gangway,
+// crates stacked on the fondamenta and a cargo topo tied up alongside, with
+// workers carrying crates aboard. On grand canals it can instead be a covered
+// vaporetto stop with a vaporetto alongside and passengers walking on and off.
+const PONTOON = col('#7a5a3a'), PLANK = col('#9b7a52'), CRATE = col('#a07a48'), SHELTER = col('#e8c547');
+function loadingDock(out, rng, P, s, u, PL, dF, vap) {
+  const { plain } = out;
+  const W = vap ? 3.2 : 2.4;
+  const boxS = (u0, u1, d0, d1, y0, y1, c, opts) => {
+    const a = P(s, u0, d0), b = P(s, u1, d1);
+    plain.box(Math.min(a[0], b[0]), y0, Math.min(a[1], b[1]), Math.max(a[0], b[0]), y1, Math.max(a[1], b[1]), c, opts);
+  };
+  // pontoon + posts
+  boxS(u, u + PL, -0.3, -0.3 - W, -0.3, 0.42, PONTOON, { top: PLANK });
+  for (let k = 0; k <= Math.round(PL / 4); k++) {
+    const uu = u + (PL * k) / Math.round(PL / 4);
+    const [x, z] = P(s, uu, -0.45 - W);
+    plain.cyl(x, z, -1, 1.7, 0.14, 0.12, 5, WOOD);
+    out.obstacles.push({ g: P(s, uu, -0.3 - W / 2), r: W / 2 + 0.2 });
+  }
+  // gangway down from the quay
+  const ug = u + 1.5;
+  const g0 = P(s, ug - 0.6, 0.3), g1 = P(s, ug + 0.6, 0.3), g2 = P(s, ug + 0.6, -0.9), g3 = P(s, ug - 0.6, -0.9);
+  plain.quad([g0[0], SLAB_TOP + 0.02, g0[1]], [g1[0], SLAB_TOP + 0.02, g1[1]], [g2[0], 0.45, g2[1]], [g3[0], 0.45, g3[1]], PLANK, [0, 1, 0]);
+  // the boat alongside
+  const beam = vap ? 4.1 : 2.1, BL = vap ? 22 : 8;
+  const dBoat = -0.3 - W - 0.25 - beam / 2;
+  const uc = u + PL / 2 + (vap ? 0 : 1);
+  const bA = P(s, uc - 1, dBoat), bB = P(s, uc + 1, dBoat);
+  out.moored.push({ g: P(s, uc, dBoat), dir: [bB[0] - bA[0], bB[1] - bA[1]], type: vap ? 'vaporetto' : 'topo' });
+  for (let t = -0.4; t <= 0.41; t += 0.2) out.obstacles.push({ g: P(s, uc + t * BL, dBoat), r: beam / 2 + 0.15 });
+  const deckY = vap ? 0.75 : 0.5;
+  if (vap) {
+    // covered waiting shelter on the pontoon
+    boxS(u + 3, u + PL - 3, -0.6, -0.4 - W * 0.5, 0.42, 2.6, SHELTER, { top: col('#3a4a52') });
+    boxS(u + 2.6, u + PL - 2.6, -0.4, -0.2 - W, 2.6, 2.8, col('#3a4a52'));
+    for (let k = 0; k < 4; k++) {
+      const uu = u + 3 + ((PL - 6) * k) / 3;
+      const [x, z] = P(s, uu, -0.15 - W);
+      plain.cyl(x, z, 0.42, 2.6, 0.06, 0.06, 5, col('#3a4a52'));
+    }
+    for (let k = 0; k < 4; k++) {
+      const ub = u + 4 + rng() * (PL - 8);
+      const pts = [
+        [P(s, ug + rng() * 6 - 3, dF * 0.6), SLAB_TOP],
+        [P(s, ug, 0.3), SLAB_TOP],
+        [P(s, ug, -1.2), 0.42],
+        [P(s, ub, -0.2 - W), 0.42],
+        [P(s, ub, dBoat + 1), deckY],
+      ].map(([p, y]) => [p[0], y, p[1]]);
+      out.loaders.push({ kind: 'pax', pts });
+    }
+  } else {
+    // crate stacks on the quay and on the boat
+    const uq = ug + 2.5;
+    for (let k = 0; k < 5; k++) {
+      const du = (k % 3) * 0.75, h = Math.floor(k / 3) * 0.6;
+      boxS(uq + du, uq + du + 0.65, dF * 0.55, dF * 0.55 + 0.65, SLAB_TOP + h, SLAB_TOP + h + 0.6, shade(CRATE, 0.85 + rng() * 0.3));
+    }
+    const nW = 2 + Math.floor(rng() * 2);
+    for (let k = 0; k < nW; k++) {
+      const ub = uc - 2 + rng() * 4;
+      const pts = [
+        [P(s, uq + 0.8, dF * 0.55 - 0.3), SLAB_TOP],
+        [P(s, ug, 0.4), SLAB_TOP],
+        [P(s, ug, -1.0), 0.42],
+        [P(s, ub, -0.3 - W * 0.8), 0.42],
+        [P(s, ub, dBoat + 0.3), deckY],
+      ].map(([p, y]) => [p[0], y, p[1]]);
+      out.loaders.push({ kind: 'cargo', pts });
+    }
+  }
+}
+
+// A parking berth: striped poles at the corners, a painted edge on the quay
+// and a blue "P" sign. The spot itself goes to out.parking for gameplay.
+const P_BLUE = col('#2f6fb3'), P_WHITE = col('#f4f1ea');
+function parkingSpot(out, P, s, u, SL, SW, nrm) {
+  const { plain } = out;
+  const din = -0.25, dout = -(0.25 + SW);
+  for (const [uu, d] of [[u, din], [u + SL, din], [u, dout], [u + SL, dout]]) {
+    const [x, z] = P(s, uu, d);
+    for (let k = 0; k < 5; k++) plain.cyl(x, z, -0.6 + k * 0.62, -0.6 + (k + 1) * 0.62, 0.14, 0.14, 6, k % 2 ? P_WHITE : P_BLUE, { noTop: k < 4 });
+    if (d === dout) out.obstacles.push({ g: [x, z], r: 0.2 });
+  }
+  // painted kerb along the quay edge
+  const a = P(s, u, 0.05), b = P(s, u + SL, 0.05), a2 = P(s, u, 0.35), b2 = P(s, u + SL, 0.35);
+  plain.quad([a[0], SLAB_TOP + 0.012, a[1]], [b[0], SLAB_TOP + 0.012, b[1]], [b2[0], SLAB_TOP + 0.012, b2[1]], [a2[0], SLAB_TOP + 0.012, a2[1]], P_BLUE, [0, 1, 0]);
+  // sign
+  const [sx, sz] = P(s, u + SL / 2, 0.7);
+  plain.cyl(sx, sz, SLAB_TOP, SLAB_TOP + 2.4, 0.05, 0.05, 5, col('#8a8f94'));
+  const ax = -nrm[1], az = nrm[0]; // along the quay
+  const corner = (al, y, off) => [sx + ax * al + nrm[0] * off, y, sz + az * al + nrm[1] * off];
+  for (const sg of [1, -1]) {
+    const off = 0.06 * sg;
+    plain.quad(corner(-0.35, SLAB_TOP + 1.8, off), corner(0.35, SLAB_TOP + 1.8, off), corner(0.35, SLAB_TOP + 2.5, off), corner(-0.35, SLAB_TOP + 2.5, off), P_BLUE, [nrm[0] * sg, 0, nrm[1] * sg]);
+    const off2 = 0.075 * sg;
+    // the letter P
+    plain.quad(corner(-0.16, SLAB_TOP + 1.9, off2), corner(-0.07, SLAB_TOP + 1.9, off2), corner(-0.07, SLAB_TOP + 2.4, off2), corner(-0.16, SLAB_TOP + 2.4, off2), P_WHITE, [nrm[0] * sg, 0, nrm[1] * sg]);
+    plain.quad(corner(-0.07, SLAB_TOP + 2.31, off2), corner(0.16, SLAB_TOP + 2.31, off2), corner(0.16, SLAB_TOP + 2.4, off2), corner(-0.07, SLAB_TOP + 2.4, off2), P_WHITE, [nrm[0] * sg, 0, nrm[1] * sg]);
+    plain.quad(corner(-0.07, SLAB_TOP + 2.12, off2), corner(0.16, SLAB_TOP + 2.12, off2), corner(0.16, SLAB_TOP + 2.2, off2), corner(-0.07, SLAB_TOP + 2.2, off2), P_WHITE, [nrm[0] * sg, 0, nrm[1] * sg]);
+    plain.quad(corner(0.08, SLAB_TOP + 2.12, off2), corner(0.16, SLAB_TOP + 2.12, off2), corner(0.16, SLAB_TOP + 2.4, off2), corner(0.08, SLAB_TOP + 2.4, off2), P_WHITE, [nrm[0] * sg, 0, nrm[1] * sg]);
+  }
+  out.parking.push({ a: P(s, u, -0.25 - SW / 2), b: P(s, u + SL, -0.25 - SW / 2), len: SL, wid: SW });
+}
+
+// Pick a building type for a frontage plot: mostly ordinary houses, with tall
+// Gothic palaces and Renaissance palazzi on grand waterfronts, and the odd
+// slender tower house on narrow canals.
+const GOTHIC_COLORS = ['#f1ebe0', '#ead2c4', '#e8dcc8', '#f0d9cf'].map(col);
+const RENAISSANCE_COLORS = ['#e6dccb', '#d9cbb5', '#efe6d6', '#e2d2bf'].map(col);
+function frontageType(rng, side, w) {
+  const grand = side.major || side.openBeyond;
+  const r = rng();
+  if (grand && w >= 8.5 && r < 0.13) {
+    return { floors: 5 + Math.floor(rng() * 2), style: 2, roof: 'crenel', color: GOTHIC_COLORS[Math.floor(rng() * 4)], pilasters: true };
+  }
+  if (grand && w >= 8.5 && r < 0.26) {
+    return { floors: 6 + Math.floor(rng() * 2), style: 1, roof: 'balustrade', color: RENAISSANCE_COLORS[Math.floor(rng() * 4)], rusticated: true, deepCornice: true };
+  }
+  if (!grand && w <= 9 && r < 0.05) {
+    return { floors: 7 + Math.floor(rng() * 3), style: 3, roof: 'pyramid', color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)] };
+  }
+  return {
+    floors: (side.major ? 4 : 3) + Math.floor(rng() * (side.major ? 3 : 3.2)),
+    style: side.major && rng() < 0.45 ? 2 : rng() < 0.7 ? 1 : 3,
+    color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)],
+  };
+}
+
+// A cluster of 2-3 slender medieval tower houses in a block interior.
+function towerHouses(out, rng, x0, x1, z0, z1, quality) {
+  const n = 2 + Math.floor(rng() * 2);
+  for (let k = 0; k < n; k++) {
+    const sz = 5.5 + rng() * 1.5;
+    const x = x0 + sz / 2 + rng() * Math.max(0, x1 - x0 - sz), z = z0 + sz / 2 + rng() * Math.max(0, z1 - z0 - sz);
+    const h = sz / 2;
+    building(out, rng, [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]], [0, -1], {
+      floors: 8 + Math.floor(rng() * 4), style: rng() < 0.5 ? 3 : 1, base: SLAB_TOP,
+      color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)],
+      roof: rng() < 0.6 ? 'pyramid' : 'crenel', frontDetails: false, quality,
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -320,6 +499,17 @@ function building(out, rng, c, nf, o) {
         );
       }
     }
+    // High quality: real relief on the front facade
+    if (isFront && o.frontDetails && o.quality >= 2) {
+      const lines = [base];
+      for (let fl = 0; fl < o.floors; fl++) lines.push(SLAB_TOP + GROUND_H + fl * FLOOR_H);
+      facadeRelief(plain, A, B, nf, {
+        floorLines: lines, base, top, style: o.style, bays,
+        stone: mix(tint, CORNICE, 0.65),
+        rusticated: !!o.rusticated, pilasters: o.pilasters ?? rng() < 0.35,
+        deepCornice: o.roof !== 'crenel' && (o.deepCornice ?? rng() < 0.5),
+      });
+    }
     // cornice band
     const ox = (mx / (Math.hypot(mx, mz) || 1)) * 0.18, oz = (mz / (Math.hypot(mx, mz) || 1)) * 0.18;
     plain.quad([A[0] + ox, top - 0.35, A[1] + oz], [B[0] + ox, top - 0.35, B[1] + oz], [B[0] + ox, top, B[1] + oz], [A[0] + ox, top, A[1] + oz], CORNICE, [mx, 0, mz]);
@@ -349,6 +539,21 @@ function building(out, rng, c, nf, o) {
     }
   }
 
+  // special roofs
+  if (o.roof === 'crenel') {
+    flatRoof(plain, c, top, shade(tint, 0.55));
+    merlons(plain, c, top, o.trim || CORNICE);
+    return;
+  }
+  if (o.roof === 'balustrade') {
+    flatRoof(plain, c, top, shade(tint, 0.55));
+    balustradeRoof(plain, c, top, o.trim || CORNICE, true);
+    return;
+  }
+  if (o.roof === 'pyramid') {
+    pyramidRoof(plain, c, top, 2.5 + rng() * 2.5, ROOF_COLORS[Math.floor(rng() * ROOF_COLORS.length)]);
+    return;
+  }
   // hip roof
   const rc = ROOF_COLORS[Math.floor(rng() * ROOF_COLORS.length)];
   const o2 = 0.35;
@@ -460,66 +665,6 @@ function tree(plain, rng, x, z) {
   plain.cyl(x, z, SLAB_TOP + h * 0.8, SLAB_TOP + h * 1.15, 2.0, 0.6, 7, shade(g, 1.1));
 }
 
-function campanile(plain, rng, x, z) {
-  const hw = 3 + rng() * 0.8;
-  const H = 36 + rng() * 18;
-  const brick = col(rng() < 0.5 ? '#a8553f' : '#b5654a');
-  // shaft with pilasters
-  plain.box(x - hw, SLAB_TOP, z - hw, x + hw, H, z + hw, brick, { sideBottom: shade(brick, 0.8) });
-  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    plain.box(x + a * hw - 0.35, SLAB_TOP, z + b * hw - 0.35, x + a * hw + 0.35, H, z + b * hw + 0.35, shade(brick, 1.08));
-  }
-  // belfry
-  const by = H, bh = 6;
-  plain.box(x - hw - 0.3, by, z - hw - 0.3, x + hw + 0.3, by + 0.5, z + hw + 0.3, STONE);
-  plain.box(x - hw, by + 0.5, z - hw, x + hw, by + bh, z + hw, STONE);
-  const dark = col('#1c1c1c');
-  for (let k = -1; k <= 1; k++) {
-    const o = k * hw * 0.6, w = hw * 0.22;
-    const y0 = by + 1.4, y1 = by + bh - 1.2;
-    plain.quad([x + o - w, y0, z - hw - 0.02], [x + o + w, y0, z - hw - 0.02], [x + o + w, y1, z - hw - 0.02], [x + o - w, y1, z - hw - 0.02], dark, [0, 0, -1]);
-    plain.quad([x + o - w, y0, z + hw + 0.02], [x + o + w, y0, z + hw + 0.02], [x + o + w, y1, z + hw + 0.02], [x + o - w, y1, z + hw + 0.02], dark, [0, 0, 1]);
-    plain.quad([x - hw - 0.02, y0, z + o - w], [x - hw - 0.02, y0, z + o + w], [x - hw - 0.02, y1, z + o + w], [x - hw - 0.02, y1, z + o - w], dark, [-1, 0, 0]);
-    plain.quad([x + hw + 0.02, y0, z + o - w], [x + hw + 0.02, y0, z + o + w], [x + hw + 0.02, y1, z + o + w], [x + hw + 0.02, y1, z + o - w], dark, [1, 0, 0]);
-  }
-  plain.box(x - hw - 0.4, by + bh, z - hw - 0.4, x + hw + 0.4, by + bh + 0.6, z + hw + 0.4, STONE);
-  // spire
-  const sp = rng() < 0.5 ? col('#6f8f7d') : brick;
-  const sy = by + bh + 0.6;
-  if (rng() < 0.65) {
-    plain.cyl(x, z, sy, sy + hw * 3.2, hw * 1.12, 0.05, 4, sp);
-  } else {
-    plain.box(x - hw * 0.7, sy, z - hw * 0.7, x + hw * 0.7, sy + 3, z + hw * 0.7, STONE);
-    plain.cyl(x, z, sy + 3, sy + 3 + hw * 2.2, hw * 0.75, 0.05, 8, sp);
-  }
-  plain.cyl(x, z, sy + hw * 3.2 - 0.2, sy + hw * 3.2 + 1.2, 0.15, 0.02, 4, col('#d4a640'));
-}
-
-function church(plain, rng, x, z, size) {
-  const L = Math.min(size - 2, 26), W = Math.min(size - 2, 15);
-  const H = 15 + rng() * 5;
-  const stone = col('#ece6d8');
-  plain.box(x - W / 2, SLAB_TOP, z - L / 2, x + W / 2, H, z + L / 2, stone, { sideBottom: shade(stone, 0.85) });
-  plain.box(x - W / 2 - 0.3, H, z - L / 2 - 0.3, x + W / 2 + 0.3, H + 0.6, z + L / 2 + 0.3, shade(stone, 1.03));
-  // pitched roof along z
-  const lead = col('#7f8a8e');
-  plain.quad([x - W / 2 - 0.3, H + 0.6, z - L / 2], [x, H + 4.5, z - L / 2], [x, H + 4.5, z + L / 2], [x - W / 2 - 0.3, H + 0.6, z + L / 2], lead, [-1, 1, 0]);
-  plain.quad([x + W / 2 + 0.3, H + 0.6, z - L / 2], [x, H + 4.5, z - L / 2], [x, H + 4.5, z + L / 2], [x + W / 2 + 0.3, H + 0.6, z + L / 2], lead, [1, 1, 0]);
-  plain.tri([x - W / 2, H + 0.6, z - L / 2], [x + W / 2, H + 0.6, z - L / 2], [x, H + 4.5, z - L / 2], stone, [0, 0, -1]);
-  plain.tri([x - W / 2, H + 0.6, z + L / 2], [x + W / 2, H + 0.6, z + L / 2], [x, H + 4.5, z + L / 2], stone, [0, 0, 1]);
-  // drum + dome + lantern
-  const r = W * 0.36;
-  const dy = H + 3;
-  plain.cyl(x, z, dy, dy + 4.5, r, r, 12, stone);
-  plain.cyl(x, z, dy + 4.5, dy + 5, r + 0.3, r + 0.3, 12, shade(stone, 1.05));
-  plain.dome(x, z, dy + 5, r + 0.2, lead, 12, 5, 1.15);
-  const ly = dy + 5 + (r + 0.2) * 1.15;
-  plain.cyl(x, z, ly - 0.3, ly + 1.8, 0.9, 0.9, 8, stone);
-  plain.cyl(x, z, ly + 1.8, ly + 3.2, 1.0, 0.05, 8, lead);
-  plain.box(x - 0.06, ly + 3.2, z - 0.06, x + 0.06, ly + 4.6, z + 0.06, col('#d4a640'));
-  plain.box(x - 0.45, ly + 4.0, z - 0.06, x + 0.45, ly + 4.15, z + 0.06, col('#d4a640'));
-}
-
 function buildBridge(b, br) {
   const N = br.major ? 22 : 16;
   const half = br.bw / 2;
@@ -560,8 +705,16 @@ function bridgeWalk(br) {
 
 function buildOpenWater(out, ci, cj, rng) {
   const { plain } = out;
-  // clusters of bricole (mooring piles) marking channels
-  const n = 1 + Math.floor(rng() * 4);
+  // lighthouses: rare, and only well out in a basin (all four neighbours open)
+  const deep = cellOpen(ci - 1, cj) && cellOpen(ci + 1, cj) && cellOpen(ci, cj - 1) && cellOpen(ci, cj + 1);
+  if (deep && hash(ci, cj, 7100) < 0.028) {
+    const x = (ci + 0.3 + rng() * 0.4) * S, z = (cj + 0.3 + rng() * 0.4) * S;
+    const top = LM.lighthouse(plain, out.glow, rng, x, z);
+    out.obstacles.push({ g: [x, z], r: 4.3 });
+    out.lights.push({ g: [x, z], y: top });
+  }
+  // a few clusters of bricole (mooring piles) marking channels
+  const n = rng() < 0.45 ? 0 : 1 + Math.floor(rng() * 1.6);
   for (let k = 0; k < n; k++) {
     const x = (ci + 0.15 + rng() * 0.7) * S, z = (cj + 0.15 + rng() * 0.7) * S;
     const lean = 0.35;

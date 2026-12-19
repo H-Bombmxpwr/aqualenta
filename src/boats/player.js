@@ -1,56 +1,102 @@
-// The player's dinghy: model, relaxed arcade boat physics, and soft collisions
-// against quay walls (via the layout distance field) and static obstacles.
+// The player's boat: model, sporty-but-forgiving arcade physics, boost, and
+// soft collisions against quay walls (layout distance field) and obstacles.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { modelDinghy, modelOutboard, modelSeatedDriver } from './models.js';
+import { modelOutboard, modelSeatedDriver } from './models.js';
+import { PLAYER_BOATS } from './playerBoats.js';
 import { sdfWorld, sdfNormal } from '../world/layout.js';
 
-const MAX_THRUST = 4.6; // m/s^2
 const REVERSE = 0.45;
-const QUAD_DRAG = 0.052;
-const LIN_DRAG = 0.08;
-const LAT_DRAG = 2.4;
-const HULL_PTS = [
-  [0, 2.05], [0.45, 1.5], [-0.45, 1.5], [0.78, 0.4], [-0.78, 0.4],
-  [0.74, -0.9], [-0.74, -0.9], [0.7, -2.05], [-0.7, -2.05],
-];
+const BOOST_THRUST = 1.6; // thrust multiplier while boosting
+const BOOST_DRAG = 0.82; // drag multiplier while boosting (raises top speed)
+const BOOST_DRAIN = 0.1; // meter per second: ~10 s of continuous boost
+const BOOST_RECHARGE = 0.16;
+const BOOST_DELAY = 0.6; // seconds before the meter starts refilling
+
+// Water mask: invisible depth-only cap at the waterline inside the hull, drawn
+// after the boat and before the water, so the water plane never shows through
+// the bottom of the boat (whatever the pitch/heave).
+const MASK_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+
+// Gentle swell: a few directional sine waves; amplitude scales with how open the water is.
+const WAVES = [
+  { kx: 0.55, kz: 0.42, a: 0.55 },
+  { kx: -0.31, kz: 1.05, a: 0.3 },
+  { kx: 1.6, kz: -0.9, a: 0.15 },
+].map((w) => ({ ...w, w: Math.sqrt(9.8 * Math.hypot(w.kx, w.kz)) }));
+export function swell(x, z, t) {
+  let h = 0;
+  for (const w of WAVES) h += w.a * Math.sin(w.kx * x + w.kz * z - w.w * t);
+  return h;
+}
 
 export class PlayerBoat {
-  constructor(scene, material) {
+  constructor(scene, material, type = 'dinghy') {
+    this.scene = scene;
+    this.material = material;
     this.root = new THREE.Group();
     this.tilt = new THREE.Group();
     this.root.add(this.tilt);
-
-    const hb = new MeshBuilder(false);
-    const info = modelDinghy(hb);
-    const hull = new THREE.Mesh(hb.build(), material);
-    hull.castShadow = true;
-    hull.receiveShadow = true;
-    this.tilt.add(hull);
-
-    const mb = new MeshBuilder(false);
-    modelOutboard(mb);
-    this.motor = new THREE.Mesh(mb.build(), material);
-    this.motor.castShadow = true;
-    this.motor.position.set(0, info.gunwale - 0.12, info.sternZ);
-    this.tilt.add(this.motor);
-
-    const db = new MeshBuilder(false);
-    modelSeatedDriver(db);
-    this.driver = new THREE.Mesh(db.build(), material);
-    this.driver.castShadow = true;
-    this.driver.position.set(0.22, info.seatY, -1.62);
-    this.tilt.add(this.driver);
-    this.headLocal = new THREE.Vector3(0.22, info.seatY + 0.98, -1.5);
-
     scene.add(this.root);
 
     this.x = 0; this.z = 0; this.heading = 0;
     this.vx = 0; this.vz = 0; this.yawRate = 0;
     this.throttle = 0; this.steer = 0; this.rpm = 0;
     this.pitch = 0; this.roll = 0; this.heave = 0;
+    this.pitchVel = 0; this.rollVel = 0; this.accel = 0; this.prevVf = 0;
+    this.sea = 0.2; // 0 sheltered canal .. 1 open lagoon (set by the game)
+    this.boostLatch = false;
     this.bump = 0; // last impact strength, consumed by audio/camera
     this.time = 0;
+    this.boost = 1; // meter 0..1
+    this.boosting = false;
+    this.boostIdle = 0;
+    this.setType(type);
+  }
+
+  setType(type) {
+    this.type = PLAYER_BOATS[type] ? type : 'dinghy';
+    this.spec = PLAYER_BOATS[this.type];
+    for (const m of [...this.tilt.children]) {
+      this.tilt.remove(m);
+      m.geometry.dispose();
+    }
+    const hb = new MeshBuilder(false);
+    const info = this.spec.model(hb);
+    const hull = new THREE.Mesh(hb.build(), this.material);
+    hull.castShadow = hull.receiveShadow = true;
+    this.tilt.add(hull);
+    if (hb.waterMask) this.tilt.add(this._mask(hb.waterMask));
+
+    const mb = new MeshBuilder(false);
+    modelOutboard(mb);
+    this.motor = new THREE.Mesh(mb.build(), this.material);
+    this.motor.castShadow = true;
+    this.motor.scale.setScalar(info.motorScale || 1);
+    this.motor.position.set(0, info.gunwale - 0.12, info.sternZ);
+    this.motor.visible = !info.noOutboard;
+    this.tilt.add(this.motor);
+
+    const db = new MeshBuilder(false);
+    modelSeatedDriver(db);
+    this.driver = new THREE.Mesh(db.build(), this.material);
+    this.driver.castShadow = true;
+    this.driver.position.set(info.driver[0], info.driver[1] + (info.standing ? 0.45 : 0), info.driver[2]);
+    this.tilt.add(this.driver);
+    this.headLocal = new THREE.Vector3(info.driver[0], this.driver.position.y + 0.98, info.driver[2] + 0.12);
+  }
+
+  _mask({ y, pts }) {
+    const pos = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
+      pos.push(-x0, y, z0, x0, y, z0, x1, y, z1, -x0, y, z0, x1, y, z1, -x1, y, z1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const m = new THREE.Mesh(g, MASK_MAT);
+    m.renderOrder = 1;
+    return m;
   }
 
   place(x, z, heading) {
@@ -64,32 +110,57 @@ export class PlayerBoat {
   get forwardSpeed() {
     return this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
   }
+  get L() {
+    return this.spec.length;
+  }
+  get beam() {
+    return this.spec.halfBeam * 2;
+  }
 
   step(dt, input, obstacles) {
+    const sp = this.spec;
     this.time += dt;
-    // smooth controls
-    this.throttle += (input.throttle - this.throttle) * Math.min(1, dt * 3);
-    this.steer += (input.steer - this.steer) * Math.min(1, dt * 5);
+    this.throttle += (input.throttle - this.throttle) * Math.min(1, dt * 3.5);
+    this.steer += (input.steer - this.steer) * Math.min(1, dt * 6);
+
+    // boost meter
+    // boost runs continuously while held; once the meter empties it stays off
+    // until the button is released (no on/off pulsing)
+    const held = !!input.boost;
+    if (!held) this.boostLatch = false;
+    const wantBoost = held && this.throttle > 0.1 && !this.boostLatch;
+    if (wantBoost && this.boost > (this.boosting ? 0 : 0.06)) {
+      this.boosting = true;
+      this.boost = Math.max(0, this.boost - BOOST_DRAIN * dt);
+      this.boostIdle = 0;
+      if (this.boost <= 0) this.boostLatch = true;
+    } else {
+      this.boosting = false;
+      this.boostIdle += dt;
+      if (this.boostIdle > BOOST_DELAY) this.boost = Math.min(1, this.boost + BOOST_RECHARGE * dt);
+    }
+    const bt = this.boosting ? BOOST_THRUST : 1;
+    const bd = this.boosting ? BOOST_DRAG : 1;
 
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const rx = fz, rz = -fx; // local +x
     let vf = this.vx * fx + this.vz * fz;
     let vl = this.vx * rx + this.vz * rz;
 
-    const thrust = this.throttle >= 0 ? this.throttle * MAX_THRUST : this.throttle * MAX_THRUST * REVERSE;
-    vf += (thrust - QUAD_DRAG * vf * Math.abs(vf) - LIN_DRAG * vf) * dt;
-    vl -= vl * Math.min(1, LAT_DRAG * dt);
+    const thrust = this.throttle >= 0 ? this.throttle * sp.thrust * bt : this.throttle * sp.thrust * REVERSE;
+    vf += (thrust - sp.quadDrag * bd * vf * Math.abs(vf) - sp.linDrag * vf) * dt;
+    vl -= vl * Math.min(1, sp.latDrag * dt);
 
     // outboard steering: works with thrust even at low speed; right input = turn right
     const authority = 0.35 + 0.85 * Math.min(1, Math.abs(vf) / 3.5) + 0.35 * Math.abs(this.throttle);
-    const highSpeedDamp = 1 - 0.3 * Math.min(1, Math.max(0, vf - 4) / 5);
+    const highSpeedDamp = 1 - 0.35 * Math.min(1, Math.max(0, vf - 6) / 10);
     const dir = vf < -0.3 ? -1 : 1;
-    const targetYaw = -this.steer * authority * highSpeedDamp * dir * 0.95;
-    this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * 3.2);
+    const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn;
+    this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response);
     this.heading += this.yawRate * dt;
 
-    // turning bleeds a little speed into drift
-    vl += this.yawRate * vf * 0.08 * dt;
+    // carving: some forward speed slides sideways in hard turns
+    vl += this.yawRate * vf * 0.1 * dt;
 
     const nfx = Math.sin(this.heading), nfz = Math.cos(this.heading);
     const nrx = nfz, nrz = -nfx;
@@ -100,47 +171,91 @@ export class PlayerBoat {
 
     this._collide(obstacles);
 
-    // engine rpm for audio: idle .15, rises with throttle and load
-    const targetRpm = 0.15 + 0.7 * Math.abs(this.throttle) + 0.15 * Math.min(1, Math.abs(vf) / 8);
-    this.rpm += (targetRpm - this.rpm) * Math.min(1, dt * 2.5);
+    // engine rpm for audio: idle .15, rises with throttle, load and boost
+    const targetRpm = 0.15 + 0.62 * Math.abs(this.throttle) + 0.13 * Math.min(1, Math.abs(vf) / 12) + (this.boosting ? 0.18 : 0);
+    this.rpm += (targetRpm - this.rpm) * Math.min(1, dt * 2.8);
 
-    // visual attitude
+    this._attitude(dt, vf, vl);
+  }
+
+  // Hull attitude as two damped springs (pitch, roll) plus heave:
+  // - bow rises through the planing hump, then settles to a running trim
+  // - accelerating squats the stern (bow up), backing off/braking dips the bow
+  // - planing hulls bank into turns; at low speed they lean out slightly
+  // - swell sampled at bow/stern/sides rocks the boat, more in open water
+  // - impacts kick the springs (see _resolve)
+  _attitude(dt, vf, vl) {
+    const sp = this.spec;
     const s = Math.abs(vf);
-    const hump = Math.exp(-((s - 4.5) ** 2) / 6) * 0.07;
-    const targetPitch = -(hump + 0.025 * Math.min(1, s / 8) + 0.03 * Math.max(0, this.throttle) * Math.max(0, 1 - s / 6));
-    this.pitch += (targetPitch - this.pitch) * Math.min(1, dt * 2);
-    const targetRoll = -this.yawRate * Math.min(1, s / 4) * 0.09;
-    this.roll += (targetRoll - this.roll) * Math.min(1, dt * 2.5);
     const t = this.time;
-    this.heave = Math.sin(t * 1.7) * 0.025 + Math.sin(t * 2.9 + 1) * 0.015;
+    // filtered longitudinal acceleration
+    const a = (vf - this.prevVf) / Math.max(1e-4, dt);
+    this.prevVf = vf;
+    this.accel += (a - this.accel) * Math.min(1, dt * 4);
+
+    const plane = Math.min(1, Math.max(0, (s - 3) / 5)); // 0 displacement .. 1 planing
+    const hump = Math.exp(-((s - 5.5) ** 2) / 6) * 0.075;
+    const run = 0.03 * plane;
+    let pitchT = -sp.trim * (hump + run + (this.boosting ? 0.035 : 0));
+    pitchT -= sp.trim * Math.max(-0.07, Math.min(0.09, this.accel * 0.014));
+    // swell
+    const amp = 0.035 + 0.17 * this.sea;
+    const hl = sp.length * 0.42, hb = sp.halfBeam;
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading), rx = fz, rz = -fx;
+    const hBow = swell(this.x + fx * hl, this.z + fz * hl, t) * amp;
+    const hSt = swell(this.x - fx * hl, this.z - fz * hl, t) * amp;
+    const hL = swell(this.x + rx * hb, this.z + rz * hb, t) * amp;
+    const hR = swell(this.x - rx * hb, this.z - rz * hb, t) * amp;
+    pitchT -= Math.atan2(hBow - hSt, hl * 2) * (1 - 0.5 * plane); // planing skims over the chop
+    // turns: centripetal acceleration, inward when planing, slightly outward when slow
+    const aLat = this.yawRate * vf;
+    const lean = -0.3 + 1.3 * plane;
+    let rollT = -sp.bank * Math.max(-0.32, Math.min(0.32, aLat * 0.021 * lean));
+    rollT += Math.max(-0.06, Math.min(0.06, vl * 0.03)); // side-slip trips the chine
+    rollT -= 0.012 * this.throttle * (1 - plane); // prop torque at low speed
+    rollT += Math.atan2(hL - hR, hb * 2) * 0.8;
+
+    const wp = 2 * Math.PI * sp.pitchHz, wr = 2 * Math.PI * sp.rollHz, z = sp.damp;
+    this.pitchVel += (wp * wp * (pitchT - this.pitch) - 2 * z * wp * this.pitchVel) * dt;
+    this.rollVel += (wr * wr * (rollT - this.roll) - 2 * z * wr * this.rollVel) * dt;
+    this.pitch += this.pitchVel * dt;
+    this.roll += this.rollVel * dt;
+    this.pitch = Math.max(-0.3, Math.min(0.2, this.pitch));
+    this.roll = Math.max(-0.4, Math.min(0.4, this.roll));
+
+    // heave: ride the swell, lift a little when planing, buzz at speed
+    const heaveT = (hBow + hSt + hL + hR) * 0.25 + 0.05 * plane * sp.trim;
+    this.heave += (heaveT - this.heave) * Math.min(1, dt * 5);
+    this.buzz = s > 7 ? Math.sin(t * 23) * 0.003 * Math.min(2, s / 10) : 0;
   }
 
   _collide(obstacles) {
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const rx = fz, rz = -fx;
     const margin = 0.05;
+    const hl = this.spec.length * 0.3;
     for (let iter = 0; iter < 2; iter++) {
-      for (const [lx, lz] of HULL_PTS) {
+      for (const [lx, lz] of this.spec.hull) {
         const px = this.x + rx * lx + fx * lz, pz = this.z + rz * lx + fz * lz;
         const d = sdfWorld(px, pz);
         if (d < margin) {
           const [nx, nz] = sdfNormal(px, pz);
-          this._resolve(nx, nz, margin - d, lx, lz);
+          this._resolve(nx, nz, margin - d, lz);
         }
       }
       for (const o of obstacles) {
-        for (const lz of [1.2, -1.0]) {
+        for (const lz of [hl, -hl]) {
           const px = this.x + fx * lz, pz = this.z + fz * lz;
           const dx = px - o.x, dz = pz - o.z;
           const dist = Math.hypot(dx, dz);
-          const R = o.r + 0.85;
-          if (dist < R && dist > 1e-4) this._resolve(dx / dist, dz / dist, R - dist, 0, lz);
+          const R = o.r + this.spec.halfBeam + 0.1;
+          if (dist < R && dist > 1e-4) this._resolve(dx / dist, dz / dist, R - dist, lz);
         }
       }
     }
   }
 
-  _resolve(nx, nz, pen, lx, lz) {
+  _resolve(nx, nz, pen, lz) {
     this.x += nx * pen;
     this.z += nz * pen;
     const vn = this.vx * nx + this.vz * nz;
@@ -154,16 +269,22 @@ export class PlayerBoat {
       const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
       const side = fx * nz - fz * nx;
       this.yawRate += side * Math.sign(lz) * Math.min(1.2, -vn * 0.25);
-      this.bump = Math.max(this.bump, -vn);
+      // knock the hull: roll away from the hit, pitch for bow/stern hits
+      const lat = nx * fz - nz * fx; // normal in the boat's local x
+      this.rollVel += -lat * Math.min(1.6, -vn * 0.35);
+      this.pitchVel += Math.sign(lz) * Math.min(0.8, -vn * 0.15);
+      if (-vn > this.bump) {
+        this.bump = -vn;
+        this.bumpNormal = [nx, nz];
+      }
     }
-    void lx;
   }
 
   updateVisual(dt) {
     this.root.position.set(this.x, 0, this.z);
     this.root.rotation.y = this.heading;
     this.tilt.position.y = this.heave + 0.02;
-    this.tilt.rotation.set(this.pitch + Math.sin(this.time * 1.3) * 0.012, 0, this.roll + Math.sin(this.time * 1.1 + 2) * 0.015, 'YXZ');
+    this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll, 'YXZ');
     // tiller swings opposite to the turn
     this.motor.rotation.y += (this.steer * 0.5 - this.motor.rotation.y) * Math.min(1, dt * 6);
     this.driver.rotation.y = this.motor.rotation.y * 0.25;

@@ -18,6 +18,7 @@ export class PathFollower {
     this.lane = o.lane || ((hw) => hw * 0.3);
     this.random = o.random || Math.random;
     this.straightBias = o.straightBias ?? 1.8;
+    this.allow = o.allow || null; // optional (fromNode, toNode) => boolean edge filter
     this.wps = []; // {x, z, node?:bool, turn, hw}
     this.prev = null;
     this.cur = null;
@@ -64,7 +65,11 @@ export class PathFollower {
   }
 
   _chooseNext(from, at) {
-    const nb = nodeNeighbors(at[0], at[1]).filter((n) => n[0] !== from[0] || n[1] !== from[1]);
+    let nb = nodeNeighbors(at[0], at[1]).filter((n) => n[0] !== from[0] || n[1] !== from[1]);
+    if (this.allow) {
+      const ok = nb.filter((n) => this.allow(at, n));
+      nb = ok.length ? ok : this.allow(at, from) ? [] : nb;
+    }
     if (!nb.length) return from; // dead end: turn around
     const dx = at[0] - from[0], dz = at[1] - from[1];
     const weights = nb.map((n) => ((n[0] - at[0]) === dx && (n[1] - at[1]) === dz ? this.straightBias : 1));
@@ -95,6 +100,13 @@ export class PathFollower {
       this.cur = next;
       this._pushEdge(this.prev, this.cur, 0);
     }
+  }
+
+  // Pop the next waypoint (extending the path as needed). Used for route planning.
+  shift() {
+    const w = this.wps.shift();
+    this._extend();
+    return w;
   }
 
   // Advance past reached waypoints; returns the current target.

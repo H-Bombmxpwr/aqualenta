@@ -1,19 +1,33 @@
 // AI boats wandering the canal network around the player: gondolas (with a
-// rowing gondolier), water taxis and delivery topi. They keep right, slow for
-// boats ahead (including the player), and spawn/despawn out of sight range.
+// rowing gondolier), water taxis, topi, speedboats, other dinghies, police and
+// ambulance boats, and vaporetti on the wide canals. They keep right, slow for
+// boats ahead (including the player), and spawn/despawn out of sight.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { TRAFFIC_SPECS, modelGondolier, modelOar } from './models.js';
+import { TRAFFIC_SPECS, TRAFFIC_WEIGHTS, modelGondolier, modelOar } from './models.js';
 import { PathFollower } from '../navigation/pathFollower.js';
-import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW } from '../world/layout.js';
+import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween } from '../world/layout.js';
 import { Wake } from './wake.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const isWide = (axis, i, j) => edgeMajor(axis, i, j) || edgeHW(axis, i, j) >= 7;
+
+function pickType(wide) {
+  const col = wide ? 0 : 1;
+  const entries = Object.entries(TRAFFIC_WEIGHTS);
+  let r = Math.random() * entries.reduce((s, [, w]) => s + w[col], 0);
+  for (const [k, w] of entries) {
+    r -= w[col];
+    if (r <= 0) return k;
+  }
+  return 'gondola';
+}
 
 export class Traffic {
-  constructor(scene, material) {
+  constructor(scene, material, spray) {
     this.scene = scene;
     this.material = material;
+    this.spray = spray;
     this.boats = [];
     this.max = 12;
     this.geo = {};
@@ -42,6 +56,7 @@ export class Traffic {
 
   _remove(b) {
     this.scene.remove(b.root);
+    if (this.spray) this.spray.acc.delete(b.id);
     if (b.wake) {
       this.scene.remove(b.wake.mesh);
       b.wake.mesh.geometry.dispose();
@@ -63,9 +78,9 @@ export class Traffic {
       const [x, z] = toWorld((na[0] + (nb[0] - na[0]) * t) * S, (na[1] + (nb[1] - na[1]) * t) * S);
       const dp = Math.hypot(x - player.x, z - player.z);
       if (dp < 70 || dp > 330) continue;
-      const wide = edgeMajor(axis, ci, cj) || edgeHW(axis, ci, cj) > 5;
-      const roll = Math.random();
-      const type = wide ? (roll < 0.25 ? 'gondola' : roll < 0.65 ? 'taxi' : 'topo') : (roll < 0.6 ? 'gondola' : roll < 0.8 ? 'topo' : 'taxi');
+      const wide = isWide(axis, ci, cj);
+      let type = pickType(wide);
+      if (TRAFFIC_SPECS[type].wideOnly && !wide) type = 'gondola';
       const fwd = Math.random() < 0.5;
       const [a, b] = fwd ? [na, nb] : [nb, na];
       this._create(type, a, b, fwd ? t : 1 - t, x, z);
@@ -91,23 +106,22 @@ export class Traffic {
     }
     this.scene.add(root);
     const path = new PathFollower({
-      lane: (hw) => (type === 'gondola' ? hw * 0.25 : hw * 0.42),
-      straightBias: 1.4,
+      lane: (hw) => (type === 'gondola' ? hw * 0.25 : Math.min(hw * 0.42, hw - spec.beam * 0.6 - 0.4)),
+      straightBias: type === 'vaporetto' ? 3 : 1.4,
+      allow: spec.wideOnly ? (p, q) => isWide(...edgeBetween(p, q)) : null,
     });
     path.startEdge(a, b, t);
     const wp = path.wps[0];
-    const boat = {
+    this.boats.push({
       type, spec, root, hull, gondolier, oar, path,
       x, z, heading: Math.atan2(wp.x - x, wp.z - z),
-      speed: spec.speed * 0.8, phase: Math.random() * 10,
-      wake: type === 'gondola' ? null : new Wake(this.scene, { halfBeam: spec.beam * 0.45, sternOffset: -spec.L * 0.45, life: 5, spread: 0.45 }),
-      vx: 0, vz: 0,
-    };
-    this.boats.push(boat);
+      speed: spec.speed * 0.7, phase: Math.random() * 10, yawRate: 0,
+      wake: spec.wake ? new Wake(this.scene, { halfBeam: spec.beam * 0.45, sternOffset: -spec.L * 0.45, life: type === 'vaporetto' ? 7 : 5, spread: 0.45 }) : null,
+      id: Math.random(),
+    });
   }
 
   update(dt, player) {
-    // despawn far boats
     for (let i = this.boats.length - 1; i >= 0; i--) {
       const b = this.boats[i];
       if (Math.hypot(b.x - player.x, b.z - player.z) > 380) {
@@ -125,42 +139,54 @@ export class Traffic {
       const wp = b.path.update(b.x, b.z);
       const desired = Math.atan2(wp.x - b.x, wp.z - b.z);
       const err = wrap(desired - b.heading);
-      const turnRate = b.type === 'gondola' ? 0.45 : 0.8;
-      b.heading += Math.max(-turnRate * dt, Math.min(turnRate * dt, err * 1.5 * dt));
+      const turnRate = b.spec.turn;
+      const dh = Math.max(-turnRate * dt, Math.min(turnRate * dt, err * 1.6 * dt));
+      b.heading += dh;
+      b.yawRate = dh / Math.max(dt, 1e-4);
+
+      // cruise speed, slower in narrow canals and corners
+      let target = b.spec.speed;
+      if (wp.hw < 5.5 && b.spec.narrowSpeed) target = Math.min(target, b.spec.narrowSpeed);
+      const up = b.path.upcoming(b.x, b.z, 25);
+      if (up.turn > 0.5) target = Math.min(target, Math.max(2, b.spec.speed * 0.45));
+      if (Math.abs(err) > 0.5) target *= 0.5;
 
       // give way to anything ahead
       const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
-      let target = b.spec.speed * (Math.abs(err) > 0.5 ? 0.5 : 1);
       const check = (ox, oz, rad) => {
         const dx = ox - b.x, dz = oz - b.z;
         const ahead = dx * fx + dz * fz;
         const lat = Math.abs(dx * fz - dz * fx);
-        if (ahead > 0 && ahead < b.spec.L * 0.5 + 10 && lat < rad + b.spec.beam) {
+        if (ahead > 0 && ahead < b.spec.L * 0.5 + 10 + b.speed && lat < rad + b.spec.beam) {
           target = Math.min(target, Math.max(0, (ahead - b.spec.L * 0.5 - 3) * 0.3));
         }
       };
       check(player.x, player.z, 1.2);
       for (const o of this.boats) if (o !== b) check(o.x, o.z, o.spec.beam * 0.6);
-      b.speed += (target - b.speed) * Math.min(1, dt * 0.8);
-      b.vx = fx * b.speed; b.vz = fz * b.speed;
-      b.x += b.vx * dt; b.z += b.vz * dt;
+      b.speed += (target - b.speed) * Math.min(1, dt * (target < b.speed ? 1.2 : 0.6));
+      b.x += fx * b.speed * dt;
+      b.z += fz * b.speed * dt;
 
       b.phase += dt;
+      const s = b.speed;
+      const pitch = b.spec.spray ? -Math.min(0.07, s * 0.007) : 0;
       b.root.position.set(b.x, Math.sin(b.phase * 1.4) * 0.03, b.z);
-      b.root.rotation.set(Math.sin(b.phase * 0.9) * 0.01, b.heading, Math.sin(b.phase * 1.1) * 0.015, 'YXZ');
+      b.root.rotation.set(pitch + Math.sin(b.phase * 0.9) * 0.01, b.heading, Math.sin(b.phase * 1.1) * 0.015 - b.yawRate * 0.08, 'YXZ');
       if (b.gondolier) {
         const stroke = Math.sin(b.phase * 1.6);
         b.gondolier.rotation.x = stroke * 0.12;
         b.oar.rotation.set(stroke * 0.25, stroke * 0.15, 0);
       }
-      if (b.wake) b.wake.update(dt, { x: b.x, z: b.z, heading: b.heading, speed: b.speed });
+      const state = { x: b.x, z: b.z, heading: b.heading, speed: s, yawRate: b.yawRate, throttle: 0.7, L: b.spec.L, beam: b.spec.beam };
+      if (b.wake) b.wake.update(dt, state);
+      if (b.spec.spray && this.spray && Math.hypot(b.x - player.x, b.z - player.z) < 150) this.spray.emitBoat(b.id, dt, state, 0.55);
     }
   }
 
   // Collision circles along each hull, for the player.
   obstacles(px, pz, out) {
     for (const b of this.boats) {
-      if (Math.hypot(b.x - px, b.z - pz) > 20) continue;
+      if (Math.hypot(b.x - px, b.z - pz) > 26) continue;
       const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
       const n = Math.max(2, Math.round(b.spec.L / 2.4));
       for (let k = 0; k < n; k++) {

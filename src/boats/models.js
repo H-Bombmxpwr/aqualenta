@@ -36,6 +36,22 @@ function hull(b, o) {
       }
     }
   }
+  // interior outline (half-widths per station) at a height just under the gunwale,
+  // used to keep the water surface from showing through the boat
+  {
+    const pts = [];
+    let yMask = Infinity;
+    for (let i = 0; i <= N; i++) yMask = Math.min(yMask, sec(i / N).h - 0.12);
+    for (let i = 0; i <= N; i++) {
+      const S2 = sec(i / N);
+      const [a, c] = [S2.inn[1], S2.inn[2]];
+      let x;
+      if (yMask <= a[1]) x = a[0];
+      else x = a[0] + ((c[0] - a[0]) * (yMask - a[1])) / Math.max(1e-3, c[1] - a[1]);
+      pts.push([Math.max(0, x - 0.02), S2.z]);
+    }
+    b.waterMask = { y: yMask, pts };
+  }
   // transom
   const T = sec(0);
   const pts = [...T.out.map(([x, y]) => [x, y]), ...T.out.slice().reverse().map(([x, y]) => [-x, y])];
@@ -300,14 +316,55 @@ export function modelRunabout(b, pal = { bottom: '#1f2f4f', side: '#f1eee6', str
   }
   // centre console with windscreen and wheel
   const c = sec(0.42);
-  b.box(-0.35, c.k + 0.2, c.z - 0.25, 0.35, c.h + 0.25, c.z + 0.35, col('#f1eee6'));
-  b.quad([-0.38, c.h + 0.25, c.z + 0.35], [0.38, c.h + 0.25, c.z + 0.35], [0.33, c.h + 0.7, c.z + 0.2], [-0.33, c.h + 0.7, c.z + 0.2], col('#2a343c'), [0, 0.4, 1]);
-  b.cyl(0, c.z - 0.05, c.h + 0.3, c.h + 0.34, 0.2, 0.2, 10, col('#1c1c1c'));
+  const cx = -0.42; // starboard side console
+  b.box(cx - 0.3, c.k + 0.2, c.z - 0.25, cx + 0.3, c.h + 0.25, c.z + 0.35, col('#f1eee6'));
+  b.quad([cx - 0.33, c.h + 0.25, c.z + 0.35], [cx + 0.33, c.h + 0.25, c.z + 0.35], [cx + 0.28, c.h + 0.7, c.z + 0.2], [cx - 0.28, c.h + 0.7, c.z + 0.2], col('#2a343c'), [0, 0.4, 1]);
+  b.cyl(cx, c.z - 0.05, c.h + 0.3, c.h + 0.34, 0.2, 0.2, 10, col('#1c1c1c'));
+  // passenger seat on the port side
+  b.box(0.2, c.k + 0.2, c.z - 0.9, 0.75, c.h - 0.1, c.z - 0.4, col('#e9e2d0'));
   // bench seat aft
   const st = sec(0.12);
   b.box(-st.w + 0.1, st.k + 0.2, st.z - 0.25, st.w - 0.1, st.h - 0.15, st.z + 0.25, col('#e9e2d0'));
   b.box(-st.w + 0.1, st.h - 0.15, st.z - 0.3, st.w - 0.1, st.h + 0.25, st.z - 0.2, col('#e9e2d0'));
-  return { sternZ: -2.85, gunwale: sec(0).h, driver: [0, sec(0.3).h - 0.25, c.z - 0.75], motorScale: 1.35 };
+  return { sternZ: -2.85, gunwale: sec(0).h, driver: [cx, sec(0.3).h - 0.25, c.z - 0.75], motorScale: 1.35 };
+}
+
+// Motor barge for open water: long, flat, steel, with cargo and an aft wheelhouse.
+export function modelBarge(b) {
+  const sec = hull(b, {
+    L: 13, stations: 14,
+    w: (t) => (t < 0.86 ? 2.15 : 2.15 * Math.sqrt(Math.max(0.05, 1 - ((t - 0.86) / 0.14) ** 2))),
+    h: (t) => 0.95 + 0.25 * Math.max(0, (t - 0.85) / 0.15) ** 2,
+    k: (t) => -0.55 + 0.6 * Math.max(0, (t - 0.88) / 0.12) ** 2,
+    stripeH: 0.14,
+    colors: {
+      bottom: col('#5a2e26'), side: col('#2f3d47'), stripe: col('#d8b04a'),
+      rim: col('#3a3a3a'), inner: col('#56606a'), floor: col('#6b6256'), transom: col('#2f3d47'),
+    },
+  });
+  // flat deck over the hold with cargo
+  const d0 = sec(0.28), d1 = sec(0.82), dy = d0.h - 0.05;
+  b.box(-1.95, d0.k + 0.3, d0.z, 1.95, dy, d1.z, col('#4a5258'), { top: col('#6d675c') });
+  const cargo = [col('#b8463a'), col('#3f6f8f'), col('#c9a14a'), col('#5f7a4a')];
+  for (let i = 0; i < 4; i++) {
+    const z0 = d0.z + 0.4 + i * 1.75, h = 0.9 + ((i * 37) % 5) * 0.12;
+    b.box(-1.6, dy, z0, -0.1, dy + h, z0 + 1.5, cargo[i % 4]);
+    b.box(0.1, dy, z0, 1.6, dy + h * 0.8, z0 + 1.5, cargo[(i + 2) % 4]);
+  }
+  // wheelhouse aft
+  const w = sec(0.1);
+  b.box(-1.3, w.h - 0.2, w.z - 1.1, 1.3, w.h + 1.9, w.z + 1.1, col('#e8e2d2'), { top: col('#3a3a3a') });
+  for (const z of [w.z + 1.11]) b.quad([-1.1, w.h + 1.0, z], [1.1, w.h + 1.0, z], [1.1, w.h + 1.7, z], [-1.1, w.h + 1.7, z], col('#2a343c'), [0, 0, 1]);
+  for (const x of [-1.31, 1.31]) b.quad([x, w.h + 1.0, w.z - 0.8], [x, w.h + 1.0, w.z + 0.8], [x, w.h + 1.7, w.z + 0.8], [x, w.h + 1.7, w.z - 0.8], col('#2a343c'), [Math.sign(x), 0, 0]);
+  b.cyl(0.7, w.z - 0.6, w.h + 1.9, w.h + 2.9, 0.14, 0.14, 6, col('#2b2b2b'));
+  b.box(-0.5, w.h + 1.9, w.z - 0.2, 0.5, w.h + 2.05, w.z + 0.2, col('#d8b04a'));
+  // bollards and tyre fenders
+  for (const t of [0.3, 0.55, 0.8]) {
+    const q = sec(t);
+    for (const sg of [-1, 1]) b.cyl(sg * (q.w + 0.02), q.z, q.h - 0.55, q.h - 0.1, 0.22, 0.22, 8, col('#1c1c1c'));
+  }
+  // driver stands at the helm inside the wheelhouse
+  return { sternZ: -6.5, gunwale: sec(0).h, driver: [0, w.h - 0.2, w.z + 0.2], noOutboard: true, standing: true };
 }
 
 // ---------- extra traffic ----------

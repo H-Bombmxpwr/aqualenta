@@ -1,0 +1,238 @@
+// Speed trials: a route of floating gates generated along the canal network
+// from wherever you are. Sprint and Grand Tour are against the clock (medals
+// by average speed); Time Attack is endless, and each gate buys more time.
+import { PathFollower } from '../navigation/pathFollower.js';
+import { GateSet } from './gates.js';
+import { getSeed, seedToHex } from '../core/rng.js';
+import { sdfWorld } from '../world/layout.js';
+
+export const TRIALS = {
+  sprint: { name: 'Sprint', length: 600, gateEvery: 85 },
+  tour: { name: 'Grand Tour', length: 1500, gateEvery: 105 },
+  timeattack: { name: 'Time Attack', length: Infinity, gateEvery: 90, startTime: 22 },
+};
+export const TRIAL_ORDER = ['sprint', 'tour', 'timeattack'];
+
+// medal thresholds as average speeds (m/s) over the route
+const MEDALS = [['Gold', 11], ['Silver', 9], ['Bronze', 7]];
+const STORE = 'acqua-lenta-trials-v1';
+
+function loadBests() {
+  try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; }
+}
+function saveBests(b) {
+  try { localStorage.setItem(STORE, JSON.stringify(b)); } catch { /* ignore */ }
+}
+
+export class Trials {
+  /** hooks: { ui, audio } */
+  constructor(scene, hooks) {
+    this.gates = new GateSet(scene);
+    this.ui = hooks.ui;
+    this.audio = hooks.audio;
+    this.onTeleport = hooks.onTeleport || (() => {});
+    this.state = 'idle';
+    this.bests = loadBests();
+  }
+
+  get active() {
+    return this.state === 'countdown' || this.state === 'running';
+  }
+
+  _bestKey(type) {
+    return `${seedToHex(getSeed())}:${type}`;
+  }
+
+  start(type, player) {
+    this.cancel(null);
+    const def = TRIALS[type];
+    this.type = type;
+    this.def = def;
+    this.planner = new PathFollower({ lane: () => 0, straightBias: 1.3 });
+    if (!this.planner.startNear(player.x, player.z, player.heading)) return false;
+    this.cursor = { x: player.x, z: player.z, acc: 0, since: -30 };
+    this.route = [];
+    const target = def.length === Infinity ? 4 : Infinity;
+    while (this.route.length < target) {
+      const g = this._nextGate();
+      this.route.push(g);
+      if (def.length !== Infinity && g.dist >= def.length) break;
+    }
+    if (def.length !== Infinity) this.route[this.route.length - 1].finish = true;
+    this.gates.build(this.route);
+    // line up just in front of the first gate, facing it
+    const g0 = this.route[0];
+    let back = 18;
+    while (back > 5) {
+      const x = g0.x - g0.dx * back, z = g0.z - g0.dz * back;
+      let clear = true;
+      for (let k = -1; k <= 1; k++) if (sdfWorld(x + g0.dz * k * player.beam * 0.6, z - g0.dx * k * player.beam * 0.6) < player.beam * 0.6 + 0.4) clear = false;
+      if (clear) break;
+      back -= 3;
+    }
+    this.startPos = { x: g0.x - g0.dx * back, z: g0.z - g0.dz * back, h: Math.atan2(g0.dx, g0.dz) };
+    player.place(this.startPos.x, this.startPos.z, this.startPos.h);
+    this.onTeleport();
+    this.active_i = 0;
+    this.prevSide = null;
+    this.time = 0;
+    this.timeLeft = def.startTime || 0;
+    this.countdown = 3.2;
+    this.lastBeep = 4;
+    this.state = 'countdown';
+    this.ui.trialShow(def.name);
+    return true;
+  }
+
+  _nextGate() {
+    const c = this.cursor;
+    for (let guard = 0; guard < 400; guard++) {
+      const w = this.planner.shift();
+      const d = Math.hypot(w.x - c.x, w.z - c.z);
+      c.acc += d;
+      c.since += d;
+      c.x = w.x;
+      c.z = w.z;
+      if (!w.node && c.since >= this.def.gateEvery) {
+        const n = this.planner.wps[0];
+        let dx = n.x - w.x, dz = n.z - w.z;
+        const l = Math.hypot(dx, dz) || 1;
+        dx /= l; dz /= l;
+        c.since = 0;
+        return { x: w.x, z: w.z, dx, dz, w: Math.max(5, Math.min(16, w.hw * 2 - 1.2)), dist: c.acc };
+      }
+    }
+    return { x: c.x, z: c.z, dx: 0, dz: 1, w: 8, dist: c.acc };
+  }
+
+  cancel(reason) {
+    if (this.state === 'idle') return;
+    this.state = 'idle';
+    this.gates.clear();
+    this.ui.trialHide();
+    if (reason) {
+      this.ui.toast(reason);
+      this.audio.fail();
+    }
+  }
+
+  update(dt, player) {
+    if (!this.active) return;
+    const g = this.gates.gates[this.active_i];
+    this.gates.update(dt, this.active_i);
+
+    if (this.state === 'countdown') {
+      // hold on the start line until "Go!"
+      player.place(this.startPos.x, this.startPos.z, this.startPos.h);
+      this.countdown -= dt;
+      const n = Math.ceil(this.countdown);
+      if (n < this.lastBeep && n >= 1) {
+        this.lastBeep = n;
+        this.ui.countdown(String(n));
+        this.audio.beep(520, 0.15);
+      }
+      if (this.countdown <= 0) {
+        this.state = 'running';
+        this.ui.countdown('Go!');
+        this.audio.beep(880, 0.35);
+      }
+    } else {
+      this.time += dt;
+      if (this.def.startTime) {
+        this.timeLeft -= dt;
+        if (this.timeLeft <= 0) return this._finishTimeAttack();
+      }
+    }
+
+    // gate crossing: from behind the gate line to in front of it, within its width
+    const rx = player.x - g.x, rz = player.z - g.z;
+    const side = rx * g.dx + rz * g.dz;
+    const lat = Math.abs(rx * g.dz - rz * g.dx);
+    const crossed = this.prevSide !== null && this.prevSide < 0 && side >= 0 && lat < g.w / 2 + 1.5;
+    this.prevSide = side;
+    const dist = Math.hypot(rx, rz);
+    if (this.state === 'running' && (crossed || dist < Math.max(2.5, g.w * 0.3))) this._passGate(player);
+    else if (dist > 320) this.cancel('Trial abandoned: off course');
+
+    const next = this.gates.gates[this.active_i];
+    if (next && this.active) {
+      const bearing = Math.atan2(next.x - player.x, next.z - player.z) - player.heading;
+      const total = this.def.length === Infinity ? null : this.gates.gates.length;
+      this.ui.trialUpdate({
+        time: this.def.startTime ? this.timeLeft : this.time,
+        countdown: !!this.def.startTime,
+        gate: this.active_i + 1, total,
+        bearing, dist: Math.hypot(next.x - player.x, next.z - player.z),
+        best: this.bests[this._bestKey(this.type)],
+        timeAttack: !!this.def.startTime,
+      });
+    }
+  }
+
+  _passGate() {
+    const g = this.gates.gates[this.active_i];
+    this.active_i++;
+    this.prevSide = null;
+    this.audio.chime(this.active_i);
+    if (this.def.startTime) {
+      // time attack: buy time for the next stretch, keep the route topped up
+      const nextG = this._nextGate();
+      this.gates.add(nextG);
+      const ahead = this.gates.gates[this.active_i];
+      const gap = ahead ? Math.hypot(ahead.x - g.x, ahead.z - g.z) : 90;
+      const bonus = gap / 9.5 + 1.2;
+      this.timeLeft += bonus;
+      this.ui.toast(`+${bonus.toFixed(1)} s`);
+      return;
+    }
+    if (g.finish) this._finish();
+  }
+
+  _finish() {
+    const len = this.route[this.route.length - 1].dist;
+    const avg = len / this.time;
+    const medal = (MEDALS.find(([, v]) => avg >= v) || [null])[0];
+    const key = this._bestKey(this.type);
+    const prev = this.bests[key];
+    const record = prev === undefined || this.time < prev;
+    if (record) {
+      this.bests[key] = this.time;
+      saveBests(this.bests);
+    }
+    this.state = 'finished';
+    this.gates.clear();
+    this.ui.trialHide();
+    this.audio.fanfare(!!medal);
+    this.ui.trialResult({
+      name: this.def.name, type: this.type, time: this.time, medal, record, best: this.bests[key],
+      detail: `${(len / 1000).toFixed(2)} km at ${(avg * 1.94384).toFixed(1)} kn average`,
+      targets: MEDALS.map(([m, v]) => `${m} ${(len / v).toFixed(1)} s`).join(' · '),
+    });
+  }
+
+  _finishTimeAttack() {
+    const passed = this.active_i;
+    const key = this._bestKey(this.type);
+    const prev = this.bests[key];
+    const record = prev === undefined || passed > prev;
+    if (record) {
+      this.bests[key] = passed;
+      saveBests(this.bests);
+    }
+    const medal = passed >= 15 ? 'Gold' : passed >= 10 ? 'Silver' : passed >= 6 ? 'Bronze' : null;
+    this.state = 'finished';
+    this.gates.clear();
+    this.ui.trialHide();
+    this.audio.fanfare(!!medal);
+    this.ui.trialResult({
+      name: this.def.name, type: this.type, gates: passed, medal, record, best: this.bests[key],
+      detail: `${passed} gates in ${this.time.toFixed(1)} s`,
+      targets: 'Gold 15 · Silver 10 · Bronze 6 gates',
+    });
+  }
+
+  // for the minimap
+  get upcoming() {
+    return this.active ? this.gates.gates.slice(this.active_i) : [];
+  }
+}

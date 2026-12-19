@@ -57,11 +57,32 @@ export function majorLine(axis, k) {
   return isMajorRaw(axis, k) && !isMajorRaw(axis, k - 1);
 }
 
+// Open water comes in big lakes/lagoon basins separated by big continuous
+// mazes of city: one smooth, low-frequency noise octave (plus a gentle second
+// one for less round shores), then cleanup so there are no tiny islands of
+// buildings in a lake and no lone puddles inside the city.
+function rawOpen(ci, cj) {
+  return memoGet(`r${ci},${cj}`, () => {
+    if (Math.abs(ci) <= 2 && Math.abs(cj) <= 2) return false;
+    const x = ((ci + 0.5) * S) / 1500, z = ((cj + 0.5) * S) / 1500;
+    const n = vnoise(x, z, 77) * 0.8 + vnoise(x * 2.7, z * 2.7, 78) * 0.2;
+    return n > 0.41;
+  });
+}
+
 export function cellOpen(ci, cj) {
   return memoGet(`o${ci},${cj}`, () => {
     if (Math.abs(ci) <= 1 && Math.abs(cj) <= 1) return false;
-    const n = fbm(((ci + 0.5) * S) / 560, ((cj + 0.5) * S) / 560, 77, 2);
-    return n > 0.34;
+    let n4 = 0, n8 = 0;
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++) {
+        if (!a && !b) continue;
+        if (rawOpen(ci + a, cj + b)) { n8++; if (!a || !b) n4++; }
+      }
+    // land blocks mostly surrounded by water join the lake
+    if (!rawOpen(ci, cj)) return n4 >= 3 || n8 >= 6;
+    // isolated open cells stay city
+    return n8 >= 3;
   });
 }
 

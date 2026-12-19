@@ -17,6 +17,12 @@ import { CameraRig } from '../camera/cameraRig.js';
 import { Input } from '../input/input.js';
 import { AudioEngine } from '../audio/audio.js';
 import { UI } from '../ui/ui.js';
+import { Minimap } from '../ui/minimap.js';
+import { Spray } from '../boats/spray.js';
+import { PLAYER_BOATS } from '../boats/playerBoats.js';
+import { Trials, TRIALS } from '../missions/trials.js';
+import { Parking } from '../missions/parking.js';
+import { IS_TOUCH } from './settings.js';
 
 const STEP = 1 / 60;
 
@@ -44,9 +50,12 @@ export class Game {
     this.water = new Water(this.scene, this.renderer);
     this.world = new World(this.scene, this.renderer);
     this.boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.player = new PlayerBoat(this.scene, this.boatMat);
+    if (!PLAYER_BOATS[settings.boat]) settings.boat = 'dinghy';
+    this.player = new PlayerBoat(this.scene, this.boatMat, settings.boat);
     this.wake = new Wake(this.scene);
-    this.traffic = new Traffic(this.scene, this.boatMat);
+    this.spray = new Spray(this.scene);
+    this.spray.level = settings.spray ?? 0.5;
+    this.traffic = new Traffic(this.scene, this.boatMat, this.spray);
     this.pedestrians = new Pedestrians(this.scene);
     this.birds = new Birds(this.scene);
     this.autopilot = new Autopilot();
@@ -62,11 +71,24 @@ export class Game {
       onVolume: () => this._applyVolumes(),
       onCopyLink: () => this.copyLink(),
       onNewSeed: () => this.newSeed(),
+      onSeed: (hex) => this.seedFromText(hex),
+      onBoat: (t) => this.setBoat(t),
+      onSpray: (v) => { settings.spray = v; saveSettings(); this.spray.level = v; },
+      onTrial: (t) => this.startTrial(t),
     });
     this.ui.setSeed(seedToHex(getSeed()));
+    this.minimap = new Minimap(document.getElementById('minimap'));
+    this.minimap.setVisible(settings.minimap);
+    this.ui.setMinimap(settings.minimap);
+    this.trials = new Trials(this.scene, {
+      ui: this.ui, audio: this.audio,
+      onTeleport: () => { this.wake.clear(); this.spray.clear(); this.player.updateVisual(0); this.rig.snap(this.player); },
+    });
+    this.parking = new Parking(this.scene, { ui: this.ui, audio: this.audio });
+    this.homeBoat = settings.boat;
     this.ui.setReady(false);
 
-    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen']) this.input.on(a, () => this.action(a));
+    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge']) this.input.on(a, () => this.action(a));
     this.birds.onTakeoff = (d) => this.audio.flutter(d);
 
     this.started = false;
@@ -76,6 +98,7 @@ export class Game {
     this.last = performance.now();
 
     this.applyQuality();
+    this.spray.setViewport(window.innerHeight * this.renderer.getPixelRatio(), this.camera.fov);
     this.spawn();
     this.rig.setMode('cinematic');
     this.rig.titleShots = true;
@@ -102,6 +125,7 @@ export class Game {
     this.player.updateVisual(0);
     this.player.root.updateMatrixWorld(true);
     this.wake.clear();
+    this.spray.clear();
     this.world.buildAllNow(s.x, s.z);
     this.autopilot.enable(this.player);
     this.rig.snap(this.player);
@@ -109,6 +133,8 @@ export class Game {
   }
 
   regenerate(seed) {
+    this.trials.cancel(null);
+    this.ui.hideResult();
     setSeed(seed);
     resetLayoutCache();
     this._writeHash();
@@ -119,6 +145,43 @@ export class Game {
     this.spawn();
     if (this.started) this.autopilot.disable(), this.ui.setAutopilot(false);
     this.ui.setSeed(seedToHex(seed));
+    this.minimap.reset();
+    this.parking.reset();
+    if (this.player.type === 'barge') this.setBoat(this.homeBoat);
+  }
+
+  seedFromText(text) {
+    const hex = String(text).trim().replace(/^#/, '').toLowerCase();
+    if (!/^[0-9a-f]{1,8}$/.test(hex)) {
+      this.ui.toast('Seeds are 1-8 hex digits (0-9, a-f)');
+      return;
+    }
+    const seed = parseInt(hex, 16) >>> 0;
+    if (seed === getSeed()) return this.ui.toast('Already here');
+    this.regenerate(seed);
+    this.ui.toast(`Venice #${seedToHex(seed)}`);
+  }
+
+  setBoat(type) {
+    if (!PLAYER_BOATS[type]) return;
+    if (!PLAYER_BOATS[type].openWaterOnly) {
+      settings.boat = type;
+      this.homeBoat = type;
+      saveSettings();
+    }
+    this.player.setType(type);
+    this.player.updateVisual(0);
+    this.ui.setBoatBlurb(type);
+    this.ui.setSeg('m-boat', type);
+  }
+
+  startTrial(type) {
+    if (!this.started || !TRIALS[type]) return;
+    if (this.autopilot.enabled) {
+      this.autopilot.disable();
+      this.ui.setAutopilot(false);
+    }
+    if (!this.trials.start(type, this.player)) this.ui.toast('No canal nearby for a trial');
   }
 
   newSeed() {
@@ -156,7 +219,32 @@ export class Game {
         this.setCamera(CAMERA_MODES[i]);
         break;
       }
+      case 'trial':
+        if (this.trials.active) this.trials.cancel('Trial cancelled');
+        else if (!this.ui.menuOpen && !this.ui.resultOpen) this.startTrial('sprint');
+        break;
+      case 'barge':
+        if (this.player.type === 'barge') {
+          this.setBoat(this.homeBoat);
+          this.ui.toast(`Back in the ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`);
+        } else if (this._inLake) {
+          this.setBoat('barge');
+          this.ui.toast('All aboard the barge');
+        } else {
+          this.ui.toast('The barge is only out on the big lakes');
+        }
+        break;
+      case 'minimap':
+        settings.minimap = !settings.minimap;
+        saveSettings();
+        this.minimap.setVisible(settings.minimap);
+        this.ui.setMinimap(settings.minimap);
+        break;
       case 'autopilot':
+        if (this.trials.active) {
+          this.ui.toast('No autopilot during a trial');
+          break;
+        }
         if (this.autopilot.enabled) {
           this.autopilot.disable();
           this.input.lever = Math.max(0, this.player.throttle);
@@ -180,6 +268,7 @@ export class Game {
         if (document.fullscreenElement) document.exitFullscreen();
         else document.documentElement.requestFullscreen?.();
         break;
+
     }
   }
 
@@ -229,6 +318,21 @@ export class Game {
     this.camera.updateProjectionMatrix();
     const pr = this.renderer.getPixelRatio();
     this.water.resize(w * pr, h * pr, preset());
+    this.spray.setViewport(h * pr, this.camera.fov);
+  }
+
+  _prompts(dt) {
+    const bumped = !!this._bumped;
+    this._bumped = false;
+    const parkMsg = this.parking.update(dt, this.player, this.world, bumped, !this.trials.active);
+    const key = (k) => (IS_TOUCH ? '' : `<kbd>${k}</kbd> `);
+    if (this.trials.active) return this.ui.setPrompt(null);
+    if (parkMsg) return this.ui.setPrompt(parkMsg);
+    if (this.player.type === 'barge') {
+      return this.ui.setPrompt(`${key('B')}Back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
+    }
+    if (this._inLake) return this.ui.setPrompt(`${key('B')}Take the barge`, 'barge');
+    this.ui.setPrompt(null);
   }
 
   // 0 in open water, 1 squeezed between close walls (drives reverb)
@@ -271,20 +375,35 @@ export class Game {
         this.traffic.obstacles(this.player.x, this.player.z, this.obstacles);
         const ctrl = this.autopilot.enabled
           ? this.autopilot.drive(this.player, this.obstacles, STEP)
-          : { throttle: this.input.throttle, steer: this.input.steer };
+          : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };
         this.player.step(STEP, ctrl, this.obstacles);
         this.distance += this.player.speed * STEP;
       }
-      if (this.player.bump > 0.6) {
-        this.audio.bump(this.player.bump);
-        this.rig.addShake(Math.min(0.5, this.player.bump * 0.12));
+      const pl = this.player;
+      this._bumped = this._bumped || pl.bump > 0.6;
+      if (pl.bump > 0.6) {
+        this.audio.bump(pl.bump);
+        this.rig.addShake(Math.min(0.5, pl.bump * 0.12));
+        if (pl.bumpNormal) {
+          const [nx, nz] = pl.bumpNormal;
+          this.spray.burst(pl.x - nx * pl.beam * 0.5, pl.z - nz * pl.beam * 0.5, nx, nz, Math.min(3, pl.bump * 0.6));
+        }
       }
+      if (pl.boosting && !this._wasBoosting) this.audio.whoosh();
+      this._wasBoosting = pl.boosting;
+      this.spray.emitBoat('player', dt, {
+        x: pl.x, z: pl.z, heading: pl.heading, speed: pl.forwardSpeed, yawRate: pl.yawRate,
+        throttle: pl.throttle, boosting: pl.boosting, L: pl.L, beam: pl.beam,
+      }, 1);
       this.player.bump = 0;
       this.player.updateVisual(dt);
       this.wake.update(dt, this.player);
       this.traffic.update(dt, this.player);
       this.pedestrians.update(dt, this.world, this.player);
       this.birds.update(dt, this.world, this.player);
+      this.spray.update(dt);
+      this.world.animate(dt);
+      if (this.started) this.trials.update(dt, this.player);
     }
 
     this.world.update(this.player.x, this.player.z, this.started ? 5 : 12);
@@ -302,10 +421,26 @@ export class Game {
     this.water.update(dt, this.camera.position);
 
     const [gx, gz] = toGrid(this.player.x, this.player.z);
-    const nearOpen = cellOpen(Math.floor(gx / S), Math.floor(gz / S));
+    const pci = Math.floor(gx / S), pcj = Math.floor(gz / S);
+    const nearOpen = cellOpen(pci, pcj);
+    // how open is the water around us: drives swell; a "lake" = open cell with all 8 neighbours open
+    let openN = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (cellOpen(pci + a, pcj + b)) openN++;
+    this._inLake = openN === 9;
+    const seaT = Math.min(1, 0.12 + openN / 9);
+    this.player.sea += ((nearOpen ? seaT : 0.12) - this.player.sea) * Math.min(1, dt * 0.5);
+    if (this.started && !paused) this._prompts(dt);
     this.audio.update(dt, this.player, this._enclosure(), nearOpen);
 
-    this.ui.updateHud(this.player.speed, this.distance, this.autopilot.enabled ? this.player.throttle : this.input.throttle, this.input.idleSeconds > 4);
+    this.ui.updateHud(
+      this.player.speed, this.distance,
+      this.autopilot.enabled ? this.player.throttle : this.input.throttle,
+      this.player.boost, this.player.boosting,
+      this.input.idleSeconds > 4 && !this.trials.active,
+    );
+    if (this.started) {
+      this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done });
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

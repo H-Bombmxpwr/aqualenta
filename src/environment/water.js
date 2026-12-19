@@ -105,6 +105,8 @@ export class Water {
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+    // drawn after opaque geometry so the player boat's water mask can hide it inside the hull
+    this.mesh.renderOrder = 2;
     this.reflections = reflect;
     this.scene.add(this.mesh);
   }

@@ -1,14 +1,25 @@
-// DOM overlay: title screen, fading HUD, toasts, settings menu, touch buttons.
+// DOM overlay: title screen, fading HUD, toasts, settings menu, speed-trial
+// HUD and results, touch buttons.
 import { settings, saveSettings, IS_TOUCH, CAMERA_NAMES } from '../core/settings.js';
+import { PLAYER_BOATS } from '../boats/playerBoats.js';
 
 const $ = (id) => document.getElementById(id);
 const UNIT = { kn: ['kn', 1.94384], kmh: ['km/h', 3.6], mph: ['mph', 2.23694] };
+const MEDAL_ICON = { Gold: '🥇', Silver: '🥈', Bronze: '🥉' };
+
+export function fmtTime(t) {
+  t = Math.max(0, t);
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
+}
 
 export class UI {
   constructor(handlers) {
     this.h = handlers;
     this.hudHidden = false;
     this.menuOpen = false;
+    this.resultOpen = false;
+    if (!this.menuOpen) document.body.classList.remove('menu-open');
     if (IS_TOUCH) document.body.classList.add('touch');
 
     $('start-btn').addEventListener('click', () => this.h.onStart());
@@ -16,10 +27,36 @@ export class UI {
     $('m-auto').addEventListener('click', () => this.h.onAction('autopilot'));
     $('m-copy').addEventListener('click', () => this.h.onCopyLink());
     $('m-new').addEventListener('click', () => this.h.onNewSeed());
+    $('m-gen').addEventListener('click', () => this.h.onSeed($('m-seed-input').value));
+    $('m-seed-input').addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') this.h.onSeed($('m-seed-input').value);
+    });
+    $('m-minimap').addEventListener('click', () => this.h.onAction('minimap'));
 
     this._seg('m-camera', settings.camera, (v) => this.h.onCamera(v));
     this._seg('m-quality', String(settings.quality), (v) => this.h.onQuality(Number(v)));
     this._seg('m-units', settings.units, (v) => { settings.units = v; saveSettings(); });
+    this._seg('m-boat', settings.boat, (v) => this.h.onBoat(v));
+    this._seg('m-spray', String(settings.spray), (v) => this.h.onSpray(Number(v)));
+    this.setBoatBlurb(settings.boat);
+
+    document.querySelectorAll('.trial-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.closeMenu();
+        this.h.onTrial(b.dataset.trial);
+      });
+    });
+    $('res-again').addEventListener('click', () => {
+      this.hideResult();
+      this.h.onTrial(this._lastTrial);
+    });
+    $('res-close').addEventListener('click', () => this.hideResult());
+    $('trial-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
+    $('prompt').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this._promptAction) this.h.onAction(this._promptAction);
+    });
 
     for (const k of ['master', 'engine', 'ambience']) {
       const el = $(`m-${k}`);
@@ -58,6 +95,11 @@ export class UI {
     $(id)._set(String(v));
   }
 
+  setBoatBlurb(type) {
+    const b = PLAYER_BOATS[type];
+    $('m-boat-blurb').textContent = b ? `${b.name}: ${b.blurb}` : '';
+  }
+
   setLoading(text) {
     $('loading').textContent = text;
   }
@@ -83,16 +125,18 @@ export class UI {
   toggleHud() {
     this.hudHidden = !this.hudHidden;
     $('hud').classList.toggle('hidden', this.hudHidden);
+    return this.hudHidden;
   }
 
   openMenu() {
     this.menuOpen = true;
     $('menu').classList.remove('hidden');
+    document.body.classList.add('menu-open');
   }
   closeMenu() {
     this.menuOpen = false;
     $('menu').classList.add('hidden');
-    this.h.onMenuClosed && this.h.onMenuClosed();
+    document.body.classList.remove('menu-open');
   }
   toggleMenu() {
     if (this.menuOpen) this.closeMenu();
@@ -100,7 +144,13 @@ export class UI {
   }
 
   setSeed(hex) {
-    $('m-seed').textContent = hex;
+    $('m-seed-input').value = hex;
+  }
+
+  setMinimap(on) {
+    const b = $('m-minimap');
+    b.textContent = on ? 'On' : 'Off';
+    b.classList.toggle('on', on);
   }
 
   setAutopilot(on) {
@@ -114,7 +164,7 @@ export class UI {
     this.toast(`${CAMERA_NAMES[mode]} camera`);
   }
 
-  updateHud(speed, distance, throttle, idle) {
+  updateHud(speed, distance, throttle, boost, boosting, idle) {
     const [label, k] = UNIT[settings.units] || UNIT.kn;
     $('hud-speed').textContent = Math.round(speed * k);
     $('hud-unit').textContent = label;
@@ -124,6 +174,64 @@ export class UI {
     const n = 33.3;
     if (throttle >= 0) { bar.style.left = `${n}%`; bar.style.width = `${throttle * (100 - n)}%`; }
     else { bar.style.width = `${-throttle * n * 2}%`; bar.style.left = `${n + throttle * n * 2}%`; }
-    $('hud').classList.toggle('idle', idle && !this.menuOpen);
+    const bb = $('hud-boost');
+    bb.style.width = `${boost * 100}%`;
+    bb.classList.toggle('on', boosting);
+    $('hud').classList.toggle('idle', idle && !this.menuOpen && !boosting && boost > 0.99);
+  }
+
+  // contextual hint at the bottom of the screen; with an action it is tappable
+  setPrompt(text, action = null) {
+    const key = `${text}|${action}`;
+    if (key === this._promptKey) return;
+    this._promptKey = key;
+    this._promptAction = action;
+    const el = $('prompt');
+    el.classList.toggle('hidden', !text);
+    el.classList.toggle('clickable', !!action);
+    if (text) el.innerHTML = text;
+  }
+
+  // ---- speed trials ----
+  trialShow(name) {
+    $('trial-name').textContent = name;
+    $('trial').classList.remove('hidden');
+  }
+  trialHide() {
+    $('trial').classList.add('hidden');
+  }
+  trialUpdate(s) {
+    const t = $('trial-time');
+    t.textContent = fmtTime(s.time);
+    t.classList.toggle('low', s.timeAttack && s.time < 6);
+    $('trial-gates').textContent = s.total ? `Gate ${s.gate}/${s.total}` : `Gate ${s.gate}`;
+    const bearing = Math.atan2(Math.sin(s.bearing), Math.cos(s.bearing));
+    $('trial-arrow').style.transform = `rotate(${(-bearing * 180) / Math.PI}deg)`;
+    $('trial-dist').textContent = `${Math.round(s.dist)} m`;
+    $('trial-best').textContent = s.best === undefined ? '' : s.timeAttack ? `Best: ${s.best} gates` : `Best: ${fmtTime(s.best)}`;
+  }
+  countdown(text) {
+    const el = $('countdown');
+    el.textContent = text;
+    el.classList.remove('pop');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('pop');
+  }
+  trialResult(r) {
+    this._lastTrial = r.type;
+    this.resultOpen = true;
+    document.body.classList.add('menu-open');
+    $('res-medal').textContent = r.medal ? MEDAL_ICON[r.medal] : '🚤';
+    $('res-title').textContent = r.medal ? `${r.name}: ${r.medal}` : `${r.name} complete`;
+    $('res-time').textContent = r.gates !== undefined ? `${r.gates} gates` : fmtTime(r.time);
+    $('res-detail').textContent = r.detail;
+    $('res-best').textContent = r.record ? 'New personal best!' : r.gates !== undefined ? `Best: ${r.best} gates` : `Best: ${fmtTime(r.best)}`;
+    $('res-targets').textContent = r.targets;
+    $('trial-result').classList.remove('hidden');
+  }
+  hideResult() {
+    this.resultOpen = false;
+    if (!this.menuOpen) document.body.classList.remove('menu-open');
+    $('trial-result').classList.add('hidden');
   }
 }

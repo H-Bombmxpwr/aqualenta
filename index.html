@@ -7,12 +7,14 @@
     <meta name="description" content="An endless, relaxing motorboat drive through procedurally generated Venetian canals." />
     <title>Acqua Lenta: an endless drift through Venice</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
   </head>
   <body>
     <div id="app"></div>
 
     <div id="title" class="overlay">
       <div class="title-card">
+        <img class="title-icon" src="/favicon.svg" alt="" width="72" height="72" />
         <h1>Acqua Lenta</h1>
         <p class="tagline">an endless drift through the canals of Venice</p>
         <button id="start-btn" class="primary">Cast off</button>
@@ -20,7 +22,10 @@
         <div class="controls-hint desktop-only">
           <span><kbd>W</kbd><kbd>S</kbd> throttle</span>
           <span><kbd>A</kbd><kbd>D</kbd> steer</span>
+          <span><kbd>Shift</kbd> boost</span>
           <span><kbd>P</kbd> autopilot</span>
+          <span><kbd>T</kbd> speed trial</span>
+          <span><kbd>B</kbd> barge (lakes)</span>
           <span><kbd>C</kbd> camera</span>
           <span><kbd>Esc</kbd> menu</span>
         </div>
@@ -35,10 +40,42 @@
       <div class="hud-left">
         <div class="speed"><span id="hud-speed">0</span><small id="hud-unit">kn</small></div>
         <div class="throttle"><div id="hud-throttle"></div></div>
+        <div class="boost"><div id="hud-boost"></div></div>
         <div class="dist" id="hud-dist">0.00 km</div>
       </div>
       <div class="hud-badges">
         <span id="hud-auto" class="badge hidden">Autopilot</span>
+      </div>
+    </div>
+
+    <canvas id="minimap"></canvas>
+
+    <div id="trial" class="hidden">
+      <div class="trial-name" id="trial-name">Sprint</div>
+      <div class="trial-time" id="trial-time">0:00.0</div>
+      <div class="trial-row">
+        <span id="trial-gates">Gate 1/6</span>
+        <span class="trial-arrow" id="trial-arrow">▲</span>
+        <span id="trial-dist">0 m</span>
+      </div>
+      <div class="trial-best" id="trial-best"></div>
+      <button class="trial-cancel" id="trial-cancel"><span class="desktop-only"><kbd>T</kbd> cancel</span><span class="touch-only">✕ Cancel</span></button>
+    </div>
+    <button id="prompt" class="hidden"></button>
+    <div id="countdown"></div>
+
+    <div id="trial-result" class="overlay hidden">
+      <div class="panel result">
+        <div class="medal" id="res-medal">🥇</div>
+        <h2 id="res-title">Sprint</h2>
+        <div class="res-time" id="res-time">0:00.0</div>
+        <div class="res-detail" id="res-detail"></div>
+        <div class="res-best" id="res-best"></div>
+        <div class="res-targets" id="res-targets"></div>
+        <div class="row center">
+          <button id="res-again" class="primary">Go again</button>
+          <button id="res-close">Back to cruising</button>
+        </div>
       </div>
     </div>
 
@@ -50,13 +87,23 @@
       <button data-action="camera" aria-label="Camera">◉</button>
       <button data-action="menu" aria-label="Menu">☰</button>
     </div>
+    <button id="touch-boost" class="touch-only" aria-label="Boost">Boost</button>
 
     <div id="menu" class="overlay hidden">
       <div class="panel">
         <h2>Acqua Lenta</h2>
-        <div class="row">
+        <div class="row center">
           <button id="m-resume" class="primary">Resume</button>
         </div>
+
+        <h3>Drive</h3>
+        <div class="row">
+          <label>Boat</label>
+          <div class="seg" id="m-boat">
+            <button data-v="skiff">Skiff</button><button data-v="dinghy">Dinghy</button><button data-v="runabout">Runabout</button>
+          </div>
+        </div>
+        <div class="row hint" id="m-boat-blurb"></div>
         <div class="row">
           <label>Autopilot</label>
           <button id="m-auto" class="toggle">Off</button>
@@ -67,11 +114,40 @@
             <button data-v="chase">Chase</button><button data-v="cockpit">Cockpit</button><button data-v="cinematic">Cinematic</button>
           </div>
         </div>
+
+        <h3>Speed trials</h3>
+        <div class="row">
+          <button class="trial-btn" data-trial="sprint">Sprint<small>~0.6 km</small></button>
+          <button class="trial-btn" data-trial="tour">Grand Tour<small>~1.5 km</small></button>
+          <button class="trial-btn" data-trial="timeattack">Time Attack<small>endless</small></button>
+        </div>
+        <div class="row hint">Gates float along the canals from where you are. Follow the light beam. Press <kbd>T</kbd> to start a sprint or cancel.</div>
+
+        <h3>World</h3>
+        <div class="row seed-row">
+          <label for="m-seed-input">Seed</label>
+          <input id="m-seed-input" type="text" maxlength="8" spellcheck="false" autocomplete="off" />
+          <button id="m-gen">Generate</button>
+          <button id="m-new">Random world</button>
+          <button id="m-copy">Copy link</button>
+        </div>
+
+        <h3>Display &amp; sound</h3>
         <div class="row">
           <label>Graphics</label>
           <div class="seg" id="m-quality">
             <button data-v="0">Low</button><button data-v="1">Medium</button><button data-v="2">High</button>
           </div>
+        </div>
+        <div class="row">
+          <label>Water spray</label>
+          <div class="seg" id="m-spray">
+            <button data-v="0">Off</button><button data-v="0.5">Low</button><button data-v="1">Medium</button><button data-v="1.6">High</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>Minimap</label>
+          <button id="m-minimap" class="toggle">On</button>
         </div>
         <div class="row">
           <label>Speed units</label>
@@ -82,21 +158,20 @@
         <div class="row"><label for="m-master">Volume</label><input id="m-master" type="range" min="0" max="1" step="0.01" /></div>
         <div class="row"><label for="m-engine">Engine</label><input id="m-engine" type="range" min="0" max="1" step="0.01" /></div>
         <div class="row"><label for="m-ambience">Ambience</label><input id="m-ambience" type="range" min="0" max="1" step="0.01" /></div>
-        <div class="row seed-row">
-          <label>World</label>
-          <code id="m-seed"></code>
-          <button id="m-copy">Copy link</button>
-          <button id="m-new">New Venice</button>
-        </div>
+
         <details class="help">
           <summary>Controls</summary>
           <ul>
             <li><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd>: move the throttle lever (it stays put). <kbd>Space</kbd>: cut throttle</li>
             <li><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd>: steer</li>
+            <li><kbd>Shift</kbd>: boost (uses the meter under the throttle; it refills)</li>
             <li><kbd>P</kbd>: autopilot (steering or throttle takes back control)</li>
-            <li><kbd>C</kbd>: camera &nbsp; <kbd>H</kbd>: hide HUD &nbsp; <kbd>M</kbd>: mute &nbsp; <kbd>F</kbd>: fullscreen</li>
+            <li><kbd>T</kbd>: start a sprint trial / cancel the current trial</li>
+            <li><kbd>B</kbd>: take the barge (out on a big lake) / back to your boat</li>
+            <li>Parking: find a berth with blue poles and a <b>P</b> sign, line up with the quay and stop inside it</li>
+            <li><kbd>C</kbd>: camera &nbsp; <kbd>N</kbd>: minimap &nbsp; <kbd>H</kbd>: hide HUD &nbsp; <kbd>M</kbd>: mute &nbsp; <kbd>F</kbd>: fullscreen</li>
             <li>Drag with the mouse to look around</li>
-            <li>Gamepad: left stick steer, RT/LT throttle, X autopilot, Y camera, Start menu</li>
+            <li>Gamepad: left stick steer, RT/LT throttle, A boost, X autopilot, Y camera, Start menu</li>
           </ul>
         </details>
       </div>

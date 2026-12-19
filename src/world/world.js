@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { S, toGrid, toWorld } from './layout.js';
 import { buildCell } from './cell.js';
-import { makeFacadeTexture } from './textures.js';
-import { modelGondola, modelSkiff } from '../boats/models.js';
+import { makeFacadeTextures } from './textures.js';
+import { modelGondola, modelSkiff, modelTopo, modelVaporetto } from '../boats/models.js';
+import { DockWorkers } from '../life/dockWorkers.js';
 
 export class World {
   constructor(scene, renderer) {
@@ -13,14 +14,74 @@ export class World {
     this.radius = 5;
     this.quality = 2;
     this.shadows = true;
-    const tex = makeFacadeTexture(renderer);
+    this.tex = makeFacadeTextures(renderer);
     this.mats = {
-      facade: new THREE.MeshLambertMaterial({ map: tex, vertexColors: true }),
+      facade: new THREE.MeshLambertMaterial({ map: this.tex.map, vertexColors: true }),
       plain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 1.8, 1.3) }),
     };
     this.center = [Infinity, Infinity];
     this.queue = [];
+    this._initBeams();
+    this.workers = new DockWorkers(scene);
+  }
+
+  // Rotating lighthouse beams: two long soft cones back to back plus a lamp glow.
+  _initBeams() {
+    const g = new THREE.CylinderGeometry(0.25, 5, 90, 20, 1, true);
+    g.translate(0, 45, 0);
+    g.rotateZ(-Math.PI / 2); // point along +x
+    // fade toward the far end
+    const pos = g.attributes.position;
+    const fade = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) fade[i] = 1 - pos.getX(i) / 90;
+    g.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
+    this.beamGeo = g;
+    this.beamMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color(1.0, 0.85, 0.55) } },
+      vertexShader: 'attribute float aFade; varying float vF; void main(){ vF = aFade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 uColor; varying float vF; void main(){ gl_FragColor = vec4(uColor * 0.16 * vF * vF * vF, 1.0); }',
+    });
+    this.glowTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const x = c.getContext('2d');
+      const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,240,200,1)');
+      gr.addColorStop(0.3, 'rgba(255,210,140,0.5)');
+      gr.addColorStop(1, 'rgba(255,200,120,0)');
+      x.fillStyle = gr;
+      x.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    this.glowMat = new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    this.beams = new Set();
+    this.time = 0;
+  }
+
+  _makeBeam(x, y, z, phase) {
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+    for (const r of [0, Math.PI]) {
+      const m = new THREE.Mesh(this.beamGeo, this.beamMat);
+      m.rotation.y = r;
+      m.rotation.z = -0.04; // tilt slightly down toward the water
+      grp.add(m);
+    }
+    const sp = new THREE.Sprite(this.glowMat);
+    sp.scale.setScalar(7);
+    grp.add(sp);
+    grp.userData.phase = phase;
+    this.scene.add(grp);
+    this.beams.add(grp);
+    return grp;
+  }
+
+  animate(dt) {
+    this.time += dt;
+    for (const g of this.beams) g.rotation.y = this.time * 0.9 + g.userData.phase;
+    this.workers.update(dt);
   }
 
   setQuality(q, radius, shadows) {
@@ -28,6 +89,13 @@ export class World {
     this.quality = q;
     this.radius = radius;
     this.shadows = shadows;
+    // High: stucco relief, recessed windows and raised frames via a bump map
+    const bump = q >= 2 ? this.tex.bump : null;
+    if (this.mats.facade.bumpMap !== bump) {
+      this.mats.facade.bumpMap = bump;
+      this.mats.facade.bumpScale = 2.2;
+      this.mats.facade.needsUpdate = true;
+    }
     for (const c of this.cells.values()) for (const m of c.meshes) { m.castShadow = shadows; m.receiveShadow = shadows; }
     if (changed) this.reset();
   }
@@ -44,6 +112,11 @@ export class World {
       this.scene.remove(m);
       m.geometry.dispose();
     }
+    this.workers.remove(`${c.ci},${c.cj}`);
+    for (const g of c.beams || []) {
+      this.scene.remove(g);
+      this.beams.delete(g);
+    }
   }
 
   _build(ci, cj) {
@@ -53,6 +126,8 @@ export class World {
       const yaw = Math.atan2(mb.dir[0], mb.dir[1]);
       data.plain.setPlacement(mb.g[0], 0, mb.g[1], yaw);
       if (mb.type === 'gondola') modelGondola(data.plain, { covered: true });
+      else if (mb.type === 'topo') modelTopo(data.plain);
+      else if (mb.type === 'vaporetto') modelVaporetto(data.plain);
       else modelSkiff(data.plain);
       data.plain.clearPlacement();
     }
@@ -75,7 +150,24 @@ export class World {
       const w = toWorld(p.g[0], p.g[1]);
       return { x: w[0], z: w[1], y: p.y };
     });
-    return { ci, cj, meshes, data };
+    const beams = data.lights.map((l, k) => {
+      const w = toWorld(l.g[0], l.g[1]);
+      return this._makeBeam(w[0], l.y, w[1], (ci * 1.7 + cj * 2.3 + k) % 6.28);
+    });
+    // parking spots in world space: centre, unit direction along the berth, size
+    data.parkingW = data.parking.map((p, k) => {
+      const a = toWorld(p.a[0], p.a[1]), b = toWorld(p.b[0], p.b[1]);
+      const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+      return { id: `${ci},${cj},${k}`, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, dx: dx / l, dz: dz / l, len: l, wid: p.wid };
+    });
+    // people loading/unloading at docks: paths of [x, y, z] points, quay -> boat
+    if (data.loaders.length) {
+      this.workers.add(`${ci},${cj}`, data.loaders.map((l) => ({
+        kind: l.kind,
+        pts: l.pts.map(([gx, y, gz]) => { const w = toWorld(gx, gz); return [w[0], y, w[1]]; }),
+      })));
+    }
+    return { ci, cj, meshes, beams, data };
   }
 
   // Build everything within radius immediately (used at start / after reset).
