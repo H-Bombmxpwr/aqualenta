@@ -10,8 +10,8 @@ function topSpeed(s) {
   return (-l + Math.sqrt(l * l + 4 * q * T)) / (2 * q);
 }
 
-// pull off the line: thrust (m/s²) on a log scale, 0.5 .. 16
-const punch = (s) => Math.log((s.sail ? s.thrust * 0.8 : s.thrust) / 0.5) / Math.log(16 / 0.5);
+// pull off the line: thrust (m/s²) on a log scale, 0.5 .. 22
+const punch = (s) => Math.log((s.sail ? s.thrust * 0.8 : s.thrust) / 0.5) / Math.log(22 / 0.5);
 
 const handling = (s) => s.turn * (s.response / (s.response + 1.5)) * (s.latDrag / (s.latDrag + 1));
 
@@ -27,7 +27,7 @@ export function boatStats(type) {
   const s = PLAYER_BOATS[type];
   const v = topSpeed(s);
   return {
-    speed: clamp((v * KN) / 72), kn: Math.round(v * KN),
+    speed: clamp((v * KN) / 112), kn: Math.round(v * KN),
     accel: clamp(punch(s)),
     handling: clamp(handling(s) / RANGE.hMax),
     size: clamp(Math.log(s.length / 1.6) / Math.log(110 / 1.6)), m: s.length,

@@ -22,6 +22,7 @@ const TYPES = {
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
 };
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt', '.webmanifest']);
 
@@ -81,10 +82,28 @@ const server = http.createServer((req, res) => {
   const immutable = rel.startsWith('/assets/') && !isIndex;
   const headers = {
     'Content-Type': entry.type,
-    'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    // music tracks don't change between deploys: let browsers keep them a day
+    'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : rel.startsWith('/music/') ? 'public, max-age=86400' : 'no-cache',
     'X-Content-Type-Options': 'nosniff',
     Vary: 'Accept-Encoding',
   };
+  // byte ranges for audio (Safari streams <audio> with Range requests and won't play without them)
+  const range = !entry.gz && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (!entry.gz) headers['Accept-Ranges'] = 'bytes';
+  if (range) {
+    const size = entry.raw.length;
+    let start = range[1] === '' ? size - Number(range[2]) : Number(range[1]);
+    let end = range[1] !== '' && range[2] !== '' ? Number(range[2]) : size - 1;
+    start = Math.max(0, start); end = Math.min(end, size - 1);
+    if (start > end || start >= size) {
+      res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+      return res.end();
+    }
+    headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+    headers['Content-Length'] = end - start + 1;
+    res.writeHead(206, headers);
+    return res.end(req.method === 'HEAD' ? undefined : entry.raw.subarray(start, end + 1));
+  }
   const wantsGzip = entry.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   const body = wantsGzip ? entry.gz : entry.raw;
   if (wantsGzip) headers['Content-Encoding'] = 'gzip';

@@ -23,9 +23,11 @@ const defaults = {
   engine: 0.7,
   ambience: 0.8,
   music: 0.45,
+  musicOn: true, // the background playlist (Settings: Music on/off)
   camera: 'chase',
   units: 'kn',
   boat: 'dinghy',
+  favBoat: 'speedboat', // the R key's saved boat
   minimap: true,
   spray: 0.5,
 };

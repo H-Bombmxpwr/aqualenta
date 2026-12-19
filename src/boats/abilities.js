@@ -34,7 +34,7 @@ const STOP_NAMES = ['San Marco', 'Rialto', 'Accademia', 'San Zaccaria', 'Ca’ d
 export class Abilities {
   constructor(game) {
     this.g = game;
-    this.lightMats = [0x3f8cff, 0x3f8cff].map((c) => new THREE.SpriteMaterial({ color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.lightMats = [0x2f6bff, 0xff2a2a].map((c) => new THREE.SpriteMaterial({ color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     const sb = new MeshBuilder(false);
     modelWaterSkier(sb);
     this.skierMesh = new THREE.Mesh(sb.build(), game.boatMat);
@@ -62,6 +62,8 @@ export class Abilities {
   /** a new boat: drop the old boat's quirk state */
   onBoat(p) {
     this.reset();
+    this.g.jobs.cancelCargo(null);
+    this.g.jobs.onCargoLoaded = () => this._load(this.g.player);
     if (p.cargo) { p.loaded = true; p.cargo.visible = true; }
   }
 
@@ -86,11 +88,11 @@ export class Abilities {
       case 'cargo':
         if (p.loaded) {
           p.loaded = false; p.cargo.visible = false;
-          ui.toast('Hold unloaded: running light and quick');
+          // then off to the nearest loading dock for more (T cancels the run)
+          if (!g.trials.active && g.jobs.startCargoRun(p, g.world)) ui.toast('Hold unloaded! Head to the loading dock for more cargo (T to cancel)', 3200);
+          else ui.toast('Hold unloaded: running light and quick');
         } else if (p.speed < 1 && sdfWorld(p.x, p.z) < p.beam * 0.5 + 3) {
-          p.loaded = true; p.cargo.visible = true;
-          g.audio.chime(2);
-          ui.toast('Cargo loaded: heavy and steady');
+          this._load(p);
         } else ui.toast('Stop alongside a quay to load cargo');
         return;
       case 'siren':
@@ -126,6 +128,14 @@ export class Abilities {
       default:
         ui.toast(`${q ? q.name : 'Quirk'}: ${q ? q.text : ''}`, 3200);
     }
+  }
+
+  _load(p) {
+    if (!p.cargo) return;
+    p.loaded = true; p.cargo.visible = true;
+    this.g.jobs.cancelCargo(null);
+    this.g.audio.chime(2);
+    this.g.ui.toast('Cargo loaded: heavy and steady');
   }
 
   // ---- before each physics step: handling mods and assisted steering ----
@@ -307,7 +317,7 @@ export class Abilities {
     const pts = (p.info && p.info.lights) || [[0, 2, 0.5]];
     this.lights = pts.map((pt, k) => {
       const sp = new THREE.Sprite(this.lightMats[k % 2].clone());
-      sp.scale.setScalar(2.2);
+      sp.scale.setScalar(0.9);
       sp.position.set(...pt);
       p.tilt.add(sp);
       return sp;

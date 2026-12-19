@@ -69,3 +69,9 @@ railway init && railway up && railway domain
 
 [three.js](https://github.com/mrdoob/three.js) (MIT, including `waternormals.jpg`) ·
 [nipplejs](https://github.com/yoannmoinet/nipplejs) (MIT)
+
+Background music: seven freely licensed recordings from Wikimedia Commons, including
+Mendelssohn's Venetian gondola songs, Chopin's Barcarolle and Vivaldi's slow movements.
+Barcarolle, Op. 60 by Musopen (CC BY 3.0); Venetian Boat Song No. 1 by FAE Piano cafe
+(CC BY 3.0); Lute Concerto RV 93, II. Largo by Paul De Bra (CC BY 4.0); the others are CC0
+or public domain. Full list and sources: [`public/music/CREDITS.md`](public/music/CREDITS.md).

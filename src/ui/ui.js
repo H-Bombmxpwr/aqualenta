@@ -27,6 +27,10 @@ export class UI {
     $('start-btn').addEventListener('click', () => this.h.onStart());
     $('m-resume').addEventListener('click', () => this.closeMenu());
     $('m-auto').addEventListener('click', () => this.h.onAction('autopilot'));
+    const musicBtn = $('m-music-on');
+    const showMusic = () => { musicBtn.textContent = settings.musicOn ? 'On' : 'Off'; musicBtn.classList.toggle('on', settings.musicOn); };
+    showMusic();
+    musicBtn.addEventListener('click', () => { settings.musicOn = !settings.musicOn; saveSettings(); showMusic(); this.h.onVolume(); });
     $('m-copy').addEventListener('click', () => this.h.onCopyLink());
     $('m-new').addEventListener('click', () => this.h.onNewSeed());
     $('m-gen').addEventListener('click', () => this.h.onSeed($('m-seed-input').value));
@@ -128,6 +132,15 @@ export class UI {
     $('wind-power').style.width = `${Math.round(power * 100)}%`;
   }
 
+  /** dim and disable boat buttons for which ok(type) is false */
+  setBoatRoom(ok) {
+    $('m-boat').querySelectorAll('button').forEach((b) => {
+      const fits = ok(b.dataset.v);
+      b.disabled = !fits;
+      b.title = fits ? '' : 'Not enough room here';
+    });
+  }
+
   setBoatBlurb(type) {
     const b = PLAYER_BOATS[type];
     $('m-boat-blurb').textContent = b ? `${b.name}: ${b.blurb}` : '';
@@ -135,10 +148,18 @@ export class UI {
     if (!b || b.hidden || !q) { $('m-boat-card').innerHTML = ''; return; }
     const st = boatStats(type);
     const bar = (label, v, note) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.round(v * 100)}%"></b></i><em>${note}</em></div>`;
+    const fav = settings.favBoat === type;
     $('m-boat-card').innerHTML =
       `<div class="quirk"><strong>★ ${q.name}</strong> ${q.text}</div>` +
       bar('Speed', st.speed, `${st.kn} kn`) + bar('Acceleration', st.accel, '') +
-      bar('Handling', st.handling, '') + bar('Size', st.size, `${st.m < 10 ? st.m.toFixed(1) : Math.round(st.m)} m`);
+      bar('Handling', st.handling, '') + bar('Size', st.size, `${st.m < 10 ? st.m.toFixed(1) : Math.round(st.m)} m`) +
+      `<button class="fav-btn${fav ? ' on' : ''}" id="m-fav">${fav ? `<kbd>R</kbd> Your saved boat` : `Save as my <kbd>R</kbd> boat`}</button>`;
+    $('m-fav').onclick = () => {
+      settings.favBoat = type;
+      saveSettings();
+      this.setBoatBlurb(type);
+      this.toast(`${b.name} saved: press R to jump back into it`);
+    };
   }
 
   setLoading(text) {
@@ -240,8 +261,11 @@ export class UI {
   jobUpdate(j) {
     $('job-title').textContent = j.title;
     const t = $('job-time');
-    t.textContent = fmtTime(Math.max(0, j.time));
-    t.classList.toggle('low', j.time < 10);
+    t.style.display = j.time == null ? 'none' : ''; // untimed jobs (the cargo run)
+    if (j.time != null) {
+      t.textContent = fmtTime(Math.max(0, j.time));
+      t.classList.toggle('low', j.time < 10);
+    }
     const b = Math.atan2(Math.sin(j.bearing), Math.cos(j.bearing));
     $('job-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
     $('job-dist').textContent = `${Math.round(j.dist)} m`;

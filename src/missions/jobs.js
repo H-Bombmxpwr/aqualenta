@@ -5,7 +5,7 @@
 //  - Postcard viewpoints: stop inside a floating ring to take a photo.
 // Progress (earnings, bottles, postcards) is saved per world seed.
 import * as THREE from 'three';
-import { S, toGrid } from '../world/layout.js';
+import { S, toGrid, toWorld, sdfWorld } from '../world/layout.js';
 import { getSeed, seedToHex } from '../core/rng.js';
 import { col } from '../world/meshbuilder.js';
 import { figureGeo } from '../life/dockWorkers.js';
@@ -237,6 +237,8 @@ export class Jobs {
       }
     }
 
+    if (this.cargoRun) prompt = this._cargoUpdate(player) || prompt;
+
     // active fare
     if (this.taxi) {
       const f = this.taxi;
@@ -255,7 +257,7 @@ export class Jobs {
       });
       if (d < 7 + player.beam * 0.5 && player.speed < 1.5) this._dropoff(player);
       else if (d < 40) prompt = `Pull up at ${f.dest.name} and stop`;
-    } else {
+    } else if (!this.cargoRun) {
       this.beam.visible = false;
     }
     return prompt;
@@ -348,6 +350,60 @@ export class Jobs {
     this.audio.fanfare(tip > 0);
     if (f.kind === 'emergency') this.ui.toast(tip ? `Patient delivered in time! €${fare} + €${tip} bonus (€${this.earned} earned)` : `Patient delivered, but late. €${fare} (€${this.earned} earned)`, 3500);
     else this.ui.toast(tip ? `Fare €${fare} + €${tip} tip! (€${this.earned} earned)` : `Fare €${fare}. A bit late, no tip. (€${this.earned} earned)`, 3500);
+  }
+
+  // ---- the topo's cargo run: after dumping its hold, off to the nearest loading dock ----
+  /** start a run from the player to the nearest dock with a cargo boat moored at it (in loaded cells) */
+  startCargoRun(player, world) {
+    let best = null, bd = Infinity;
+    world.near(player.x, player.z, 6, (d) => {
+      for (const mb of d.moored) {
+        if (mb.type !== 'topo') continue;
+        const [x, z] = toWorld(mb.g[0], mb.g[1]);
+        const dist = Math.hypot(x - player.x, z - player.z);
+        if (dist < 40 || dist >= bd) continue;
+        // pull up alongside the moored topo, on its canal side
+        const [ax, az] = toWorld(mb.g[0] + mb.dir[0], mb.g[1] + mb.dir[1]);
+        const l = Math.hypot(ax - x, az - z) || 1;
+        let nx = -(az - z) / l, nz = (ax - x) / l;
+        if (sdfWorld(x + nx * 4, z + nz * 4) < sdfWorld(x - nx * 4, z - nz * 4)) { nx = -nx; nz = -nz; }
+        const off = 2.1 + 0.6 + player.beam * 0.5;
+        best = { water: [x + nx * off, z + nz * off], name: `the loading dock` };
+        bd = dist;
+      }
+    });
+    if (!best) return false;
+    this.cargoRun = { dest: best, dist: bd };
+    this.ui.jobShow();
+    return true;
+  }
+
+  _cargoUpdate(player) {
+    const r = this.cargoRun;
+    const dx = r.dest.water[0] - player.x, dz = r.dest.water[1] - player.z;
+    const d = Math.hypot(dx, dz);
+    this.markers.push({ x: r.dest.water[0], z: r.dest.water[1], kind: 'dest' });
+    if (!this.taxi) {
+      this.ui.jobShow();
+      this.beam.visible = true;
+      this.beam.position.set(r.dest.water[0], 35, r.dest.water[1]);
+      this.beam.material.opacity = 0.16 + 0.07 * Math.sin(this.t * 3);
+      this.ui.jobUpdate({ title: 'Cargo run', time: null, dist: d, bearing: Math.atan2(dx, dz) - player.heading, sub: 'Pull up alongside the cargo boat and stop' });
+    }
+    if (d < 6 + player.beam * 0.5 && player.speed < 1.3) {
+      this.cargoRun = null;
+      if (!this.taxi) { this.ui.jobHide(); this.beam.visible = false; }
+      if (this.onCargoLoaded) this.onCargoLoaded();
+      return null;
+    }
+    return d < 40 ? 'Cargo dock: pull up alongside and stop' : null;
+  }
+
+  cancelCargo(reason) {
+    if (!this.cargoRun) return;
+    this.cargoRun = null;
+    if (!this.taxi) { this.ui.jobHide(); this.beam.visible = false; }
+    if (reason) this.ui.toast(reason);
   }
 
   cancelTaxi(reason, player) {

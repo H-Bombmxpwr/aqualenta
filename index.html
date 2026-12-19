@@ -28,6 +28,7 @@
           <span><kbd>V</kbd> change boat</span>
           <span><kbd>B</kbd> barge (lakes)</span>
           <span><kbd>E</kbd> quirk</span>
+          <span><kbd>R</kbd> saved boat</span>
           <span><kbd>C</kbd> camera</span>
           <span><kbd>M</kbd> map</span>
           <span><kbd>Esc</kbd> menu</span>
@@ -101,7 +102,7 @@
         <span id="job-dist">0 m</span>
       </div>
       <div class="trial-best" id="job-sub"></div>
-      <button class="trial-cancel" id="job-cancel"><span class="desktop-only"><kbd>T</kbd> cancel fare</span><span class="touch-only">✕ Cancel fare</span></button>
+      <button class="trial-cancel" id="job-cancel"><span class="desktop-only"><kbd>T</kbd> cancel</span><span class="touch-only">✕ Cancel</span></button>
     </div>
     <div id="flash"></div>
 
@@ -215,7 +216,8 @@
         <div class="row"><label for="m-master">Volume</label><input id="m-master" type="range" min="0" max="1" step="0.01" /></div>
         <div class="row"><label for="m-engine">Engine</label><input id="m-engine" type="range" min="0" max="1" step="0.01" /></div>
         <div class="row"><label for="m-ambience">Ambience</label><input id="m-ambience" type="range" min="0" max="1" step="0.01" /></div>
-        <div class="row"><label for="m-music">Music</label><input id="m-music" type="range" min="0" max="1" step="0.01" /></div>
+        <div class="row"><label>Music</label><button id="m-music-on" class="toggle">On</button><input id="m-music" type="range" min="0" max="1" step="0.01" aria-label="Music volume" /></div>
+        <div class="row hint">Music: Mendelssohn, Chopin and Vivaldi from Wikimedia Commons. Recordings by Musopen (CC BY 3.0), FAE Piano cafe (CC BY 3.0), Paul De Bra (CC BY 4.0), Membeth (CC0) and The Modena Chamber Orchestra (public domain). <a href="/music/CREDITS.md" target="_blank" rel="noopener">Details</a></div>
 
         <details class="help">
           <summary>Controls</summary>
@@ -225,7 +227,7 @@
             <li><kbd>Shift</kbd>: boost (uses the meter under the throttle; it refills)</li>
             <li><kbd>P</kbd>: autopilot (steering or throttle takes back control)</li>
             <li><kbd>T</kbd>: start a sprint trial / cancel the current trial</li>
-            <li><kbd>V</kbd>: cycle boats. <kbd>E</kbd>: your boat's quirk (each boat has its own; see Drive above)</li>
+            <li><kbd>V</kbd>: cycle boats. <kbd>R</kbd>: your saved boat (save one in Drive above). <kbd>E</kbd>: your boat's quirk</li>
             <li><kbd>B</kbd>: take the barge (out on a big lake) / back to your boat</li>
             <li>Taxi: stop next to a waiting passenger (yellow), then deliver them to the yellow beam before time runs out</li>
             <li>Bottles: drive through floating bottles. Viewpoints: stop inside the orange ring for a postcard</li>

@@ -89,24 +89,44 @@ export function modelSkiff(b) {
   });
 }
 
-export function modelSpeedboat(b) {
+// classic: white and mahogany (traffic). runner: the player's gloss-black offshore
+// racer with a blood-red stripe, carbon deck and smoked glass
+const SPEEDBOAT = {
+  classic: { bottom: '#1a2236', side: '#f3f1ea', stripe: '#1f3f6e', rim: '#9a6a3e', inner: '#e9e2d0', floor: '#a87d50', deck: '#7e4526', glass: '#2a343c' },
+  runner: { bottom: '#0a0a0c', side: '#121215', stripe: '#b0141c', rim: '#c9c9cc', inner: '#3a2326', floor: '#26262a', deck: '#1d1d21', glass: '#0b0d10', flash: '#b0141c' },
+};
+export function modelSpeedboat(b, look = 'classic') {
+  const pal = SPEEDBOAT[look];
   const sec = hull(b, {
     L: 7, stations: 16,
     w: (t) => (t < 0.5 ? 1.05 + (0.05 * t) / 0.5 : 1.1 * Math.sqrt(Math.max(0, 1 - ((t - 0.5) / 0.5) ** 2))),
     h: (t) => 0.8 + 0.3 * Math.max(0, (t - 0.5) / 0.5) ** 2,
     k: (t) => -0.4 + 0.65 * Math.max(0, (t - 0.65) / 0.35) ** 2,
+    stripeH: look === 'runner' ? 0.16 : 0.08,
     colors: {
-      bottom: col('#1a2236'), side: col('#f3f1ea'), stripe: col('#1f3f6e'),
-      rim: col('#9a6a3e'), inner: col('#e9e2d0'), floor: col('#a87d50'), transom: col('#f3f1ea'),
+      bottom: col(pal.bottom), side: col(pal.side), stripe: col(pal.stripe),
+      rim: col(pal.rim), inner: col(pal.inner), floor: col(pal.floor), transom: col(pal.side),
     },
   });
-  const deck = col('#7e4526');
+  const deck = col(pal.deck);
   for (let i = 0; i < 9; i++) {
     const A = sec(0.55 + i * 0.05), B = sec(0.55 + (i + 1) * 0.05);
     b.quad([-A.w, A.h + 0.02, A.z], [A.w, A.h + 0.02, A.z], [B.w, B.h + 0.02, B.z], [-B.w, B.h + 0.02, B.z], deck, [0, 1, 0]);
   }
   const ws = sec(0.55);
-  b.quad([-ws.w * 0.9, ws.h, ws.z], [ws.w * 0.9, ws.h, ws.z], [ws.w * 0.8, ws.h + 0.5, ws.z - 0.35], [-ws.w * 0.8, ws.h + 0.5, ws.z - 0.35], col('#2a343c'), [0, 0.5, 1]);
+  b.quad([-ws.w * 0.9, ws.h, ws.z], [ws.w * 0.9, ws.h, ws.z], [ws.w * 0.8, ws.h + 0.5, ws.z - 0.35], [-ws.w * 0.8, ws.h + 0.5, ws.z - 0.35], col(pal.glass), [0, 0.5, 1]);
+  if (pal.flash) {
+    // twin red racing flashes down the foredeck
+    for (const x of [-0.22, 0.22]) {
+      for (let i = 0; i < 8; i++) {
+        const A = sec(0.56 + i * 0.05), B = sec(0.56 + (i + 1) * 0.05);
+        const w = 0.07 * (1 - i / 9);
+        b.quad([x - w, A.h + 0.035, A.z], [x + w, A.h + 0.035, A.z], [x + w, B.h + 0.035, B.z], [x - w, B.h + 0.035, B.z], col(pal.flash), [0, 1, 0]);
+      }
+    }
+    // stainless rails and twin exhaust pipes out of the transom
+    for (const sg of [-1, 1]) b.cyl(sg * 0.45, sec(0).z - 0.05, sec(0).h - 0.42, sec(0).h - 0.3, 0.09, 0.09, 6, col('#c9c9cc'));
+  }
   const aft = sec(0.1);
   b.box(-aft.w + 0.1, aft.h - 0.05, aft.z - 0.6, aft.w - 0.1, aft.h + 0.08, aft.z + 0.5, deck);
   // tow post for the water-skier's line
@@ -119,8 +139,8 @@ export function modelSpeedboat(b) {
 }
 
 const SERVICE = {
-  police: { bottom: '#16223e', side: '#2f5fa8', stripe: '#f1eee6', cabin: '#f1eee6', roof: '#2f5fa8', light: '#5ab0ff' },
-  ambulance: { bottom: '#2a2a2a', side: '#f1eee6', stripe: '#e8742a', cabin: '#f1eee6', roof: '#e8742a', light: '#ff5a4a' },
+  police: { bottom: '#16223e', side: '#2f5fa8', stripe: '#f1eee6', cabin: '#f1eee6', roof: '#2f5fa8' },
+  ambulance: { bottom: '#2a2a2a', side: '#f1eee6', stripe: '#e8742a', cabin: '#f1eee6', roof: '#e8742a' },
 };
 export function modelService(b, kind = 'police') {
   const pal = SERVICE[kind];
@@ -138,13 +158,16 @@ export function modelService(b, kind = 'police') {
   b.box(-0.95, 0.6, -1.8, 0.95, 1.35, 1.6, col(pal.cabin));
   b.box(-0.96, 1.35, -1.7, 0.96, 1.7, 1.5, col('#1d2328'));
   b.box(-1.0, 1.7, -1.9, 1.0, 1.82, 1.7, col(pal.roof));
-  b.box(-0.5, 1.82, 0.4, 0.5, 2.0, 0.7, col(pal.light));
+  // light bar: a blue pod to port and a red one to starboard on a dark base
+  b.box(-0.42, 1.82, 0.45, 0.42, 1.88, 0.65, col('#2a2a2a'));
+  b.box(-0.4, 1.88, 0.47, -0.16, 2.0, 0.63, col('#2f6bff'));
+  b.box(0.16, 1.88, 0.47, 0.4, 2.0, 0.63, col('#e3262b'));
   b.box(-0.08, 1.82, -1.6, 0.08, 2.9, -1.45, col('#2a2a2a'));
   // the helm is inside the cabin; the cockpit view sits just over the front of the roof
   return {
     sternZ: -4.5, gunwale: sec(0).h, noOutboard: true, standing: true, hideDriver: true,
     driver: [0.45, 0.1, 0.6], passenger: [-0.5, 0.25, -2.6], eye: [0.35, 2.3, 1.35],
-    lights: [[-0.3, 2.05, 0.55], [0.3, 2.05, 0.55]],
+    lights: [[-0.28, 1.97, 0.55], [0.28, 1.97, 0.55]],
   };
 }
 

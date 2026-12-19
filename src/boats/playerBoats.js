@@ -138,10 +138,10 @@ export const PLAYER_BOATS = {
   },
   speedboat: {
     name: 'Speedboat',
-    blurb: 'a lacquered sports boat: the fastest thing that fits a canal',
-    model: (b) => modelSpeedboat(b),
-    // ~70 kn: savage acceleration, skittish at the top end
-    thrust: 16, linDrag: 0.04, quadDrag: dragFor(36, 16, 0.04), latDrag: 1.5, turn: 1.0, response: 3.6, speedDamp: 0.45, carve: 0.12,
+    blurb: 'a black-and-red offshore racer with no questions asked: 111 kn flat out',
+    model: (b) => modelSpeedboat(b, 'runner'),
+    // ~111 kn: savage acceleration; a deep-vee that grips and answers quickly
+    thrust: 22, linDrag: 0.04, quadDrag: dragFor(57.1, 22, 0.04), latDrag: 2.3, turn: 1.15, response: 4.6, speedDamp: 0.3, carve: 0.09,
     hull: hullPts(3.5, 1.1), halfBeam: 1.1, length: 7, camDist: 11, camHeight: 3.4,
     pitchHz: 1.0, rollHz: 1.1, damp: 0.36, trim: 1.4, bank: 1.3,
   },

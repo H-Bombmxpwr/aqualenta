@@ -76,7 +76,8 @@ export class Game {
     this.input = new Input(this.renderer.domElement);
     this.audio = new AudioEngine();
     this.partyMusic = new PartyMusic(this.audio);
-    this.music = new Music(this.audio); // the background waltz
+    // the background playlist; a quiet note names each track as it starts
+    this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`♪ ${t.by} · ${t.title}`, 3200); });
 
     this.ui = new UI({
       onStart: () => this.start(),
@@ -89,11 +90,11 @@ export class Game {
       onCopyLink: () => this.copyLink(),
       onNewSeed: () => this.newSeed(),
       onSeed: (hex) => this.seedFromText(hex),
-      onBoat: (t) => this.setBoat(t),
+      onBoat: (t) => this.switchBoat(t),
       onSpray: (v) => { settings.spray = v; saveSettings(); this.spray.level = v; },
       onTrial: (t) => this.startTrial(t),
       onTeleport: (k) => this.teleport(k),
-      onMenuOpen: () => this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total }),
+      onMenuOpen: () => { this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total }); this._boatRoom(); },
     });
     this.ui.setSeed(seedToHex(getSeed()));
     this.minimap = new Minimap(document.getElementById('minimap'));
@@ -116,7 +117,7 @@ export class Game {
     this.homeBoat = settings.boat;
     this.ui.setReady(false);
 
-    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge', 'cycleBoat', 'ability', 'windLeft', 'windRight', 'windSlower', 'windFaster', 'party', 'map']) this.input.on(a, () => this.action(a));
+    for (const a of ['camera', 'autopilot', 'hud', 'mute', 'menu', 'fullscreen', 'trial', 'minimap', 'barge', 'cycleBoat', 'ability', 'favBoat', 'windLeft', 'windRight', 'windSlower', 'windFaster', 'party', 'map']) this.input.on(a, () => this.action(a));
     this.birds.onTakeoff = (d) => this.audio.flutter(d);
 
     this.started = false;
@@ -194,6 +195,48 @@ export class Game {
     if (seed === getSeed()) return this.ui.toast('Already here');
     this.regenerate(seed);
     this.ui.toast(`Venice #${seedToHex(seed)}`);
+  }
+
+  /** would boat `type` fit where the player is now? Its hull outline (plus the
+   *  midpoints between hull points, for long boats) must be clear of quay walls,
+   *  moorings and other boats. */
+  boatFits(type) {
+    const spec = PLAYER_BOATS[type];
+    if (!spec) return false;
+    if (spec.openWaterOnly) return false; // the barge / yacht have their own keys
+    const p = this.player;
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
+    const pts = [...spec.hull];
+    for (let i = 0; i < spec.hull.length; i++) {
+      const [ax, az] = spec.hull[i], [bx, bz] = spec.hull[(i + 1) % spec.hull.length];
+      pts.push([(ax + bx) / 2, (az + bz) / 2]);
+    }
+    const obs = [];
+    this.world.near(p.x, p.z, 1, (d) => { for (const o of d.obstaclesW) obs.push(o); });
+    this.traffic.obstacles(p.x, p.z, obs);
+    for (const [lx, lz] of pts) {
+      const x = p.x + rx * lx + fx * lz, z = p.z + rz * lx + fz * lz;
+      if (sdfWorld(x, z) < 0.15) return false;
+      for (const o of obs) if (Math.hypot(x - o.x, z - o.z) < o.r + 0.1) return false;
+    }
+    return true;
+  }
+
+  /** grey out the boats in the menu that won't fit here */
+  _boatRoom() {
+    this.ui.setBoatRoom((t) => t === this.player.type || this.boatFits(t));
+  }
+
+  /** a player-chosen switch (menu, V, R): only if there's room */
+  switchBoat(type) {
+    if (type === this.player.type) return true;
+    if (!this.boatFits(type)) {
+      this.ui.toast(`No room for the ${PLAYER_BOATS[type].name.toLowerCase()} here`);
+      this.ui.setSeg('m-boat', this.player.type);
+      return false;
+    }
+    this.setBoat(type);
+    return true;
   }
 
   setBoat(type) {
@@ -332,6 +375,7 @@ export class Game {
       case 'trial':
         if (this.trials.active) this.trials.cancel('Trial cancelled');
         else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
+        else if (this.jobs.cargoRun) this.jobs.cancelCargo('Cargo run cancelled');
         else if (!this.ui.menuOpen && !this.ui.resultOpen) this.startTrial('sprint');
         break;
       // wind controls only do anything with the sailboat out
@@ -356,10 +400,24 @@ export class Game {
         else if (this._openWater && sdfWorld(this.player.x, this.player.z) > 45) this.setBoat('yacht');
         break;
       case 'cycleBoat': {
+        // the next boat that fits here (skipping any that don't)
         const cur = BOAT_ORDER.indexOf(this.player.spec.openWaterOnly ? this.homeBoat : this.player.type);
-        const next = BOAT_ORDER[(cur + 1) % BOAT_ORDER.length];
+        let next = null;
+        for (let k = 1; k <= BOAT_ORDER.length && !next; k++) {
+          const t = BOAT_ORDER[(cur + k) % BOAT_ORDER.length];
+          if (t !== this.player.type && this.boatFits(t)) next = t;
+        }
+        if (!next) { this.ui.toast('No room to switch boats here'); break; }
         this.setBoat(next);
         this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name}${QUIRKS[next].key ? ' (E)' : ''}`);
+        break;
+      }
+      case 'favBoat': {
+        // R: straight to your saved boat (saved from the boat picker in the menu)
+        const fav = PLAYER_BOATS[settings.favBoat] ? settings.favBoat : 'dinghy';
+        if (this.player.type === fav) { this.ui.toast(`Already in your ${PLAYER_BOATS[fav].name.toLowerCase()}`); break; }
+        if (!this.switchBoat(fav)) break;
+        this.ui.toast(`${PLAYER_BOATS[fav].name} · ${QUIRKS[fav].name}${QUIRKS[fav].key ? ' (E)' : ''}`);
         break;
       }
       case 'ability':
@@ -453,7 +511,7 @@ export class Game {
     this.audio.vol.master = settings.master;
     this.audio.vol.engine = settings.engine;
     this.audio.vol.ambience = settings.ambience;
-    this.audio.vol.music = settings.music ?? 0.45;
+    this.audio.vol.music = settings.musicOn === false ? 0 : settings.music ?? 0.45;
     this.audio.applyVolumes();
     this.music.apply();
   }
@@ -615,7 +673,7 @@ export class Game {
     this._windShown = sailing;
     this.audio.update(dt, this.player, this._enclosure(), nearOpen);
     this.music.duck(this.player.type === 'yacht' ? 0 : 1); // the yacht brings its own song
-    this.music.tick();
+    this.music.tick(dt);
 
     this.ui.updateHud(
       this.player.speed, this.distance,

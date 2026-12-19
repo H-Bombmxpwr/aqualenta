@@ -389,3 +389,6 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
 .boat-card .stat i { display: block; height: 0.42rem; border-radius: 99px; background: rgba(255, 245, 230, 0.15); overflow: hidden; }
 .boat-card .stat b { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
 .boat-card .stat em { font-style: normal; opacity: 0.7; text-align: right; }
+.boat-card .fav-btn { margin-top: 0.5rem; font-size: 0.82rem; padding: 0.3rem 0.8rem; }
+.boat-card .fav-btn.on { background: var(--accent); }
+.seg.boats button:disabled { opacity: 0.32; cursor: not-allowed; }
