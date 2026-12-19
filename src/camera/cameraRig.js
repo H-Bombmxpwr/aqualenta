@@ -5,6 +5,12 @@ import { sdfWorld } from '../world/layout.js';
 
 const SHOTS = ['side', 'drone', 'fixed', 'front', 'low'];
 
+// Camera framing scale for a boat: 1 for the dinghy, growing with hull length
+// (a 104 m barge gets shots about 13x further out).
+function shotScale(boat) {
+  return Math.max(1, Math.min(14, 1 + ((boat.L || 4.2) / 4.2 - 1) * 0.5));
+}
+
 export class CameraRig {
   constructor(camera) {
     this.camera = camera;
@@ -115,52 +121,56 @@ export class CameraRig {
   }
 
   _newShot(boat, path) {
+    this._shotBoat = boat.type;
     const pool = this.titleShots ? ['drone', 'fixed', 'drone'] : SHOTS;
     const type = pool[Math.floor(Math.random() * pool.length)];
     const shot = { type, side: Math.random() < 0.5 ? -1 : 1, t: 0, dur: 8 + Math.random() * 5 };
     if (type === 'fixed') {
-      const p = path ? path.pointAhead(boat.x, boat.z, 45) : { x: boat.x + Math.sin(boat.heading) * 40, z: boat.z + Math.cos(boat.heading) * 40 };
-      shot.x = p.x; shot.z = p.z; shot.y = 1.2 + Math.random() * 3;
+      const m = shotScale(boat);
+      const p = path ? path.pointAhead(boat.x, boat.z, 45 * m) : { x: boat.x + Math.sin(boat.heading) * 40 * m, z: boat.z + Math.cos(boat.heading) * 40 * m };
+      shot.x = p.x; shot.z = p.z; shot.y = (1.2 + Math.random() * 3) * m;
       if (sdfWorld(p.x, p.z) < 1) shot.type = 'drone';
     }
     this.shot = shot;
   }
 
   _cinematic(dt, boat, path, snap) {
-    if (!this.shot || this.shot.t > this.shot.dur) this._newShot(boat, path);
+    if (!this.shot || this.shot.t > this.shot.dur || this._shotBoat !== boat.type) this._newShot(boat, path);
     const s = this.shot;
     s.t += dt;
     const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
     const rx = fz, rz = -fx;
-    let tx, ty, tz, lx = boat.x, ly = 0.8, lz = boat.z, k = Math.min(1, dt * 2);
-    let sideOff = 7;
+    // every shot's distances/heights grow with the boat, so big boats are framed from outside
+    const m = shotScale(boat);
+    let tx, ty, tz, lx = boat.x, ly = 0.8 * m, lz = boat.z, k = Math.min(1, dt * 2);
+    let sideOff = 7 * m;
     if (s.type === 'side') {
-      while (sideOff > 2 && sdfWorld(boat.x + rx * sideOff * s.side, boat.z + rz * sideOff * s.side) < 0.8) sideOff -= 1;
-      if (sideOff < 4.5) s.type = 'low'; // canal too narrow for a side shot
+      while (sideOff > 2 * m && sdfWorld(boat.x + rx * sideOff * s.side, boat.z + rz * sideOff * s.side) < 0.8) sideOff -= m;
+      if (sideOff < 4.5 * m) s.type = 'low'; // canal too narrow for a side shot
     }
     switch (s.type) {
       case 'side': {
         const off = sideOff;
-        tx = boat.x + rx * off * s.side + fx * 1.5; tz = boat.z + rz * off * s.side + fz * 1.5; ty = 1.3;
+        tx = boat.x + rx * off * s.side + fx * 1.5 * m; tz = boat.z + rz * off * s.side + fz * 1.5 * m; ty = 1.3 * m;
         break;
       }
       case 'drone':
-        tx = boat.x - fx * (14 + s.t); tz = boat.z - fz * (14 + s.t); ty = 22 + s.t * 1.5;
-        lx = boat.x + fx * 10; lz = boat.z + fz * 10;
+        tx = boat.x - fx * (14 + s.t) * m; tz = boat.z - fz * (14 + s.t) * m; ty = 22 + s.t * 1.5 + 3 * (m - 1);
+        lx = boat.x + fx * 10 * m; lz = boat.z + fz * 10 * m;
         k = Math.min(1, dt * 1.2);
         break;
       case 'fixed':
         tx = s.x; ty = s.y; tz = s.z; k = 1;
-        if (Math.hypot(boat.x - s.x, boat.z - s.z) > 60 || ((boat.x - s.x) * fx + (boat.z - s.z) * fz > 25)) s.t = s.dur + 1;
+        if (Math.hypot(boat.x - s.x, boat.z - s.z) > 60 * m || ((boat.x - s.x) * fx + (boat.z - s.z) * fz > 25 * m)) s.t = s.dur + 1;
         break;
       case 'front':
-        tx = boat.x + fx * 9; tz = boat.z + fz * 9; ty = 1.6;
-        if (sdfWorld(tx, tz) < 0.8) { tx = boat.x + fx * 5; tz = boat.z + fz * 5; ty = 3; }
-        lx = boat.x; lz = boat.z; ly = 1.0;
+        tx = boat.x + fx * 9 * m; tz = boat.z + fz * 9 * m; ty = 1.6 * m;
+        if (sdfWorld(tx, tz) < 0.8) { tx = boat.x + fx * 5 * m; tz = boat.z + fz * 5 * m; ty = 3 * m; }
+        lx = boat.x; lz = boat.z; ly = 1.0 * m;
         break;
-      default: // low: water-level chase
-        tx = boat.x - fx * 4.5 + rx * s.side * 0.8; tz = boat.z - fz * 4.5 + rz * s.side * 0.8; ty = 0.55;
-        lx = boat.x + fx * 6; lz = boat.z + fz * 6; ly = 0.9;
+      default: // low: water-level chase (raised for big boats so it clears the hull)
+        tx = boat.x - fx * 4.5 * m + rx * s.side * 0.8 * m; tz = boat.z - fz * 4.5 * m + rz * s.side * 0.8 * m; ty = 0.55 * m;
+        lx = boat.x + fx * 6 * m; lz = boat.z + fz * 6 * m; ly = 0.9 * m;
         k = Math.min(1, dt * 5);
     }
     if (snap || s.t < dt * 1.5) k = 1;

@@ -23,6 +23,7 @@ import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { Trials, TRIALS } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
+import { nearestGrandCanal, nearestLake } from '../world/finder.js';
 import { IS_TOUCH } from './settings.js';
 
 const STEP = 1 / 60;
@@ -76,6 +77,7 @@ export class Game {
       onBoat: (t) => this.setBoat(t),
       onSpray: (v) => { settings.spray = v; saveSettings(); this.spray.level = v; },
       onTrial: (t) => this.startTrial(t),
+      onTeleport: (k) => this.teleport(k),
       onMenuOpen: () => this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total }),
     });
     this.ui.setSeed(seedToHex(getSeed()));
@@ -178,6 +180,25 @@ export class Game {
     this.player.updateVisual(0);
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
+  }
+
+  teleport(kind) {
+    if (!this.started) return;
+    const p = this.player;
+    const spot = kind === 'lake' ? nearestLake(p.x, p.z, 40) : nearestGrandCanal(p.x, p.z, 40);
+    if (!spot) return this.ui.toast(kind === 'lake' ? 'No big lake anywhere near this Venice' : 'No grand canal nearby');
+    this.trials.cancel(null);
+    this.jobs.cancelTaxi(null, p);
+    if (kind !== 'lake' && p.type === 'barge') this.setBoat(this.homeBoat);
+    if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
+    p.place(spot.x, spot.z, spot.heading);
+    p.throttle = 0;
+    p.updateVisual(0);
+    this.wake.clear();
+    this.spray.clear();
+    this.world.buildAllNow(spot.x, spot.z);
+    this.rig.snap(p);
+    this.ui.toast(kind === 'lake' ? 'Out on the open water' : 'On the grand canal');
   }
 
   startTrial(type) {

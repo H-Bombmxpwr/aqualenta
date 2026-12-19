@@ -158,7 +158,7 @@ export class AudioEngine {
     this.eOsc.frequency.setTargetAtTime(f * 2, t, 0.05);
     this.eSub.frequency.setTargetAtTime(f, t, 0.05);
     this.eLP.frequency.setTargetAtTime(260 + rpm * 2600 + (boat.boosting ? 900 : 0), t, 0.08);
-    this.eGain.gain.setTargetAtTime(0.1 + rpm * 0.32, t, 0.08);
+    this.eGain.gain.setTargetAtTime(boat.spec && boat.spec.noEngine ? 0 : 0.1 + rpm * 0.32, t, 0.15);
 
     const s = boat.speed;
     this.splashGain.gain.setTargetAtTime(Math.min(0.35, s * s * 0.006), t, 0.15);

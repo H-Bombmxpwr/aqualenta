@@ -2,7 +2,7 @@
 // soft collisions against quay walls (layout distance field) and obstacles.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { modelOutboard, modelSeatedDriver } from './models.js';
+import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar } from './models.js';
 import { PLAYER_BOATS } from './playerBoats.js';
 import { sdfWorld, sdfNormal } from '../world/layout.js';
 
@@ -83,8 +83,18 @@ export class PlayerBoat {
     this.tilt.add(this.motor);
 
     const db = new MeshBuilder(false);
-    modelSeatedDriver(db);
+    if (info.gondolier) modelGondolier(db);
+    else modelSeatedDriver(db);
     this.driver = new THREE.Mesh(db.build(), this.material);
+    this.oar = null;
+    if (info.gondolier) {
+      const ob = new MeshBuilder(false);
+      modelOar(ob);
+      this.oar = new THREE.Mesh(ob.build(), this.material);
+      this.oar.position.set(-0.15, 1.3, -3.75);
+      this.tilt.add(this.oar);
+      this.stroke = 0;
+    }
     this.driver.castShadow = true;
     this.driver.position.set(info.driver[0], info.driver[1] + (info.standing ? 0.45 : 0), info.driver[2]);
     this.tilt.add(this.driver);
@@ -143,7 +153,7 @@ export class PlayerBoat {
     const sp = this.spec;
     this.time += dt;
     // spool up quickly when pushed, drop back to idle as soon as it's released
-    const tRate = Math.abs(input.throttle) > Math.abs(this.throttle) ? 4 : 7;
+    const tRate = (Math.abs(input.throttle) > Math.abs(this.throttle) ? 4 : 7) * (sp.spool || 1);
     this.throttle += (input.throttle - this.throttle) * Math.min(1, dt * tRate);
     this.steer += (input.steer - this.steer) * Math.min(1, dt * 6);
 
@@ -171,9 +181,11 @@ export class PlayerBoat {
     let vf = this.vx * fx + this.vz * fz;
     let vl = this.vx * rx + this.vz * rz;
 
-    const thrust = this.throttle >= 0 ? this.throttle * sp.thrust * bt : this.throttle * sp.thrust * REVERSE;
+    const thrust = this.throttle >= 0 ? this.throttle * sp.thrust * bt : this.throttle * sp.thrust * (sp.reverse || REVERSE);
     vf += (thrust - sp.quadDrag * bd * vf * Math.abs(vf) - sp.linDrag * vf) * dt;
     vl -= vl * Math.min(1, sp.latDrag * dt);
+    // heavy hulls slow down when you come off the throttle
+    if (sp.coastDrag && this.throttle < 0.1) vf -= vf * sp.coastDrag * (1 - Math.max(0, this.throttle) * 10) * dt;
 
     // outboard steering: works with thrust even at low speed; right input = turn right
     const authority = 0.35 + 0.85 * Math.min(1, Math.abs(vf) / 3.5) + 0.35 * Math.abs(this.throttle);
@@ -309,6 +321,14 @@ export class PlayerBoat {
     this.root.rotation.y = this.heading;
     this.tilt.position.y = this.heave + 0.02;
     this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll, 'YXZ');
+    if (this.oar) {
+      // the gondolier leans into slow strokes; faster with throttle, a lazy drift when idle
+      this.stroke += dt * (0.7 + 1.6 * Math.abs(this.throttle) + (this.boosting ? 0.8 : 0));
+      const st = Math.sin(this.stroke * 2);
+      this.driver.rotation.set(st * 0.12, -this.steer * 0.25, 0);
+      this.oar.rotation.set(st * 0.25, st * 0.15 - this.steer * 0.3, 0);
+      return;
+    }
     // tiller swings opposite to the turn
     this.motor.rotation.y += (this.steer * 0.5 - this.motor.rotation.y) * Math.min(1, dt * 6);
     this.driver.rotation.y = this.motor.rotation.y * 0.25;

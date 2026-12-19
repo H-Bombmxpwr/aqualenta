@@ -33,6 +33,8 @@ export class UI {
       if (e.key === 'Enter') this.h.onSeed($('m-seed-input').value);
     });
     $('m-minimap').addEventListener('click', () => this.h.onAction('minimap'));
+    $('m-tp-canal').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('canal'); });
+    $('m-tp-lake').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('lake'); });
 
     this._seg('m-camera', settings.camera, (v) => this.h.onCamera(v));
     this._seg('m-quality', String(settings.quality), (v) => this.h.onQuality(Number(v)));

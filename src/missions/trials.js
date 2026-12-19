@@ -14,7 +14,7 @@ export const TRIALS = {
 export const TRIAL_ORDER = ['sprint', 'tour', 'timeattack'];
 
 // medal thresholds as average speeds (m/s) over the route
-const MEDALS = [['Gold', 11], ['Silver', 9], ['Bronze', 7]];
+const MEDALS = [['Gold', 15], ['Silver', 12], ['Bronze', 9.5]];
 const STORE = 'acqua-lenta-trials-v1';
 
 function loadBests() {
@@ -180,7 +180,7 @@ export class Trials {
       this.gates.add(nextG);
       const ahead = this.gates.gates[this.active_i];
       const gap = ahead ? Math.hypot(ahead.x - g.x, ahead.z - g.z) : 90;
-      const bonus = gap / 9.5 + 1.2;
+      const bonus = gap / 12.5 + 1.2;
       this.timeLeft += bonus;
       this.ui.toast(`+${bonus.toFixed(1)} s`);
       return;

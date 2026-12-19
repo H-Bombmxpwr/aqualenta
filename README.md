@@ -14,10 +14,12 @@ kicks up behind, and you can race the clock through floating gates in **speed tr
 
 ### Features
 
-- **Three boats:** a nimble *skiff*, the all-round *dinghy*, and a bigger, faster *runabout* with a side console.
-  Pick one in the menu. Bigger boats are faster but turn more heavily.
-- **Barge:** out on a big lake, press `B` (or tap the prompt) to take a 52 m motor freighter, with chase and wheelhouse
-  cockpit views. Press `B` again to switch back. Switching boats always starts you from a standstill.
+- **Four boats:** a nimble *skiff*, the all-round *dinghy*, a bigger, faster *runabout* with a side console, and a
+  *gondola* rowed by a gondolier: slow and graceful, with no engine noise.
+  Pick one in the menu. Top speeds: gondola about 4.5 kn, skiff 35 kn, dinghy 45 kn, runabout 62 kn, barge 59 kn.
+- **Barge:** out on a big lake, press `B` (or tap the prompt) to take a 104 m motor freighter, with chase, cinematic
+  and wheelhouse cockpit views. It's heavy: it takes about a minute to reach 59 kn and slows when you
+  come off the throttle. Press `B` again to switch back. Switching boats always starts you from a standstill.
 - **Boost:** hold `Shift` for steady extra thrust, about 10 seconds' worth. The blue meter under the throttle
   refills when you let go. Once it runs dry, boost stays off until you release the key.
 - **Boat physics:** pitch and roll are damped springs. The bow lifts through the planing hump, the stern
@@ -28,8 +30,8 @@ kicks up behind, and you can race the clock through floating gates in **speed tr
 - **Water taxi:** passengers wait at yellow **TAXI** stands (yellow dots on the minimap). Pull up and stop next
   to one and they climb aboard. Then follow the yellow beam and the minimap diamond to their stand across town.
   Arrive before the clock runs out for a tip. Your earnings are saved. `T` cancels a fare.
-- **Message bottles:** green dots on the minimap. Drive through a bottle to read its message.
-- **Postcard viewpoints:** orange rings on the grand canals and lakes. Stop inside one to take a photo.
+- **Message bottles:** green dots on the minimap, found in the city's canals (never out on the lakes). Drive through one to read its message.
+- **Postcard viewpoints:** orange rings on the grand canals. Stop inside one to take a photo.
 - **Logbook:** the menu shows your earnings, bottles, postcards and parking count.
 - **Docks:** pontoons where workers carry crates onto cargo boats, and covered vaporetto stops where
   passengers walk on and off.
@@ -46,6 +48,8 @@ kicks up behind, and you can race the clock through floating gates in **speed tr
   houses, Arsenale-style gate towers, and lighthouses out in the lagoon.
 - **Seeded worlds:** type a seed or roll a random Venice from the menu. The city is one big continuous maze
   of canals broken by large lakes, with lighthouses whose beams sweep around.
+- **Teleport:** menu → *Teleport* jumps to the nearest **grand canal** or **open water** (a big lake). Press again
+  for the next one along.
 - **Settings:** water spray (Off / Low / Medium / High), graphics quality, minimap, units and volumes.
 - Autopilot, three camera modes, synthesized engine, water and ambient sound, and desktop, gamepad and touch controls.
 
@@ -104,6 +108,7 @@ src/
     rng.js               seeded hashing, value noise, seed <-> URL helpers
   world/
     layout.js            the procedural city: canal graph, warp, land slabs, distance field
+    finder.js            finds the nearest grand canal / big lake (menu teleport)
     cell.js              geometry for one grid cell: quays, buildings, bridges, details
     landmarks.js         campanili, domed + brick Gothic churches, Arsenale towers, lighthouses
     roofs.js             merlons, balustrades with obelisks, pyramid and flat roofs

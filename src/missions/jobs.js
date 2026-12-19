@@ -289,7 +289,7 @@ export class Jobs {
     if (!cands.length) return;
     const [dist, dest] = cands[Math.floor(Math.abs(Math.sin(st.quay[0] * 3.1 + this.t)) * cands.length) % cands.length];
     this.cooldown.set(st.id, 60);
-    const time = Math.round(dist * 1.4 / 7.5 + 20);
+    const time = Math.round(dist * 1.4 / 10 + 20);
     this.taxi = { from: st, dest, dist, time, total: time, fare: Math.round(6 + dist / 40) };
     player.setPassenger(true);
     this.audio.chime(1);

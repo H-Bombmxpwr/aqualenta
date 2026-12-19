@@ -2,7 +2,7 @@
 // viewpoints. Every placement is a pure function of the seed and cell, so it can
 // be computed for any cell (even ones not built yet), and the 3D city and the
 // gameplay always agree.
-import { S, slab, toWorld, edgeOn, edgeMajor, cellOpen } from '../world/layout.js';
+import { S, slab, toWorld, edgeOn, edgeMajor, cellOpen, edgeAdjCells } from '../world/layout.js';
 import { hash } from '../core/rng.js';
 import { fondamenta, bridgeOnEdge } from '../world/cell.js';
 
@@ -33,6 +33,8 @@ const sideP = (sl, s, u, d) => {
   }
 };
 const W = (p) => toWorld(p[0], p[1]);
+// edges that border a lake: no bottles or viewpoints out on the open water
+const nearOpen = (axis, i, j) => edgeAdjCells(axis, i, j).some(([a, b]) => cellOpen(a, b));
 
 // Taxi stands on quays with a walkway (skipping sides used by parking/docks).
 export function taxiStands(ci, cj) {
@@ -66,17 +68,13 @@ export function taxiStands(ci, cj) {
 export function bottles(ci, cj) {
   const out = [];
   for (const axis of [0, 1]) {
-    if (!edgeOn(axis, ci, cj) || hash(ci, cj, 9200 + axis) >= 0.07) continue;
+    if (!edgeOn(axis, ci, cj) || hash(ci, cj, 9200 + axis) >= 0.03 || nearOpen(axis, ci, cj)) continue;
     let t = 0.2 + 0.6 * hash(ci, cj, 9202 + axis);
     const b = bridgeOnEdge(axis, ci, cj);
     const base = (axis === 0 ? cj : ci) * S;
     if (b && Math.abs(base + t * S - b.along) < b.bw / 2 + 4) t = t < 0.5 ? t + 0.35 : t - 0.35;
     const g = axis === 0 ? [ci * S, base + t * S] : [base + t * S, cj * S];
     out.push({ id: `b${axis}:${ci},${cj}`, x: W(g)[0], z: W(g)[1] });
-  }
-  if (cellOpen(ci, cj) && hash(ci, cj, 7100) >= 0.03 && hash(ci, cj, 9204) < 0.22) {
-    const g = [(ci + 0.2 + 0.6 * hash(ci, cj, 9205)) * S, (cj + 0.2 + 0.6 * hash(ci, cj, 9206)) * S];
-    out.push({ id: `bo:${ci},${cj}`, x: W(g)[0], z: W(g)[1] });
   }
   return out;
 }
@@ -85,7 +83,7 @@ export function bottles(ci, cj) {
 export function viewpoints(ci, cj) {
   const out = [];
   for (const axis of [0, 1]) {
-    if (!edgeOn(axis, ci, cj) || !edgeMajor(axis, ci, cj) || hash(ci, cj, 9300 + axis) >= 0.14) continue;
+    if (!edgeOn(axis, ci, cj) || !edgeMajor(axis, ci, cj) || hash(ci, cj, 9300 + axis) >= 0.06 || nearOpen(axis, ci, cj)) continue;
     const b = bridgeOnEdge(axis, ci, cj);
     let t = 0.3 + 0.4 * hash(ci, cj, 9302 + axis);
     const base = (axis === 0 ? cj : ci) * S;
@@ -93,11 +91,6 @@ export function viewpoints(ci, cj) {
     const g = axis === 0 ? [ci * S, base + t * S] : [base + t * S, cj * S];
     const id = `v${axis}:${ci},${cj}`;
     out.push({ id, name: VIEW_NAMES[Math.floor(hash(ci, cj, 9304 + axis) * VIEW_NAMES.length)], x: W(g)[0], z: W(g)[1] });
-  }
-  if (cellOpen(ci, cj) && hash(ci, cj, 7100) >= 0.03 && hash(ci, cj, 9310) < 0.06) {
-    const g = [(ci + 0.5) * S, (cj + 0.5) * S];
-    const id = `vo:${ci},${cj}`;
-    out.push({ id, name: VIEW_NAMES[Math.floor(hash(ci, cj, 9311) * VIEW_NAMES.length)], x: W(g)[0], z: W(g)[1] });
   }
   return out;
 }
