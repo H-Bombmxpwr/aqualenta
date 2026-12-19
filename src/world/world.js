@@ -28,20 +28,36 @@ export class World {
 
   // Rotating lighthouse beams: two long soft cones back to back plus a lamp glow.
   _initBeams() {
-    const g = new THREE.CylinderGeometry(0.25, 5, 90, 20, 1, true);
-    g.translate(0, 45, 0);
+    const LEN = 160;
+    const g = new THREE.CylinderGeometry(0.35, 6, LEN, 24, 8, true);
+    g.translate(0, LEN / 2, 0);
     g.rotateZ(-Math.PI / 2); // point along +x
     // fade toward the far end
     const pos = g.attributes.position;
     const fade = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) fade[i] = 1 - pos.getX(i) / 90;
+    for (let i = 0; i < pos.count; i++) fade[i] = Math.pow(1 - pos.getX(i) / LEN, 1.6);
     g.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
     this.beamGeo = g;
     this.beamMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uColor: { value: new THREE.Color(1.0, 0.85, 0.55) } },
-      vertexShader: 'attribute float aFade; varying float vF; void main(){ vF = aFade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 uColor; varying float vF; void main(){ gl_FragColor = vec4(uColor * 0.16 * vF * vF * vF, 1.0); }',
+      uniforms: { uColor: { value: new THREE.Color(1.0, 0.88, 0.62) }, uI: { value: 0.4 } },
+      // soft volumetric look: bright down the core of the cone, fading to nothing at
+      // its silhouette edges, along its length, and with distance from the viewer
+      vertexShader: `attribute float aFade; varying float vF; varying vec3 vN; varying vec3 vV; varying float vD;
+        void main(){
+          vF = aFade;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vN = normalize(normalMatrix * normal);
+          vV = normalize(-mv.xyz);
+          vD = length(mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uI; varying float vF; varying vec3 vN; varying vec3 vV; varying float vD;
+        void main(){
+          float core = pow(abs(dot(normalize(vN), normalize(vV))), 2.2);
+          float dist = smoothstep(700.0, 120.0, vD);
+          gl_FragColor = vec4(uColor * uI * core * vF * dist, 1.0);
+        }`,
     });
     this.glowTex = (() => {
       const c = document.createElement('canvas');
@@ -66,7 +82,7 @@ export class World {
     for (const r of [0, Math.PI]) {
       const m = new THREE.Mesh(this.beamGeo, this.beamMat);
       m.rotation.y = r;
-      m.rotation.z = -0.04; // tilt slightly down toward the water
+      m.rotation.z = -0.02; // sweep just above the horizon
       grp.add(m);
     }
     const sp = new THREE.Sprite(this.glowMat);
@@ -78,9 +94,21 @@ export class World {
     return grp;
   }
 
-  animate(dt) {
+  animate(dt, camera) {
     this.time += dt;
-    for (const g of this.beams) g.rotation.y = this.time * 0.9 + g.userData.phase;
+    for (const g of this.beams) {
+      const th = this.time * 0.7 + g.userData.phase;
+      g.rotation.y = th;
+      // the lamp flares when a beam sweeps across the viewer
+      let flash = 0;
+      if (camera) {
+        const dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z;
+        const l = Math.hypot(dx, dz) || 1;
+        const facing = Math.abs((dx * Math.cos(th) - dz * Math.sin(th)) / l);
+        flash = Math.pow(facing, 60);
+      }
+      g.children[2].scale.setScalar(5 + 38 * flash);
+    }
     this.workers.update(dt);
   }
 

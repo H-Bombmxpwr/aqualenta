@@ -142,15 +142,8 @@ export class Input {
     const kSteer = (kRight ? 1 : 0) - (kLeft ? 1 : 0);
     const keyActive = kUp || kDown || kLeft || kRight || k.has('Space');
 
-    // keyboard throttle is a lever: W/S move it, it stays where you leave it
-    if (kThrottle) {
-      const prev = this.lever;
-      this.lever = Math.max(-0.5, Math.min(1, this.lever + kThrottle * dt * 0.7));
-      // pause briefly at neutral when pulling back through zero
-      if (prev > 0 && this.lever <= 0 && kThrottle < 0) this.lever = 0;
-    }
-    if (k.has('Space')) this.lever = 0;
-    let throttle = this.lever, steer = 0;
+    // throttle only while held: W forward, S reverse, release = idle
+    let throttle = k.has('Space') ? 0 : kThrottle, steer = 0;
     if (keyActive) {
       // keyboard steering ramps in for finer control
       const target = kSteer;

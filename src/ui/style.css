@@ -183,7 +183,7 @@ body:not(.playing) #touch-buttons, body:not(.playing) #touch-joystick { display:
 body:not(.playing) #minimap { display: none !important; }
 body.touch #minimap { width: 120px; height: 120px; bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 60px); }
 
-#trial {
+#trial, #job {
   position: fixed;
   top: max(1rem, env(safe-area-inset-top));
   left: 50%;
@@ -295,3 +295,14 @@ body.menu-open #trial { visibility: hidden; }
 body.menu-open #prompt { visibility: hidden; }
 body.touch #countdown { top: 52%; }
 #countdown { top: 40%; }
+
+#job.hidden { display: none; }
+#job .trial-time.low { color: #ffb08a; }
+body.menu-open #job { visibility: hidden; }
+#flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 60; }
+#flash.on { animation: flash 0.6s ease-out; }
+@keyframes flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+.lg { font-weight: bold; }
+.lg.taxi { color: #ffd24a; } .lg.bottle { color: #7fe3a0; } .lg.view { color: #ff9a55; } .lg.park { color: #6fa8e8; }
+#toast { max-width: min(90vw, 720px); text-align: center; border-radius: 18px; }
+body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: calc(max(1rem, env(safe-area-inset-top)) + 9.5rem); }

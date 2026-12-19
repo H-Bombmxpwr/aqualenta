@@ -22,6 +22,7 @@ import { Spray } from '../boats/spray.js';
 import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { Trials, TRIALS } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
+import { Jobs } from '../missions/jobs.js';
 import { IS_TOUCH } from './settings.js';
 
 const STEP = 1 / 60;
@@ -75,6 +76,7 @@ export class Game {
       onBoat: (t) => this.setBoat(t),
       onSpray: (v) => { settings.spray = v; saveSettings(); this.spray.level = v; },
       onTrial: (t) => this.startTrial(t),
+      onMenuOpen: () => this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total }),
     });
     this.ui.setSeed(seedToHex(getSeed()));
     this.minimap = new Minimap(document.getElementById('minimap'));
@@ -85,6 +87,7 @@ export class Game {
       onTeleport: () => { this.wake.clear(); this.spray.clear(); this.player.updateVisual(0); this.rig.snap(this.player); },
     });
     this.parking = new Parking(this.scene, { ui: this.ui, audio: this.audio });
+    this.jobs = new Jobs(this.scene, { ui: this.ui, audio: this.audio });
     this.homeBoat = settings.boat;
     this.ui.setReady(false);
 
@@ -147,6 +150,8 @@ export class Game {
     this.ui.setSeed(seedToHex(seed));
     this.minimap.reset();
     this.parking.reset();
+    this.jobs.reset();
+    this.player.setPassenger(false);
     if (this.player.type === 'barge') this.setBoat(this.homeBoat);
   }
 
@@ -181,6 +186,7 @@ export class Game {
       this.autopilot.disable();
       this.ui.setAutopilot(false);
     }
+    this.jobs.cancelTaxi('Fare cancelled for the trial', this.player);
     if (!this.trials.start(type, this.player)) this.ui.toast('No canal nearby for a trial');
   }
 
@@ -204,9 +210,7 @@ export class Game {
     this.ui.hideTitle();
     this.rig.titleShots = false;
     this.setCamera(settings.camera, true);
-    // hand over gently: keep cruising on the throttle lever
     this.autopilot.disable();
-    this.input.lever = Math.max(0.3, this.player.throttle);
     this.ui.setAutopilot(false);
     this.input.activity();
   }
@@ -221,6 +225,7 @@ export class Game {
       }
       case 'trial':
         if (this.trials.active) this.trials.cancel('Trial cancelled');
+        else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
         else if (!this.ui.menuOpen && !this.ui.resultOpen) this.startTrial('sprint');
         break;
       case 'barge':
@@ -247,7 +252,6 @@ export class Game {
         }
         if (this.autopilot.enabled) {
           this.autopilot.disable();
-          this.input.lever = Math.max(0, this.player.throttle);
           this.ui.toast('Autopilot off');
         } else if (this.autopilot.enable(this.player)) {
           this.ui.toast('Autopilot on');
@@ -326,7 +330,9 @@ export class Game {
     this._bumped = false;
     const parkMsg = this.parking.update(dt, this.player, this.world, bumped, !this.trials.active);
     const key = (k) => (IS_TOUCH ? '' : `<kbd>${k}</kbd> `);
+    const jobMsg = this.jobs.update(dt, this.player, !this.trials.active);
     if (this.trials.active) return this.ui.setPrompt(null);
+    if (jobMsg) return this.ui.setPrompt(jobMsg);
     if (parkMsg) return this.ui.setPrompt(parkMsg);
     if (this.player.type === 'barge') {
       return this.ui.setPrompt(`${key('B')}Back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
@@ -361,7 +367,6 @@ export class Game {
       this.autopilot.disable();
       this.ui.setAutopilot(false);
       this.ui.toast('Autopilot off');
-      if (!this.input.keys.has('KeyW') && !this.input.keys.has('KeyS')) this.input.lever = Math.max(0, this.player.throttle);
     }
 
     if (!paused) {
@@ -402,7 +407,7 @@ export class Game {
       this.pedestrians.update(dt, this.world, this.player);
       this.birds.update(dt, this.world, this.player);
       this.spray.update(dt);
-      this.world.animate(dt);
+      this.world.animate(dt, this.camera);
       if (this.started) this.trials.update(dt, this.player);
     }
 
@@ -439,7 +444,7 @@ export class Game {
       this.input.idleSeconds > 4 && !this.trials.active,
     );
     if (this.started) {
-      this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done });
+      this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this.jobs.markers });
     }
     this.renderer.render(this.scene, this.camera);
   }

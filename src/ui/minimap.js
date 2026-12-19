@@ -55,7 +55,7 @@ export class Minimap {
     return poly;
   }
 
-  draw({ player, traffic, world, gates, parkingDone }) {
+  draw({ player, traffic, world, gates, parkingDone, markers }) {
     if (!this.visible) return;
     const g = this.ctx, W = this.size, R = W / 2;
     const k = R / RANGE;
@@ -126,6 +126,32 @@ export class Minimap {
         g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
       }
     });
+
+    // activities: taxi passengers, destination, bottles, viewpoints
+    for (const m of markers || []) {
+      const [x, y] = tx(m.x, m.z);
+      if (Math.hypot(x - R, y - R) > R + 6) continue;
+      if (m.kind === 'bottle') {
+        g.fillStyle = '#7fe3a0';
+        g.beginPath(); g.arc(x, y, 2.6, 0, Math.PI * 2); g.fill();
+      } else if (m.kind === 'view') {
+        g.strokeStyle = '#ff9a55'; g.lineWidth = 2;
+        g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#ff9a55'; g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill();
+      } else if (m.kind === 'taxi') {
+        g.fillStyle = '#ffd24a'; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.2;
+        g.beginPath(); g.arc(x, y, 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
+      }
+    }
+    // taxi destination: diamond, pinned to the rim when off the map
+    for (const m of markers || []) {
+      if (m.kind !== 'dest') continue;
+      let [x, y] = tx(m.x, m.z);
+      const dx = x - R, dy = y - R, l = Math.hypot(dx, dy);
+      if (l > R - 8) { x = R + (dx / l) * (R - 8); y = R + (dy / l) * (R - 8); }
+      g.fillStyle = '#ffd24a'; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.closePath(); g.fill(); g.stroke();
+    }
 
     // trial route + gates
     if (gates && gates.length) {

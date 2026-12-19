@@ -48,9 +48,11 @@ export const PLAYER_BOATS = {
     name: 'Barge',
     blurb: 'a heavy motor barge for open water: surprisingly quick, slow to turn',
     model: (b) => modelBarge(b),
-    thrust: 4.6, quadDrag: 0.0155, linDrag: 0.04, latDrag: 1.1, turn: 0.5, response: 1.5,
-    hull: boxPts(6.5, 2.15), halfBeam: 2.15, length: 13, camDist: 19, camHeight: 6.5,
-    pitchHz: 0.45, rollHz: 0.55, damp: 0.55, trim: 0.35, bank: 0.4,
+    // the 13 m model is shown at 4x: a 52 m lake freighter
+    scale: 4,
+    thrust: 5, quadDrag: 0.011, linDrag: 0.03, latDrag: 0.8, turn: 0.32, response: 0.9,
+    hull: boxPts(26, 8.6), halfBeam: 8.6, length: 52, camDist: 62, camHeight: 21,
+    pitchHz: 0.22, rollHz: 0.28, damp: 0.6, trim: 0.15, bank: 0.2,
     openWaterOnly: true,
   },
 };

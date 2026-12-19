@@ -7,7 +7,7 @@ import { MeshBuilder, col } from '../world/meshbuilder.js';
 const SHIRTS = ['#3c5a7a', '#8a3b2e', '#e2d7bf', '#4f6b3a', '#c98a3a', '#2f2f36', '#7a4f7a'].map(col);
 const SKIN = ['#e9c4a3', '#d9a77f', '#b07a56', '#f0d2b8', '#8a5a3c'].map(col);
 
-function figureGeo(shirt, skin, crate) {
+export function figureGeo(shirt, skin, crate) {
   const b = new MeshBuilder(false);
   const trousers = col('#2b2f38');
   b.box(-0.17, 0, -0.08, -0.03, 0.8, 0.08, trousers);

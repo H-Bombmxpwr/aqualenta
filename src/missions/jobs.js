@@ -1,0 +1,322 @@
+// Free-roam activities shown on the minimap:
+//  - Water taxi: passengers wait at yellow TAXI stands. Pull up and stop to pick
+//    one up, then deliver them to a stand across town before the clock runs out.
+//  - Message bottles: drive through floating bottles to collect them.
+//  - Postcard viewpoints: stop inside a floating ring to take a photo.
+// Progress (earnings, bottles, postcards) is saved per world seed.
+import * as THREE from 'three';
+import { S, toGrid } from '../world/layout.js';
+import { getSeed, seedToHex } from '../core/rng.js';
+import { col } from '../world/meshbuilder.js';
+import { figureGeo } from '../life/dockWorkers.js';
+import { taxiStands, bottles, viewpoints } from './places.js';
+
+const STORE = 'acqua-lenta-collect-v1';
+const NEAR_CELLS = 3; // activity range around the player (cells)
+const MESSAGES = [
+  'Meet me under the clock at dusk.', 'The best cicchetti are behind the fish market.', 'I left my heart on the third bridge.',
+  'If found, the cat\'s name is Doge.', 'Row slowly. The city waits.', 'Grandma\'s risotto: more butter.',
+  'Count the bells. There are always one more.', 'Tell Paolo I\'m sorry about the gondola.', 'Wish you were here.',
+  'The lagoon keeps every secret.', 'Turn left at the laundry.', 'High water on Thursday. Bring boots.',
+];
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; }
+}
+
+export class Jobs {
+  constructor(scene, hooks) {
+    this.scene = scene;
+    this.ui = hooks.ui;
+    this.audio = hooks.audio;
+    this.cache = new Map(); // cell -> { stands, bottles, views }
+    this.meshes = new Map(); // id -> object3d
+    this.markers = [];
+    this.t = 0;
+    this.taxi = null; // active fare
+    this.cooldown = new Map(); // stand id -> time until a new passenger appears
+
+    const bottleB = new THREE.Group();
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.55, 8), new THREE.MeshLambertMaterial({ color: 0x3f8f5a, transparent: true, opacity: 0.85 }));
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.22, 8), glass.material);
+    neck.position.y = 0.38;
+    const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.08, 6), new THREE.MeshLambertMaterial({ color: 0xb08a5a }));
+    cork.position.y = 0.52;
+    const paper = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.02), new THREE.MeshLambertMaterial({ color: 0xf4ecd8 }));
+    bottleB.add(glass, neck, cork, paper);
+    bottleB.rotation.z = Math.PI / 2.3;
+    this.bottleProto = bottleB;
+    this.sparkMat = new THREE.SpriteMaterial({ color: 0xbfffd0, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+
+    // viewpoint ring + post with a little camera sign
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4, 0.22, 6, 32), new THREE.MeshLambertMaterial({ color: 0xff8a3a, emissive: 0x401800 }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.12;
+    const vp = new THREE.Group();
+    vp.add(ring);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), new THREE.MeshLambertMaterial({ color: 0xf4f1ea }));
+    post.position.set(4, 1.1, 0);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.12), new THREE.MeshLambertMaterial({ color: 0x2b2b2b }));
+    sign.position.set(4, 2.4, 0);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.14, 10), new THREE.MeshLambertMaterial({ color: 0xffd27a, emissive: 0x553300 }));
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(4, 2.4, 0.1);
+    vp.add(post, sign, lens);
+    this.viewProto = vp;
+
+    // passenger waiting on the quay with a floating yellow marker
+    this.paxGeo = figureGeo(col('#f2c230'), col('#e9c4a3'), false);
+    this.paxMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.markGeo = new THREE.OctahedronGeometry(0.35);
+    this.markMat = new THREE.MeshBasicMaterial({ color: 0xffd24a });
+
+    // destination beam
+    this.beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.4, 1.4, 70, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    );
+    this.beam.visible = false;
+    scene.add(this.beam);
+
+    this._loadProgress();
+  }
+
+  _key() {
+    return seedToHex(getSeed());
+  }
+
+  _loadProgress() {
+    const all = load();
+    this.earned = all.earned || 0;
+    this.fares = all.fares || 0;
+    const mine = all[this._key()] || {};
+    this.got = new Set([...(mine.b || []), ...(mine.v || [])]);
+  }
+
+  _save() {
+    const all = load();
+    all.earned = this.earned;
+    all.fares = this.fares;
+    all[this._key()] = { b: [...this.got].filter((i) => i[0] === 'b'), v: [...this.got].filter((i) => i[0] === 'v') };
+    try { localStorage.setItem(STORE, JSON.stringify(all)); } catch { /* ignore */ }
+  }
+
+  get stats() {
+    const b = [...this.got].filter((i) => i[0] === 'b').length;
+    const v = [...this.got].filter((i) => i[0] === 'v').length;
+    return { earned: this.earned, fares: this.fares, bottles: b, postcards: v };
+  }
+
+  reset() {
+    this.cancelTaxi(null);
+    for (const m of this.meshes.values()) this.scene.remove(m);
+    this.meshes.clear();
+    this.cache.clear();
+    this.cooldown.clear();
+    this._loadProgress();
+  }
+
+  _cell(ci, cj) {
+    const k = `${ci},${cj}`;
+    let c = this.cache.get(k);
+    if (!c) {
+      c = { stands: taxiStands(ci, cj), bottles: bottles(ci, cj), views: viewpoints(ci, cj) };
+      if (this.cache.size > 3000) this.cache.clear();
+      this.cache.set(k, c);
+    }
+    return c;
+  }
+
+  _around(x, z, R, fn) {
+    const [gx, gz] = toGrid(x, z);
+    const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
+    for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) fn(this._cell(ci + a, cj + b));
+  }
+
+  _show(id, make) {
+    let m = this.meshes.get(id);
+    if (!m) {
+      m = make();
+      this.scene.add(m);
+      this.meshes.set(id, m);
+    }
+    m.userData.seen = true;
+    return m;
+  }
+
+  /** returns a prompt for the UI, or null */
+  update(dt, player, enabled) {
+    this.t += dt;
+    for (const [id, t] of this.cooldown) { if (t - dt <= 0) this.cooldown.delete(id); else this.cooldown.set(id, t - dt); }
+    for (const m of this.meshes.values()) m.userData.seen = false;
+    this.markers.length = 0;
+    let prompt = null;
+    const px = player.x, pz = player.z;
+    const reach = player.beam * 0.5 + 1.6;
+
+    this._around(px, pz, NEAR_CELLS, (c) => {
+      // bottles
+      for (const b of c.bottles) {
+        if (this.got.has(b.id)) continue;
+        this.markers.push({ x: b.x, z: b.z, kind: 'bottle' });
+        const d = Math.hypot(b.x - px, b.z - pz);
+        if (d > 160) continue;
+        const m = this._show(b.id, () => {
+          const g = this.bottleProto.clone();
+          const sp = new THREE.Sprite(this.sparkMat);
+          sp.scale.setScalar(1.6);
+          sp.position.y = 0.4;
+          const grp = new THREE.Group();
+          grp.add(g, sp);
+          grp.position.set(b.x, 0, b.z);
+          return grp;
+        });
+        m.position.y = 0.06 + Math.sin(this.t * 2 + b.x) * 0.06;
+        m.rotation.y = this.t * 0.4 + b.z;
+        m.children[1].material.opacity = 0.4 + 0.4 * Math.sin(this.t * 5 + b.x);
+        if (enabled && d < reach) this._collectBottle(b);
+      }
+      // viewpoints
+      for (const v of c.views) {
+        if (this.got.has(v.id)) continue;
+        this.markers.push({ x: v.x, z: v.z, kind: 'view' });
+        const d = Math.hypot(v.x - px, v.z - pz);
+        if (d > 220) continue;
+        const m = this._show(v.id, () => {
+          const g = this.viewProto.clone();
+          g.position.set(v.x, 0, v.z);
+          return g;
+        });
+        m.position.y = Math.sin(this.t * 1.5 + v.x) * 0.05;
+        if (!enabled) continue;
+        if (d < 4 - 0.3) {
+          if (player.speed < 1) {
+            v.hold = (v.hold || 0) + dt;
+            prompt = 'Hold still… 📷';
+            if (v.hold > 0.8) this._photo(v);
+          } else prompt = 'Viewpoint: slow to a stop for a postcard';
+        } else {
+          v.hold = 0;
+          if (d < 30 && !prompt) prompt = 'Postcard viewpoint: stop inside the ring';
+        }
+      }
+      // taxi stands with waiting passengers
+      for (const st of c.stands) {
+        const waiting = !this.taxi && !this.cooldown.has(st.id);
+        const isDest = this.taxi && this.taxi.dest.id === st.id;
+        if (waiting) this.markers.push({ x: st.water[0], z: st.water[1], kind: 'taxi' });
+        const d = Math.hypot(st.quay[0] - px, st.quay[1] - pz);
+        if (waiting && d < 180) {
+          const m = this._show(`p${st.id}`, () => {
+            const g = new THREE.Group();
+            const fig = new THREE.Mesh(this.paxGeo, this.paxMat);
+            fig.castShadow = true;
+            const mk = new THREE.Mesh(this.markGeo, this.markMat);
+            mk.position.y = 2.4;
+            g.add(fig, mk);
+            g.position.set(st.quay[0], 0.8, st.quay[1]);
+            g.rotation.y = Math.atan2(st.water[0] - st.quay[0], st.water[1] - st.quay[1]);
+            return g;
+          });
+          m.children[1].rotation.y = this.t * 2;
+          m.children[1].position.y = 2.4 + Math.sin(this.t * 3) * 0.12;
+          const dw = Math.hypot(st.water[0] - px, st.water[1] - pz);
+          if (enabled) {
+            if (dw < 6 + player.beam * 0.5 && player.speed < 1.3) this._pickup(st, player);
+            else if (dw < 30 && !prompt) prompt = 'Taxi! Pull up next to the passenger and stop';
+          }
+        }
+        if (isDest) this.taxi.destNear = true;
+      }
+    });
+    // hide meshes that are out of range or collected
+    for (const [id, m] of this.meshes) {
+      if (!m.userData.seen) {
+        this.scene.remove(m);
+        this.meshes.delete(id);
+      }
+    }
+
+    // active fare
+    if (this.taxi) {
+      const f = this.taxi;
+      f.time -= dt;
+      const dx = f.dest.water[0] - px, dz = f.dest.water[1] - pz;
+      const d = Math.hypot(dx, dz);
+      this.markers.push({ x: f.dest.water[0], z: f.dest.water[1], kind: 'dest' });
+      this.beam.visible = true;
+      this.beam.position.set(f.dest.water[0], 35, f.dest.water[1]);
+      this.beam.material.opacity = 0.16 + 0.07 * Math.sin(this.t * 3);
+      this.ui.jobUpdate({
+        title: `Taxi to ${f.dest.name}`,
+        time: f.time, dist: d, bearing: Math.atan2(dx, dz) - player.heading,
+        sub: f.time > 0 ? `Fare €${f.fare} + tip if on time` : `Late: fare €${f.fare}, no tip`,
+      });
+      if (d < 7 + player.beam * 0.5 && player.speed < 1.5) this._dropoff(player);
+      else if (d < 40) prompt = `Pull up at ${f.dest.name} and stop`;
+    } else {
+      this.beam.visible = false;
+    }
+    return prompt;
+  }
+
+  _collectBottle(b) {
+    this.got.add(b.id);
+    this._save();
+    this.audio.chime(3);
+    const msg = MESSAGES[Math.floor(Math.abs(Math.sin(b.x * 12.9 + b.z * 78.2)) * MESSAGES.length)];
+    this.ui.toast(`🍾 Message in a bottle (${this.stats.bottles}): “${msg}”`, 4200);
+  }
+
+  _photo(v) {
+    this.got.add(v.id);
+    this._save();
+    this.ui.flash();
+    this.audio.beep(1400, 0.06);
+    this.ui.toast(`📷 Postcard ${this.stats.postcards}: ${v.name}`, 3200);
+  }
+
+  _pickup(st, player) {
+    // choose a destination stand 250-900 m away (computed from the seed, built or not)
+    const cands = [];
+    this._around(st.quay[0], st.quay[1], 12, (c) => {
+      for (const s of c.stands) {
+        if (s.id === st.id) continue;
+        const d = Math.hypot(s.quay[0] - st.quay[0], s.quay[1] - st.quay[1]);
+        if (d > 250 && d < 900) cands.push([d, s]);
+      }
+    });
+    if (!cands.length) return;
+    const [dist, dest] = cands[Math.floor(Math.abs(Math.sin(st.quay[0] * 3.1 + this.t)) * cands.length) % cands.length];
+    this.cooldown.set(st.id, 60);
+    const time = Math.round(dist * 1.4 / 7.5 + 20);
+    this.taxi = { from: st, dest, dist, time, total: time, fare: Math.round(6 + dist / 40) };
+    player.setPassenger(true);
+    this.audio.chime(1);
+    this.ui.jobShow();
+    this.ui.toast(`Passenger aboard: “${dest.name}, please!”`, 2600);
+  }
+
+  _dropoff(player) {
+    const f = this.taxi;
+    const tip = f.time > 0 ? Math.round(2 + (f.time / f.total) * f.fare * 0.8) : 0;
+    this.earned += f.fare + tip;
+    this.fares++;
+    this._save();
+    this.taxi = null;
+    this.cooldown.set(f.dest.id, 45); // no instant re-pickup at the drop-off stand
+    player.setPassenger(false);
+    this.ui.jobHide();
+    this.audio.fanfare(tip > 0);
+    this.ui.toast(tip ? `Fare €${f.fare} + €${tip} tip! (€${this.earned} earned)` : `Fare €${f.fare}. A bit late, no tip. (€${this.earned} earned)`, 3500);
+  }
+
+  cancelTaxi(reason, player) {
+    if (!this.taxi) return;
+    this.taxi = null;
+    if (player) player.setPassenger(false);
+    this.ui.jobHide();
+    this.beam.visible = false;
+    if (reason) this.ui.toast(reason);
+  }
+}

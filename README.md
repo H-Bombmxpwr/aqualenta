@@ -16,7 +16,8 @@ kicks up behind, and you can race the clock through floating gates in **speed tr
 
 - **Three boats:** a nimble *skiff*, the all-round *dinghy*, and a bigger, faster *runabout* with a side console.
   Pick one in the menu. Bigger boats are faster but turn more heavily.
-- **Barge:** out on a big lake, press `B` (or tap the prompt) to take a heavy motor barge. Press `B` again to switch back.
+- **Barge:** out on a big lake, press `B` (or tap the prompt) to take a 52 m motor freighter, with chase and wheelhouse
+  cockpit views. Press `B` again to switch back. Switching boats always starts you from a standstill.
 - **Boost:** hold `Shift` for steady extra thrust, about 10 seconds' worth. The blue meter under the throttle
   refills when you let go. Once it runs dry, boost stays off until you release the key.
 - **Boat physics:** pitch and roll are damped springs. The bow lifts through the planing hump, the stern
@@ -24,6 +25,12 @@ kicks up behind, and you can race the clock through floating gates in **speed tr
   the boat (more on open water), and knocks jolt the hull.
 - **Parking:** berths with blue poles and a **P** sign line the wider quays. Line up with the quay and stop
   inside to park, scored with 1 to 3 stars for alignment, centring and a clean approach. They show on the minimap.
+- **Water taxi:** passengers wait at yellow **TAXI** stands (yellow dots on the minimap). Pull up and stop next
+  to one and they climb aboard. Then follow the yellow beam and the minimap diamond to their stand across town.
+  Arrive before the clock runs out for a tip. Your earnings are saved. `T` cancels a fare.
+- **Message bottles:** green dots on the minimap. Drive through a bottle to read its message.
+- **Postcard viewpoints:** orange rings on the grand canals and lakes. Stop inside one to take a photo.
+- **Logbook:** the menu shows your earnings, bottles, postcards and parking count.
 - **Docks:** pontoons where workers carry crates onto cargo boats, and covered vaporetto stops where
   passengers walk on and off.
 - **Speed trials:** *Sprint* (about 0.6 km), *Grand Tour* (about 1.5 km), and *Time Attack*, which is endless:
@@ -62,7 +69,7 @@ npm run preview    # builds to dist/ and runs server.js on http://localhost:3000
 
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
-| Throttle lever (stays where you leave it) | `W` / `S` or `↑` / `↓`, `Space` cuts | RT / LT | left thumb joystick (up/down) |
+| Throttle (only while held: forward / reverse) | hold `W` / `S` or `↑` / `↓` | RT / LT | left thumb joystick (up/down) |
 | Steer | `A` / `D` or `←` / `→` | left stick | left thumb joystick (left/right) |
 | Boost | hold `Shift` | A | hold the Boost button |
 | Start a sprint trial / cancel trial | `T` | | menu → Speed trials |
@@ -121,6 +128,8 @@ src/
   missions/
     trials.js            speed trials: route generation, timing, medals, saved bests
     parking.js           parking berths: detection, scoring, on-water outline
+    jobs.js              water-taxi fares, message bottles, postcard viewpoints
+    places.js            seed-pure placement of taxi stands, bottles and viewpoints
     gates.js             floating checkpoint gates + light beam
   life/
     pedestrians.js       instanced walkers on quays and bridges

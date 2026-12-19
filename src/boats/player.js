@@ -63,6 +63,11 @@ export class PlayerBoat {
     }
     const hb = new MeshBuilder(false);
     const info = this.spec.model(hb);
+    const sc = this.spec.scale || 1;
+    this.tilt.scale.setScalar(sc);
+    this.throttle = 0;
+    this.vx = this.vz = this.yawRate = 0;
+    this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
     const hull = new THREE.Mesh(hb.build(), this.material);
     hull.castShadow = hull.receiveShadow = true;
     this.tilt.add(hull);
@@ -83,7 +88,19 @@ export class PlayerBoat {
     this.driver.castShadow = true;
     this.driver.position.set(info.driver[0], info.driver[1] + (info.standing ? 0.45 : 0), info.driver[2]);
     this.tilt.add(this.driver);
-    this.headLocal = new THREE.Vector3(info.driver[0], this.driver.position.y + 0.98, info.driver[2] + 0.12);
+    // a taxi passenger seat: opposite side from the driver, a little forward
+    const pb = new MeshBuilder(false);
+    modelSeatedDriver(pb);
+    this.passenger = new THREE.Mesh(pb.build(), this.material);
+    this.passenger.castShadow = true;
+    const pp = info.passenger || [-info.driver[0] * 0.9 || 0.25, info.driver[1], info.driver[2] + Math.max(0.9, this.spec.length * 0.22 / sc)];
+    this.passenger.position.set(...pp);
+    this.passenger.visible = !!this.hasPassenger;
+    this.tilt.add(this.passenger);
+    // cockpit eye point (model space; tilt's scale is applied by headWorld)
+    this.headLocal = info.eye
+      ? new THREE.Vector3(...info.eye)
+      : new THREE.Vector3(info.driver[0], this.driver.position.y + 0.98, info.driver[2] + 0.12);
   }
 
   _mask({ y, pts }) {
@@ -97,6 +114,11 @@ export class PlayerBoat {
     const m = new THREE.Mesh(g, MASK_MAT);
     m.renderOrder = 1;
     return m;
+  }
+
+  setPassenger(on) {
+    this.hasPassenger = on;
+    if (this.passenger) this.passenger.visible = on;
   }
 
   place(x, z, heading) {
@@ -120,7 +142,9 @@ export class PlayerBoat {
   step(dt, input, obstacles) {
     const sp = this.spec;
     this.time += dt;
-    this.throttle += (input.throttle - this.throttle) * Math.min(1, dt * 3.5);
+    // spool up quickly when pushed, drop back to idle as soon as it's released
+    const tRate = Math.abs(input.throttle) > Math.abs(this.throttle) ? 4 : 7;
+    this.throttle += (input.throttle - this.throttle) * Math.min(1, dt * tRate);
     this.steer += (input.steer - this.steer) * Math.min(1, dt * 6);
 
     // boost meter

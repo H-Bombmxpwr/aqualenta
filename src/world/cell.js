@@ -11,6 +11,7 @@ import { rowV } from './textures.js';
 import * as LM from './landmarks.js';
 import { flatRoof, merlons, balustradeRoof, pyramidRoof } from './roofs.js';
 import { facadeRelief } from './facadeDetail.js';
+import { taxiStands } from '../missions/places.js';
 
 const WALL_COLORS = [
   '#d9a55b', '#c8603f', '#e08f6a', '#e3a6a0', '#efdcb5', '#b5523b',
@@ -189,7 +190,7 @@ export function buildCell(ci, cj, quality) {
           ...opts,
         });
         // mooring poles in front of water doors
-        if (side.canal && rng() < 0.22) {
+        if (side.canal && !side.openBeyond && rng() < 0.22) {
           const pal = POLE_STRIPES[Math.floor(rng() * POLE_STRIPES.length)];
           for (const k of [-1, 1]) {
             const [px, pz] = P(s, u + w / 2 + k * 1.3, -1.0);
@@ -255,6 +256,15 @@ export function buildCell(ci, cj, quality) {
         }
       }
     }
+  }
+
+  // water-taxi stand signs (yellow post, black "TAXI" board)
+  for (const st of taxiStands(ci, cj)) {
+    const [x, z] = st.gSign;
+    plain.cyl(x, z, SLAB_TOP, SLAB_TOP + 2.6, 0.06, 0.06, 6, col('#2b2b2b'));
+    const ax = Math.abs(st.nrm[0]) > 0 ? 0.08 : 0.45, az = Math.abs(st.nrm[0]) > 0 ? 0.45 : 0.08;
+    plain.box(x - ax, SLAB_TOP + 1.95, z - az, x + ax, SLAB_TOP + 2.55, z + az, col('#f2c230'));
+    plain.box(x - ax * 1.05, SLAB_TOP + 2.13, z - az * 0.85, x + ax * 1.05, SLAB_TOP + 2.35, z + az * 0.85, col('#1c1c1c'));
   }
 
   // laundry lines across narrow canals on our left/bottom edges
@@ -714,7 +724,7 @@ function buildOpenWater(out, ci, cj, rng) {
     out.lights.push({ g: [x, z], y: top });
   }
   // a few clusters of bricole (mooring piles) marking channels
-  const n = rng() < 0.45 ? 0 : 1 + Math.floor(rng() * 1.6);
+  const n = rng() < 0.88 ? 0 : 1;
   for (let k = 0; k < n; k++) {
     const x = (ci + 0.15 + rng() * 0.7) * S, z = (cj + 0.15 + rng() * 0.7) * S;
     const lean = 0.35;

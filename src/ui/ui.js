@@ -52,6 +52,7 @@ export class UI {
       this.h.onTrial(this._lastTrial);
     });
     $('res-close').addEventListener('click', () => this.hideResult());
+    $('job-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
     $('trial-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
     $('prompt').addEventListener('click', (e) => {
       e.stopPropagation();
@@ -114,12 +115,12 @@ export class UI {
     document.body.classList.add('playing');
   }
 
-  toast(msg) {
+  toast(msg, ms = 1800) {
     const t = $('toast');
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(this._toastT);
-    this._toastT = setTimeout(() => t.classList.remove('show'), 1800);
+    this._toastT = setTimeout(() => t.classList.remove('show'), ms);
   }
 
   toggleHud() {
@@ -129,6 +130,7 @@ export class UI {
   }
 
   openMenu() {
+    if (this.h.onMenuOpen) this.h.onMenuOpen();
     this.menuOpen = true;
     $('menu').classList.remove('hidden');
     document.body.classList.add('menu-open');
@@ -190,6 +192,29 @@ export class UI {
     el.classList.toggle('hidden', !text);
     el.classList.toggle('clickable', !!action);
     if (text) el.innerHTML = text;
+  }
+
+  // ---- free-roam jobs ----
+  jobShow() { $('job').classList.remove('hidden'); }
+  jobHide() { $('job').classList.add('hidden'); }
+  jobUpdate(j) {
+    $('job-title').textContent = j.title;
+    const t = $('job-time');
+    t.textContent = fmtTime(Math.max(0, j.time));
+    t.classList.toggle('low', j.time < 10);
+    const b = Math.atan2(Math.sin(j.bearing), Math.cos(j.bearing));
+    $('job-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
+    $('job-dist').textContent = `${Math.round(j.dist)} m`;
+    $('job-sub').textContent = j.sub;
+  }
+  flash() {
+    const f = $('flash');
+    f.classList.remove('on');
+    void f.offsetWidth;
+    f.classList.add('on');
+  }
+  setLog(s) {
+    $('m-log').textContent = `€${s.earned} from ${s.fares} taxi fares · ${s.bottles} bottles · ${s.postcards} postcards · ${s.parked} parked`;
   }
 
   // ---- speed trials ----

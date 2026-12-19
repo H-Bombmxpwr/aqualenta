@@ -326,7 +326,7 @@ export function modelRunabout(b, pal = { bottom: '#1f2f4f', side: '#f1eee6', str
   const st = sec(0.12);
   b.box(-st.w + 0.1, st.k + 0.2, st.z - 0.25, st.w - 0.1, st.h - 0.15, st.z + 0.25, col('#e9e2d0'));
   b.box(-st.w + 0.1, st.h - 0.15, st.z - 0.3, st.w - 0.1, st.h + 0.25, st.z - 0.2, col('#e9e2d0'));
-  return { sternZ: -2.85, gunwale: sec(0).h, driver: [cx, sec(0.3).h - 0.25, c.z - 0.75], motorScale: 1.35 };
+  return { sternZ: -2.85, gunwale: sec(0).h, driver: [cx, sec(0.3).h - 0.25, c.z - 0.75], passenger: [0.47, sec(0.3).h - 0.25, c.z - 0.62], motorScale: 1.35 };
 }
 
 // Motor barge for open water: long, flat, steel, with cargo and an aft wheelhouse.
@@ -364,7 +364,7 @@ export function modelBarge(b) {
     for (const sg of [-1, 1]) b.cyl(sg * (q.w + 0.02), q.z, q.h - 0.55, q.h - 0.1, 0.22, 0.22, 8, col('#1c1c1c'));
   }
   // driver stands at the helm inside the wheelhouse
-  return { sternZ: -6.5, gunwale: sec(0).h, driver: [0, w.h - 0.2, w.z + 0.2], noOutboard: true, standing: true };
+  return { sternZ: -6.5, gunwale: sec(0).h, driver: [0, w.h - 0.2, w.z + 0.2], noOutboard: true, standing: true, eye: [0, w.h + 1.5, w.z + 1.35] };
 }
 
 // ---------- extra traffic ----------

@@ -64,6 +64,18 @@
     <button id="prompt" class="hidden"></button>
     <div id="countdown"></div>
 
+    <div id="job" class="hidden">
+      <div class="trial-name" id="job-title">Taxi</div>
+      <div class="trial-time" id="job-time">0:00.0</div>
+      <div class="trial-row">
+        <span class="trial-arrow" id="job-arrow">▲</span>
+        <span id="job-dist">0 m</span>
+      </div>
+      <div class="trial-best" id="job-sub"></div>
+      <button class="trial-cancel" id="job-cancel"><span class="desktop-only"><kbd>T</kbd> cancel fare</span><span class="touch-only">✕ Cancel fare</span></button>
+    </div>
+    <div id="flash"></div>
+
     <div id="trial-result" class="overlay hidden">
       <div class="panel result">
         <div class="medal" id="res-medal">🥇</div>
@@ -123,6 +135,10 @@
         </div>
         <div class="row hint">Gates float along the canals from where you are. Follow the light beam. Press <kbd>T</kbd> to start a sprint or cancel.</div>
 
+        <h3>Logbook</h3>
+        <div class="row hint" id="m-log"></div>
+        <div class="row hint">Look for these on the minimap: <span class="lg taxi">●</span> taxi passengers, <span class="lg bottle">●</span> message bottles, <span class="lg view">◎</span> postcard viewpoints, <span class="lg park">P</span> parking.</div>
+
         <h3>World</h3>
         <div class="row seed-row">
           <label for="m-seed-input">Seed</label>
@@ -168,6 +184,8 @@
             <li><kbd>P</kbd>: autopilot (steering or throttle takes back control)</li>
             <li><kbd>T</kbd>: start a sprint trial / cancel the current trial</li>
             <li><kbd>B</kbd>: take the barge (out on a big lake) / back to your boat</li>
+            <li>Taxi: stop next to a waiting passenger (yellow), then deliver them to the yellow beam before time runs out</li>
+            <li>Bottles: drive through floating bottles. Viewpoints: stop inside the orange ring for a postcard</li>
             <li>Parking: find a berth with blue poles and a <b>P</b> sign, line up with the quay and stop inside it</li>
             <li><kbd>C</kbd>: camera &nbsp; <kbd>N</kbd>: minimap &nbsp; <kbd>H</kbd>: hide HUD &nbsp; <kbd>M</kbd>: mute &nbsp; <kbd>F</kbd>: fullscreen</li>
             <li>Drag with the mouse to look around</li>
