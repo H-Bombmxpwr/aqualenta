@@ -60,13 +60,16 @@ export class UI {
     this._seg('m-daylen', String(settings.dayMinutes || 30), (v) => this.h.onDayLength(Number(v)));
     $('m-hour').addEventListener('input', () => this.h.onHour(Number($('m-hour').value)));
     this._seg('m-weather', settings.weather || 'auto', (v) => this.h.onWeather(v));
+    this._seg('m-tide', settings.tide || 'auto', (v) => this.h.onTide(v));
     // the toolbar and its panels
     document.querySelectorAll('#topbar button').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (b.dataset.action) return this.h.onAction(b.dataset.action);
       if (this.openPanel === b.dataset.panel) this.closeMenu();
       else this.openMenu(b.dataset.panel);
     }));
     document.querySelectorAll('.close-panel').forEach((b) => b.addEventListener('click', () => this.closeMenu()));
+    document.querySelectorAll('.panel-nav [data-action]').forEach((b) => b.addEventListener('click', () => { this.closeMenu(); this.h.onAction(b.dataset.action); }));
     document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => this.openMenu(b.dataset.goto)));
     document.querySelectorAll('.menu-panel').forEach((el) => el.addEventListener('click', (e) => { if (e.target === el) this.closeMenu(); }));
     $('rescue').addEventListener('click', (e) => { e.stopPropagation(); this.h.onRescue(); });
@@ -83,6 +86,10 @@ export class UI {
       this.h.onTrial(this._lastTrial);
     });
     $('res-close').addEventListener('click', () => this.hideResult());
+    $('res-ghost').addEventListener('click', () => { this.hideResult(); this.h.onGhostRace(); });
+    $('res-link').addEventListener('click', () => this.h.onChallenge());
+    $('m-festa').addEventListener('click', () => this.h.onFestival());
+    $('fishing').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('fish'); });
     $('job-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
     $('trial-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
     // wind panel: buttons, and drag the dial to point the wind
@@ -194,6 +201,16 @@ export class UI {
     document.body.classList.add('playing');
   }
 
+  setChase(on) {
+    $('chase').classList.toggle('on', on);
+  }
+
+  chaseUpdate(d, escape, stars = 1) {
+    $('chase-d').textContent = `${Math.round(d)} m`;
+    $('chase-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    $('chase-bar').style.width = `${Math.min(100, (d / escape) * 100)}%`;
+  }
+
   toast(msg, ms = 1800) {
     const t = $('toast');
     t.textContent = msg;
@@ -235,6 +252,10 @@ export class UI {
     this.setSeg('m-time', mode);
     this.setClock(hour);
   }
+  setTideLabel(s) {
+    if (this._tideL !== s) { this._tideL = s; $('m-tide-l').textContent = s; }
+  }
+
   setClock(h) {
     const c = fmtClock(h);
     if (c === this._clock) return;
@@ -325,6 +346,12 @@ export class UI {
     f.classList.add('on');
   }
   /** the album panel: a grid of postcards; click one to see it big */
+  renderCatch(entries) {
+    const el = $('catch-log');
+    if (!entries.length) return;
+    el.innerHTML = '<table>' + entries.map((e) => `<tr><td>${e.boot ? '🥾' : '🐟'} ${e.name}</td><td>× ${e.n}</td><td>${e.boot ? '' : `best ${e.best} kg`}</td></tr>`).join('') + '</table>';
+  }
+
   renderAlbum(cards, onDelete) {
     if (onDelete) this._albumDel = onDelete;
     const grid = $('album-grid');
@@ -406,6 +433,7 @@ export class UI {
     $('res-detail').textContent = r.detail;
     $('res-best').textContent = r.record ? 'New personal best!' : r.gates !== undefined ? `Best: ${r.best} gates` : `Best: ${fmtTime(r.best)}`;
     $('res-targets').textContent = r.targets;
+    $('res-ghost-row').style.display = r.type === 'timeattack' ? 'none' : '';
     $('trial-result').classList.remove('hidden');
   }
   hideResult() {

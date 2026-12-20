@@ -23,7 +23,8 @@ npm run preview    # production build + server.js, http://localhost:3000
 | --- | --- | --- | --- |
 | Throttle / reverse (while held) | `W` / `S` | RT / LT | throttle lever (right; stays put) |
 | Steer | `A` / `D` | left stick | left stick |
-| Tie up at a quay / cast off | `G` | | tap prompt |
+| Fishing: cast / strike / reel (stopped on open water) | `J` | | tap prompt / panel |
+| Photo mode (free camera, focus, filters) | `O` | | ☰ → Photo |
 | Boost | `Shift` | A | Boost button |
 | Autopilot | `P` | X | ⛵ |
 | Camera (chase / cockpit / cinematic) | `C` | Y | ◉ |
@@ -40,7 +41,19 @@ npm run preview    # production build + server.js, http://localhost:3000
   (wind-driven, ~14 kn on a reach), gondola (rowed, ~4.5 kn), and a 104 m barge on the lakes.
 - **Things to do** (all on the minimap): speed trials, a regatta against three rival crews, water-taxi fares, deliveries
   from the loading docks (bigger boats carry more, knocks break the goods), parking berths, message bottles, postcard
-  viewpoints (kept in the postcard album), and tying up at any quay for a scenic rest.
+  viewpoints (kept in the postcard album).
+- **Police:** ram a police boat, or hit any boat with one watching, and it chases you with lights and siren.
+  Keep crashing and the wanted level climbs to 3 stars (more boats, a roadblock under a bridge ahead). Get far
+  enough from all of them for a bounty; stop with one on your stern and you're fined.
+- **Taxi passengers** have names and requests (a train to catch, seasick, carrying a cake, sightseeing, thrill-seeking)
+  that set the clock and the tip.
+- **Ghosts:** after a Sprint, Grand Tour or Regatta, race your best run on that same course, or copy a challenge
+  link (`?ghost=…#seed`) for a friend to race it.
+- **Tides:** the water rises and falls; storms bring acqua alta (flooded fondamenta, low bridges too low for tall
+  boats); at low water the deep boats scrape in the narrow rii. Pick a level in Time & weather.
+- **Lagoon:** fishing (catch log in the album, sold at the market), herons, cormorants and jumping fish.
+- **Festa nights:** fireworks and a lantern procession you can join (some nights, or from the Time menu).
+- **Photo mode:** free camera, depth of field, exposure, vignette and film looks; saves full size + an album copy.
 - **World:** canal mazes, lakes with islands, docks, vaporetto stops, traffic, pigeons, rotating lighthouses.
 - **Time & weather:** a day/night cycle (or fixed midday, golden hour or night) with sun, moon and stars; lamps, lit
   windows and boat navigation lights after dark; clear skies, rain, fog and thunderstorms. `?time=night` and
@@ -57,7 +70,7 @@ src/core/        game loop, settings, seeded RNG
 src/world/       layout (canal graph + distance field), cells, landmarks, islands, textures, streaming
 src/boats/       models, player physics, traffic, wake, spray
 src/missions/    trials, regatta, parking, taxi / bottles / viewpoints, deliveries
-src/navigation/  route + pilot (shared by autopilot and traffic), open water, mooring
+src/navigation/  route + pilot (shared by autopilot and traffic), open water
 src/environment/ sky, time of day, weather, night lights, water
 src/physics/     masses and momentum collisions
 src/camera/ src/input/ src/audio/ src/life/ src/ui/

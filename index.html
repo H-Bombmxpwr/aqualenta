@@ -28,7 +28,8 @@
           <span><kbd>V</kbd> change boat</span>
           <span><kbd>B</kbd> barge (lakes)</span>
           <span><kbd>E</kbd> quirk</span>
-          <span><kbd>G</kbd> tie up</span>
+          <span><kbd>J</kbd> fish</span>
+          <span><kbd>O</kbd> photo</span>
           <span><kbd>R</kbd> saved boat</span>
           <span><kbd>C</kbd> camera</span>
           <span><kbd>M</kbd> map</span>
@@ -94,6 +95,7 @@
     </div>
     <button id="prompt" class="hidden"></button>
     <div id="countdown"></div>
+    <div id="chase"><div class="chase-t">🚨 Police pursuit <span id="chase-stars"></span> <span id="chase-d"></span></div><div class="chase-track"><div id="chase-bar"></div></div><small>get away to lose them</small></div>
 
     <div id="job" class="hidden">
       <div class="trial-name" id="job-title">Taxi</div>
@@ -106,6 +108,23 @@
       <button class="trial-cancel" id="job-cancel"><span class="desktop-only"><kbd>T</kbd> cancel</span><span class="touch-only">✕ Cancel</span></button>
     </div>
     <div id="flash"></div>
+    <div id="fishing" class="hidden" data-action="fish"><div class="fi-t"></div><div class="fi-bar"><div class="fi-zone"></div><div class="fi-mk"></div></div></div>
+    <div id="photo-mode" class="hidden">
+      <div class="ph-top"><b>📷 Photo mode</b><span class="desktop-only"> · drag to look · click to focus · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Q</kbd>/<kbd>E</kbd> down/up · wheel zoom · <kbd>O</kbd> leave</span><span class="touch-only"> · drag to look</span>
+        <button id="ph-hide" title="Hide the controls">▾</button></div>
+      <div class="ph-grid">
+        <label>Time <input id="ph-hour" type="range" min="0" max="23.99" step="0.05" /></label>
+        <label>Zoom <input id="ph-fov" type="range" min="12" max="100" step="1" /></label>
+        <label>Focus <span id="ph-focus-l"></span><input id="ph-focus" type="range" min="-0.3" max="3" step="0.01" /></label>
+        <label>Blur <input id="ph-blur" type="range" min="0" max="1" step="0.01" value="0" /></label>
+        <label>Exposure <input id="ph-exp" type="range" min="-2" max="2" step="0.05" value="0" /></label>
+        <label>Vignette <input id="ph-vig" type="range" min="0" max="1" step="0.01" value="0.3" /></label>
+      </div>
+      <div class="seg" id="ph-filter">
+        <button data-v="none" class="on">None</button><button data-v="warm">Warm</button><button data-v="cool">Cool</button><button data-v="vivid">Vivid</button><button data-v="mono">B&amp;W</button><button data-v="sepia">Sepia</button><button data-v="noir">Noir</button>
+      </div>
+      <div class="ph-btns"><button id="ph-exit">Leave</button><button id="ph-capture" class="primary">📷 Capture</button></div>
+    </div>
     <figure id="photo"><img id="photo-img" alt="The postcard you just took" /><figcaption><span id="photo-cap"></span><small id="photo-n"></small></figcaption></figure>
 
     <div id="trial-result" class="overlay hidden">
@@ -119,6 +138,10 @@
         <div class="row center">
           <button id="res-again" class="primary">Go again</button>
           <button id="res-close">Back to cruising</button>
+        </div>
+        <div class="row center" id="res-ghost-row">
+          <button id="res-ghost">👻 Race your ghost</button>
+          <button id="res-link">🔗 Copy challenge link</button>
         </div>
       </div>
     </div>
@@ -138,11 +161,19 @@
 
     <!-- top-right toolbar: each opens its own panel -->
     <div id="topbar">
-      <button data-panel="boats-menu" title="Boats"><span class="ic">⛵</span><span class="lb">Boats</span></button>
-      <button data-panel="teleport-menu" title="Teleport"><span class="ic">✦</span><span class="lb">Teleport</span></button>
-      <button data-panel="album-menu" title="Postcard album"><span class="ic">🖼</span><span class="lb">Album</span></button>
-      <button data-panel="time-menu" title="Time of day"><span class="ic" id="tb-time-ic">☀</span><span class="lb">Time</span></button>
-      <button data-panel="menu" title="Settings (Esc)"><span class="ic">⚙</span><span class="lb">Settings</span></button>
+      <!-- things you do: along the top -->
+      <div class="tb-row">
+        <button data-panel="boats-menu" title="Boats"><span class="ic">⛵</span><span class="lb">Boats</span></button>
+        <button data-panel="teleport-menu" title="Teleport"><span class="ic">✦</span><span class="lb">Teleport</span></button>
+        <button data-action="photo" title="Photo mode (O)"><span class="ic">📷</span><span class="lb">Photo</span></button>
+        <button data-panel="time-menu" title="Time of day"><span class="ic" id="tb-time-ic">☀</span><span class="lb">Time</span></button>
+        <button data-panel="menu" title="Settings (Esc)"><span class="ic">⚙</span><span class="lb">Settings</span></button>
+      </div>
+      <!-- things to look at: a column down the side -->
+      <div class="tb-col">
+        <button data-panel="album-menu" title="Postcard album"><span class="ic">🖼</span><span class="lb">Album</span></button>
+        <button data-panel="controls-menu" title="Controls"><span class="ic">⌨</span><span class="lb">Controls</span></button>
+      </div>
     </div>
 
     <button id="rescue" class="hidden">Stuck? <b>Teleport to safety</b></button>
@@ -179,11 +210,46 @@
       </div>
     </div>
 
+    <div id="controls-menu" class="overlay menu-panel hidden">
+      <div class="panel wide">
+        <h2>Controls</h2>
+        <table class="ctl">
+          <tr class="hd"><th></th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr>
+          <tr class="grp"><th colspan="4">Driving</th></tr>
+          <tr><td>Throttle (the lever stays put)</td><td><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd></td><td>RT / LT</td><td>lever on the right</td></tr>
+          <tr><td>Cut the throttle</td><td><kbd>Space</kbd></td><td></td><td>double-tap the lever</td></tr>
+          <tr><td>Steer</td><td><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></td><td>left stick</td><td>joystick (left side)</td></tr>
+          <tr><td>Boost</td><td><kbd>Shift</kbd></td><td>A</td><td>Boost button</td></tr>
+          <tr><td>Autopilot</td><td><kbd>P</kbd></td><td>X</td><td>⛵</td></tr>
+          <tr><td>Your boat's quirk</td><td><kbd>E</kbd></td><td></td><td>★</td></tr>
+          <tr><td>Cycle boats / your saved boat</td><td><kbd>V</kbd> / <kbd>R</kbd></td><td></td><td>Boats menu</td></tr>
+          <tr><td>Barge (on a big lake) / back</td><td><kbd>B</kbd></td><td></td><td>tap the prompt</td></tr>
+          <tr class="grp"><th colspan="4">Things to do</th></tr>
+          <tr><td>Fish: cast, strike, reel (stopped on open water)</td><td><kbd>J</kbd></td><td></td><td>tap the prompt / panel</td></tr>
+          <tr><td>Speed trial / cancel a trial, fare or delivery</td><td><kbd>T</kbd></td><td></td><td>Settings → trials</td></tr>
+          <tr><td>Photo mode</td><td><kbd>O</kbd></td><td></td><td>Settings → 📷 Photo</td></tr>
+          <tr><td colspan="4" class="note">Taxi: stop by a yellow passenger, take them to the yellow beam</td></tr>
+          <tr><td colspan="4" class="note">Deliveries: stop at a crate dock, take the load to the beam</td></tr>
+          <tr><td colspan="4" class="note">Bottles: drive through them. Postcards: stop in the orange ring</td></tr>
+          <tr><td colspan="4" class="note">Parking: stop inside a berth with blue poles and a P</td></tr>
+          <tr class="grp"><th colspan="4">Camera & screen</th></tr>
+          <tr><td>Camera: chase, cockpit, cinematic</td><td><kbd>C</kbd></td><td>Y</td><td>◉</td></tr>
+          <tr><td>Look around</td><td>drag the mouse</td><td>right stick</td><td>drag (right side)</td></tr>
+          <tr><td>Map / minimap</td><td><kbd>M</kbd> / <kbd>N</kbd></td><td></td><td>tap the minimap</td></tr>
+          <tr><td>Hide the HUD / mute / fullscreen</td><td><kbd>H</kbd> / <kbd>K</kbd> / <kbd>F</kbd></td><td></td><td></td></tr>
+          <tr><td>Menu / leave photo mode</td><td><kbd>Esc</kbd></td><td>Start</td><td>☰</td></tr>
+          <tr><td>Sailboat: wind direction / strength</td><td><kbd>[</kbd><kbd>]</kbd> / <kbd>-</kbd><kbd>=</kbd></td><td></td><td>wind panel</td></tr>
+        </table>
+        <div class="row center"><button class="primary close-panel">Done</button></div>
+      </div>
+    </div>
     <div id="album-menu" class="overlay menu-panel hidden">
       <div class="panel wide">
         <h2>Postcards</h2>
         <div id="album-empty" class="row hint center">No postcards yet. Find a viewpoint ring on a grand canal or out on the lagoon and stop in it.</div>
         <div id="album-grid"></div>
+        <h2 class="sub">Catch log</h2>
+        <div id="catch-log" class="row hint center">Nothing caught yet. Stop out on open water and cast a line.</div>
         <figure id="album-view" class="hidden"><img id="album-view-img" alt="" /><figcaption><span id="album-view-cap"></span><button id="album-del" title="Remove this postcard">Remove</button></figcaption></figure>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>
@@ -203,6 +269,12 @@
             <button data-v="auto">Changing</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="fog">Fog</button><button data-v="storm">Storm</button>
           </div>
         </div>
+        <div class="row center">
+          <div class="seg" id="m-tide">
+            <button data-v="auto">Natural tide</button><button data-v="low">Low</button><button data-v="high">High</button><button data-v="alta">Acqua alta</button>
+          </div>
+        </div>
+        <div class="row hint center" id="m-tide-l"></div>
         <div class="row"><label for="m-hour">Set the clock</label><input id="m-hour" type="range" min="0" max="23.99" step="0.05" /></div>
         <div class="row">
           <label>A full day</label>
@@ -210,6 +282,7 @@
             <button data-v="10">10 min</button><button data-v="30">30 min</button><button data-v="60">1 hour</button>
           </div>
         </div>
+        <div class="row center"><button id="m-festa">🎆 A festa tonight: fireworks and a lantern procession</button></div>
         <div class="row hint">At night the street lamps and lighthouses come on, and your boat shows its red and green sidelights and white stern light.</div>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>
@@ -219,10 +292,11 @@
       <div class="panel">
         <h2>Settings</h2>
         <div class="panel-nav">
-          <button data-goto="boats-menu">⛵ Boats</button><button data-goto="teleport-menu">✦ Teleport</button><button data-goto="album-menu">🖼 Album</button><button data-goto="time-menu">☀ Time</button>
+          <button data-goto="boats-menu">⛵ Boats</button><button data-goto="teleport-menu">✦ Teleport</button><button data-goto="album-menu">🖼 Album</button><button data-goto="time-menu">☀ Time</button><button data-action="photo">📷 Photo</button><button data-goto="controls-menu">⌨ Controls</button>
         </div>
         <div class="row center">
           <button id="m-resume" class="primary">Resume</button>
+          <button data-goto="controls-menu">⌨ Controls</button>
         </div>
 
         <h3>Drive</h3>
@@ -291,24 +365,6 @@
         <div class="row hint">Music: Mendelssohn, Chopin and Vivaldi from Wikimedia Commons. Recordings by Musopen (CC BY 3.0), FAE Piano cafe (CC BY 3.0), Paul De Bra (CC BY 4.0), Membeth (CC0) and The Modena Chamber Orchestra (public domain).</div>
         <div class="row"><a class="btn" href="/credits.html" target="_blank" rel="noopener">Credits ↗</a></div>
 
-        <details class="help">
-          <summary>Controls</summary>
-          <ul>
-            <li><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd>: move the throttle lever (it stays put). <kbd>Space</kbd>: cut throttle</li>
-            <li><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd>: steer</li>
-            <li><kbd>Shift</kbd>: boost (uses the meter under the throttle; it refills)</li>
-            <li><kbd>P</kbd>: autopilot (steering or throttle takes back control)</li>
-            <li><kbd>T</kbd>: start a sprint trial / cancel the current trial</li>
-            <li><kbd>V</kbd>: cycle boats. <kbd>R</kbd>: your saved boat (save one in Boats). <kbd>E</kbd>: your boat's quirk. <kbd>G</kbd>: tie up at a quay (and cast off)</li>
-            <li><kbd>B</kbd>: take the barge (out on a big lake) / back to your boat</li>
-            <li>Taxi: stop next to a waiting passenger (yellow), then deliver them to the yellow beam before time runs out</li>
-            <li>Bottles: drive through floating bottles. Viewpoints: stop inside the orange ring for a postcard</li>
-            <li>Parking: find a berth with blue poles and a <b>P</b> sign, line up with the quay and stop inside it</li>
-            <li><kbd>C</kbd>: camera &nbsp; <kbd>N</kbd>: minimap &nbsp; <kbd>H</kbd>: hide HUD &nbsp; <kbd>M</kbd>: map &nbsp; <kbd>K</kbd>: mute &nbsp; <kbd>F</kbd>: fullscreen</li>
-            <li>Drag with the mouse to look around</li>
-            <li>Gamepad: left stick steer, RT/LT throttle, A boost, X autopilot, Y camera, Start menu</li>
-          </ul>
-        </details>
       </div>
     </div>
 

@@ -8,6 +8,7 @@
 // shoved by collisions (physics/collide.js) and they bounce off the quays.
 // Now and then one launches out of a shipyard's boatshed; they spawn and
 // despawn out of sight.
+import { TIDE } from '../environment/tide.js';
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelGondolier, modelOar, maskGeometry, MASK_MAT } from './models.js';
@@ -153,6 +154,13 @@ export class Traffic {
     }
   }
 
+  /** put a boat of `type` on the canal a->b at fraction t (world x, z); null if something's already there */
+  spawnAt(type, a, b, t, x, z) {
+    const L = TRAFFIC_SPECS[type].L;
+    if (this.boats.some((o) => Math.hypot(o.x - x, o.z - z) < (o.spec.L + L) / 2 + 4)) return null;
+    return this._create(type, a, b, t, x, z);
+  }
+
   _create(type, a, b, t, x, z) {
     const spec = TRAFFIC_SPECS[type];
     const root = new THREE.Group();
@@ -251,7 +259,8 @@ export class Traffic {
       } else { b.ctx.shift = 0; b.ctx.speedCap = Infinity; b.shiftMax = 0; }
       const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
       b.vf = b.vx * fx + b.vz * fz;
-      const cmd = b.pilot.update(b, b.ctx, dt);
+      let cmd = b.pilot.update(b, b.ctx, dt);
+      if (b.chase && this.pursuit) cmd = this.pursuit.steer(b, { ...cmd }, player, dt);
       const c = b.caps;
       let vf = b.vf;
       let vl = b.vx * fz - b.vz * fx;
@@ -279,7 +288,7 @@ export class Traffic {
       const b = this.boats[i];
       const far = Math.hypot(b.x - player.x, b.z - player.z);
       // gone out of range, or hopelessly stuck somewhere out of sight
-      if (far > 380 || (b.pilot.stuckCount > 6 && far > 120)) {
+      if (far > 380 || (!b.chase && b.pilot.stuckCount > 6 && far > 120)) {
         this._remove(b);
         this.boats.splice(i, 1);
       }
@@ -297,7 +306,7 @@ export class Traffic {
       b.phase += dt;
       const s = Math.max(0, b.speed);
       const pitch = b.spec.spray ? -Math.min(0.07, s * 0.007) : 0;
-      b.root.position.set(b.x, Math.sin(b.phase * 1.4) * 0.03, b.z);
+      b.root.position.set(b.x, TIDE.h + Math.sin(b.phase * 1.4) * 0.03, b.z);
       let heel = 0;
       if (b.spec.sail) {
         // sail on the side away from the wind (the rig is baked to +x), heeled over
@@ -315,7 +324,7 @@ export class Traffic {
         b.oar.rotation.set(stroke * 0.25, stroke * 0.15, 0);
       }
       const state = { x: b.x, z: b.z, heading: b.heading, speed: s, yawRate: b.yawRate, throttle: 0.7, L: b.spec.L, beam: b.spec.beam };
-      if (b.wake) b.wake.update(dt, state);
+      if (b.wake) { b.wake.update(dt, state); b.wake.mesh.position.y = TIDE.h; }
       if (b.spec.spray && this.spray && Math.hypot(b.x - player.x, b.z - player.z) < 150) this.spray.emitBoat(b.id, dt, state, 0.55);
     }
   }

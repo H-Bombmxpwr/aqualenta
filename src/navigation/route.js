@@ -11,7 +11,7 @@
 // carrot point some distance ahead, and how fast it may go given the bends
 // ahead (see speedLimit).
 import {
-  S, toWorld, toGrid, nodeNeighbors, edgeBetween, edgeHW, edgeMajor, nearestEdge, edgeAdjCells, cellOpen,
+  S, toWorld, toGrid, nodeNeighbors, edgeBetween, edgeHW, edgeMajor, nearestEdge, edgeAdjCells, cellOpen, sdfWorld,
 } from '../world/layout.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -56,7 +56,19 @@ export class CanalRoute {
     if (!e) return false;
     const [ax, az] = toWorld(e.a[0] * S, e.a[1] * S);
     const [bx, bz] = toWorld(e.b[0] * S, e.b[1] * S);
-    const fwd = Math.abs(wrap(Math.atan2(bx - ax, bz - az) - heading)) < Math.PI / 2;
+    let fwd = Math.abs(wrap(Math.atan2(bx - ax, bz - az) - heading)) < Math.PI / 2;
+    // chasing: along the canal toward the goal, whichever way we happen to point
+    // (only where there's room to turn round: otherwise on to the next junction)
+    if (this.goalCost && sdfWorld(x, z) > this.L * 0.55 + this.halfBeam) {
+      const G = this.goalEdge;
+      const same = (u, v) => u[0] === v[0] && u[1] === v[1];
+      if (G && same(G.a, e.a) && same(G.b, e.b)) fwd = G.t > e.t; // on the goal's canal: toward it along it
+      else if (G && same(G.a, e.b) && same(G.b, e.a)) fwd = 1 - G.t > e.t;
+      else {
+        const ca = this.goalCost(e.a), cb = this.goalCost(e.b);
+        if (ca !== cb) fwd = cb < ca;
+      }
+    }
     // (even on a canal it wouldn't choose: it has to get out of it somehow)
     const [from, to] = fwd ? [e.a, e.b] : [e.b, e.a];
     this.startEdge(from, to, x, z);
@@ -99,6 +111,15 @@ export class CanalRoute {
       nb = ok.length ? ok : this.allow(at, from) ? [] : nb;
     }
     if (!nb.length) return from;
+    if (this.goalCost) {
+      // chasing: down the shortest-path field toward the goal (turning back if need be)
+      let best = null, bd = Infinity;
+      for (const n of [...nb, from]) {
+        const d = this.goalCost(n);
+        if (d < bd) { bd = d; best = n; }
+      }
+      if (best) return best;
+    }
     const dx = at[0] - from[0], dz = at[1] - from[1];
     const w = nb.map((n) => ((n[0] - at[0]) === dx && (n[1] - at[1]) === dz ? this.straightBias : 1));
     let r = this.random() * w.reduce((s, v) => s + v, 0);

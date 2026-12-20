@@ -32,7 +32,8 @@ const defaults = {
   spray: 0.5,
   reflect: 0.5, // water reflections 0..1
   timeMode: 'cycle', // cycle | day | golden | night
-  weather: 'auto', // auto | clear | rain | fog | storm
+  weather: 'auto',
+  tide: 'auto', // auto | clear | rain | fog | storm
   dayMinutes: 30, // real minutes per full day when cycling
 };
 

@@ -2,6 +2,7 @@
 // material for a MeshPhongMaterial patched via onBeforeCompile so the water
 // also gets shadows, fog and sun glitter. Ripples come from the classic
 // three.js waternormals.jpg normal map sampled at two scales.
+import { TIDE } from './tide.js';
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
@@ -139,7 +140,7 @@ export class Water {
     this.uniforms.uChop.value = 0.5 + 0.42 * sea;
     if (this.mesh) {
       // follow the camera in 20 m steps (keeps texture coordinates stable)
-      this.mesh.position.set(Math.round(focus.x / 20) * 20, 0, Math.round(focus.z / 20) * 20);
+      this.mesh.position.set(Math.round(focus.x / 20) * 20, TIDE.h, Math.round(focus.z / 20) * 20);
     }
   }
 }

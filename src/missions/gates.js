@@ -1,5 +1,6 @@
 // Floating checkpoint gates for speed trials: two striped buoys with poles and
 // a banner across the canal, plus a tall light beam on the active gate.
+import { TIDE } from '../environment/tide.js';
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
 
@@ -72,7 +73,7 @@ export class GateSet {
       const active = i === activeIndex;
       const glow = active ? 0.35 + 0.25 * Math.sin(this.t * 5) : i === activeIndex + 1 ? 0.08 : 0;
       g.mesh.material.emissive.setRGB(glow, glow * 0.45, glow * 0.1);
-      g.mesh.position.y = Math.sin(this.t * 1.6 + i) * 0.06;
+      g.mesh.position.y = TIDE.h + Math.sin(this.t * 1.6 + i) * 0.06;
     });
     const a = this.gates[activeIndex];
     this.beam.visible = !!a;

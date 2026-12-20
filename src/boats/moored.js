@@ -151,6 +151,14 @@ export class MooredFleet {
     this.awake.add(b);
   }
 
+  /** float every moored boat at water level h (the tide) */
+  setTide(h) {
+    for (const p of Object.values(this.pools)) {
+      p.mesh.position.y = h;
+      if (p.mask) p.mask.position.y = h;
+    }
+  }
+
   _draw(b) {
     const pool = this.pools[b.type] || this.pools.skiff;
     if (!pool || b.slot < 0) return;

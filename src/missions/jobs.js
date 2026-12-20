@@ -10,6 +10,8 @@ import { getSeed, seedToHex } from '../core/rng.js';
 import { col } from '../world/meshbuilder.js';
 import { figureGeo } from '../life/dockWorkers.js';
 import { taxiStands, bottles, viewpoints } from './places.js';
+import { Passenger } from './passengers.js';
+import { TIDE } from '../environment/tide.js';
 
 const STORE = 'acqua-lenta-collect-v1';
 const NEAR_CELLS = 3; // activity range around the player (cells)
@@ -137,6 +139,15 @@ export class Jobs {
     for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) fn(this._cell(ci + a, cj + b));
   }
 
+  /** hide the in-world markers (rings, icons, bottles, beams) for a photo; returns a function that puts them back */
+  hideMarkers() {
+    const was = [];
+    for (const m of this.meshes.values()) { was.push([m, m.visible]); m.visible = false; }
+    was.push([this.beam, this.beam.visible]);
+    this.beam.visible = false;
+    return () => { for (const [m, v] of was) m.visible = v; };
+  }
+
   _show(id, make) {
     let m = this.meshes.get(id);
     if (!m) {
@@ -175,7 +186,7 @@ export class Jobs {
           grp.position.set(b.x, 0, b.z);
           return grp;
         });
-        m.position.y = 0.06 + Math.sin(this.t * 2 + b.x) * 0.06;
+        m.position.y = TIDE.h + 0.06 + Math.sin(this.t * 2 + b.x) * 0.06;
         m.rotation.y = this.t * 0.4 + b.z;
         m.children[1].material.opacity = 0.4 + 0.4 * Math.sin(this.t * 5 + b.x);
         if (enabled && d < reach) this._collectBottle(b);
@@ -246,7 +257,12 @@ export class Jobs {
     // active fare
     if (this.taxi) {
       const f = this.taxi;
-      f.time -= dt;
+      if (f.time != null) f.time -= dt;
+      const P = f.pax;
+      if (P) {
+        const say = P.tick(dt, player.speed, player.vTop || 10);
+        if (say) this._say(P, say);
+      }
       const dx = f.dest.water[0] - px, dz = f.dest.water[1] - pz;
       const d = Math.hypot(dx, dz);
       this.markers.push({ x: f.dest.water[0], z: f.dest.water[1], kind: 'dest' });
@@ -257,7 +273,8 @@ export class Jobs {
         title: f.kind === 'emergency' ? `🚑 Emergency: ${f.dest.name}` : `Taxi to ${f.dest.name}`,
         time: f.time, dist: d, bearing: Math.atan2(dx, dz) - player.heading,
         sub: f.kind === 'emergency' ? (f.time > 0 ? 'Hurry: the bonus runs out with the clock' : 'Late! Get there anyway')
-          : f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : `Late: fare €${f.fare}, no tip`,
+          : P ? P.sub(f.time == null || f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : 'Late: no tip')
+            : f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : `Late: fare €${f.fare}, no tip`,
       });
       if (d < 7 + player.beam * 0.5 && player.speed < 1.5) this._dropoff(player);
       else if (d < 40) prompt = `Pull up at ${f.dest.name} and stop`;
@@ -289,7 +306,14 @@ export class Jobs {
   _pickup(st, player) {
     if (!this._book(st, player, 'taxi')) return;
     this.cooldown.set(st.id, 60);
-    this.ui.toast(`Passenger aboard: “${this.taxi.dest.name}, please!”`, 2600);
+    // who it is and what they want
+    const P = new Passenger();
+    const f = this.taxi;
+    f.pax = P;
+    f.expected = f.time;
+    if (P.timeMult == null) f.time = null;
+    else f.time = f.total = Math.round(f.time * P.timeMult);
+    this.ui.toast(`💬 ${P.name}: “${f.dest.name}, please. ${P.hello}”`, 4200);
   }
 
   // a fare from `from` to a stand 250-900 m away (computed from the seed, built or not).
@@ -341,12 +365,27 @@ export class Jobs {
     this._save();
   }
 
+  _say(P, line) {
+    this.ui.toast(`💬 ${P.name}: “${line}”`, 2600);
+  }
+
+  /** the boat knocked into something: a passenger may have a word to say */
+  bump(s) {
+    const P = this.taxi && this.taxi.pax;
+    if (!P) return;
+    const say = P.bump(s);
+    if (say) this._say(P, say);
+  }
+
   _dropoff(player) {
     const f = this.taxi;
     // the taxi's and the gondola's quirks: their fares pay more
     const mult = player.spec.fareMult || 1;
     const fare = Math.round(f.fare * mult);
-    const tip = f.time > 0 ? Math.round((2 + (f.time / f.total) * f.fare * 0.8) * mult) : 0;
+    const onTime = f.time == null || f.time > 0;
+    let tip = f.time == null ? 0 : f.time > 0 ? Math.round((2 + (f.time / f.total) * f.fare * 0.8) * mult) : 0;
+    let line = null;
+    if (f.pax) ({ tip, line } = f.pax.settle(tip, fare, onTime, f.expected));
     this.earned += fare + tip;
     this.fares++;
     this._save();
@@ -356,6 +395,7 @@ export class Jobs {
     this.ui.jobHide();
     this.audio.fanfare(tip > 0);
     if (f.kind === 'emergency') this.ui.toast(tip ? `Patient delivered in time! €${fare} + €${tip} bonus (€${this.earned} earned)` : `Patient delivered, but late. €${fare} (€${this.earned} earned)`, 3500);
+    else if (f.pax) this.ui.toast(`💬 ${f.pax.name}: “${line}” · Fare €${fare}${tip ? ` + €${tip} tip` : ', no tip'} (€${this.earned} earned)`, 4500);
     else this.ui.toast(tip ? `Fare €${fare} + €${tip} tip! (€${this.earned} earned)` : `Fare €${fare}. A bit late, no tip. (€${this.earned} earned)`, 3500);
   }
 

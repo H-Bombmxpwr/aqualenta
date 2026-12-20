@@ -166,7 +166,7 @@ export class AudioEngine {
     this.eOsc.frequency.setTargetAtTime(f * 2, t, 0.05);
     this.eSub.frequency.setTargetAtTime(f, t, 0.05);
     this.eLP.frequency.setTargetAtTime((260 + rpm * 2600 + (boat.boosting ? 900 : 0)) * (es.tone ?? 1), t, 0.08);
-    const off = (boat.spec && boat.spec.noEngine) || boat.tiedUp; // tied up: engine off
+    const off = boat.spec && boat.spec.noEngine;
     this.eGain.gain.setTargetAtTime(off ? 0 : (0.1 + rpm * 0.32) * (es.gain ?? 1), t, 0.15);
     this.eRumble.frequency.setTargetAtTime(26 + rpm * 20, t, 0.1);
     this.eRumbleG.gain.setTargetAtTime(off || !es.rumble ? 0 : (0.3 + rpm * 0.4) * es.rumble, t, 0.2);
@@ -374,6 +374,7 @@ export class AudioEngine {
     lfo.connect(depth).connect(o.frequency);
     o.start(t0); lfo.start(t0);
     return {
+      setLevel: (k) => e.gain.setTargetAtTime(0.05 * k, ctx.currentTime, 0.15),
       stop: () => {
         const t = ctx.currentTime;
         e.gain.cancelScheduledValues(t);
@@ -465,6 +466,41 @@ export class AudioEngine {
     g.connect(this.reverb);
     src.start(t0, Math.random() * 2);
     src.stop(t0 + 7.5);
+  }
+
+  /** a firework bursting `delay` s away (sound lags the flash): a thump and a crackle */
+  firework(delay = 1, size = 1) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + delay;
+    const loud = 0.5 * size * Math.max(0.25, 1 - delay / 3);
+    const src = ctx.createBufferSource();
+    src.buffer = this.brown;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(loud, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 1.2);
+    src.connect(lp).connect(g);
+    g.connect(this.ambBus);
+    g.connect(this.reverb);
+    src.start(t0, Math.random() * 2);
+    src.stop(t0 + 1.3);
+    // the crackle: short bursts of high noise
+    if (this.white) {
+      const n = ctx.createBufferSource();
+      n.buffer = this.white;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0, t0);
+      for (let k = 0; k < 10; k++) {
+        const t = t0 + 0.25 + k * 0.09 + Math.random() * 0.05;
+        cg.gain.setValueAtTime(loud * 0.12 * Math.random(), t);
+        cg.gain.setValueAtTime(0, t + 0.02);
+      }
+      n.connect(hp).connect(cg).connect(this.ambBus);
+      n.start(t0, Math.random());
+      n.stop(t0 + 1.4);
+    }
   }
 
   bump(strength) {

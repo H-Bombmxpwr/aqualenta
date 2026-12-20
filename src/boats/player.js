@@ -1,5 +1,6 @@
 // The player's boat: model, sporty-but-forgiving arcade physics, boost, and
 // soft collisions against quay walls (layout distance field) and obstacles.
+import { TIDE } from '../environment/tide.js';
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar, modelMainsail, modelJib, modelWindex, jibStayAxis, maskGeometry, MASK_MAT } from './models.js';
@@ -469,7 +470,7 @@ export class PlayerBoat {
   }
 
   updateVisual(dt) {
-    this.root.position.set(this.x, 0, this.z);
+    this.root.position.set(this.x, TIDE.h, this.z);
     this.root.rotation.y = this.heading;
     this.tilt.position.y = this.heave + 0.02 + this.air;
     this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll, 'YXZ');

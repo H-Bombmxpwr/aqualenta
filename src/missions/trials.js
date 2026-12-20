@@ -37,6 +37,8 @@ export class Trials {
     this.onTeleport = hooks.onTeleport || (() => {});
     this.onRace = hooks.onRace || (() => {}); // (trials) => line up the rivals
     this.onRaceEnd = hooks.onRaceEnd || (() => {});
+    this.onFinish = hooks.onFinish || (() => {}); // (time) a Sprint, Tour or Regatta completed
+    this.onGate = hooks.onGate || (() => {}); // (index passed, time)
     this.place = 1; // regatta: your place, kept up to date by the game
     this.state = 'idle';
     this.bests = loadBests();
@@ -50,11 +52,13 @@ export class Trials {
     return `${seedToHex(getSeed())}:${type}`;
   }
 
-  start(type, player) {
+  /** course: replay a recorded course ({ gates, start, path }) instead of making a new one */
+  start(type, player, course = null) {
     this.cancel(null);
     const def = TRIALS[type];
     this.type = type;
     this.def = def;
+    if (course && def.length !== Infinity) return this._startCourse(player, course);
     // by a giant island the route runs up one of its rivers; otherwise through the canals
     const [pgx, pgz] = toGrid(player.x, player.z);
     this.planner = nearGiant(pgx, pgz, 900) ? RiverPlanner.near(player.x, player.z, 6000) : null;
@@ -85,6 +89,27 @@ export class Trials {
       back -= 3;
     }
     this.startPos = { x: g0.x - g0.dx * back, z: g0.z - g0.dz * back, h: Math.atan2(g0.dx, g0.dz) };
+    return this._go(player);
+  }
+
+  _startCourse(player, c) {
+    this.planner = null;
+    this.route = c.gates.map((g) => ({ ...g }));
+    this.route[this.route.length - 1].finish = true;
+    this.path = c.path ? c.path.map((q) => ({ ...q })) : [{ x: c.start.x, z: c.start.z, s: 0 }];
+    this.gates.build(this.route);
+    this.startPos = { ...c.start };
+    return this._go(player);
+  }
+
+  _go(player) {
+    const def = this.def;
+    // what it takes to set this exact course up again (ghost races, challenge links)
+    this.course = def.length === Infinity ? null : {
+      type: this.type, start: { ...this.startPos },
+      gates: this.route.map(({ x, z, dx, dz, w, dist, finish }) => ({ x, z, dx, dz, w, dist, finish })),
+      path: def.race ? this.path : null,
+    };
     player.place(this.startPos.x, this.startPos.z, this.startPos.h);
     this.onTeleport();
     this.active_i = 0;
@@ -96,9 +121,9 @@ export class Trials {
     this.state = 'countdown';
     this.ui.trialShow(def.name);
     if (def.race) {
-      // run the path on a little past the finish so rivals aim through it
+      // run the path on a little past the finish so rivals aim through it (a replayed course has it already)
       const c = { ...this.cursor };
-      for (let k = 0; k < 30; k++) {
+      for (let k = 0; this.planner && k < 30; k++) {
         const w = this.planner.shift();
         c.acc += Math.hypot(w.x - c.x, w.z - c.z);
         c.x = w.x; c.z = w.z;
@@ -203,6 +228,7 @@ export class Trials {
     this.active_i++;
     this.prevSide = null;
     this.audio.chime(this.active_i);
+    this.onGate(this.active_i - 1, this.time);
     if (this.def.startTime) {
       // time attack: buy time for the next stretch, keep the route topped up
       const nextG = this._nextGate();
@@ -218,6 +244,7 @@ export class Trials {
   }
 
   _finish() {
+    this.onFinish(this.time);
     if (this.def.race) return this._finishRace();
     const len = this.route[this.route.length - 1].dist;
     const avg = len / this.time;
