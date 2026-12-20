@@ -89,6 +89,21 @@ export class UI {
     $('res-ghost').addEventListener('click', () => { this.hideResult(); this.h.onGhostRace(); });
     $('res-link').addEventListener('click', () => this.h.onChallenge());
     $('m-festa').addEventListener('click', () => this.h.onFestival());
+    // on/off toggles kept in settings: [button id, setting, handler]
+    for (const [id, key, fn] of [['m-radio', 'radio', 'onRadio'], ['m-autoq', 'autoQuality', 'onAutoQuality']]) {
+      const b = $(id);
+      const show = () => { const on = settings[key] !== false; b.textContent = on ? 'On' : 'Off'; b.classList.toggle('on', on); };
+      show();
+      b.addEventListener('click', () => { settings[key] = settings[key] === false; saveSettings(); show(); this.h[fn](settings[key]); });
+    }
+    this._seg('m-mstyle', settings.musicStyle || 'adaptive', (v) => this.h.onMusicStyle(v));
+    $('m-tutorial').addEventListener('click', () => { this.closeMenu(); this.h.onTutorial(); });
+    // the daily challenge
+    document.querySelectorAll('[data-daily]').forEach((b) => b.addEventListener('click', () => this.h.onDaily(b.dataset.daily)));
+    $('dl-link').addEventListener('click', () => this.h.onDailyLink());
+    $('dl-today').addEventListener('click', () => this.h.onDailyToday());
+    const row = $('touch-row');
+    row.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.h.onAction('row'); });
     $('fishing').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('fish'); });
     $('job-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
     $('trial-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
@@ -323,6 +338,54 @@ export class UI {
     if (text) el.innerHTML = text;
   }
 
+  // ---- Radio Venezia: one line at the top left ----
+  setRadio(text, urgent = false) {
+    const el = $('radio');
+    if (!text) { el.classList.remove('show'); return; }
+    $('radio-t').textContent = text;
+    el.classList.toggle('urgent', urgent);
+    el.classList.remove('hidden');
+    el.classList.add('show');
+  }
+
+  // ---- the gondola's rhythm bar: m = { phase, last, lastT, zone } or null ----
+  setRowMeter(m) {
+    const el = $('row-meter');
+    el.classList.toggle('hidden', !m);
+    $('touch-row').classList.toggle('hidden', !m);
+    document.body.classList.toggle('rowing', !!m);
+    if (!m) return;
+    if (!this._zoneSet) {
+      this._zoneSet = true;
+      const z = el.querySelector('.rm-zone');
+      z.style.left = `${(m.zone[0] / 1.3) * 100}%`;
+      z.style.width = `${((m.zone[1] - m.zone[0]) / 1.3) * 100}%`;
+    }
+    el.querySelector('.rm-mk').style.left = `${(Math.min(1.3, m.phase) / 1.3) * 100}%`;
+    el.classList.toggle('ready', m.phase >= m.zone[0] && m.phase <= m.zone[1]);
+    const g = $('rm-g');
+    const txt = m.last && m.lastT < 0.9 ? m.last + (m.combo > 2 && m.last !== 'Back stroke' ? ` ×${m.combo}` : '') : '';
+    if (g.textContent !== txt) {
+      g.textContent = txt;
+      g.className = `rm-g ${m.last ? m.last.toLowerCase().replace(/\s/g, '-') : ''}`;
+    }
+  }
+
+  // ---- the daily challenge panel ----
+  renderDaily(d) {
+    $('dl-day').innerHTML = `${d.today ? 'Today' : 'Challenge for'}: <b>${d.pretty}</b> · in the <b>${d.boat}</b>`;
+    $('dl-streak').textContent = d.streak ? `🔥 ${d.streak}-day streak${d.playedToday ? '' : ': play today to keep it'}` : 'Play today to start a streak';
+    for (const ev of ['sprint', 'delivery']) {
+      const b = d.best[ev], f = d.friend[ev];
+      $(`dl-${ev}`).textContent = (b ? `best ${fmtTime(b)}` : 'not played yet') + (f ? ` · to beat ${fmtTime(f)}` : '');
+    }
+    const fr = Object.keys(d.friend).length;
+    $('dl-friend').classList.toggle('hidden', !fr);
+    $('dl-friend').textContent = fr ? '🔗 A friend sent you their times for this day: beat them!' : '';
+    $('dl-today').classList.toggle('hidden', d.today);
+    $('dl-link').disabled = !d.best.sprint && !d.best.delivery;
+  }
+
   // ---- free-roam jobs ----
   jobShow() { $('job').classList.remove('hidden'); }
   jobHide() { $('job').classList.add('hidden'); }
@@ -332,7 +395,7 @@ export class UI {
     t.style.display = j.time == null ? 'none' : ''; // untimed jobs (the cargo run)
     if (j.time != null) {
       t.textContent = fmtTime(Math.max(0, j.time));
-      t.classList.toggle('low', j.time < 10);
+      t.classList.toggle('low', !j.up && j.time < 10); // up: a stopwatch counting up
     }
     const b = Math.atan2(Math.sin(j.bearing), Math.cos(j.bearing));
     $('job-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;

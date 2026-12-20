@@ -9,6 +9,13 @@ import { MooredFleet } from '../boats/moored.js';
 import { lampGlowMesh, trackLampGroup } from '../environment/nightLights.js';
 import { DockWorkers } from '../life/dockWorkers.js';
 
+// cells further than this (in cells, ~72 m each) from the boat are built plainly:
+// no facade relief, window frames or balconies. You can't make those out that far
+// (and the fog's thickening), and it roughly halves what each far cell draws.
+const LOD_R = 2.9;
+// a cell this much past the fog's far edge (m) is drawn as solid fog colour anyway: skip it
+const FOG_SLACK = 25;
+
 export class World {
   constructor(scene, renderer) {
     this.scene = scene;
@@ -196,8 +203,13 @@ export class World {
     }
   }
 
-  _build(ci, cj) {
-    const data = buildCell(ci, cj, this.quality);
+  /** the detail a cell at (a, b) cells from the centre should have */
+  _detailAt(d) {
+    return d <= LOD_R ? this.quality : 0;
+  }
+
+  _build(ci, cj, detail = this.quality) {
+    const data = buildCell(ci, cj, detail);
     const meshes = [];
     for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow], ['terrain', data.terrain]]) {
       if (b.empty) continue;
@@ -235,7 +247,7 @@ export class World {
     // painted lamplight, seen from afar after dark
     const lampGlow = lampGlowMesh(data.lampsW);
     if (lampGlow) { this.scene.add(lampGlow); trackLampGroup(lampGlow, true); }
-    return { ci, cj, meshes, beams, data, lampGlow };
+    return { ci, cj, meshes, beams, data, lampGlow, detail, shown: true };
   }
 
   // Build everything within radius immediately (used at start / after reset).
@@ -256,14 +268,18 @@ export class World {
           this.cells.delete(k);
         }
       }
-      // queue missing cells, nearest first
+      // queue missing cells, nearest first; then cells to rebuild at another
+      // level of detail (coming closer: more; going away: less, after the rest)
       const q = [];
       for (let a = -R; a <= R; a++)
         for (let b = -R; b <= R; b++) {
           const d = Math.hypot(a, b);
           if (d > R + 0.5) continue;
           const k = `${ci + a},${cj + b}`;
-          if (!this.cells.has(k)) q.push([d, ci + a, cj + b]);
+          const c = this.cells.get(k), want = this._detailAt(d);
+          if (!c) q.push([d, ci + a, cj + b]);
+          else if (c.detail < want) q.push([d + 0.25, ci + a, cj + b]);
+          else if (c.detail > want) q.push([d + 100, ci + a, cj + b]);
         }
       q.sort((p, r) => p[0] - r[0]);
       this.queue = q;
@@ -272,8 +288,28 @@ export class World {
     while (this.queue.length && performance.now() - t0 < budgetMs) {
       const [, a, b] = this.queue.shift();
       const k = `${a},${b}`;
-      if (this.cells.has(k)) continue;
-      this.cells.set(k, this._build(a, b));
+      const want = this._detailAt(Math.hypot(a - this.center[0], b - this.center[1]));
+      const old = this.cells.get(k);
+      if (old && old.detail === want) continue;
+      if (old) this._dispose(old);
+      const c = this._build(a, b, want);
+      if (old && !old.shown) this._setShown(c, false);
+      this.cells.set(k, c);
+    }
+  }
+
+  _setShown(c, on) {
+    c.shown = on;
+    for (const m of c.meshes) m.visible = on; // (lighthouse beams stay: they shine through fog)
+  }
+
+  /** hide cells lost in the fog (cam: camera position, fogFar: m where the fog is solid) */
+  cull(cam, fogFar) {
+    const lim = fogFar + FOG_SLACK + S * 0.71; // + the cell's half diagonal
+    for (const c of this.cells.values()) {
+      const [x, z] = toWorld((c.ci + 0.5) * S, (c.cj + 0.5) * S);
+      const on = Math.hypot(x - cam.x, z - cam.z) < lim;
+      if (on !== c.shown) this._setShown(c, on);
     }
   }
 

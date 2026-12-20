@@ -23,6 +23,7 @@ npm run preview    # production build + server.js, http://localhost:3000
 | --- | --- | --- | --- |
 | Throttle / reverse (while held) | `W` / `S` | RT / LT | throttle lever (right; stays put) |
 | Steer | `A` / `D` | left stick | left stick |
+| Gondola: row a stroke (in time with the oar) / back stroke | tap `W` / `S` | RT / LT | Row button |
 | Fishing: cast / strike / reel (stopped on open water) | `J` | | tap prompt / panel |
 | Photo mode (free camera, focus, filters) | `O` | | ☰ → Photo |
 | Boost | `Shift` | A | Boost button |
@@ -54,12 +55,26 @@ npm run preview    # production build + server.js, http://localhost:3000
   boats); at low water the deep boats scrape in the narrow rii. Pick a level in Time & weather.
 - **Lagoon:** fishing (catch log in the album, sold at the market), herons, cormorants and jumping fish.
 - **Festa nights:** fireworks and a lantern procession you can join (some nights, or from the Time menu).
+- **Daily challenge:** a new Venice every day (its seed comes from the date), the same boat for everyone, a time
+  trial and a delivery run. Best times and a day streak stay on the device; a result link
+  (`?daily=2026-12-20&beat=sprint.41.3#seed`) lets a friend race your times.
+- **Rowed gondola:** tap ahead each time the oar comes forward (the green zone on the rhythm bar). In rhythm it
+  glides at full speed; early or mashed strokes are weak and swing it off line. The autopilot rows by itself.
+- **Radio & hails:** gondoliers call "Oé!" round corners, water taxis toot if you sit in their way, and Radio
+  Venezia (top left) brings weather alerts, acqua alta warnings with the city's siren, festa nights, police calls
+  in a chase and the odd time check. Settings → Radio & hails.
+- **Tour:** a five-step tutorial on the first visit (drive, a taxi fare, a postcard, a fishing line), with an
+  arrow to each target; Settings → Replay the tour.
 - **Photo mode:** free camera, depth of field, exposure, vignette and film looks; saves full size + an album copy.
 - **World:** canal mazes, lakes with islands, docks, vaporetto stops, traffic, pigeons, rotating lighthouses.
 - **Time & weather:** a day/night cycle (or fixed midday, golden hour or night) with sun, moon and stars; lamps, lit
   windows and boat navigation lights after dark; clear skies, rain, fog and thunderstorms. `?time=night` and
   `?weather=rain` in the link pick them.
 - **Sound:** synthesized engines and water, bells striking the hour, gondoliers singing, café chatter, gulls, crickets.
+- **Music:** an adaptive score (synthesized: accordion and strings when idling, a pulse at speed, drums in a chase,
+  a tarantella on festa nights) or the classical playlist. Settings → Music style; its own volume slider.
+- **Performance:** city blocks beyond ~220 m are built without facade detail, blocks lost in the fog aren't
+  drawn, and Auto quality (on by default) steps the graphics down if the frame rate stays under 45.
 - **Menus:** Boats, Teleport, Photo and Time along the top, Album and Controls down the side, ☰ for Settings (on
   phones: ☰, then the links at the top).
   Settings has the seed, graphics (incl. water reflections), sound, trials and the logbook.
@@ -71,7 +86,7 @@ npm run preview    # production build + server.js, http://localhost:3000
 src/core/        game loop, settings, seeded RNG
 src/world/       layout (canal graph + distance field), cells, landmarks, islands, textures, streaming
 src/boats/       models, player physics, traffic, wake, spray
-src/missions/    trials, regatta, parking, taxi / bottles / viewpoints, deliveries
+src/missions/    trials, regatta, parking, taxi / bottles / viewpoints, deliveries, police, fishing, ghosts, daily
 src/navigation/  route + pilot (shared by autopilot and traffic), open water
 src/environment/ sky, time of day, weather, night lights, water
 src/physics/     masses and momentum collisions

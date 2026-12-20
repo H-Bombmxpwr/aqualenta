@@ -48,6 +48,12 @@ import { Ghosts, decodeChallenge, encodeChallenge, courseId } from '../missions/
 import { Tide, TIDE } from '../environment/tide.js';
 import { nearestEdge, edgeBetween, edgeHW } from '../world/layout.js';
 import { LampPool, setNavNight, setLampNight, FOAM_LIGHT } from '../environment/nightLights.js';
+import { Radio } from '../life/radio.js';
+import { Score } from '../audio/score.js';
+import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
+import { Rowing } from '../boats/rowing.js';
+import { Tutorial } from '../ui/tutorial.js';
+import { QUALITY_PRESETS } from './settings.js';
 
 const STEP = 1 / 60;
 
@@ -109,6 +115,8 @@ export class Game {
     this.partyMusic = new PartyMusic(this.audio);
     // the background playlist; a quiet note names each track as it starts
     this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`♪ ${t.by} · ${t.title}`, 3200); });
+    this.score = new Score(this.audio); // the adaptive score (Settings: Music style)
+    this.rowing = new Rowing();
 
     this.ui = new UI({
       onStart: () => this.start(),
@@ -141,12 +149,20 @@ export class Game {
         this.ui.closeMenu();
       },
       onRescue: () => this.rescue(),
+      onRadio: (on) => this.radio.setOn(on),
+      onAutoQuality: (on) => { if (on) this._fpsGrace = 5; },
+      onMusicStyle: (v) => { settings.musicStyle = v; saveSettings(); this._musicStyle(); },
+      onTutorial: () => this.tutorial.start(),
+      onDaily: (ev) => this.startDaily(ev, this._dailyKey || dayKey()),
+      onDailyLink: () => this.copyDailyLink(),
+      onDailyToday: () => { this._dailyKey = dayKey(); this._renderDaily(); },
       onTrial: (t) => this.startTrial(t),
       onGhostRace: () => this.raceGhost(),
       onChallenge: () => this.copyChallenge(),
       onTeleport: (k) => this.teleport(k),
       onMenuOpen: (id) => {
         if (id === 'album-menu') { this.ui.renderAlbum(this.album.cards, (at) => { this.album.remove(at); this.ui.renderAlbum(this.album.cards); }); this.ui.renderCatch(this.fishing.entries); }
+        if (id === 'daily-menu') this._renderDaily();
         this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
         this._boatRoom();
       },
@@ -173,6 +189,7 @@ export class Game {
         const r = this.ghosts.finish(seedToHex(getSeed()), time);
         if (r) this._lastCourse = { id: r.id, run: r.run };
         this._ghostImproved = r ? r.improved : false;
+        if (this.dailyRun && this.dailyRun.event === 'sprint' && this.trials.type === 'sprint') this._dailyDone('sprint', time);
       },
       onGate: (i, t) => {
         const d = this.ghosts.split(i, t);
@@ -206,6 +223,17 @@ export class Game {
     this.pursuit = new Pursuit(this.scene, this.traffic, { ui: this.ui, audio: this.audio, jobs: this.jobs });
     this.traffic.pursuit = this.pursuit;
     this.deliveries = new Deliveries(this.jobs, { ui: this.ui, audio: this.audio });
+    this.deliveries.onDelivered = (j) => { if (j.daily && this.dailyRun) this._dailyDone('delivery', j.t + KNOCK_S * (j.knocks || 0)); };
+    this.radio = new Radio({
+      audio: this.audio,
+      setLine: (t, urgent) => this.ui.setRadio(t, urgent),
+      placeName: (x, z) => { const st = this.jobs.nearStand(x, z, 160); return st ? st.name : null; },
+    });
+    this.radio.setOn(settings.radio !== false);
+    this.festival.h.onTonight = () => this.radio.festaTonight();
+    this.festival.h.onStart = () => this.radio.festaNow();
+    this.daily = new Daily();
+    this.tutorial = new Tutorial(this);
     this.abilities = new Abilities(this);
     this.abilities.onBoat(this.player);
     this.homeBoat = settings.boat;
@@ -362,6 +390,8 @@ export class Game {
     else { this.partyMusic.stop(); this.music.duck(1); }
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
+    this.rowing.reset();
+    if (type === 'gondola' && this.started) this.ui.toast(IS_TOUCH ? '🚣 Tap Row each time the oar comes forward (the marker in the green)' : '🚣 You row: tap W each time the oar comes forward (the marker in the green). S is a back stroke', 4500);
   }
 
   // the large map (M, or tap the minimap): north-up, scroll / pinch / buttons to zoom
@@ -398,6 +428,8 @@ export class Game {
 
   teleport(kind) {
     if (!this.started) return;
+    this._fpsGrace = 5;
+    this.dailyRun = null;
     this.input.resetLever();
     this.pursuit.end(null);
     this.fishing.cancel(null);
@@ -439,7 +471,7 @@ export class Game {
   }
 
   /** ghost: a recorded run to race (its course replaces a new one) */
-  startTrial(type, ghost = null) {
+  startTrial(type, ghost = null, random = null) {
     if (!this.started || !TRIALS[type]) return;
     if (this.autopilot.enabled) {
       this.autopilot.disable();
@@ -447,7 +479,7 @@ export class Game {
     }
     this.jobs.cancelTaxi('Fare cancelled for the trial', this.player);
     this.ghosts.stop();
-    if (!this.trials.start(type, this.player, ghost ? ghost.course : null)) return this.ui.toast('No canal nearby for a trial');
+    if (!this.trials.start(type, this.player, ghost ? ghost.course : null, random)) return this.ui.toast('No canal nearby for a trial');
     if (this.trials.course) this.ghosts.begin(this.trials.course, this.player.type);
     if (ghost) this.ghosts.race(ghost);
   }
@@ -469,7 +501,7 @@ export class Game {
     if (this.started) return;
     this.started = true;
     this.audio.start();
-    this.music.start();
+    this._musicStyle();
     this.partyMusic.preload();
     this._applyVolumes();
     this.ui.hideTitle();
@@ -479,6 +511,15 @@ export class Game {
     this.ui.setAutopilot(false);
     this.input.activity();
     // opened from a challenge link: the same course, the same boat, their ghost
+    this._fpsGrace = 8;
+    // opened from a daily result link: that day's challenge, with their times to beat
+    const qs = new URLSearchParams(location.search);
+    const dq = qs.get('daily');
+    if (validKey(dq)) {
+      this.daily.friend = { key: dq, ...decodeBeat(qs.get('beat')) };
+      this._dailyKey = dq;
+      setTimeout(() => this.ui.openMenu('daily-menu'), 300);
+    } else if (!this.tutorial.seen && !qs.has('ghost')) setTimeout(() => this.tutorial.offer(), 1500);
     const code = new URLSearchParams(location.search).get('ghost');
     const run = code && decodeChallenge(code);
     if (run) {
@@ -508,6 +549,110 @@ export class Game {
     const done = () => this.ui.toast('🔗 Challenge link copied: send it to a friend', 3000);
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => window.prompt('Copy this link:', url));
     else window.prompt('Copy this link:', url);
+  }
+
+  // ---- music: the adaptive score or the playlist ----
+  _musicStyle() {
+    if (!this.started && !this.audio.ctx) return;
+    if ((settings.musicStyle || 'adaptive') === 'adaptive') { this.music.stop(); this.score.start(); }
+    else { this.score.stop(); this.music.start(); }
+  }
+
+  // ---- the daily challenge ----
+  _renderDaily() {
+    const key = this._dailyKey || dayKey();
+    const f = this.daily.friend.key === key ? this.daily.friend : {};
+    this.ui.renderDaily({
+      key, today: key === dayKey(), pretty: prettyDay(key), boat: PLAYER_BOATS[dailyBoat(key)].name,
+      streak: this.daily.streak, playedToday: this.daily.playedToday, best: this.daily.best(key),
+      friend: Object.fromEntries(Object.entries(f).filter(([k]) => DAILY_EVENTS[k])),
+    });
+  }
+
+  /** event: 'sprint' (the time trial) or 'delivery'; key: the day */
+  startDaily(event, key = dayKey()) {
+    if (!this.started || !DAILY_EVENTS[event]) return;
+    this.ui.closeMenu();
+    this.ui.hideResult();
+    this.trials.cancel(null);
+    this.deliveries.cancel(null);
+    this.jobs.cancelTaxi(null, this.player);
+    this.pursuit.end(null);
+    this.fishing.cancel(null);
+    this.festival.stop();
+    this.ghosts.stop();
+    this.input.resetLever();
+    // the day's Venice, from the start everyone gets, in the day's boat
+    const seed = dailySeed(key);
+    if (seed !== getSeed()) this.regenerate(seed);
+    else this.spawn();
+    if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
+    const boat = dailyBoat(key);
+    if (this.player.type !== boat) this.setBoat(boat);
+    this.player.vx = this.player.vz = 0;
+    this._fpsGrace = 5;
+    this.dailyRun = { key, event };
+    if (event === 'sprint') {
+      this.startTrial('sprint', null, seededRandom(seed ^ 0x5eed));
+      if (!this.trials.active) { this.dailyRun = null; return; }
+      this.ui.toast(`📅 Daily time trial: ${prettyDay(key)}`, 2500);
+      return;
+    }
+    // the delivery: crates aboard at the start, to the same quay for everyone
+    const p = this.player, rnd = seededRandom(seed ^ 0xde11);
+    const need = p.beam * 0.5 + 1.8, cands = [];
+    this.jobs._around(p.x, p.z, 10, (c) => {
+      for (const st of c.stands) {
+        if ((st.hw ?? 99) < need) continue;
+        const d = Math.hypot(st.water[0] - p.x, st.water[1] - p.z);
+        if (d > 350 && d < 700) cands.push([d, st]);
+      }
+    });
+    if (!cands.length) { this.dailyRun = null; return this.ui.toast('No delivery today in this Venice, sorry'); }
+    cands.sort((a, b) => (a[1].id < b[1].id ? -1 : 1));
+    const [dist, dest] = cands[Math.floor(rnd() * cands.length)];
+    this.deliveries.startFixed(p, dest, dist, { daily: true });
+    this.audio.chime(2);
+    this.ui.toast(`📅 Daily delivery: crates for ${dest.name}, ${Math.round(dist)} m away. The clock's running, and every knock costs ${KNOCK_S} s`, 4200);
+  }
+
+  _dailyDone(event, score) {
+    const run = this.dailyRun;
+    this.dailyRun = null;
+    if (!run) return;
+    const r = this.daily.record(run.key, event, score);
+    const vs = r.friend ? (r.beatFriend ? ` · beat your friend's ${fmtTime(r.friend)}!` : ` · your friend's ${fmtTime(r.friend)} still stands`) : '';
+    setTimeout(() => this.ui.toast(`📅 Daily ${DAILY_EVENTS[event].toLowerCase()}: ${fmtTime(score)}${r.improved ? ' (your best today)' : ` (best ${fmtTime(r.best)})`} · 🔥 ${r.streak}-day streak${vs}`, 5500), 600);
+  }
+
+  copyDailyLink() {
+    const key = this._dailyKey || dayKey();
+    const beat = encodeBeat(this.daily.best(key));
+    const url = `${location.origin}${location.pathname}?daily=${key}${beat ? `&beat=${beat}` : ''}#${seedToHex(dailySeed(key))}`;
+    const done = () => this.ui.toast('🔗 Daily result link copied: send it to a friend', 3000);
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => window.prompt('Copy this link:', url));
+    else window.prompt('Copy this link:', url);
+  }
+
+  // ---- auto quality: a level down when the frame rate stays low ----
+  _autoQuality(rawDt, paused) {
+    this._fpsGrace = Math.max(0, (this._fpsGrace || 0) - rawDt);
+    if (settings.autoQuality === false || paused || !this.started || document.hidden || this._fpsGrace > 0 || rawDt > 0.5) {
+      this._slowT = 0;
+      return;
+    }
+    this._fpsAvg = (this._fpsAvg || 60) + (1 / Math.max(1e-3, rawDt) - (this._fpsAvg || 60)) * Math.min(1, rawDt * 1.5);
+    this._slowT = this._fpsAvg < 45 ? (this._slowT || 0) + rawDt : Math.max(0, (this._slowT || 0) - rawDt * 2);
+    if (this._slowT > 6 && settings.quality > 0) {
+      settings.quality -= 1;
+      saveSettings();
+      this.applyQuality();
+      this.ui.setSeg('m-quality', String(settings.quality));
+      this.ui.toast(`Graphics lowered to ${QUALITY_PRESETS[settings.quality].name} to keep things smooth (Settings → Auto quality)`, 4500);
+      this._slowT = 0;
+      this._fpsAvg = 60;
+      this._fpsGrace = 8;
+    }
   }
 
   action(a) {
@@ -618,6 +763,9 @@ export class Game {
         else { if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); } this.fishing.press(p); }
         break;
       }
+      case 'row':
+        this._rowPress = true;
+        break;
       case 'photo':
         if (!this.started) break;
         if (this.photo.active) this.photo.exit();
@@ -653,6 +801,7 @@ export class Game {
     saveSettings();
     this.applyQuality();
     this.world.buildAllNow(this.player.x, this.player.z);
+    this._fpsGrace = 5;
     this.ui.toast(`${preset().name} graphics`);
   }
 
@@ -716,7 +865,7 @@ export class Game {
     const W = this.weather;
     const turned = W.update(dt, this.clock, this.camera);
     W.apply(a);
-    if (turned && this.started) this.ui.toast(turned);
+    if (turned && this.started) { this.ui.toast(turned); this.radio.weather(turned); }
     if (W.bolt) this.audio.thunder(W.bolt.delay);
     // the tide follows the moon, and storms pile water on top
     if (!this._tideInit) { this._tideInit = true; this.tide.snap(this.clock, W.lv); }
@@ -764,6 +913,12 @@ export class Game {
     const ctrl = this.autopilot.enabled
       ? this.autopilot.drive(p, { bodies: [...this.traffic.boats, ...moor], obstacles: obs }, STEP)
       : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };
+    // the gondola is rowed: your strokes are its throttle (the autopilot rows by itself)
+    if (p.type === 'gondola' && !this.autopilot.enabled) {
+      ctrl.throttle = this.rowing.throttle;
+      const kick = this.rowing.takeKick();
+      if (kick) { p.yawRate += kick; p.rollVel += kick * 0.8; }
+    }
     p.unlimitedBoost = !this.trials.active;
     if (p.unlimitedBoost) p.boost = 1;
     p.step(STEP, this.abilities.preStep(STEP, p, ctrl));
@@ -844,7 +999,7 @@ export class Game {
     // first-run shortcut hints come first: nothing else bumps them off the pill
     if (this.input.boost) this.hints.done('boost');
     if (Math.abs(this.input.throttle) > 0.3 && Math.abs(this.input.steer) > 0.3) this.hints.done('drive');
-    const hint = this.autopilot.enabled || this.player.type === 'yacht' ? null : this.hints.update(dt);
+    const hint = this.autopilot.enabled || this.player.type === 'yacht' || this.tutorial.active ? null : this.hints.update(dt);
     if (hint) return this.ui.setPrompt(hint.text, hint.action);
     if (jobMsg) return this.ui.setPrompt(jobMsg);
     if (delMsg) return this.ui.setPrompt(delMsg);
@@ -909,11 +1064,19 @@ export class Game {
 
   frame() {
     const now = performance.now();
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    const rawDt = (now - this.last) / 1000;
+    const dt = Math.min(0.05, rawDt);
     this.last = now;
     const paused = this.ui.menuOpen || this.photo.active;
 
     this.input.update(dt);
+    this._autoQuality(rawDt, paused);
+    // rowing the gondola: strokes from the keys / trigger / Row button
+    const rowing = this.started && this.player.type === 'gondola' && !this.autopilot.enabled && !paused;
+    if (rowing) this.rowing.update(dt, this.input, !!this._rowPress);
+    this._rowPress = false;
+    this.player.rowAnim = rowing ? this.rowing.anim : null;
+    this.ui.setRowMeter(rowing && !this.fishing.active ? { phase: this.rowing.phase, last: this.rowing.last, lastT: this.rowing.lastT, combo: this.rowing.combo, zone: Rowing.zone } : null);
     if (this.started && this.autopilot.enabled && this.input.manual) {
       this.autopilot.disable();
       this.ui.setAutopilot(false);
@@ -956,6 +1119,12 @@ export class Game {
       this.wildlife.update(dt, this.player, !!this._openWater, (this.atmosphere.night || 0) > 0.6);
       if (this.started) this._festMsg = this.festival.update(dt, this.clock, this.atmosphere.night || 0, this.player, this.camera);
       if (this.started) this.abilities.update(dt, this.player);
+      if (this.started) {
+        this.radio.update({ dt, player: this.player, traffic: this.traffic, pursuit: this.pursuit, tide: this.tide, weatherLv: this.weather.lv, clock: this.clock });
+        this.tutorial.update(dt, this.camera);
+        // a daily run ends when its trial or delivery does (finished, cancelled, or swapped for something else)
+        if (this.dailyRun && !this.trials.active && !this.deliveries.job) this.dailyRun = null;
+      }
       this.pedestrians.update(dt, this.world, this.player);
       this.birds.update(dt, this.world, this.player);
       this.spray.update(dt);
@@ -999,6 +1168,9 @@ export class Game {
       this.atmosphere.setFogTarget(far, this._snapFog ? 10 : dt);
       this._snapFog = false;
       const fog = this.atmosphere.fogFar;
+      // cells past the fog's far edge would only draw fog colour: skip them (a few times a second)
+      this._cullT = (this._cullT || 0) - dt;
+      if (this._cullT <= 0) { this._cullT = 0.25; this.world.cull(this.camera.position, fog); }
       this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.radius - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0);
     }
     this.water.update(dt, this.camera.position, this.player.sea);
@@ -1039,6 +1211,11 @@ export class Game {
     }
     this.music.duck(this.player.type === 'yacht' ? 0 : 1); // the yacht brings its own song
     this.music.tick(dt);
+    this.score.duck(this.player.type === 'yacht' ? 0 : 1);
+    const pl = this.player, F = this.festival;
+    const nearFesta = F.on && F.site && Math.hypot(F.site.x - pl.x, F.site.z - pl.z) < 700;
+    this.score.setMood({ speed: pl.speed / Math.max(3, pl.vTop || 10), chase: this.pursuit.stars, festa: nearFesta ? 1 : 0, night: this.atmosphere.night || 0 });
+    this.score.tick(dt);
 
     this.ui.updateHud(
       this.player.speed, this.distance,

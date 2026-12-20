@@ -108,6 +108,13 @@
       <button class="trial-cancel" id="job-cancel"><span class="desktop-only"><kbd>T</kbd> cancel</span><span class="touch-only">✕ Cancel</span></button>
     </div>
     <div id="flash"></div>
+    <!-- Radio Venezia: one line at a time -->
+    <div id="radio" class="hidden"><span class="rd-ic">📻</span><span id="radio-t"></span></div>
+    <!-- the gondola's rhythm bar: stroke when the marker is in the green -->
+    <div id="row-meter" class="hidden"><div class="rm-l">Row in time<span class="desktop-only">: tap <kbd>W</kbd></span></div><div class="rm-bar"><div class="rm-zone"></div><div class="rm-mk"></div></div><div class="rm-g" id="rm-g"></div></div>
+    <!-- the tour -->
+    <div id="tutorial" class="hidden"></div>
+    <div id="tut-arrow" class="hidden"><i>▼</i><span></span></div>
     <div id="fishing" class="hidden" data-action="fish"><div class="fi-t"></div><div class="fi-bar"><div class="fi-zone"></div><div class="fi-mk"></div></div></div>
     <div id="photo-mode" class="hidden">
       <div class="ph-top"><b>📷 Photo mode</b><span class="desktop-only"> · drag to look · click to focus · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Q</kbd>/<kbd>E</kbd> down/up · wheel zoom · <kbd>O</kbd> leave</span><span class="touch-only"> · drag to look</span>
@@ -156,6 +163,7 @@
       <button data-action="menu" aria-label="Menu">☰</button>
     </div>
     <button id="touch-boost" class="touch-only" aria-label="Boost">Boost</button>
+    <button id="touch-row" class="touch-only hidden" aria-label="Row a stroke">Row</button>
     <div id="touch-lever" aria-label="Throttle"><div class="notch"></div><div class="knob">N</div></div>
 
 
@@ -167,6 +175,7 @@
         <button data-panel="teleport-menu" title="Teleport"><span class="ic">✦</span><span class="lb">Teleport</span></button>
         <button data-action="photo" title="Photo mode (O)"><span class="ic">📷</span><span class="lb">Photo</span></button>
         <button data-panel="time-menu" title="Time of day"><span class="ic" id="tb-time-ic">☀</span><span class="lb">Time</span></button>
+        <button data-panel="daily-menu" title="Daily challenge"><span class="ic">📅</span><span class="lb">Daily</span></button>
       </div>
       <!-- things to look at: a column down the side -->
       <div class="tb-col">
@@ -209,6 +218,25 @@
       </div>
     </div>
 
+    <div id="daily-menu" class="overlay menu-panel hidden">
+      <div class="panel">
+        <h2>📅 Daily challenge</h2>
+        <div class="row center hint" id="dl-day"></div>
+        <div class="row center"><span class="streak" id="dl-streak"></span></div>
+        <div class="row center">
+          <button class="trial-btn" data-daily="sprint">⏱ Time trial<small id="dl-sprint"></small></button>
+          <button class="trial-btn" data-daily="delivery">📦 Delivery run<small id="dl-delivery"></small></button>
+        </div>
+        <div class="row hint center hidden" id="dl-friend"></div>
+        <div class="row hint">Everyone gets the same Venice, the same boat and the same two courses today, and a new one tomorrow. Your best times stay on this device. Each knock adds 5 s to the delivery run.</div>
+        <div class="row center">
+          <button id="dl-link">🔗 Copy result link</button>
+          <button id="dl-today" class="hidden">Today's challenge</button>
+          <button class="primary close-panel">Close</button>
+        </div>
+      </div>
+    </div>
+
     <div id="controls-menu" class="overlay menu-panel hidden">
       <div class="panel wide">
         <h2>Controls</h2>
@@ -222,11 +250,13 @@
           <tr><td>Autopilot</td><td><kbd>P</kbd></td><td>X</td><td>⛵</td></tr>
           <tr><td>Your boat's quirk</td><td><kbd>E</kbd></td><td></td><td>★</td></tr>
           <tr><td>Cycle boats / your saved boat</td><td><kbd>V</kbd> / <kbd>R</kbd></td><td></td><td>Boats menu</td></tr>
+          <tr><td>Gondola: row a stroke (in time with the oar) / back stroke</td><td>tap <kbd>W</kbd> / <kbd>S</kbd></td><td>RT / LT</td><td>Row button</td></tr>
           <tr><td>Barge (on a big lake) / back</td><td><kbd>B</kbd></td><td></td><td>tap the prompt</td></tr>
           <tr class="grp"><th colspan="4">Things to do</th></tr>
           <tr><td>Fish: cast, strike, reel (stopped on open water)</td><td><kbd>J</kbd></td><td></td><td>tap the prompt / panel</td></tr>
           <tr><td>Speed trial / cancel a trial, fare or delivery</td><td><kbd>T</kbd></td><td></td><td>Settings → trials</td></tr>
           <tr><td>Photo mode</td><td><kbd>O</kbd></td><td></td><td>Settings → 📷 Photo</td></tr>
+          <tr><td>Daily challenge</td><td>📅 in the toolbar</td><td></td><td>☰ → 📅 Daily</td></tr>
           <tr><td colspan="4" class="note">Taxi: stop by a yellow passenger, take them to the yellow beam</td></tr>
           <tr><td colspan="4" class="note">Deliveries: stop at a crate dock, take the load to the beam</td></tr>
           <tr><td colspan="4" class="note">Bottles: drive through them. Postcards: stop in the orange ring</td></tr>
@@ -291,7 +321,7 @@
       <div class="panel">
         <h2>Settings</h2>
         <div class="panel-nav">
-          <button data-goto="boats-menu">⛵ Boats</button><button data-goto="teleport-menu">✦ Teleport</button><button data-goto="album-menu">🖼 Album</button><button data-goto="time-menu">☀ Time</button><button data-action="photo">📷 Photo</button><button data-goto="controls-menu">⌨ Controls</button>
+          <button data-goto="boats-menu">⛵ Boats</button><button data-goto="teleport-menu">✦ Teleport</button><button data-goto="album-menu">🖼 Album</button><button data-goto="time-menu">☀ Time</button><button data-goto="daily-menu">📅 Daily</button><button data-action="photo">📷 Photo</button><button data-goto="controls-menu">⌨ Controls</button>
         </div>
         <div class="row center">
           <button id="m-resume" class="primary">Resume</button>
@@ -302,6 +332,10 @@
         <div class="row">
           <label>Autopilot</label>
           <button id="m-auto" class="toggle">Off</button>
+        </div>
+        <div class="row">
+          <label>Tutorial</label>
+          <button id="m-tutorial">Replay the tour</button>
         </div>
         <div class="row">
           <label>Camera</label>
@@ -340,6 +374,11 @@
           </div>
         </div>
         <div class="row">
+          <label>Auto quality</label>
+          <button id="m-autoq" class="toggle">On</button>
+        </div>
+        <div class="row hint">Steps the graphics down a level if the frame rate stays under 45.</div>
+        <div class="row">
           <label>Water spray</label>
           <div class="seg" id="m-spray">
             <button data-v="0">Off</button><button data-v="0.5">Low</button><button data-v="1">Medium</button><button data-v="1.6">High</button>
@@ -361,7 +400,17 @@
         <div class="row"><label for="m-engine">Engine</label><input id="m-engine" type="range" min="0" max="1" step="0.01" /></div>
         <div class="row"><label for="m-ambience">Ambience</label><input id="m-ambience" type="range" min="0" max="1" step="0.01" /></div>
         <div class="row"><label>Music</label><button id="m-music-on" class="toggle">On</button><input id="m-music" type="range" min="0" max="1" step="0.01" aria-label="Music volume" /></div>
-        <div class="row hint">Music: Mendelssohn, Chopin and Vivaldi from Wikimedia Commons. Recordings by Musopen (CC BY 3.0), FAE Piano cafe (CC BY 3.0), Paul De Bra (CC BY 4.0), Membeth (CC0) and The Modena Chamber Orchestra (public domain).</div>
+        <div class="row">
+          <label>Music style</label>
+          <div class="seg" id="m-mstyle"><button data-v="adaptive">Adaptive score</button><button data-v="playlist">Classical playlist</button></div>
+        </div>
+        <div class="row hint">The adaptive score follows what you're doing: accordion and strings when idling, a pulse at speed, drums in a chase, a tarantella on festa nights.</div>
+        <div class="row">
+          <label>Radio &amp; hails</label>
+          <button id="m-radio" class="toggle">On</button>
+        </div>
+        <div class="row hint">Gondoliers calling at corners, taxis tooting, and Radio Venezia: weather, acqua alta warnings, festas, police calls.</div>
+        <div class="row hint">Classical playlist: Mendelssohn, Chopin and Vivaldi from Wikimedia Commons. Recordings by Musopen (CC BY 3.0), FAE Piano cafe (CC BY 3.0), Paul De Bra (CC BY 4.0), Membeth (CC0) and The Modena Chamber Orchestra (public domain).</div>
         <div class="row"><a class="btn" href="/credits.html" target="_blank" rel="noopener">Credits ↗</a></div>
 
       </div>

@@ -356,6 +356,82 @@ export class AudioEngine {
     }
   }
 
+  /** a horn heard from another boat: quieter with distance (m), panned -1..1 */
+  hornAt(dist, pan = 0) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    const k = Math.max(0.05, Math.min(1, 14 / Math.max(6, dist)));
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1400;
+    const e = ctx.createGain(), P = this._panner(pan);
+    // two short toots, the impatient kind
+    for (const [a, b] of [[0, 0.22], [0.32, 0.75]]) {
+      e.gain.setValueAtTime(0, t0 + a);
+      e.gain.linearRampToValueAtTime(0.22 * k, t0 + a + 0.03);
+      e.gain.setValueAtTime(0.22 * k, t0 + b - 0.05);
+      e.gain.linearRampToValueAtTime(0, t0 + b);
+    }
+    lp.connect(e).connect(P);
+    P.connect(this.ambBus); P.connect(this.reverb);
+    for (const f of [349, 440]) {
+      const o = ctx.createOscillator();
+      o.type = 'square'; o.frequency.value = f;
+      o.connect(lp); o.start(t0); o.stop(t0 + 0.8);
+    }
+  }
+
+  /** a gondolier's call round a blind corner: "Oé!" (two vowels, o sliding to e), or the longer "Oé, premé!" */
+  hail(dist, pan = 0, long = false) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.02;
+    const k = Math.max(0.06, Math.min(1, 16 / Math.max(6, dist)));
+    const out = ctx.createGain(), P = this._panner(pan);
+    out.gain.value = 0.5 * k;
+    out.connect(P); P.connect(this.ambBus); P.connect(this.reverb);
+    const f0 = 150 + Math.random() * 40; // a man's voice, each one a little different
+    // syllables: [start, length, pitch from, pitch to, formant1 from/to, formant2 from/to]
+    const syl = [[0, 0.22, 1, 1.25, 500, 430, 900, 2000], [0.2, 0.55, 1.35, 1.1, 430, 420, 2000, 2100]];
+    if (long) syl.push([0.85, 0.16, 1.15, 1.15, 380, 400, 1900, 2000], [1.0, 0.5, 1.3, 1.0, 420, 410, 2050, 2000]);
+    for (const [a, len, pa, pb, f1a, f1b, f2a, f2b] of syl) {
+      const t = t0 + a;
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0 * pa, t);
+      o.frequency.linearRampToValueAtTime(f0 * pb, t + len);
+      const e = ctx.createGain();
+      e.gain.setValueAtTime(0, t);
+      e.gain.linearRampToValueAtTime(0.5, t + 0.04);
+      e.gain.setValueAtTime(0.5, t + len * 0.7);
+      e.gain.linearRampToValueAtTime(0, t + len);
+      o.connect(e);
+      // two formant bands make the vowel
+      for (const [fa, fb, q, g] of [[f1a, f1b, 6, 1], [f2a, f2b, 9, 0.45]]) {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.Q.value = q;
+        bp.frequency.setValueAtTime(fa, t);
+        bp.frequency.linearRampToValueAtTime(fb, t + len);
+        const gg = ctx.createGain(); gg.gain.value = g * 3;
+        e.connect(bp).connect(gg).connect(out);
+      }
+      o.start(t); o.stop(t + len + 0.05);
+    }
+  }
+
+  /** the radio's little jingle before an announcement */
+  radioBlip(urgent = false) {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    const notes = urgent ? [880, 660, 880] : [784, 988, 1175];
+    notes.forEach((f, k) => this._tone(f, t0 + k * 0.11, 0.25, 'sine', 0.06));
+  }
+
+  /** Venice's acqua alta warning: rising tones, one per 10 cm expected (here 2-4) */
+  altaSiren(steps = 3) {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    for (let k = 0; k < steps; k++) this._tone(440 * Math.pow(2, k * 2 / 12), t0 + k * 0.9, 0.85, 'triangle', 0.08);
+  }
+
   // looping siren; wail = police sweep, hilo = two-tone ambulance. Returns { stop }
   siren(kind) {
     if (!this.ctx) return { stop() {} };

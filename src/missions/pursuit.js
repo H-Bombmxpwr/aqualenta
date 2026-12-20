@@ -218,6 +218,7 @@ export class Pursuit {
   }
 
   _escaped(why) {
+    this.lastEnd = 'escaped';
     const bounty = BOUNTY[this.stars];
     this.h.jobs.earn(bounty);
     this.h.audio.chime(3);
@@ -328,6 +329,7 @@ export class Pursuit {
     const pv = Math.hypot(player.vx, player.vz);
     this.caught = d < 16 && pv < 1.5 ? this.caught + dt : Math.max(0, this.caught - dt * 0.5);
     if (this.caught > CAUGHT_T) {
+      this.lastEnd = 'caught';
       const fine = Math.min(FINE[this.stars], Math.max(0, this.h.jobs.earned));
       if (fine > 0) this.h.jobs.earn(-fine);
       this.h.audio.fail();

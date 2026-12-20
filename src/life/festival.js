@@ -60,6 +60,7 @@ export class Festival {
     }
     this.site = best;
     this._procession(player);
+    if (this.h.onStart) this.h.onStart();
     this.h.ui.toast(why || '🎆 Festa tonight! Fireworks over the water, and a lantern procession nearby: fall in behind it', 5000);
   }
 
@@ -144,9 +145,16 @@ export class Festival {
     if (this._lastHour !== undefined && hour < this._lastHour - 12) this._days = (this._days || 0) + 1;
     this._lastHour = hour;
     const day = this._days || 0;
-    if (!this.on && night > 0.6 && hour >= 21 && hour < 23 && this.lastNight !== day) {
+    // decided in the early evening, so the radio can tell you it's on
+    if (hour >= 19 && hour < 23 && this.decided !== day) {
+      this.decided = day;
+      this.tonight = Math.random() < 0.35;
+      if (this.tonight && this.h.onTonight) this.h.onTonight();
+    }
+    if (!this.on && this.tonight && night > 0.6 && hour >= 21 && hour < 23 && this.lastNight !== day) {
       this.lastNight = day;
-      if (Math.random() < 0.35) this.start(player);
+      this.tonight = false;
+      this.start(player);
     }
     if (!this.on) return null;
     this.t += dt;

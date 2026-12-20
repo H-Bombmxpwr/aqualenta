@@ -52,8 +52,9 @@ export class Trials {
     return `${seedToHex(getSeed())}:${type}`;
   }
 
-  /** course: replay a recorded course ({ gates, start, path }) instead of making a new one */
-  start(type, player, course = null) {
+  /** course: replay a recorded course ({ gates, start, path }) instead of making a new one;
+   *  random: a seeded generator, for a course that comes out the same every time (the daily) */
+  start(type, player, course = null, random = null) {
     this.cancel(null);
     const def = TRIALS[type];
     this.type = type;
@@ -63,7 +64,7 @@ export class Trials {
     const [pgx, pgz] = toGrid(player.x, player.z);
     this.planner = nearGiant(pgx, pgz, 900) ? RiverPlanner.near(player.x, player.z, 6000) : null;
     if (!this.planner) {
-      this.planner = new PathFollower({ lane: () => 0, straightBias: 1.3 });
+      this.planner = new PathFollower({ lane: () => 0, straightBias: 1.3, ...(random ? { random } : {}) });
       if (!this.planner.startNear(player.x, player.z, player.heading)) return false;
     }
     const from = this.planner.start ? { x: this.planner.start[0], z: this.planner.start[1] } : player;

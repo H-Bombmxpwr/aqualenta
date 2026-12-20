@@ -492,7 +492,12 @@ export class PlayerBoat {
     if (this.oar) {
       // the gondolier leans into slow strokes; faster with throttle, a lazy drift when idle
       this.stroke += dt * (0.7 + 1.6 * Math.abs(this.throttle) + (this.boosting ? 0.8 : 0));
-      const st = Math.sin(this.stroke * 2);
+      let st = Math.sin(this.stroke * 2);
+      // rowed by you (see rowing.js): the oar follows your strokes, a quick drive then a slow recovery
+      if (this.rowAnim != null) {
+        const a = this.rowAnim, shape = a < 0.3 ? a / 0.3 : 1 - (a - 0.3) / 0.7;
+        st = Math.cos(Math.PI * shape);
+      }
       this.driver.rotation.set(st * 0.12, -this.steer * 0.25, 0);
       this.oar.rotation.set(st * 0.25, st * 0.15 - this.steer * 0.3, 0);
       return;

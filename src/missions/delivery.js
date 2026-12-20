@@ -72,6 +72,14 @@ export class Deliveries {
     this.ui.jobShow();
   }
 
+  /** a set run (the daily): crates already aboard, a given quay. Scored by time, plus KNOCK_S per knock */
+  startFixed(player, dest, dist, extra = {}) {
+    const n = Math.max(1, this.capacity(player));
+    const par = Math.round(dist * 1.5 / Math.max(4, player.vTop || 8) + 25);
+    this.job = { dest, dist, crates: n, pay: Math.round(n * (5 + dist / 45)), broken: 0, t: 0, par, knocks: 0, ...extra };
+    this.ui.jobShow();
+  }
+
   cancel(reason) {
     if (!this.job) return;
     this.job = null;
@@ -104,6 +112,7 @@ export class Deliveries {
   _carry(dt, player, bumped) {
     const j = this.job;
     j.t += dt;
+    if (bumped) j.knocks = (j.knocks || 0) + 1;
     if (bumped && j.broken < j.crates) {
       j.broken = Math.min(j.crates, j.broken + KNOCK * j.crates);
       this.ui.toast(`Crash! Some of the goods are broken (−${Math.round(KNOCK * 100)}%)`, 1500);
@@ -118,8 +127,9 @@ export class Deliveries {
     const left = j.par - j.t;
     const intact = Math.max(0, 1 - j.broken / j.crates);
     this.ui.jobUpdate({
-      title: `Delivery: ${j.dest.name}`, time: left > 0 ? left : null, dist: d, bearing: Math.atan2(dx, dz) - player.heading,
-      sub: `${j.crates} crate${j.crates > 1 ? 's' : ''} · ${Math.round(intact * 100)}% intact · €${Math.round(j.pay * intact)}${left > 0 ? ' + speed bonus' : ''}`,
+      title: j.daily ? `📅 Daily delivery: ${j.dest.name}` : `Delivery: ${j.dest.name}`,
+      time: j.daily ? j.t : left > 0 ? left : null, up: !!j.daily, dist: d, bearing: Math.atan2(dx, dz) - player.heading,
+      sub: j.daily ? `${j.knocks || 0} knock${j.knocks === 1 ? '' : 's'} (+${(j.knocks || 0) * 5} s) · stop at the quay to finish` : `${j.crates} crate${j.crates > 1 ? 's' : ''} · ${Math.round(intact * 100)}% intact · €${Math.round(j.pay * intact)}${left > 0 ? ' + speed bonus' : ''}`,
     });
     if (d < 7 + player.beam * 0.5 && player.speed < 1.3) {
       const pay = Math.round(j.pay * intact), bonus = left > 0 ? Math.round(j.pay * 0.3 * intact) : 0;
@@ -130,6 +140,7 @@ export class Deliveries {
       this.audio.fanfare(bonus > 0 && intact > 0.7);
       this.ui.toast(`Delivered! €${pay}${bonus ? ` + €${bonus} on-time bonus` : ''} (€${this.jobs.earned} earned)`, 3500);
       this.cancel(null);
+      if (this.onDelivered) this.onDelivered(j);
       return null;
     }
     return d < 40 ? `${j.dest.name}: pull up at the quay and stop` : null;

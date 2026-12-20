@@ -55,6 +55,11 @@ export class Music {
     else if (this.playing && this.el.paused) this.el.play().catch(() => {});
   }
 
+  stop() {
+    this.on = false;
+    this.apply();
+  }
+
   duck(level) {
     if (level === this.level) return;
     this.level = level;

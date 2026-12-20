@@ -35,6 +35,9 @@ const defaults = {
   weather: 'auto',
   tide: 'auto', // auto | clear | rain | fog | storm
   dayMinutes: 30, // real minutes per full day when cycling
+  radio: true, // Radio Venezia and the gondoliers' / taxis' calls
+  autoQuality: true, // step graphics down when the frame rate sags
+  musicStyle: 'adaptive', // adaptive (the synthesized score) | playlist
 };
 
 export const settings = { ...defaults };
