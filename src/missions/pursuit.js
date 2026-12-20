@@ -14,7 +14,9 @@ import { sdfWorld, toGrid, toWorld, nearestEdge, nodeNeighbors, edgeBetween, S }
 import { bridgeOnEdge } from '../world/cell.js';
 
 const WITNESS = 120; // m: how close a police boat must be to see a collision
-const ESCAPE = [0, 220, 270, 320]; // m from every chasing boat to lose them, by stars
+const ESCAPE = 220; // m from the nearest police boat to lose them
+const RAM_BACKUP = 3; // boats called in when you ram one of theirs
+const MAX_COPS = 7;
 const BOUNTY = [0, 8, 20, 45]; // € for getting away
 const FINE = [0, 25, 45, 80]; // € when pulled over
 const RAISE_GAP = 5; // s between star raises (one pile-up is one offence)
@@ -80,10 +82,16 @@ export class Pursuit {
     if (dv < HIT_DV || player.type === 'police') return;
     if (this.active) {
       // more trouble while they're after you: up a star (a pile-up counts once)
-      if (this.t - this.raisedAt > RAISE_GAP && this.stars < 3) this._raise(player, other.chase ? 'You rammed a police boat!' : 'Another crash!');
+      if (this.t - this.raisedAt > RAISE_GAP) {
+        if (other.type === 'police') this._backup(player, 'You rammed a police boat!');
+        else if (this.stars < 3) this._raise(player, 'Another crash!');
+      }
       return;
     }
-    if (other.type === 'police' && this.traffic.boats.includes(other)) return this._begin(player, other, 'You rammed the police!');
+    if (other.type === 'police' && this.traffic.boats.includes(other)) {
+      this._begin(player, other, 'You rammed the police!');
+      return this._backup(player, 'You rammed the police!');
+    }
     let best = null, bd = WITNESS;
     for (const b of this.traffic.boats) {
       if (b.type !== 'police') continue;
@@ -103,7 +111,18 @@ export class Pursuit {
     this._enlist(cop, 'chase');
     this.siren = this.h.audio.siren('wail');
     this.h.ui.setChase(true);
-    this.h.ui.toast(`🚨 ${why} Get ${ESCAPE[1]} m away to lose them`, 3500);
+    this.h.ui.toast(`🚨 ${why} Get ${ESCAPE} m from the nearest police boat to lose them`, 3500);
+  }
+
+  // ramming the police: a star up and several more boats called in to chase
+  _backup(player, why) {
+    this.stars = Math.min(3, this.stars + 1);
+    this.raisedAt = this.t;
+    this.h.audio.beep(660, 0.2);
+    const room = MAX_COPS - this.cops.length - this.pending.length;
+    for (let k = 0; k < Math.min(RAM_BACKUP, room); k++) this.pending.push('chase');
+    if (this.stars === 3 && !this.cops.some((r) => r.role === 'block') && !this.pending.includes('block')) this.pending.push('block');
+    this.h.ui.toast(`🚨 ${why} ${'★'.repeat(this.stars)} Backup is on the way: get ${ESCAPE} m from every one of them`, 3500);
   }
 
   _raise(player, why) {
@@ -111,7 +130,7 @@ export class Pursuit {
     this.raisedAt = this.t;
     this.h.audio.beep(660, 0.2);
     // another boat joins the chase; at three stars, a roadblock ahead as well
-    this.pending.push('chase');
+    if (this.cops.length + this.pending.length < MAX_COPS) this.pending.push('chase');
     if (this.stars === 3) this.pending.push('block');
     this.h.ui.toast(`🚨 ${why} ${'★'.repeat(this.stars)} More police on the way`, 3000);
   }
@@ -183,7 +202,8 @@ export class Pursuit {
           [x, z] = toWorld((n[0] + (m[0] - n[0]) * t) * S, (n[1] + (m[1] - n[1]) * t) * S);
         }
         const dp = Math.hypot(x - player.x, z - player.z);
-        if (dp < (role === 'block' ? 90 : 110) || dp > 300 + tries * 20) continue;
+        // close enough to matter (you have to get 220 m clear of every one), out of sight round a corner
+        if (dp < (role === 'block' ? 90 : 110) || dp > (role === 'block' ? 300 : 200) + tries * 15) continue;
         if (sdfWorld(x, z) < 2.2) continue;
         cands.push({ n, m, t, x, z, dp });
       }
@@ -287,8 +307,9 @@ export class Pursuit {
     const chasers = this.cops.filter((r) => r.role === 'chase');
     if (!chasers.length && !this.pending.some((r) => r === 'chase')) return this._escaped('The police lost track of you!');
     if (!chasers.length) return;
+    // the nearest police boat of any kind (a roadblock counts) is the one you have to shake off
     let near = chasers[0];
-    for (const r of chasers) if (r.d < near.d) near = r;
+    for (const r of this.cops) if (r.d !== undefined && r.d < near.d) near = r;
     const d = near.d;
     // flashing lights (each boat out of step with the next), the siren louder the closer they are
     this.cops.forEach((r, k) => {
@@ -301,9 +322,8 @@ export class Pursuit {
     this.lamp.intensity = 40;
     this.lamp.position.set(near.b.x, 2.6, near.b.z);
     if (this.siren && this.siren.setLevel) this.siren.setLevel(Math.max(0.08, Math.min(1, 35 / Math.max(10, d))));
-    const escape = ESCAPE[this.stars];
-    this.h.ui.chaseUpdate(d, escape, this.stars);
-    if (d > escape) return this._escaped('You got away!');
+    this.h.ui.chaseUpdate(d, ESCAPE, this.stars);
+    if (d > ESCAPE && !this.pending.length) return this._escaped('You got away!');
     // pulled over: one's right on you and you've stopped
     const pv = Math.hypot(player.vx, player.vz);
     this.caught = d < 16 && pv < 1.5 ? this.caught + dt : Math.max(0, this.caught - dt * 0.5);

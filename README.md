@@ -43,8 +43,9 @@ npm run preview    # production build + server.js, http://localhost:3000
   from the loading docks (bigger boats carry more, knocks break the goods), parking berths, message bottles, postcard
   viewpoints (kept in the postcard album).
 - **Police:** ram a police boat, or hit any boat with one watching, and it chases you with lights and siren.
-  Keep crashing and the wanted level climbs to 3 stars (more boats, a roadblock under a bridge ahead). Get far
-  enough from all of them for a bounty; stop with one on your stern and you're fined.
+  Ram a police boat and several more are called in. Keep crashing and the wanted level climbs to 3 stars (a
+  roadblock under a bridge ahead too). Get 220 m from the nearest police boat for a bounty; stop with one on your
+  stern and you're fined.
 - **Taxi passengers** have names and requests (a train to catch, seasick, carrying a cake, sightseeing, thrill-seeking)
   that set the clock and the tip.
 - **Ghosts:** after a Sprint, Grand Tour or Regatta, race your best run on that same course, or copy a challenge
@@ -59,7 +60,8 @@ npm run preview    # production build + server.js, http://localhost:3000
   windows and boat navigation lights after dark; clear skies, rain, fog and thunderstorms. `?time=night` and
   `?weather=rain` in the link pick them.
 - **Sound:** synthesized engines and water, bells striking the hour, gondoliers singing, café chatter, gulls, crickets.
-- **Menus:** Boats, Teleport, Album, Time & weather and Settings along the top (on phones: ☰, then the links at the top).
+- **Menus:** Boats, Teleport, Photo and Time along the top, Album and Controls down the side, ☰ for Settings (on
+  phones: ☰, then the links at the top).
   Settings has the seed, graphics (incl. water reflections), sound, trials and the logbook.
 - **Seeds:** the city comes from the hex seed in the URL (`/#715b8c74`). Share the link to share the city.
 
