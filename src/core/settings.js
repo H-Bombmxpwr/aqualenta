@@ -30,6 +30,9 @@ const defaults = {
   favBoat: 'speedboat', // the R key's saved boat
   minimap: true,
   spray: 0.5,
+  reflect: 0.5, // water reflections 0..1
+  timeMode: 'cycle', // cycle | day | golden | night
+  dayMinutes: 30, // real minutes per full day when cycling
 };
 
 export const settings = { ...defaults };

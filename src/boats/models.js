@@ -1,6 +1,20 @@
 // Low-poly boat and figure models, written into a MeshBuilder in local space:
 // +z is forward (bow), y is up, the waterline is y = 0.
+import * as THREE from 'three';
 import { col, shade } from '../world/meshbuilder.js';
+
+// Invisible depth-only material for the water masks: drawn after the boats and
+// before the water (renderOrder 1 < water's 2), it keeps the water surface from
+// showing through the inside of an open hull.
+export const MASK_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+
+/** a water-mask geometry from a builder's collected mask triangles (null if none) */
+export function maskGeometry(b, scale = 1) {
+  if (!b.maskTris || !b.maskTris.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(b.maskTris.map((v) => v * scale), 3));
+  return g;
+}
 
 // Generic hull from stations along the length. t=0 stern (transom), t=1 bow.
 export function hull(b, o) {
@@ -54,6 +68,14 @@ export function hull(b, o) {
       pts.push([Math.max(0, x - 0.02), S2.z]);
     }
     b.waterMask = { y: yMask, pts };
+    // the same cap as triangles, through the builder's current placement, so
+    // traffic and moored boats (built in one mesh, maybe scaled) get one too
+    const T = b.xf || ((p) => p);
+    const tris = (b.maskTris ||= []);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
+      for (const p of [[-x0, yMask, z0], [x0, yMask, z0], [x1, yMask, z1], [-x0, yMask, z0], [x1, yMask, z1], [-x1, yMask, z1]]) tris.push(...T(p));
+    }
   }
   // bow: close off any width left at the stem (blunt bows like the barge's)
   const F = sec(1);

@@ -25,7 +25,7 @@ export const QUIRKS = {
   gondola: { name: 'Serenade', key: 'sing', text: 'E: your gondolier sings and people on the quays stop to listen. Fares pay double; boost rows hard.' },
   sailboat: { name: 'Spinnaker', key: 'tack', text: 'Boost hoists a spinnaker that pulls hard with the wind behind you. E: quick tack.' },
   vaporetto: { name: 'Water bus', key: 'horn', text: 'Stop at a yellow taxi stand and riders get on and off (€1.50 a ticket). E: horn.' },
-  barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Small boats just get shoved aside.' },
+  barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
   yacht: { name: 'Party', text: '' },
 };
 
@@ -213,7 +213,6 @@ export class Abilities {
         break;
       }
       case 'vaporetto': this._busStop(p); break;
-      case 'barge': g.traffic.shove(p); break;
     }
     if (this.siren) {
       // alternate the two light pods; boats ahead keep pulling over

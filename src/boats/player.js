@@ -2,12 +2,13 @@
 // soft collisions against quay walls (layout distance field) and obstacles.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar, modelMainsail, modelJib, modelWindex, jibStayAxis } from './models.js';
+import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar, modelMainsail, modelJib, modelWindex, jibStayAxis, maskGeometry, MASK_MAT } from './models.js';
 import { modelTopoCargo, modelSpinnaker } from './workboats.js';
 import { wind, windRel, sailDrive, boomAngle, windStrength } from '../environment/wind.js';
 import { partyCrew, danceCrew } from '../easter/yachtModel.js';
 import { PLAYER_BOATS } from './playerBoats.js';
 import { sdfWorld, sdfNormal } from '../world/layout.js';
+import { makeNavLights } from '../environment/nightLights.js';
 
 const REVERSE = 0.45;
 const BOOST_THRUST = 1.6; // thrust multiplier while boosting
@@ -16,10 +17,6 @@ const BOOST_DRAIN = 0.1; // meter per second: ~10 s of continuous boost
 const BOOST_RECHARGE = 0.16;
 const BOOST_DELAY = 0.6; // seconds before the meter starts refilling
 
-// Water mask: invisible depth-only cap at the waterline inside the hull, drawn
-// after the boat and before the water, so the water plane never shows through
-// the bottom of the boat (whatever the pitch/heave).
-const MASK_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
 
 // Gentle swell: a few directional sine waves; amplitude scales with how open the water is.
 const WAVES = [
@@ -50,6 +47,7 @@ export class PlayerBoat {
   constructor(scene, material, type = 'dinghy') {
     this.scene = scene;
     this.material = material;
+    this.isPlayer = true;
     this.root = new THREE.Group();
     this.tilt = new THREE.Group();
     this.root.add(this.tilt);
@@ -98,7 +96,10 @@ export class PlayerBoat {
     const hull = new THREE.Mesh(hb.build(), this.material);
     hull.castShadow = hull.receiveShadow = true;
     this.tilt.add(hull);
-    if (hb.waterMask) this.tilt.add(this._mask(hb.waterMask));
+    // water mask: an invisible cap inside the hull so the water plane never
+    // shows through the bottom of the boat (whatever the pitch/heave)
+    const mg = maskGeometry(hb);
+    if (mg) { const m = new THREE.Mesh(mg, MASK_MAT); m.renderOrder = 1; this.tilt.add(m); }
 
     const mb = new MeshBuilder(false);
     modelOutboard(mb);
@@ -161,6 +162,10 @@ export class PlayerBoat {
       this.tilt.add(this.cargo);
     }
     this.info = info;
+    // navigation lights, shown from dusk (see setNight)
+    this.nav = makeNavLights({ length: this.spec.length, halfBeam: this.spec.halfBeam, scale: sc, deckY: info.deckY ?? info.gunwale ?? 0.6 });
+    this.nav.visible = !!this.navOn;
+    this.tilt.add(this.nav);
     // people stay life-size on slightly scaled small boats (not on the 8x barge)
     const people = sc > 0.6 && sc < 1.6 ? 1 / sc : 1;
     this.driver.scale.setScalar(people);
@@ -184,17 +189,10 @@ export class PlayerBoat {
       : new THREE.Vector3(info.driver[0], this.driver.position.y + 0.98, info.driver[2] + 0.12);
   }
 
-  _mask({ y, pts }) {
-    const pos = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
-      pos.push(-x0, y, z0, x0, y, z0, x1, y, z1, -x0, y, z0, x1, y, z1, -x1, y, z1);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const m = new THREE.Mesh(g, MASK_MAT);
-    m.renderOrder = 1;
-    return m;
+  /** nav lights on (dusk and night) or off */
+  setNight(on) {
+    this.navOn = on;
+    if (this.nav) this.nav.visible = on;
   }
 
   setPassenger(on) {
@@ -220,7 +218,40 @@ export class PlayerBoat {
     return this.spec.halfBeam * 2;
   }
 
-  step(dt, input, obstacles) {
+  // ---- as a physics body (see physics/collide.js) ----
+  /** kg: the topo's full hold nearly doubles it */
+  get mass() {
+    return this.spec.mass * (this.loaded ? 1.8 : 1);
+  }
+  get inertia() {
+    return this.spec.inertia * (this.loaded ? 1.8 : 1);
+  }
+  get radius() {
+    return this.spec.halfBeam;
+  }
+  get segHalf() {
+    return Math.max(0, this.spec.length / 2 - this.spec.halfBeam);
+  }
+  get e() {
+    return this.mods.bounce ?? this.spec.bounce ?? 0.25;
+  }
+
+  /** knocked by another boat or a pole: dv = our change of speed (m/s) */
+  onImpact(nx, nz, dv, along, other, closing) {
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+    const lat = nx * fz - nz * fx; // normal in the boat's local x
+    this.rollVel += -lat * Math.min(1.6, dv * 0.35);
+    this.pitchVel += Math.sign(along) * Math.min(0.8, dv * 0.15);
+    // what you hear and feel: our own jolt, plus some of the crunch when we hit something lighter
+    const mo = other.mass < Infinity ? other.mass : this.mass;
+    const hit = dv * 0.7 + closing * 0.3 * Math.min(1, mo / this.mass) ** 0.25;
+    if (hit > this.bump) {
+      this.bump = hit;
+      this.bumpNormal = [nx, nz];
+    }
+  }
+
+  step(dt, input) {
     const sp = this.spec;
     this.time += dt;
     // spool up quickly when pushed, drop back to idle as soon as it's released
@@ -294,7 +325,7 @@ export class PlayerBoat {
     this.x += this.vx * dt;
     this.z += this.vz * dt;
 
-    this._collide(obstacles);
+    this._collide();
 
     // engine rpm for audio: idle .15, rises with throttle, load and boost
     const targetRpm = 0.15 + 0.62 * Math.abs(this.throttle) + 0.13 * Math.min(1, Math.abs(vf) / 12) + (this.boosting ? 0.18 : 0);
@@ -389,28 +420,20 @@ export class PlayerBoat {
     this.buzz = s > 7 ? Math.sin(t * 23) * 0.003 * Math.min(2, s / 10) : 0;
   }
 
-  _collide(obstacles) {
+  // quay walls and island shores (boats and poles: physics/collide.js)
+  _collide() {
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const rx = fz, rz = -fx;
     const margin = 0.05;
-    const hl = this.spec.length * 0.3;
+    this.wallPen = 0; // deepest a hull point sat in a wall this step (stuck detection)
     for (let iter = 0; iter < 2; iter++) {
       for (const [lx, lz] of this.spec.hull) {
         const px = this.x + rx * lx + fx * lz, pz = this.z + rz * lx + fz * lz;
         const d = sdfWorld(px, pz);
         if (d < margin) {
           const [nx, nz] = sdfNormal(px, pz);
+          if (iter === 0) this.wallPen = Math.max(this.wallPen, margin - d);
           this._resolve(nx, nz, margin - d, lz);
-        }
-      }
-      for (const o of obstacles) {
-        if (this.spec.phaseSmall && o.r < 1.5) continue; // the barge ploughs straight through posts and piles
-        for (const lz of [hl, -hl]) {
-          const px = this.x + fx * lz, pz = this.z + fz * lz;
-          const dx = px - o.x, dz = pz - o.z;
-          const dist = Math.hypot(dx, dz);
-          const R = o.r + this.spec.halfBeam + 0.1;
-          if (dist < R && dist > 1e-4) this._resolve(dx / dist, dz / dist, R - dist, lz);
         }
       }
     }

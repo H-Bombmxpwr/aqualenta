@@ -20,6 +20,8 @@ export class Water {
       uTime: { value: 0 },
       uChop: { value: 0.55 }, // normal-map strength: calm canals .. choppy open water
       uSkyCol: { value: new THREE.Color('#7fa6c2') },
+      uReflect: { value: 0.5 }, // how mirror-like (Settings: Water reflections)
+      uNight: { value: 0 },
     };
     this.mesh = null;
     this.reflections = null;
@@ -50,6 +52,8 @@ export class Water {
           uniform float uTime;
           uniform float uChop;
           uniform vec3 uSkyCol;
+          uniform float uReflect;
+          uniform float uNight;
           varying vec4 vReflUv;
           varying vec3 vWPos;
           vec3 waterNormal(vec2 p) {
@@ -72,7 +76,9 @@ export class Water {
           #else
             vec3 refl = uSkyCol * (0.75 + 0.25 * wN.x);
           #endif
-          outgoingLight = mix(outgoingLight, refl * 0.92, fres * 0.82) + reflectedLight.directSpecular * 0.4;
+          // by night the lamps and lighthouses shine in the water, so keep more of the mirror
+          float rk = mix(uReflect, max(uReflect, 0.75), uNight);
+          outgoingLight = mix(outgoingLight, refl * 0.92, fres * 0.95 * rk) + reflectedLight.directSpecular * 0.4;
           #include <opaque_fragment>`);
     };
     mat.customProgramCacheKey = () => (reflect ? 'water-r' : 'water-n');
@@ -117,6 +123,14 @@ export class Water {
     if (this.mesh && this.mesh.getRenderTarget && p.reflections) {
       this.mesh.getRenderTarget().setSize(Math.max(256, Math.floor(width * p.reflScale)), Math.max(256, Math.floor(height * p.reflScale)));
     }
+  }
+
+  /** reflectivity 0 (matt) .. 1 (a mirror) */
+  setReflect(k) {
+    this.uniforms.uReflect.value = k;
+  }
+  setNight(n) {
+    this.uniforms.uNight.value = n;
   }
 
   /** sea 0..1 (sheltered canal .. open lagoon) */

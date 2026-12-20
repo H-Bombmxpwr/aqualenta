@@ -6,6 +6,8 @@
 //  - the rowed gondola keeps to the canals (canalOnly)
 import { modelDinghy, modelSmallSkiff, modelRunabout, modelGondola, modelSailboat, modelBarge, modelOutboard, modelSeatedDriver, DINGHY_PALETTES, bakedRig } from './models.js';
 import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } from './workboats.js';
+import { PLAYER_BOATS } from './playerBoats.js';
+import { hullMass, yawInertia } from '../physics/mass.js';
 
 // Uniform scale composed onto the builder's placement (normals are unchanged).
 function scaled(b, k, fn) {
@@ -63,8 +65,17 @@ export const TRAFFIC_SPECS = {
   sailboat: { L: 7.2, beam: 2.5, speed: 4.2, turn: 0.5, wake: true, lakeOnly: true, sail: true,
     model: (b) => { const info = modelSailboat(b, { bottom: '#3a2a22', side: '#e9dfc9', stripe: '#7a2f2a' }); bakedRig(b, info, -0.75); b.withPlacement(-0.45, info.seatY, -2.4, 0, () => modelSeatedDriver(b)); } },
   // the 104 m lake freighter (the player's barge model at 8x); rare, lakes only
-  barge: { L: 104, beam: 34, speed: 9, turn: 0.07, model: modelBarge, scale: 8, wake: { life: 26, spread: 0.32, scale: 6, churn: 1 }, lakeOnly: true },
+  barge: { L: 104, beam: 37.2, speed: 9, turn: 0.07, model: modelBarge, scale: 8, wake: { life: 26, spread: 0.32, scale: 6, churn: 1 }, lakeOnly: true },
 };
+
+// Each traffic boat is a player boat underneath: it shares that boat's build
+// (for its mass), helm response and grip.
+const BASE = { skiff1: 'skiff', skiff2: 'skiff', dinghy1: 'dinghy', dinghy2: 'dinghy', dinghy3: 'dinghy', runabout1: 'runabout', runabout2: 'runabout' };
+for (const [k, s] of Object.entries(TRAFFIC_SPECS)) {
+  s.base = PLAYER_BOATS[BASE[k] || k];
+  s.mass = hullMass(s.L, s.beam, s.base.build ?? 1);
+  s.inertia = yawInertia(s.mass, s.L, s.beam);
+}
 
 // spawn weights: [wide canals / open water, narrow canals] (the canal mix as before,
 // plus the small boats and runabouts)

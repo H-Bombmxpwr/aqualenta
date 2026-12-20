@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { S, toGrid, toWorld } from './layout.js';
 import { buildCell } from './cell.js';
 import { makeFacadeTextures } from './textures.js';
-import { modelGondola } from '../boats/models.js';
-import { modelSkiff, modelTopo, modelVaporetto } from '../boats/workboats.js';
+import { cellGameplay } from './cellGameplay.js';
+import { MooredFleet } from '../boats/moored.js';
 import { DockWorkers } from '../life/dockWorkers.js';
 
 export class World {
@@ -26,6 +26,8 @@ export class World {
     this.queue = [];
     this._initBeams();
     this.workers = new DockWorkers(scene);
+    // moored boats: pushable bodies drawn as instances (not baked into the cells)
+    this.fleet = new MooredFleet(scene, this.mats.plain);
   }
 
   // Rotating lighthouse beams: two long soft cones back to back plus a lamp glow.
@@ -76,6 +78,17 @@ export class World {
     this.glowMat = new THREE.SpriteMaterial({ map: this.glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     this.beams = new Set();
     this.time = 0;
+  }
+
+  /** after dark: lanterns blaze, lighthouse beams sweep bright (night 0..1) */
+  setNight(n) {
+    if (Math.abs(n - (this._night ?? -1)) < 0.005) return;
+    this._night = n;
+    // unlit glass by day, a warm blaze at night
+    const k = 0.55 + 1.6 * n;
+    this.mats.glow.color.setRGB(2.2 * k * (0.75 + 0.25 * n), 1.8 * k * (0.8 + 0.2 * n), 1.3 * k * (0.9 + 0.1 * n));
+    this.beamMat.uniforms.uI.value = 0.25 + 1.1 * n;
+    this.glowMat.opacity = 0.5 + 0.5 * n;
   }
 
   _makeBeam(x, y, z, phase) {
@@ -143,6 +156,7 @@ export class World {
       m.geometry.dispose();
     }
     this.workers.remove(`${c.ci},${c.cj}`);
+    this.fleet.removeCell(c.data.mooredBodies);
     for (const g of c.beams || []) {
       this.scene.remove(g);
       this.beams.delete(g);
@@ -151,16 +165,6 @@ export class World {
 
   _build(ci, cj) {
     const data = buildCell(ci, cj, this.quality);
-    // moored boats are baked into the cell's plain geometry
-    for (const mb of data.moored) {
-      const yaw = Math.atan2(mb.dir[0], mb.dir[1]);
-      data.plain.setPlacement(mb.g[0], 0, mb.g[1], yaw);
-      if (mb.type === 'gondola') modelGondola(data.plain, { covered: true });
-      else if (mb.type === 'topo') modelTopo(data.plain);
-      else if (mb.type === 'vaporetto') modelVaporetto(data.plain);
-      else modelSkiff(data.plain);
-      data.plain.clearPlacement();
-    }
     const meshes = [];
     for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow], ['terrain', data.terrain]]) {
       if (b.empty) continue;
@@ -172,10 +176,8 @@ export class World {
       meshes.push(m);
     }
     // world-space helpers for gameplay
-    data.obstaclesW = data.obstacles.map((o) => {
-      const w = toWorld(o.g[0], o.g[1]);
-      return { x: w[0], z: w[1], r: o.r };
-    });
+    // obstacles with their masses, and the moored boats as live bodies
+    cellGameplay(data, this.fleet);
     data.pigeonSpotsW = data.pigeonSpots.map((p) => {
       const w = toWorld(p.g[0], p.g[1]);
       return { x: w[0], z: w[1], y: p.y };

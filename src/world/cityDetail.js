@@ -201,7 +201,6 @@ export function gondolaStation(out, P, s, u0, pal, pole) {
     const p = P(s, u0 + k * 2.6 + 1.3, -0.9), q = P(s, u0 + k * 2.6 + 1.3, -0.9 + 1);
     // moored across the quay, bows out: dir points away from the quay
     out.moored.push({ g: P(s, u0 + k * 2.6 + 1.3, -3.6), dir: [p[0] - q[0], p[1] - q[1]], type: 'gondola' });
-    out.obstacles.push({ g: P(s, u0 + k * 2.6 + 1.3, -3.6), r: 1.6 });
   }
   // a little kiosk on the quay
   const [kx, kz] = P(s, u0 + 6.5, 1.6);

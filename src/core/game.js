@@ -30,8 +30,11 @@ import { Abilities, QUIRKS } from '../boats/abilities.js';
 import { Trials, TRIALS } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
-import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark } from '../world/finder.js';
+import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal } from '../world/finder.js';
 import { IS_TOUCH } from './settings.js';
+import { collidePair, collideAnchored } from '../physics/collide.js';
+import { PRESET_HOURS, fmtClock } from '../environment/timeOfDay.js';
+import { LampPool, setNavNight } from '../environment/nightLights.js';
 
 const STEP = 1 / 60;
 
@@ -57,6 +60,12 @@ export class Game {
 
     this.atmosphere = new Atmosphere(this.scene);
     this.water = new Water(this.scene, this.renderer);
+    // ?time=night (day, golden, cycle) in the link picks the time of day
+    const qt = new URLSearchParams(location.search).get('time');
+    if (['cycle', 'day', 'golden', 'night'].includes(qt)) settings.timeMode = qt;
+    // the clock (hours): cycling starts at golden hour
+    this.clock = PRESET_HOURS[settings.timeMode] ?? (settings.timeMode === 'custom' ? settings.hour ?? 17.6 : 17.6);
+    this.lamps = new LampPool(this.scene, 8);
     this.world = new World(this.scene, this.renderer);
     this.farLod = new FarLod(this.scene);
     this.boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -92,11 +101,17 @@ export class Game {
       onSeed: (hex) => this.seedFromText(hex),
       onBoat: (t) => this.switchBoat(t),
       onSpray: (v) => { settings.spray = v; saveSettings(); this.spray.level = v; },
+      onReflect: (v) => { settings.reflect = v; saveSettings(); this.water.setReflect(v); },
+      onTimeMode: (m) => this.setTimeMode(m),
+      onHour: (h) => { this.clock = h; settings.hour = h; if (settings.timeMode !== 'cycle') this.setTimeMode('custom', true); },
+      onDayLength: (m) => { settings.dayMinutes = m; saveSettings(); },
+      onRescue: () => this.rescue(),
       onTrial: (t) => this.startTrial(t),
       onTeleport: (k) => this.teleport(k),
       onMenuOpen: () => { this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total }); this._boatRoom(); },
     });
     this.ui.setSeed(seedToHex(getSeed()));
+    this.ui.setTime(settings.timeMode, this.clock);
     this.minimap = new Minimap(document.getElementById('minimap'));
     document.getElementById('minimap').addEventListener('click', () => this.action('map'));
     document.getElementById('bigmap-close').addEventListener('click', () => this._toggleMap(false));
@@ -212,7 +227,14 @@ export class Game {
       pts.push([(ax + bx) / 2, (az + bz) / 2]);
     }
     const obs = [];
-    this.world.near(p.x, p.z, 1, (d) => { for (const o of d.obstaclesW) obs.push(o); });
+    this.world.near(p.x, p.z, 1, (d) => {
+      for (const o of d.obstaclesW) obs.push(o);
+      // moored boats as a row of circles along each hull
+      for (const m of d.mooredBodies) {
+        const n = Math.max(2, Math.round(m.L / 2.4)), fx = Math.sin(m.heading), fz = Math.cos(m.heading);
+        for (let k = 0; k < n; k++) { const t = (k / (n - 1) - 0.5) * 2 * m.segHalf; obs.push({ x: m.x + fx * t, z: m.z + fz * t, r: m.radius }); }
+      }
+    });
     this.traffic.obstacles(p.x, p.z, obs);
     for (const [lx, lz] of pts) {
       const x = p.x + rx * lx + fx * lz, z = p.z + rz * lx + fz * lz;
@@ -299,7 +321,7 @@ export class Game {
     const hist = ((this._tpHistory ||= {})[kind] ||= []);
     const landmark = (k) => (px, pz, d, av) => nearestLandmark(k, px, pz, d, av);
     const finders = {
-      lake: nearestLake, lighthouse: nearestLighthouse, island: nearestBigIsland,
+      lake: nearestLake, lighthouse: nearestLighthouse, island: nearestBigIsland, grand: nearestGrandCanal,
       cathedral: landmark('cathedral'), bridge: landmark('bridge'), shipyard: landmark('shipyard'), campo: landmark('campo'),
     };
     if (!finders[kind]) return;
@@ -309,13 +331,13 @@ export class Game {
     this.lastTeleport = spot;
     if (spot) { hist.push({ x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
     if (!spot) {
-      const none = { lake: 'No big lake anywhere near this Venice', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby' };
+      const none = { lake: 'No big lake anywhere near this Venice', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby', grand: 'No grand canal nearby' };
       return this.ui.toast(none[kind] || 'Nowhere to go');
     }
     this.trials.cancel(null);
     this.jobs.cancelTaxi(null, p);
     // a 104 m barge can't go up a canal: swap back to the usual boat for city spots
-    if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo'].includes(kind)) this.setBoat(this.homeBoat);
+    if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo', 'grand'].includes(kind)) this.setBoat(this.homeBoat);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
     p.place(spot.x, spot.z, spot.heading);
     this.abilities._skierOff();
@@ -325,7 +347,7 @@ export class Game {
     this.spray.clear();
     this.world.buildAllNow(spot.x, spot.z);
     this.rig.snap(p);
-    this.ui.toast({ lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo' }[kind]);
+    this.ui.toast({ lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
   }
 
   startTrial(type) {
@@ -505,6 +527,11 @@ export class Game {
     this.water.setQuality(p, window.innerWidth * pr, window.innerHeight * pr);
     this.world.setQuality(p.detail, p.radius, p.shadows);
     this.traffic.setMax(p.traffic);
+    // street-lamp light pools after dark (none on Low)
+    this.lampCount = p.reflections ? (p.shadowSize >= 2048 ? 8 : 4) : 0;
+    this.lamps.lights.forEach((l, i) => { l.visible = i < this.lampCount; });
+    this.water.setReflect(settings.reflect ?? 0.5);
+    this.ui?.setReflectEnabled(p.reflections);
     this.pedestrians.setMax(p.walkers);
     if (shadowsChanged) this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   }
@@ -528,6 +555,79 @@ export class Game {
     this.spray.setViewport(h * pr, this.camera.fov);
   }
 
+  setTimeMode(m, silent = false) {
+    settings.timeMode = m;
+    if (PRESET_HOURS[m] !== undefined) this.clock = PRESET_HOURS[m];
+    if (m === 'custom') settings.hour = this.clock;
+    saveSettings();
+    this.ui.setTime(m, this.clock);
+    if (!silent) this.ui.toast({ cycle: 'Time passes: day, dusk and night', day: 'Midday', golden: 'Golden hour', night: 'Night', custom: `Time stopped at ${fmtClock(this.clock)}` }[m] || '');
+  }
+
+  // the clock, and everything that follows it: sky, light, lamps, nav lights
+  _timeOfDay(dt) {
+    if (settings.timeMode === 'cycle') this.clock = (this.clock + (dt * 24) / (60 * (settings.dayMinutes || 30))) % 24;
+    const a = this.atmosphere;
+    a.setHour(this.clock);
+    const n = a.night;
+    this.renderer.toneMappingExposure = a.exposure;
+    this.world.setNight(n);
+    this.water.setNight(n);
+    const on = setNavNight(n);
+    this.player.setNight(on);
+    this.traffic.setNight(on);
+    this._lampT = (this._lampT || 0) - dt;
+    if (this._lampT <= 0) {
+      this._lampT = 0.4;
+      this._lampList = [];
+      if (n > 0.2) this.world.near(this.player.x, this.player.z, 1, (d) => { for (const l of d.lampsW || []) this._lampList.push(l); });
+    }
+    this.lamps.update(dt, this.player, this._lampList, this.lampCount ? n : 0);
+    if (this.ui.menuOpen) this.ui.setClock(this.clock);
+  }
+
+  // One fixed step of the water world: who is steering what, then everything
+  // moves, then collisions settle who pushed whom (physics/collide.js).
+  _physicsStep() {
+    const p = this.player, fleet = this.world.fleet;
+    const obs = this.obstacles, moor = (this._moor ||= []);
+    obs.length = 0; moor.length = 0;
+    this.world.near(p.x, p.z, p.L > 40 ? 2 : 1, (d) => {
+      for (const o of d.obstaclesW) obs.push(o);
+      for (const m of d.mooredBodies) moor.push(m);
+    });
+    const ctrl = this.autopilot.enabled
+      ? this.autopilot.drive(p, { bodies: [...this.traffic.boats, ...moor], obstacles: obs }, STEP)
+      : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };
+    p.unlimitedBoost = !this.trials.active;
+    if (p.unlimitedBoost) p.boost = 1;
+    const qctrl = this.abilities.preStep(STEP, p, ctrl);
+    p.step(STEP, qctrl);
+    this.traffic.step(STEP, p, this.world);
+    fleet.step(STEP);
+    // collisions: a moored boat that gets touched wakes up and starts swinging
+    const pair = (A, B) => {
+      const bx = B.x, bz = B.z, ax = A.x, az = A.z;
+      collidePair(A, B);
+      if (B.moored && (B.x !== bx || B.z !== bz)) fleet.wake(B);
+      if (A.moored && (A.x !== ax || A.z !== az)) fleet.wake(A);
+    };
+    const airborne = p.air > 0.6; // a dinghy hop clears the other boats
+    for (const o of obs) collideAnchored(p, o);
+    if (!airborne) {
+      for (const b of this.traffic.boats) pair(p, b);
+      for (const m of moor) pair(p, m);
+    }
+    const tb = this.traffic.boats;
+    for (let i = 0; i < tb.length; i++) {
+      const b = tb[i];
+      for (let j = i + 1; j < tb.length; j++) pair(b, tb[j]);
+      for (const o of b.ctx.obstacles) collideAnchored(b, o);
+      for (const m of b.ctx.bodies) if (m.moored) pair(b, m);
+    }
+    fleet.collideAwake(pair);
+  }
+
   _prompts(dt) {
     const bumped = !!this._bumped;
     this._bumped = false;
@@ -535,6 +635,11 @@ export class Game {
     const key = (k) => (IS_TOUCH ? '' : `<kbd>${k}</kbd> `);
     const jobMsg = this.jobs.update(dt, this.player, !this.trials.active);
     if (this.trials.active) return this.ui.setPrompt(null);
+    // first-run shortcut hints come first: nothing else bumps them off the pill
+    if (this.input.boost) this.hints.done('boost');
+    if (Math.abs(this.input.throttle) > 0.3 && Math.abs(this.input.steer) > 0.3) this.hints.done('drive');
+    const hint = this.autopilot.enabled || this.player.type === 'yacht' ? null : this.hints.update(dt);
+    if (hint) return this.ui.setPrompt(hint.text, hint.action);
     if (jobMsg) return this.ui.setPrompt(jobMsg);
     if (parkMsg) return this.ui.setPrompt(parkMsg);
     if (this.player.type === 'yacht') return this.ui.setPrompt(null); // the hidden yacht: no prompts at all
@@ -545,11 +650,33 @@ export class Game {
       return this.ui.setPrompt('In irons: turn across the wind to fill the sails');
     }
     if (this._inLake) return this.ui.setPrompt(`${key('B')}Take the barge`, 'barge');
-    // first-run shortcut hints, until each has been tried
-    if (this.input.boost) this.hints.done('boost');
-    if (Math.abs(this.input.throttle) > 0.3 && Math.abs(this.input.steer) > 0.3) this.hints.done('drive');
-    const hint = this.autopilot.enabled ? null : this.hints.update(dt);
-    this.ui.setPrompt(hint ? hint.text : null, hint ? hint.action : null);
+    this.ui.setPrompt(null);
+  }
+
+  // Wedged in (say a vaporetto swapped in across a narrow canal): pushing the
+  // throttle for a while without getting anywhere, or the hull jammed into a
+  // wall, offers a way out.
+  _watchStuck(dt) {
+    const p = this.player;
+    const pushing = Math.abs(this.autopilot.enabled ? p.throttle : this.input.throttle) > 0.4;
+    const show0 = this._rescueShown;
+    this._stuckT = pushing && p.speed < 0.5 ? (this._stuckT || 0) + dt : Math.max(0, (this._stuckT || 0) - dt * 2);
+    this._jamT = (p.wallPen || 0) > 0.25 ? (this._jamT || 0) + dt : Math.max(0, (this._jamT || 0) - dt * 2);
+    const show = !this.trials.active && (this._stuckT > 3.5 || this._jamT > 2 || (show0 && p.speed < 1.5));
+    if (show !== show0) { this._rescueShown = show; this.ui.showRescue(show); }
+  }
+
+  /** teleport to safety: a covered bridge (or a grand canal for a boat too big for it) */
+  rescue() {
+    const p = this.player;
+    this._stuckT = this._jamT = 0;
+    if (p.spec.openWaterOnly) this.teleport('lake');
+    else {
+      this.teleport('bridge');
+      if (!this.boatFits(p.type)) this.teleport('grand');
+    }
+    this._rescueShown = false;
+    this.ui.showRescue(false);
   }
 
   // 0 in open water, 1 squeezed between close walls (drives reverb)
@@ -584,19 +711,7 @@ export class Game {
       this.acc += dt;
       while (this.acc >= STEP) {
         this.acc -= STEP;
-        this.obstacles.length = 0;
-        this.world.near(this.player.x, this.player.z, 1, (d) => {
-          for (const o of d.obstaclesW) this.obstacles.push(o);
-        });
-        // the barge shoves traffic aside instead of stopping for it (see abilities)
-        if (!this.player.spec.shoves) this.traffic.obstacles(this.player.x, this.player.z, this.obstacles);
-        const ctrl = this.autopilot.enabled
-          ? this.autopilot.drive(this.player, this.obstacles, STEP)
-          : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };
-        this.player.unlimitedBoost = !this.trials.active;
-        if (this.player.unlimitedBoost) this.player.boost = 1;
-        const qctrl = this.abilities.preStep(STEP, this.player, ctrl);
-        this.player.step(STEP, qctrl, this.obstacles);
+        this._physicsStep();
         this.distance += this.player.speed * STEP;
       }
       const pl = this.player;
@@ -640,6 +755,7 @@ export class Game {
     this.player.driver.visible = this.rig.mode !== 'cockpit';
     this.player.root.updateMatrixWorld(true);
     this.rig.update(dt, this.player, this.autopilot.enabled ? this.autopilot.path : null);
+    this._timeOfDay(paused ? 0 : dt);
     this.atmosphere.update(dt, this.camera, this.player);
     {
       // around the giant islands the air clears: push the fog right back and
@@ -665,7 +781,7 @@ export class Game {
     this._openWater = openN === 9;
     const seaT = Math.min(1, 0.12 + openN / 9);
     this.player.sea += ((nearOpen ? seaT : 0.12) - this.player.sea) * Math.min(1, dt * 0.5);
-    if (this.started && !paused) this._prompts(dt);
+    if (this.started && !paused) { this._prompts(dt); this._watchStuck(dt); }
     // sailboat wind panel (only while sailing)
     const sailing = this.started && !!this.player.spec.sail;
     if (sailing) {

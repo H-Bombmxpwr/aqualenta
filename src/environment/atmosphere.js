@@ -1,7 +1,10 @@
-// Fixed golden-hour atmosphere: physically based sky (three.js Sky addon),
-// warm low sun with a shadow camera that follows the boat, hemisphere fill, fog.
+// The sky and light: physically based sky (three.js Sky addon), a sun (or by
+// night the moon) with a shadow camera that follows the boat, hemisphere fill
+// and fog, all following the clock (see timeOfDay.js): midday, golden hour,
+// dusk and night.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { lightAt } from './timeOfDay.js';
 
 export const SUN_ELEVATION = 9; // degrees above horizon
 export const SUN_AZIMUTH = 235; // degrees
@@ -35,6 +38,7 @@ export class Atmosphere {
     scene.fog = new THREE.Fog(FOG_COLOR, 60, 430);
     scene.background = FOG_COLOR.clone();
 
+    this.look = {};
     // lights
     this.hemi = new THREE.HemisphereLight('#c4d4e6', '#b08a62', 1.45);
     scene.add(this.hemi);
@@ -49,6 +53,31 @@ export class Atmosphere {
     this.sun.shadow.mapSize.set(2048, 2048);
     scene.add(this.sun);
     scene.add(this.sun.target);
+  }
+
+  /** set the clock: hour 0..24 */
+  setHour(h) {
+    const L = lightAt(h, this.look);
+    this.night = L.night;
+    this.exposure = L.exp;
+    // below the horizon the light comes from the moon, high on the other side
+    const moon = L.elev < 0;
+    const elev = moon ? 25 + Math.min(15, -L.elev) : Math.max(1.5, L.elev);
+    const az = moon ? L.az + 180 : L.az;
+    this.sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - elev), THREE.MathUtils.degToRad(az));
+    const u = this.sky.material.uniforms;
+    // the sky shader itself wants the real sun (dark sky when it has set)
+    u.sunPosition.value.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - L.elev), THREE.MathUtils.degToRad(L.az));
+    u.turbidity.value = L.turb;
+    u.rayleigh.value = L.ray;
+    this.sky.visible = L.elev > -10; // deep night: just the fog colour (a dark blue)
+    this.sun.color.copy(L.sun);
+    this.sun.intensity = L.sunI;
+    this.hemi.color.copy(L.sky);
+    this.hemi.groundColor.copy(L.gnd);
+    this.hemi.intensity = L.hemiI;
+    this.scene.fog.color.copy(L.fog);
+    this.scene.background.copy(L.fog);
   }
 
   setQuality(p) {

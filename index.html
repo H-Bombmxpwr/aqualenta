@@ -132,20 +132,78 @@
     </div>
     <button id="touch-boost" class="touch-only" aria-label="Boost">Boost</button>
 
-    <div id="menu" class="overlay hidden">
+
+    <!-- top-right toolbar: each opens its own panel -->
+    <div id="topbar">
+      <button data-panel="boats-menu" title="Boats"><span class="ic">⛵</span><span class="lb">Boats</span></button>
+      <button data-panel="teleport-menu" title="Teleport"><span class="ic">✦</span><span class="lb">Teleport</span></button>
+      <button data-panel="time-menu" title="Time of day"><span class="ic" id="tb-time-ic">☀</span><span class="lb">Time</span></button>
+      <button data-panel="menu" title="Settings (Esc)"><span class="ic">⚙</span><span class="lb">Settings</span></button>
+    </div>
+
+    <button id="rescue" class="hidden">Stuck? <b>Teleport to safety</b></button>
+
+    <div id="boats-menu" class="overlay menu-panel hidden">
       <div class="panel">
-        <h2>Acqua Lenta</h2>
+        <h2>Boats</h2>
+        <div class="row">
+          
+          <div class="seg boats" id="m-boat"></div>
+        </div>
+        <div class="row hint" id="m-boat-blurb"></div>
+        <div class="boat-card" id="m-boat-card"></div>
+        <div class="row center"><button class="primary close-panel">Done</button></div>
+      </div>
+    </div>
+
+    <div id="teleport-menu" class="overlay menu-panel hidden">
+      <div class="panel">
+        <h2>Teleport</h2>
+        <div class="row">
+          <button id="m-tp-lake">Open water</button>
+          <button id="m-tp-lighthouse">Lighthouse</button>
+          <button id="m-tp-island">Big island</button>
+          <button id="m-tp-cathedral">Cathedral</button>
+          <button id="m-tp-bridge">Covered bridge</button>
+          <button id="m-tp-shipyard">Shipyard</button>
+          <button id="m-tp-campo">Campo</button>
+          <button id="m-tp-grand">Grand canal</button>
+        </div>
+        <div class="row hint">Jumps to the nearest one (press again for the next). Cancels any trial or fare.</div>
+
+        <div class="row center"><button class="close-panel">Close</button></div>
+      </div>
+    </div>
+
+    <div id="time-menu" class="overlay menu-panel hidden">
+      <div class="panel">
+        <h2>Time of day</h2>
+        <div class="clock" id="m-clock">18:54</div>
+        <div class="row center">
+          <div class="seg" id="m-time">
+            <button data-v="cycle">Day &amp; night</button><button data-v="day">Midday</button><button data-v="golden">Golden hour</button><button data-v="night">Night</button>
+          </div>
+        </div>
+        <div class="row"><label for="m-hour">Set the clock</label><input id="m-hour" type="range" min="0" max="23.99" step="0.05" /></div>
+        <div class="row">
+          <label>A full day</label>
+          <div class="seg" id="m-daylen">
+            <button data-v="10">10 min</button><button data-v="30">30 min</button><button data-v="60">1 hour</button>
+          </div>
+        </div>
+        <div class="row hint">At night the street lamps and lighthouses come on, and your boat shows its red and green sidelights and white stern light.</div>
+        <div class="row center"><button class="primary close-panel">Done</button></div>
+      </div>
+    </div>
+
+    <div id="menu" class="overlay menu-panel hidden">
+      <div class="panel">
+        <h2>Settings</h2>
         <div class="row center">
           <button id="m-resume" class="primary">Resume</button>
         </div>
 
         <h3>Drive</h3>
-        <div class="row">
-          <label>Boat</label>
-          <div class="seg boats" id="m-boat"></div>
-        </div>
-        <div class="row hint" id="m-boat-blurb"></div>
-        <div class="boat-card" id="m-boat-card"></div>
         <div class="row">
           <label>Autopilot</label>
           <button id="m-auto" class="toggle">Off</button>
@@ -164,18 +222,6 @@
           <button class="trial-btn" data-trial="timeattack">Time Attack<small>endless</small></button>
         </div>
         <div class="row hint">Gates float along the canals from where you are. Follow the light beam. Press <kbd>T</kbd> to start a sprint or cancel.</div>
-
-        <h3>Teleport</h3>
-        <div class="row">
-          <button id="m-tp-lake">Open water</button>
-          <button id="m-tp-lighthouse">Lighthouse</button>
-          <button id="m-tp-island">Big island</button>
-          <button id="m-tp-cathedral">Cathedral</button>
-          <button id="m-tp-bridge">Covered bridge</button>
-          <button id="m-tp-shipyard">Shipyard</button>
-          <button id="m-tp-campo">Campo</button>
-        </div>
-        <div class="row hint">Jumps to the nearest one (press again for the next). Cancels any trial or fare.</div>
 
         <h3>Logbook</h3>
         <div class="row hint" id="m-log"></div>
@@ -203,6 +249,8 @@
             <button data-v="0">Off</button><button data-v="0.5">Low</button><button data-v="1">Medium</button><button data-v="1.6">High</button>
           </div>
         </div>
+        <div class="row" id="m-reflect-row"><label for="m-reflect">Reflections</label><input id="m-reflect" type="range" min="0" max="1" step="0.01" aria-label="Water reflections" /></div>
+        <div class="row hint" id="m-reflect-hint">How mirror-like the water is (Medium and High graphics).</div>
         <div class="row">
           <label>Minimap</label>
           <button id="m-minimap" class="toggle">On</button>
@@ -228,7 +276,7 @@
             <li><kbd>Shift</kbd>: boost (uses the meter under the throttle; it refills)</li>
             <li><kbd>P</kbd>: autopilot (steering or throttle takes back control)</li>
             <li><kbd>T</kbd>: start a sprint trial / cancel the current trial</li>
-            <li><kbd>V</kbd>: cycle boats. <kbd>R</kbd>: your saved boat (save one in Drive above). <kbd>E</kbd>: your boat's quirk</li>
+            <li><kbd>V</kbd>: cycle boats. <kbd>R</kbd>: your saved boat (save one in Boats). <kbd>E</kbd>: your boat's quirk</li>
             <li><kbd>B</kbd>: take the barge (out on a big lake) / back to your boat</li>
             <li>Taxi: stop next to a waiting passenger (yellow), then deliver them to the yellow beam before time runs out</li>
             <li>Bottles: drive through floating bottles. Viewpoints: stop inside the orange ring for a postcard</li>

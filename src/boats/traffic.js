@@ -1,15 +1,22 @@
 
 // AI boats wandering the canals and lagoons around the player: the same boats
-// the player can drive (see trafficSpecs.js). They keep right, slow for boats
-// ahead (including the player), pull over for sirens and horns, now and then
-// launch out of a shipyard's boatsheds, and spawn/despawn out of sight.
+// the player can drive (see trafficSpecs.js). Each is driven by a Pilot (the
+// same brain as the player's autopilot): it keeps right, rounds corners at a
+// speed it can make, steers round and slows for boats, moored boats and
+// poles, gives way to the player, pulls over for sirens and horns, and cruises
+// the open lake freely. They are real bodies too: they have mass, they are
+// shoved by collisions (physics/collide.js) and they bounce off the quays.
+// Now and then one launches out of a shipyard's boatshed; they spawn and
+// despawn out of sight.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { modelGondolier, modelOar } from './models.js';
+import { modelGondolier, modelOar, maskGeometry, MASK_MAT } from './models.js';
 import { TRAFFIC_SPECS, TRAFFIC_WEIGHTS, SHIPYARD_TYPES } from './trafficSpecs.js';
 import { squeroSide } from '../world/cell.js';
-import { PathFollower } from '../navigation/pathFollower.js';
+import { Pilot, yawCommand } from '../navigation/pilot.js';
 import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween, cellOpen, sdfWorld, edgeAdjCells, slab } from '../world/layout.js';
+import { collideWalls } from '../physics/collide.js';
+import { makeSternLight } from '../environment/nightLights.js';
 import { Wake } from './wake.js';
 import { windRel } from '../environment/wind.js';
 
@@ -55,11 +62,14 @@ export class Traffic {
     this.boats = [];
     this.max = 12;
     this.geo = {};
+    this.maskGeo = {};
     for (const [k, spec] of Object.entries(TRAFFIC_SPECS)) {
       const b = new MeshBuilder(false);
       spec.model(b);
       this.geo[k] = b.build();
       if (spec.scale) this.geo[k].scale(spec.scale, spec.scale, spec.scale);
+      // keeps the water out of open hulls (see models.MASK_MAT)
+      this.maskGeo[k] = maskGeometry(b, spec.scale || 1);
     }
     const gb = new MeshBuilder(false);
     modelGondolier(gb);
@@ -74,6 +84,13 @@ export class Traffic {
     this.sailChance = 0.2; // lake sailboats, up to three at a time
   }
 
+  /** stern lights on after dark */
+  setNight(on) {
+    if (on === this.night) return;
+    this.night = on;
+    for (const b of this.boats) b.stern.visible = on;
+  }
+
   setMax(n) {
     this.max = n;
   }
@@ -84,7 +101,7 @@ export class Traffic {
   }
 
   _remove(b) {
-    this.scene.remove(b.root);
+    if (this.scene) this.scene.remove(b.root);
     if (this.spray) this.spray.acc.delete(b.id);
     if (b.wake) {
       this.scene.remove(b.wake.mesh);
@@ -142,6 +159,11 @@ export class Traffic {
     const hull = new THREE.Mesh(this.geo[type], this.material);
     hull.castShadow = true;
     root.add(hull);
+    if (this.maskGeo[type]) {
+      const mask = new THREE.Mesh(this.maskGeo[type], MASK_MAT);
+      mask.renderOrder = 1;
+      root.add(mask);
+    }
     let gondolier = null, oar = null;
     if (type === 'gondola') {
       gondolier = new THREE.Mesh(this.geo.gondolier, this.material);
@@ -152,31 +174,112 @@ export class Traffic {
       oar.position.set(-0.15, 1.3, -3.75);
       root.add(oar);
     }
-    this.scene.add(root);
-    const path = new PathFollower({
-      lane: (hw) => (type === 'barge' ? 0 : type === 'gondola' ? hw * 0.25 : Math.min(hw * 0.42, hw - spec.beam * 0.6 - 0.4)),
+    const stern = makeSternLight(spec.L);
+    stern.visible = !!this.night;
+    root.add(stern);
+    if (this.scene) this.scene.add(root);
+    const base = spec.base;
+    const caps = {
+      L: spec.L,
+      halfBeam: spec.beam / 2,
+      cruise: spec.speed,
+      narrowSpeed: spec.narrowSpeed,
+      yawCap: (v) => spec.turn * Math.min(1, 0.35 + v / 3) * 0.85,
+      brake: () => Math.min(4, base.thrust * (base.reverse ?? 0.45) * 0.9 + 0.4),
+    };
+    const pilot = new Pilot(caps, {
+      // keep right, but leave room for the boats moored along the quays
+      lane: (hw, major, open) => (type === 'barge' ? 0 : open ? 3 + spec.beam : type === 'gondola' ? Math.min(hw * 0.25, Math.max(0, hw - 2.8)) : Math.min(hw * 0.35, Math.max(0, hw - spec.beam / 2 - 2.1))),
       straightBias: type === 'vaporetto' ? 3 : 1.4,
       allow: spec.lakeOnly ? (p, q) => lakeEdge(...edgeBetween(p, q))
         : spec.wideOnly ? (p, q) => isWide(...edgeBetween(p, q))
           : spec.canalOnly ? (p, q) => !openEdge(...edgeBetween(p, q)) : null,
+      mode: spec.lakeOnly ? 'lake' : spec.canalOnly ? 'canal' : 'any',
+      yieldPlayer: true,
+      seekAfter: [15, 45],
     });
-    path.startEdge(a, b, t);
-    const wp = path.wps[0];
-    this.boats.push({
-      type, spec, root, hull, gondolier, oar, path,
-      x, z, heading: Math.atan2(wp.x - x, wp.z - z),
-      speed: spec.speed * 0.7, phase: Math.random() * 10, yawRate: 0,
-      wake: spec.wake ? new Wake(this.scene, { halfBeam: spec.beam * 0.45, sternOffset: -spec.L * 0.45, life: type === 'vaporetto' ? 7 : 5, spread: 0.45, ...(typeof spec.wake === 'object' ? spec.wake : {}) }) : null,
-      id: Math.random(), yieldT: 0, shifted: 0, shiftMax: 0, rock: 0,
+    const boat = {
+      type, spec, root, hull, gondolier, oar, pilot, stern,
+      x, z, heading: 0, vx: 0, vz: 0, vf: 0, yawRate: 0, speed: 0,
+      // as a physics body
+      mass: spec.mass, inertia: spec.inertia, radius: spec.beam / 2, segHalf: Math.max(0, spec.L / 2 - spec.beam / 2), L: spec.L,
+      e: base.bounce ?? 0.25,
+      caps: { accel: Math.min(3.5, base.thrust * 0.6), brake: caps.brake(), response: Math.min(5, base.response), latDrag: base.latDrag },
+      phase: Math.random() * 10,
+      wake: spec.wake && this.scene ? new Wake(this.scene, { halfBeam: spec.beam * 0.45, sternOffset: -spec.L * 0.45, life: type === 'vaporetto' ? 7 : 5, spread: 0.45, ...(typeof spec.wake === 'object' ? spec.wake : {}) }) : null,
+      id: Math.random(), yieldT: 0, shiftMax: 0, rock: 0, ctx: { bodies: [], obstacles: [] }, ctxT: 0,
+    };
+    boat.self = boat;
+    boat.onImpact = (nx, nz, dv) => { boat.rock = Math.min(1, boat.rock + dv * 0.4); };
+    if (spec.lakeOnly) pilot.start(boat);
+    else pilot.startEdge(a, b, boat);
+    // face along the route, moving at a sensible pace already
+    const p = pilot.mode === 'canal' ? pilot.route.at(pilot.route.sProj + 8) : pilot.course.pointAhead(boat, 10);
+    boat.heading = Math.atan2(p.x - x, p.z - z);
+    boat.vf = boat.speed = spec.speed * 0.6;
+    boat.vx = Math.sin(boat.heading) * boat.vf;
+    boat.vz = Math.cos(boat.heading) * boat.vf;
+    this.boats.push(boat);
+    return boat;
+  }
+
+  /** what boat b can see: other boats, the player, moored boats and posts nearby */
+  _perceive(b, player, world) {
+    const bodies = [], obstacles = [];
+    for (const o of this.boats) if (o !== b && Math.abs(o.x - b.x) + Math.abs(o.z - b.z) < 160) bodies.push(o);
+    if (player) bodies.push(player);
+    if (world) world.near(b.x, b.z, b.spec.L > 40 ? 2 : 1, (d) => {
+      for (const o of d.obstaclesW) obstacles.push(o);
+      for (const m of d.mooredBodies) bodies.push(m);
     });
-    return this.boats[this.boats.length - 1];
+    b.ctx = { bodies, obstacles };
+  }
+
+  /**
+   * Fixed-step physics + driving for every boat: the pilot decides, the hull
+   * answers with its own acceleration, brakes, turn rate and grip, and the
+   * quay walls push back.
+   */
+  step(dt, player, world) {
+    for (const b of this.boats) {
+      if (--b.ctxT <= 0) { b.ctxT = 3; this._perceive(b, player, world); }
+      // pulled over for a siren or a horn: edge right and wait
+      if (b.yieldT > 0) {
+        b.yieldT -= dt;
+        b.ctx.shift = b.shiftMax;
+        b.ctx.speedCap = b.yieldSlow ?? 0.3;
+      } else { b.ctx.shift = 0; b.ctx.speedCap = Infinity; b.shiftMax = 0; }
+      const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
+      b.vf = b.vx * fx + b.vz * fz;
+      const cmd = b.pilot.update(b, b.ctx, dt);
+      const c = b.caps;
+      let vf = b.vf;
+      let vl = b.vx * fz - b.vz * fx;
+      const dv = cmd.speed - vf;
+      vf += Math.max(-c.brake * dt, Math.min((cmd.speed < 0 ? c.brake : c.accel) * dt, dv));
+      vl -= vl * Math.min(1, c.latDrag * dt);
+      const yawMax = b.spec.turn * Math.min(1, 0.35 + Math.abs(vf) / 3);
+      const err = Math.atan2(Math.sin(cmd.heading - b.heading), Math.cos(cmd.heading - b.heading));
+      const yd = yawCommand(err, yawMax, c.response);
+      b.yawRate += (yd - b.yawRate) * Math.min(1, c.response * dt);
+      b.heading += b.yawRate * dt;
+      const nfx = Math.sin(b.heading), nfz = Math.cos(b.heading);
+      b.vx = nfx * vf + nfz * vl;
+      b.vz = nfz * vf - nfx * vl;
+      b.x += b.vx * dt;
+      b.z += b.vz * dt;
+      b.vf = b.speed = vf;
+      collideWalls(b);
+    }
   }
 
   update(dt, player) {
     this.time += dt;
     for (let i = this.boats.length - 1; i >= 0; i--) {
       const b = this.boats[i];
-      if (Math.hypot(b.x - player.x, b.z - player.z) > 380) {
+      const far = Math.hypot(b.x - player.x, b.z - player.z);
+      // gone out of range, or hopelessly stuck somewhere out of sight
+      if (far > 380 || (b.pilot.stuckCount > 6 && far > 120)) {
         this._remove(b);
         this.boats.splice(i, 1);
       }
@@ -191,67 +294,8 @@ export class Traffic {
     }
 
     for (const b of this.boats) {
-      const wp = b.path.update(b.x, b.z);
-      const desired = Math.atan2(wp.x - b.x, wp.z - b.z);
-      const err = wrap(desired - b.heading);
-      const turnRate = b.spec.turn;
-      const dh = Math.max(-turnRate * dt, Math.min(turnRate * dt, err * 1.6 * dt));
-      b.heading += dh;
-      b.yawRate = dh / Math.max(dt, 1e-4);
-
-      // cruise speed, slower in narrow canals and corners
-      let target = b.spec.speed;
-      if (wp.hw < 5.5 && b.spec.narrowSpeed) target = Math.min(target, b.spec.narrowSpeed);
-      const up = b.path.upcoming(b.x, b.z, 25);
-      if (up.turn > 0.5) target = Math.min(target, Math.max(2, b.spec.speed * 0.45));
-      if (Math.abs(err) > 0.5) target *= 0.5;
-      // pulled over for a siren or a horn: ease toward the right-hand side and wait
-      if (b.yieldT > 0) {
-        b.yieldT -= dt;
-        target = Math.min(target, b.yieldSlow ?? 0.3);
-        if (b.shifted < b.shiftMax) {
-          const rx = Math.cos(b.heading), rz = -Math.sin(b.heading), step = Math.min(b.shiftMax - b.shifted, 1.6 * dt);
-          if (sdfWorld(b.x + rx * (step + b.spec.beam * 0.5 + 0.6), b.z + rz * (step + b.spec.beam * 0.5 + 0.6)) > 0) {
-            b.x += rx * step; b.z += rz * step; b.shifted += step;
-          }
-        }
-      } else if (b.shifted > 0) {
-        // back into the lane
-        const rx = Math.cos(b.heading), rz = -Math.sin(b.heading), step = Math.min(b.shifted, 0.8 * dt);
-        b.x -= rx * step; b.z -= rz * step; b.shifted -= step;
-      }
-
-      // give way to anything ahead
-      const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
-      const check = (ox, oz, rad) => {
-        const dx = ox - b.x, dz = oz - b.z;
-        const ahead = dx * fx + dz * fz;
-        const lat = Math.abs(dx * fz - dz * fx);
-        if (ahead > 0 && ahead < b.spec.L * 0.5 + 10 + b.speed && lat < rad + b.spec.beam) {
-          target = Math.min(target, Math.max(0, (ahead - b.spec.L * 0.5 - 3) * 0.3));
-        }
-      };
-      check(player.x, player.z, 1.2);
-      // other boats: check their bow, middle and stern, not just the centre, so long
-      // hulls are respected. When two boats each wait for the other (crossing at a
-      // junction) the lower id goes first, so they never deadlock.
-      const blocker = b.blocker;
-      b.blocker = null;
-      for (const o of this.boats) {
-        if (o === b || Math.abs(o.x - b.x) + Math.abs(o.z - b.z) > 80) continue;
-        if (o.blockerPrev === b && b.id < o.id) continue;
-        const before = target;
-        const ofx = Math.sin(o.heading) * o.spec.L * 0.45, ofz = Math.cos(o.heading) * o.spec.L * 0.45;
-        for (const k of [-1, 0, 1]) check(o.x + ofx * k, o.z + ofz * k, o.spec.beam * 0.6);
-        if (target < before) b.blocker = o;
-      }
-      b.blockerPrev = blocker;
-      b.speed += (target - b.speed) * Math.min(1, dt * (target < b.speed ? 1.2 : 0.6));
-      b.x += fx * b.speed * dt;
-      b.z += fz * b.speed * dt;
-
       b.phase += dt;
-      const s = b.speed;
+      const s = Math.max(0, b.speed);
       const pitch = b.spec.spray ? -Math.min(0.07, s * 0.007) : 0;
       b.root.position.set(b.x, Math.sin(b.phase * 1.4) * 0.03, b.z);
       let heel = 0;
@@ -274,36 +318,6 @@ export class Traffic {
       if (b.wake) b.wake.update(dt, state);
       if (b.spec.spray && this.spray && Math.hypot(b.x - player.x, b.z - player.z) < 150) this.spray.emitBoat(b.id, dt, state, 0.55);
     }
-    this._separate(dt);
-  }
-
-  // Gently push apart any boats whose hulls overlap (sampled bow / middle / stern).
-  _separate(dt) {
-    const pts = (b) => {
-      const fx = Math.sin(b.heading) * (b.spec.L - b.spec.beam) * 0.5, fz = Math.cos(b.heading) * (b.spec.L - b.spec.beam) * 0.5;
-      return [[b.x - fx, b.z - fz], [b.x, b.z], [b.x + fx, b.z + fz]];
-    };
-    const bs = this.boats;
-    for (let i = 0; i < bs.length; i++)
-      for (let j = i + 1; j < bs.length; j++) {
-        const A = bs[i], B = bs[j];
-        if (Math.hypot(A.x - B.x, A.z - B.z) > (A.spec.L + B.spec.L) / 2 + 2) continue;
-        const minD = (A.spec.beam + B.spec.beam) * 0.5 + 0.3;
-        let best = null;
-        for (const p of pts(A)) for (const q of pts(B)) {
-          const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
-          if (d < minD && (!best || d < best.d)) best = { d, dx: p[0] - q[0], dz: p[1] - q[1] };
-        }
-        if (!best) continue;
-        const len = best.d || 1e-3;
-        const ux = best.d ? best.dx / len : 1, uz = best.d ? best.dz / len : 0;
-        const push = Math.min(minD - best.d, 3 * dt + (minD - best.d) * 0.3);
-        A.x += ux * push * 0.5; A.z += uz * push * 0.5;
-        B.x -= ux * push * 0.5; B.z -= uz * push * 0.5;
-        // the one behind slows down
-        const behind = (Math.sin(A.heading) * (B.x - A.x) + Math.cos(A.heading) * (B.z - A.z)) > 0 ? A : B;
-        behind.speed *= 0.9;
-      }
   }
 
   /** Boats near the player pull over: radius m, cone = only ahead, hold s, shift m to the side. */
@@ -315,23 +329,6 @@ export class Traffic {
       if (b.type === 'barge') continue;
       b.yieldT = Math.max(b.yieldT, hold);
       b.shiftMax = Math.max(b.shiftMax, Math.min(shift, b.spec.L < 12 ? shift : shift * 0.5));
-    }
-  }
-
-  /** The barge's momentum: small boats overlapping its hull are pushed out to the side. */
-  shove(p) {
-    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
-    const hl = p.L * 0.5, hb = p.beam * 0.5;
-    for (const b of this.boats) {
-      if (b.type === 'barge') continue;
-      const dx = b.x - p.x, dz = b.z - p.z;
-      const lz = dx * fx + dz * fz, lx = dx * rx + dz * rz;
-      const r = b.spec.beam * 0.5 + 0.5;
-      if (Math.abs(lz) > hl + b.spec.L * 0.4 || Math.abs(lx) > hb + r) continue;
-      const out = (hb + r - Math.abs(lx)) * Math.sign(lx || 1);
-      b.x += rx * out; b.z += rz * out;
-      b.speed *= 0.6;
-      b.rock = 1;
     }
   }
 
@@ -371,12 +368,14 @@ export class Traffic {
     const b = this._create(type, fwd ? a : bN, fwd ? bN : a, fwd ? t : 1 - t, x, z);
     const [cx, cz] = toWorld(...(vertical ? [line, along] : [along, line]));
     b.heading = Math.atan2(cx - x, cz - z); // nose out across the canal
-    b.speed = 0.6;
+    b.vf = b.speed = 0.6;
+    b.vx = Math.sin(b.heading) * 0.6;
+    b.vz = Math.cos(b.heading) * 0.6;
     this.launched.set(key, this.time);
     return true;
   }
 
-  // Collision circles along each hull, for the player.
+  // Collision circles along each hull (does a boat fit here?)
   obstacles(px, pz, out) {
     for (const b of this.boats) {
       if (Math.hypot(b.x - px, b.z - pz) > b.spec.L / 2 + 26) continue;

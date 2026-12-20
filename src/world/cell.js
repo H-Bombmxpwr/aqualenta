@@ -122,7 +122,7 @@ export function buildCell(ci, cj, quality) {
   const terrain = new MeshBuilder(); // single-sided ground (island hills)
   const out = {
     facade, plain, glow, terrain,
-    walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], parking: [], loaders: [], piers: [],
+    walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], lamps: [], parking: [], loaders: [], piers: [],
   };
   const rng = rngFrom(ci, cj, 9001);
   const sl = slab(ci, cj);
@@ -292,6 +292,7 @@ export function buildCell(ci, cj, quality) {
       for (let u = ua + 5; u < ub - 3; u += 14 + rng() * 6) {
         const p = P(s, u, dF - 0.05);
         lamp(plain, glow, p, NRM[s], 3.6);
+        out.lamps.push({ g: [p[0] + NRM[s][0] * 0.5, p[1] + NRM[s][1] * 0.5], y: 3.8 });
       }
       let parked = false;
       const brg = bridgeOnEdge(side.axis, side.i, side.j);
@@ -319,7 +320,7 @@ export function buildCell(ci, cj, quality) {
             const a = P(s, u, -0.3 * (k + 1)), b2 = P(s, u + 2.4, -0.3 * k);
             plain.box(Math.min(a[0], b2[0]), -0.6, Math.min(a[1], b2[1]), Math.max(a[0], b2[0]), SLAB_TOP - 0.2 - k * 0.25, Math.max(a[1], b2[1]), STONE);
           }
-          out.obstacles.push({ g: P(s, u + 1.2, -0.7), r: 1.2 });
+          out.obstacles.push({ g: P(s, u + 1.2, -0.7), r: 1.2, a: 'stone' });
         }
       }
       // parking spot: a marked berth against the quay for the player to park in
@@ -353,7 +354,6 @@ export function buildCell(ci, cj, quality) {
             const p = P(s, u + 4, -1.1);
             const q = P(s, u + 5, -1.1);
             out.moored.push({ g: p, dir: [q[0] - p[0], q[1] - p[1]], type: rng() < 0.6 ? 'gondola' : 'skiff' });
-            out.obstacles.push({ g: P(s, u + 2.5, -1.1), r: 0.9 }, { g: P(s, u + 5.5, -1.1), r: 0.9 });
           }
         }
       }
@@ -473,7 +473,7 @@ function loadingDock(out, rng, P, s, u, PL, dF, vap) {
     const uu = u + (PL * k) / Math.round(PL / 4);
     const [x, z] = P(s, uu, -0.45 - W);
     plain.cyl(x, z, -1, 1.7, 0.14, 0.12, 5, WOOD);
-    out.obstacles.push({ g: P(s, uu, -0.3 - W / 2), r: W / 2 + 0.2 });
+    out.obstacles.push({ g: P(s, uu, -0.3 - W / 2), r: W / 2 + 0.2, a: 'pontoon' });
   }
   // gangway down from the quay
   const ug = u + 1.5;
@@ -485,7 +485,6 @@ function loadingDock(out, rng, P, s, u, PL, dF, vap) {
   const uc = u + PL / 2 + (vap ? 0 : 1);
   const bA = P(s, uc - 1, dBoat), bB = P(s, uc + 1, dBoat);
   out.moored.push({ g: P(s, uc, dBoat), dir: [bB[0] - bA[0], bB[1] - bA[1]], type: vap ? 'vaporetto' : 'topo' });
-  for (let t = -0.4; t <= 0.41; t += 0.2) out.obstacles.push({ g: P(s, uc + t * BL, dBoat), r: beam / 2 + 0.15 });
   const deckY = vap ? 0.75 : 0.5;
   if (vap) {
     // covered waiting shelter on the pontoon
@@ -880,7 +879,7 @@ function buildOpenWater(out, ci, cj, rng) {
   if (lighthouseCell(ci, cj)) {
     const x = (ci + 0.3 + rng() * 0.4) * S, z = (cj + 0.3 + rng() * 0.4) * S;
     const { lamp, r } = LM.lighthouse(plain, out.glow, rng, x, z);
-    out.obstacles.push({ g: [x, z], r });
+    out.obstacles.push({ g: [x, z], r, a: 'stone' });
     out.lights.push({ g: [x, z], y: lamp });
   }
   // a few clusters of bricole (mooring piles) marking channels
@@ -897,7 +896,7 @@ function buildOpenWater(out, ci, cj, rng) {
       plain.cyl(bx, bz, -1, 3.2 + rng() * 0.6, 0.16, 0.13, 5, wood);
     }
     plain.cyl(x, z, 2.2, 2.45, 0.6, 0.6, 6, IRON, { noTop: true });
-    out.obstacles.push({ g: [x, z], r: 0.8 });
+    out.obstacles.push({ g: [x, z], r: 0.8, a: 'pile' });
   }
 }
 

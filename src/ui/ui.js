@@ -4,6 +4,7 @@ import { settings, saveSettings, IS_TOUCH, CAMERA_NAMES } from '../core/settings
 import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
 import { QUIRKS } from '../boats/abilities.js';
 import { boatStats } from '../boats/boatStats.js';
+import { fmtClock } from '../environment/timeOfDay.js';
 
 const $ = (id) => document.getElementById(id);
 const UNIT = { kn: ['kn', 1.94384], kmh: ['km/h', 3.6], mph: ['mph', 2.23694] };
@@ -42,7 +43,7 @@ export class UI {
     $('m-tp-lake').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('lake'); });
     $('m-tp-lighthouse').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('lighthouse'); });
     $('m-tp-island').addEventListener('click', () => { this.closeMenu(); this.h.onTeleport('island'); });
-    for (const k of ['cathedral', 'bridge', 'shipyard', 'campo']) $(`m-tp-${k}`).addEventListener('click', () => { this.closeMenu(); this.h.onTeleport(k); });
+    for (const k of ['cathedral', 'bridge', 'shipyard', 'campo', 'grand']) $(`m-tp-${k}`).addEventListener('click', () => { this.closeMenu(); this.h.onTeleport(k); });
 
     this._seg('m-camera', settings.camera, (v) => this.h.onCamera(v));
     this._seg('m-quality', String(settings.quality), (v) => this.h.onQuality(Number(v)));
@@ -50,6 +51,23 @@ export class UI {
     $('m-boat').innerHTML = BOAT_ORDER.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('');
     this._seg('m-boat', settings.boat, (v) => this.h.onBoat(v));
     this._seg('m-spray', String(settings.spray), (v) => this.h.onSpray(Number(v)));
+    // water reflections
+    const refl = $('m-reflect');
+    refl.value = settings.reflect ?? 0.5;
+    refl.addEventListener('input', () => this.h.onReflect(Number(refl.value)));
+    // time of day
+    this._seg('m-time', settings.timeMode, (v) => this.h.onTimeMode(v));
+    this._seg('m-daylen', String(settings.dayMinutes || 30), (v) => this.h.onDayLength(Number(v)));
+    $('m-hour').addEventListener('input', () => this.h.onHour(Number($('m-hour').value)));
+    // the toolbar and its panels
+    document.querySelectorAll('#topbar button').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.openPanel === b.dataset.panel) this.closeMenu();
+      else this.openMenu(b.dataset.panel);
+    }));
+    document.querySelectorAll('.close-panel').forEach((b) => b.addEventListener('click', () => this.closeMenu()));
+    document.querySelectorAll('.menu-panel').forEach((el) => el.addEventListener('click', (e) => { if (e.target === el) this.closeMenu(); }));
+    $('rescue').addEventListener('click', (e) => { e.stopPropagation(); this.h.onRescue(); });
     this.setBoatBlurb(settings.boat);
 
     document.querySelectorAll('.trial-btn').forEach((b) => {
@@ -97,9 +115,7 @@ export class UI {
         this.h.onAction(b.dataset.action);
       });
     });
-    $('menu').addEventListener('click', (e) => {
-      if (e.target.id === 'menu') this.closeMenu();
-    });
+
   }
 
   _seg(id, value, onChange) {
@@ -152,7 +168,7 @@ export class UI {
     $('m-boat-card').innerHTML =
       `<div class="quirk"><strong>★ ${q.name}</strong> ${q.text}</div>` +
       bar('Speed', st.speed, `${st.kn} kn`) + bar('Acceleration', st.accel, '') +
-      bar('Handling', st.handling, '') + bar('Size', st.size, `${st.m < 10 ? st.m.toFixed(1) : Math.round(st.m)} m`) +
+      bar('Handling', st.handling, '') + bar('Size', st.size, `${st.m < 10 ? st.m.toFixed(1) : Math.round(st.m)} m · ${st.massLabel}`) +
       `<button class="fav-btn${fav ? ' on' : ''}" id="m-fav">${fav ? `<kbd>R</kbd> Your saved boat` : `Save as my <kbd>R</kbd> boat`}</button>`;
     $('m-fav').onclick = () => {
       settings.favBoat = type;
@@ -190,20 +206,49 @@ export class UI {
     return this.hudHidden;
   }
 
-  openMenu() {
-    if (this.h.onMenuOpen) this.h.onMenuOpen();
+  /** open one of the panels: 'menu' (settings), 'boats-menu', 'teleport-menu', 'time-menu' */
+  openMenu(id = 'menu') {
+    if (this.openPanel && this.openPanel !== id) $(this.openPanel).classList.add('hidden');
+    if (this.h.onMenuOpen) this.h.onMenuOpen(id);
+    this.openPanel = id;
     this.menuOpen = true;
-    $('menu').classList.remove('hidden');
+    $(id).classList.remove('hidden');
     document.body.classList.add('menu-open');
+    document.querySelectorAll('#topbar button').forEach((b) => b.classList.toggle('on', b.dataset.panel === id));
   }
   closeMenu() {
+    if (this.openPanel) $(this.openPanel).classList.add('hidden');
+    this.openPanel = null;
     this.menuOpen = false;
-    $('menu').classList.add('hidden');
     document.body.classList.remove('menu-open');
+    document.querySelectorAll('#topbar button').forEach((b) => b.classList.remove('on'));
   }
   toggleMenu() {
     if (this.menuOpen) this.closeMenu();
     else this.openMenu();
+  }
+
+  // ---- time of day ----
+  setTime(mode, hour) {
+    this.setSeg('m-time', mode);
+    this.setClock(hour);
+  }
+  setClock(h) {
+    const c = fmtClock(h);
+    if (c === this._clock) return;
+    this._clock = c;
+    $('m-clock').textContent = c;
+    if (document.activeElement !== $('m-hour')) $('m-hour').value = h;
+    $('tb-time-ic').textContent = h > 6.5 && h < 19.5 ? '☀' : '☾';
+  }
+
+  setReflectEnabled(on) {
+    $('m-reflect').disabled = !on;
+    $('m-reflect-row').classList.toggle('off', !on);
+  }
+
+  showRescue(on) {
+    $('rescue').classList.toggle('hidden', !on);
   }
 
   setSeed(hex) {

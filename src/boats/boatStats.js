@@ -1,6 +1,7 @@
 // Stat bars for the boat picker, worked out from each boat's physics so they
 // always match how it actually drives: top speed, acceleration, handling and size. 0..1.
 import { PLAYER_BOATS, BOAT_ORDER } from './playerBoats.js';
+import { fmtMass } from '../physics/mass.js';
 
 const KN = 1.944;
 
@@ -30,6 +31,7 @@ export function boatStats(type) {
     speed: clamp((v * KN) / 112), kn: Math.round(v * KN),
     accel: clamp(punch(s)),
     handling: clamp(handling(s) / RANGE.hMax),
-    size: clamp(Math.log(s.length / 1.6) / Math.log(110 / 1.6)), m: s.length,
+    // size is weight: it decides who shoves whom in a collision
+    size: clamp(Math.log(s.mass / 120) / Math.log(9e6 / 120)), m: s.length, mass: s.mass, massLabel: fmtMass(s.mass),
   };
 }

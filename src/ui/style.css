@@ -386,10 +386,57 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
 .boat-card { margin: 0.2rem 0 0.8rem; font-size: 0.85rem; }
 .boat-card .quirk { margin-bottom: 0.45rem; line-height: 1.35; }
 .boat-card .quirk strong { color: var(--accent); margin-right: 0.25rem; }
-.boat-card .stat { display: grid; grid-template-columns: 6.5rem 1fr 3.4rem; align-items: center; gap: 0.5rem; margin: 0.18rem 0; }
+.boat-card .stat { display: grid; grid-template-columns: 6.5rem 1fr 7.6rem; align-items: center; gap: 0.5rem; margin: 0.18rem 0; }
 .boat-card .stat i { display: block; height: 0.42rem; border-radius: 99px; background: rgba(255, 245, 230, 0.15); overflow: hidden; }
 .boat-card .stat b { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
 .boat-card .stat em { font-style: normal; opacity: 0.7; text-align: right; }
 .boat-card .fav-btn { margin-top: 0.5rem; font-size: 0.82rem; padding: 0.3rem 0.8rem; }
 .boat-card .fav-btn.on { background: var(--accent); }
 .seg.boats button:disabled { opacity: 0.32; cursor: not-allowed; }
+
+/* ---- toolbar: Boats / Teleport / Time / Settings, each its own panel ---- */
+#topbar {
+  position: fixed;
+  top: calc(max(1rem, env(safe-area-inset-top)) + 56px); /* under the round quick buttons */
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 16;
+  display: flex;
+  gap: 0.45rem;
+}
+#topbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.8rem;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 0.9rem;
+}
+#topbar button.on { background: var(--accent); }
+#topbar .ic { font-size: 1.05rem; line-height: 1; }
+body:not(.playing) #topbar { display: none; }
+/* touch: an icon column down the right, under the round buttons */
+body.touch #topbar { flex-direction: column; }
+body.touch #topbar .lb { display: none; }
+body.touch #topbar button { width: 48px; height: 48px; justify-content: center; padding: 0; }
+body.touch #touch-buttons button[data-action='menu'] { display: none; }
+.menu-panel { background: rgba(30, 20, 14, 0.35); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 40; }
+.clock { text-align: center; font-size: 2.4rem; font-variant-numeric: tabular-nums; margin: -0.4rem 0 0.4rem; }
+.row.off { opacity: 0.45; }
+
+#rescue {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(1.4rem, env(safe-area-inset-bottom)) + 3.4rem);
+  transform: translateX(-50%);
+  z-index: 18;
+  padding: 0.6rem 1.3rem;
+  border-radius: 999px;
+  background: rgba(200, 96, 63, 0.92);
+  border: none;
+  box-shadow: 0 6px 24px rgba(40, 20, 10, 0.4);
+  animation: rescue-in 0.4s ease;
+}
+#rescue.hidden { display: none; }
+@keyframes rescue-in { from { opacity: 0; transform: translate(-50%, 10px); } }

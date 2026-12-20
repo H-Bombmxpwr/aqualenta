@@ -236,7 +236,7 @@ function buildPart(out, isl, ci, cj, quality, building) {
       const { lamp, r } = LM.lighthouse(out.plain, out.glow, rngFrom(t.seed), t.x, t.z);
       out.plain.clearPlacement();
       out.glow.clearPlacement();
-      out.obstacles.push({ g: [t.x, t.z], r });
+      out.obstacles.push({ g: [t.x, t.z], r, a: 'stone' });
       out.lights.push({ g: [t.x, t.z], y: lamp + y });
     }
   }

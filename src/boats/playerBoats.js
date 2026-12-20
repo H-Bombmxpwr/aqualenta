@@ -7,6 +7,7 @@
 import { modelDinghy, modelSmallSkiff, modelRunabout, modelBarge, modelGondola, modelSailboat } from './models.js';
 import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } from './workboats.js';
 import { buildYacht } from '../easter/yachtModel.js';
+import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
   [0, hl], [hw * 0.58, hl * 0.72], [-hw * 0.58, hl * 0.72], [hw, hl * 0.2], [-hw, hl * 0.2],
@@ -76,7 +77,7 @@ export const PLAYER_BOATS = {
     thrust: 0.6, quadDrag: 0.05, linDrag: 0.15, latDrag: 2.4, turn: 0.62, response: 1.6,
     hull: hullPts(5.3, 0.72), halfBeam: 0.72, length: 10.8, camDist: 12, camHeight: 3.6,
     pitchHz: 0.6, rollHz: 0.75, damp: 0.5, trim: 0.1, bank: 0.25,
-    noEngine: true, spool: 0.5,
+    noEngine: true, spool: 0.5, build: 0.5, // light, flat-bottomed wood
     fareMult: 2, // the serenade: fares pay double
   },
   sailboat: {
@@ -94,7 +95,7 @@ export const PLAYER_BOATS = {
     thrust: 3.2, quadDrag: 0.05, linDrag: 0.08, latDrag: 2.6, turn: 0.95, response: 2.6, spool: 0.6, reverse: 0.12,
     hull: hullPts(3.6, 1.2), halfBeam: 1.2, length: 7.2, camDist: 15, camHeight: 5.5,
     pitchHz: 0.7, rollHz: 0.5, damp: 0.45, trim: 0.25, bank: 0.15,
-    noEngine: true,
+    noEngine: true, build: 0.75,
   },
   barge: {
     name: 'Barge',
@@ -106,14 +107,12 @@ export const PLAYER_BOATS = {
     // heavy steering: slow to start a turn, slow to stop one, and it slides wide
     thrust: 0.91, quadDrag: 0.00087, linDrag: 0.0036, latDrag: 0.35, turn: 0.15, response: 0.32,
     spool: 0.22, coastDrag: 0.045, reverse: 1.6,
-    hull: boxPts(52, 17.2), halfBeam: 17.2, length: 104, camDist: 120, camHeight: 40,
+    hull: boxPts(52, 18.6), halfBeam: 18.6, length: 104, camDist: 120, camHeight: 40,
     heavy: true, // no spring pitch / roll: see PlayerBoat._attitude
     // a big slow diesel: about an octave and a half lower, darker, much louder, with sub-bass
     engineSound: { pitch: 0.35, tone: 0.3, gain: 2.4, rumble: 1 },
     pitchHz: 0.22, rollHz: 0.28, damp: 0.6, trim: 0.15, bank: 0.2,
     openWaterOnly: true,
-    phaseSmall: true,
-    shoves: true, // pushes small boats aside (its quirk)
     wake: { life: 26, spread: 0.32, scale: 6, churn: 1 },
   },  // ---- Venice's working boats ----
   taxi: {
@@ -134,7 +133,7 @@ export const PLAYER_BOATS = {
     thrust: 4, linDrag: 0.05, quadDrag: dragFor(11.3, 4, 0.05), latDrag: 2.8, turn: 0.8, response: 2.2,
     hull: hullPts(4, 1.05), halfBeam: 1.05, length: 8, camDist: 12, camHeight: 4.4,
     pitchHz: 0.75, rollHz: 0.8, damp: 0.5, trim: 0.4, bank: 0.35,
-    cargo: true,
+    cargo: true, build: 1.25, // a stout working hull (and heavier again when loaded)
   },
   speedboat: {
     name: 'Speedboat',
@@ -151,7 +150,7 @@ export const PLAYER_BOATS = {
     model: (b) => modelService(b, 'police'),
     // ~50 kn
     thrust: 11, linDrag: 0.04, quadDrag: dragFor(25.7, 11, 0.04), latDrag: 2.6, turn: 1.0, response: 3.4,
-    hull: hullPts(4.5, 1.23), halfBeam: 1.23, length: 9, camDist: 13, camHeight: 4.4,
+    hull: hullPts(4.5, 1.23), halfBeam: 1.23, length: 9, camDist: 13, camHeight: 4.4, build: 1.1,
     pitchHz: 0.9, rollHz: 1.0, damp: 0.4, trim: 0.9, bank: 0.9,
   },
   ambulance: {
@@ -160,7 +159,7 @@ export const PLAYER_BOATS = {
     model: (b) => modelService(b, 'ambulance'),
     // ~46 kn, a touch softer than the police boat
     thrust: 10.5, linDrag: 0.04, quadDrag: dragFor(23.7, 10.5, 0.04), latDrag: 2.4, turn: 0.95, response: 3.0,
-    hull: hullPts(4.5, 1.23), halfBeam: 1.23, length: 9, camDist: 13, camHeight: 4.4,
+    hull: hullPts(4.5, 1.23), halfBeam: 1.23, length: 9, camDist: 13, camHeight: 4.4, build: 1.1,
     pitchHz: 0.9, rollHz: 1.0, damp: 0.42, trim: 0.9, bank: 0.85,
   },
   vaporetto: {
@@ -172,6 +171,7 @@ export const PLAYER_BOATS = {
     hull: boxPts(11, 2.05), halfBeam: 2.05, length: 22, camDist: 30, camHeight: 10,
     pitchHz: 0.45, rollHz: 0.5, damp: 0.55, trim: 0.2, bank: 0.2,
     engineSound: { pitch: 0.55, tone: 0.45, gain: 1.4, rumble: 0.5 },
+    build: 1.6, // steel
   },
 };
 
@@ -186,9 +186,15 @@ PLAYER_BOATS.yacht = {
   spool: 0.3, coastDrag: 0.03, reverse: 0.6,
   hull: boxPts(35.5, 6.6), halfBeam: 6.8, length: 73, camDist: 92, camHeight: 30,
   pitchHz: 0.25, rollHz: 0.3, damp: 0.6, trim: 0.1, bank: 0.1,
-  heavy: true, openWaterOnly: true, phaseSmall: true, hidden: true,
+  heavy: true, openWaterOnly: true, hidden: true,
   wake: { life: 22, spread: 0.32, scale: 4.5, churn: 0.8 },
   engineSound: { pitch: 0.5, tone: 0.45, gain: 1.6, rumble: 0.7 },
 };
+
+// collision mass (kg) and yaw inertia from each hull's size (see physics/mass.js)
+for (const s of Object.values(PLAYER_BOATS)) {
+  s.mass = hullMass(s.length, s.halfBeam * 2, s.build ?? 1);
+  s.inertia = yawInertia(s.mass, s.length, s.halfBeam * 2);
+}
 
 export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'taxi', 'topo', 'police', 'ambulance', 'gondola', 'sailboat', 'vaporetto'];
