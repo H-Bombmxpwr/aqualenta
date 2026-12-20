@@ -294,9 +294,9 @@ export class Traffic {
       }
     }
     this.spawnTimer -= dt;
-    // open water feels crowded fast: half as many boats out there
+    // open water feels crowded fast: fewer boats out there (60%)
     const [pgx, pgz] = toGrid(player.x, player.z);
-    const lim = cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(this.max / 2) : this.max;
+    const lim = cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(this.max * 0.6) : this.max;
     if (this.boats.length < lim && this.spawnTimer <= 0) {
       this._spawn(player);
       this.spawnTimer = 0.4;

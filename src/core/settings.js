@@ -7,9 +7,9 @@ export const IS_TOUCH = typeof window !== 'undefined' &&
 const DPR = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
 
 export const QUALITY_PRESETS = [
-  { name: 'Low', radius: 3, shadows: false, shadowSize: 0, reflections: false, reflScale: 0, pixelRatio: Math.min(DPR, 1), traffic: 6, walkers: 12, detail: 0, fogFar: 230 },
-  { name: 'Medium', radius: 4, shadows: true, shadowSize: 1024, reflections: true, reflScale: 0.35, pixelRatio: Math.min(DPR, 1.5), traffic: 10, walkers: 26, detail: 1, fogFar: 300 },
-  { name: 'High', radius: 6, shadows: true, shadowSize: 2048, reflections: true, reflScale: 0.5, pixelRatio: Math.min(DPR, 2), traffic: 18, walkers: 45, detail: 2, fogFar: 430 },
+  { name: 'Low', radius: 3, shadows: false, shadowSize: 0, reflections: false, reflScale: 0, pixelRatio: Math.min(DPR, 1), traffic: 8, walkers: 12, detail: 0, fogFar: 230 },
+  { name: 'Medium', radius: 4, shadows: true, shadowSize: 1024, reflections: true, reflScale: 0.35, pixelRatio: Math.min(DPR, 1.5), traffic: 12, walkers: 26, detail: 1, fogFar: 300 },
+  { name: 'High', radius: 6, shadows: true, shadowSize: 2048, reflections: true, reflScale: 0.5, pixelRatio: Math.min(DPR, 2), traffic: 22, walkers: 45, detail: 2, fogFar: 430 },
 ];
 
 export const CAMERA_MODES = ['chase', 'cockpit', 'cinematic'];

@@ -319,8 +319,8 @@ export function buildCell(ci, cj, quality) {
         const u = ua + 3 + (len - 20) * hash(ci, cj * 13 + s, 5501);
         if (clearOf(u, 15) && !inCampo(u, 15)) {
           const pal = POLE_STRIPES[Math.floor(rng() * POLE_STRIPES.length)]; // drawn either way, so the rest of the block stays put
-          // 40% of would-be stations are left out: rows of gondolas moored across the quay were too common
-          if (hash(ci * 13 + s, cj, 5502) >= 0.4) {
+          // 65% of would-be stations are left out: rows of gondolas moored across the quay were too common
+          if (hash(ci * 13 + s, cj, 5502) >= 0.65) {
             CD.gondolaStation(out, P, s, u, pal, pole);
             parked = true;
           }
