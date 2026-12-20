@@ -58,7 +58,8 @@ export class CameraRig {
       this.orbitYaw -= this.orbitYaw * k;
       this.orbitPitch -= this.orbitPitch * k;
     }
-    if (this.mode === 'chase') this._chase(dt, boat, snap);
+    if (boat.tiedUp && this.mode !== 'cockpit') this._moored(dt, boat, snap);
+    else if (this.mode === 'chase') this._chase(dt, boat, snap);
     else if (this.mode === 'cockpit') this._cockpit(dt, boat);
     else this._cinematic(dt, boat, path, snap);
 
@@ -118,6 +119,28 @@ export class CameraRig {
     this.camera.lookAt(this._v);
     this.camera.rotateZ(-boat.roll * 0.8);
     this.pos.copy(this.camera.position);
+  }
+
+  // Tied up: the camera drifts out over the water and slowly circles the boat,
+  // from the canal side (never inside the buildings behind it).
+  _moored(dt, boat, snap) {
+    const m = shotScale(boat);
+    this._mt = (this._mt || 0) + dt;
+    const [nx, nz] = boat.moorN || [0, 1];
+    const base = Math.atan2(nx, nz); // straight out from the quay
+    const a = base + Math.sin(this._mt * 0.07) * 0.9 + this.orbitYaw;
+    let r = 11 * m;
+    const dx = Math.sin(a), dz = Math.cos(a);
+    while (r > 4 * m && sdfWorld(boat.x + dx * r, boat.z + dz * r) < 1) r -= 0.5 * m;
+    const ty = (2.6 + Math.sin(this._mt * 0.11) * 0.8) * m + (r < 7 * m ? 4 * m : 0) + this.orbitPitch * 6 * m;
+    const tx = boat.x + dx * r, tz = boat.z + dz * r;
+    const k = snap ? 1 : Math.min(1, dt * 0.8);
+    this.pos.x += (tx - this.pos.x) * k;
+    this.pos.y += (ty - this.pos.y) * k;
+    this.pos.z += (tz - this.pos.z) * k;
+    this.look.set(boat.x, 0.9 * m, boat.z);
+    this.camera.position.copy(this.pos);
+    this.camera.lookAt(this.look);
   }
 
   _newShot(boat, path) {

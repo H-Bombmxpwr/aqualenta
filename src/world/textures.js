@@ -33,6 +33,15 @@ const BUMP = {
   frame: '#d8d8d8', frameHi: '#ffffff', sill: '#ffffff', door: '#303030', doorLine: '#101010',
   mullion: 'rgba(200,200,200,0.9)', grain: true,
 };
+// where the glass is: white panes on black, for windows lit at night
+const none = () => 'rgba(0,0,0,0)';
+const GLASS = {
+  wall: '#000000', dark: none, light: none, brick: '#000000', mortar: none(), streak: none,
+  shutter: '#000000', slat: 'rgba(0,0,0,1)', glass0: '#ffffff', glass1: '#d0d0d0',
+  plinth: '#000000', algae1: none(), algae2: none(),
+  frame: '#000000', frameHi: '#000000', sill: '#000000', door: '#000000', doorLine: '#000000',
+  mullion: 'rgba(0,0,0,0.9)', grain: false,
+};
 let PAL = COLOR;
 
 function stucco(g, x, y, w, h, r) {
@@ -237,7 +246,7 @@ export function makeFacadeTextures(renderer) {
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     return tex;
   };
-  return { map: mk(paintFacade(COLOR), true), bump: mk(paintFacade(BUMP), false) };
+  return { map: mk(paintFacade(COLOR), true), bump: mk(paintFacade(BUMP), false), glass: mk(paintFacade(GLASS), false) };
 }
 
 // v range for a row (canvas row 0 is at the top, and textures flip Y)

@@ -4,6 +4,7 @@
 import { S, slab, toGrid, toWorld } from '../world/layout.js';
 import { islandsNear, shoreRadius } from '../world/islandLayout.js';
 import { lighthouseCell } from '../world/layout.js';
+import { bridgeOnEdge } from '../world/cell.js';
 
 const RANGE = 180; // metres from centre to edge
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
@@ -14,6 +15,9 @@ export class Minimap {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.cache = new Map(); // cell key -> world-space polygon (or null for water)
+    // what built cells add (docks, beacons, parking), kept after they unload so
+    // the zoomed-out map shows the same detail as close in
+    this.features = new Map();
     this.visible = true;
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -30,11 +34,43 @@ export class Minimap {
 
   reset() {
     this.cache.clear();
+    this.features.clear();
   }
 
   setVisible(v) {
     this.visible = v;
     this.canvas.style.display = v ? 'block' : 'none';
+  }
+
+  // bridges come straight from the layout, so they show at any distance
+  _bridges(ci, cj) {
+    const k = `b${ci},${cj}`;
+    let v = this.cache.get(k);
+    if (v === undefined) {
+      v = [];
+      for (const axis of [0, 1]) {
+        const br = bridgeOnEdge(axis, ci, cj);
+        if (!br) continue;
+        const p0 = br.axis === 0 ? [br.line - br.hs, br.along] : [br.along, br.line - br.hs];
+        const p1 = br.axis === 0 ? [br.line + br.hs, br.along] : [br.along, br.line + br.hs];
+        v.push([toWorld(...p0), toWorld(...p1)]);
+      }
+      this.cache.set(k, v);
+    }
+    return v;
+  }
+
+  _remember(world) {
+    for (const [k, c] of world.cells) {
+      if (this.features.has(k)) continue;
+      const d = c.data;
+      this.features.set(k, {
+        piers: (d.piers || []).map((pr) => ({ a: toWorld(...pr.a), b: toWorld(...pr.b), w: pr.w })),
+        lights: (d.lights || []).map((l) => toWorld(l.g[0], l.g[1])),
+        parkingW: d.parkingW || [],
+      });
+      if (this.features.size > 8000) this.features.delete(this.features.keys().next().value);
+    }
   }
 
   _poly(ci, cj) {
@@ -93,7 +129,7 @@ export class Minimap {
       });
       if (close) g.closePath();
     };
-    const cells = [...world.cells.values()].map((c) => c.data);
+    this._remember(world);
 
     g.save();
     g.clearRect(0, 0, W, W);
@@ -162,11 +198,19 @@ export class Minimap {
       }
     }
 
+    // remembered detail of the cells in view
+    const cells = [];
+    for (let a = -rc; a <= rc; a++)
+      for (let b = -rc; b <= rc; b++) {
+        const f = this.features.get(`${ci + a},${cj + b}`);
+        if (f) cells.push(f);
+      }
+
     // piers, pontoons and loading docks
     g.strokeStyle = '#a5794a';
     for (const d of cells)
-      for (const pr of d.piers || []) {
-        const a = tx(...toWorld(...pr.a)), b = tx(...toWorld(...pr.b));
+      for (const pr of d.piers) {
+        const a = tx(...pr.a), b = tx(...pr.b);
         if (!onMap(a[0], a[1], 20) && !onMap(b[0], b[1], 20)) continue;
         g.lineWidth = Math.max(2, pr.w * k);
         g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
@@ -175,14 +219,13 @@ export class Minimap {
     // bridges
     g.strokeStyle = '#f6ecd8';
     g.lineWidth = 2.5;
-    for (const d of cells)
-      for (const br of d.bridges) {
-        const p0 = br.axis === 0 ? [br.line - br.hs, br.along] : [br.along, br.line - br.hs];
-        const p1 = br.axis === 0 ? [br.line + br.hs, br.along] : [br.along, br.line + br.hs];
-        const a = tx(...toWorld(...p0)), b = tx(...toWorld(...p1));
-        if (!onMap(a[0], a[1], 10)) continue;
-        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
-      }
+    for (let a = -rc; a <= rc; a++)
+      for (let b = -rc; b <= rc; b++)
+        for (const [p0, p1] of this._bridges(ci + a, cj + b)) {
+          const A = tx(...p0), B = tx(...p1);
+          if (!onMap(A[0], A[1], 10)) continue;
+          g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke();
+        }
 
     // lighthouses: from the layout, so the big map shows ones not built yet
     const lc = Math.ceil((o.range * 1.42) / S) + 1;
@@ -196,8 +239,8 @@ export class Minimap {
       }
 
     for (const d of cells)
-      for (const l of d.lights || []) {
-        const [x, y] = tx(...toWorld(l.g[0], l.g[1]));
+      for (const l of d.lights) {
+        const [x, y] = tx(...l);
         if (!onMap(x, y)) continue;
         g.fillStyle = '#fff3c8'; g.strokeStyle = '#8a3b2b'; g.lineWidth = 1.2;
         g.beginPath(); g.arc(x, y, o.big ? 4.5 : 3.2, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -206,7 +249,7 @@ export class Minimap {
     // parking berths (blue P)
     const ps = o.big ? 11 : 9;
     for (const d of cells)
-      for (const p of d.parkingW || []) {
+      for (const p of d.parkingW) {
         const [x, y] = tx(p.x, p.z);
         if (!onMap(x, y, 6)) continue;
         g.fillStyle = parkingDone && parkingDone.has(p.id) ? 'rgba(125,255,154,0.9)' : '#2f6fb3';
@@ -229,6 +272,11 @@ export class Minimap {
         g.strokeStyle = '#ff9a55'; g.lineWidth = 2;
         g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.stroke();
         g.fillStyle = '#ff9a55'; g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill();
+      } else if (m.kind === 'dock') {
+        // a crate: cargo to pick up for delivery
+        g.fillStyle = '#b07a3e'; g.strokeStyle = '#3a2412'; g.lineWidth = 1.2;
+        g.fillRect(x - 3.5, y - 3.5, 7, 7); g.strokeRect(x - 3.5, y - 3.5, 7, 7);
+        g.beginPath(); g.moveTo(x - 3.5, y); g.lineTo(x + 3.5, y); g.stroke();
       } else if (m.kind === 'taxi') {
         g.fillStyle = '#ffd24a'; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.2;
         g.beginPath(); g.arc(x, y, 4.2, 0, Math.PI * 2); g.fill(); g.stroke();

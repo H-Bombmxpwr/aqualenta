@@ -2,6 +2,7 @@
 // outside of hard turns, and splash bursts on impacts. One shared pool of
 // soft round point sprites, used by the player and fast AI boats.
 import * as THREE from 'three';
+import { FOAM_LIGHT } from '../environment/nightLights.js';
 
 export class Spray {
   constructor(scene, max = 2200) {
@@ -41,16 +42,18 @@ export class Spray {
         }`,
       fragmentShader: `
         varying float vA;
+        uniform float uLight;
         #include <fog_pars_fragment>
         void main() {
           vec2 d = gl_PointCoord - 0.5;
           float r = dot(d, d) * 4.0;
           float a = vA * smoothstep(1.0, 0.25, r);
           if (a < 0.01) discard;
-          gl_FragColor = vec4(mix(vec3(0.82, 0.9, 0.93), vec3(1.0), 1.0 - r), a);
+          gl_FragColor = vec4(mix(vec3(0.82, 0.9, 0.93), vec3(1.0), 1.0 - r) * uLight, a);
           #include <fog_fragment>
         }`,
     });
+    this.material.uniforms.uLight = FOAM_LIGHT; // dimmed after dark
     this.points = new THREE.Points(g, this.material);
     this.points.frustumCulled = false;
     this.points.renderOrder = 2;

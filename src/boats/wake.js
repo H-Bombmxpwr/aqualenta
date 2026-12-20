@@ -1,6 +1,7 @@
 // V-shaped foam wake: samples of the stern position are emitted while moving,
 // then spread outward and fade. Rebuilt into one dynamic strip mesh per frame.
 import * as THREE from 'three';
+import { FOAM_LIGHT } from '../environment/nightLights.js';
 
 const MAX = 120;
 
@@ -48,6 +49,7 @@ export class Wake {
         varying float vA;
         varying vec2 vUv;
         uniform float uTime;
+        uniform float uLight;
         #include <fog_pars_fragment>
         float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -57,10 +59,11 @@ export class Wake {
           float foam = n(vec2(vUv.x * 6.0, vUv.y * 1.3)) * 0.6 + n(vec2(vUv.x * 13.0, vUv.y * 3.1 + 7.0)) * 0.4;
           float a = vA * edge * smoothstep(0.25, 0.75, foam + vA * 0.3);
           if (a < 0.01) discard;
-          gl_FragColor = vec4(vec3(0.95, 0.94, 0.9), a * 0.85);
+          gl_FragColor = vec4(vec3(0.95, 0.94, 0.9) * uLight, a * 0.85);
           #include <fog_fragment>
         }`,
     });
+    mat.uniforms.uLight = FOAM_LIGHT; // dimmed after dark
     this.mesh = new THREE.Mesh(g, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;

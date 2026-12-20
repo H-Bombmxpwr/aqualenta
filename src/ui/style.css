@@ -416,11 +416,40 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
 #topbar button.on { background: var(--accent); }
 #topbar .ic { font-size: 1.05rem; line-height: 1; }
 body:not(.playing) #topbar { display: none; }
-/* touch: an icon column down the right, under the round buttons */
-body.touch #topbar { flex-direction: column; }
-body.touch #topbar .lb { display: none; }
-body.touch #topbar button { width: 48px; height: 48px; justify-content: center; padding: 0; }
-body.touch #touch-buttons button[data-action='menu'] { display: none; }
+/* touch: no toolbar (the minimap lives up there); ☰ opens Settings, which links to the rest */
+body.touch #topbar { display: none; }
+.panel-nav { display: none; }
+body.touch .panel-nav { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin: -0.4rem 0 0.6rem; }
+body.touch .panel-nav button { min-height: 44px; padding: 0.4rem 0.9rem; }
+
+/* touch: bigger targets */
+body.touch #touch-buttons button { width: 56px; height: 56px; font-size: 1.45rem; }
+body.touch #prompt { padding: 0.7rem 1.3rem; font-size: 1.05rem; }
+body.touch .seg button { padding: 0.55rem 0.9rem; }
+body.touch .close-panel, body.touch #m-resume { min-height: 48px; }
+
+/* touch: the throttle lever (stays where you leave it), left of the boost button */
+#touch-lever {
+  display: none;
+  position: fixed;
+  right: calc(max(1.2rem, env(safe-area-inset-right)) + 96px);
+  bottom: max(1.4rem, env(safe-area-inset-bottom));
+  width: 58px;
+  height: min(40vh, 240px);
+  z-index: 16;
+  border-radius: 29px;
+  background: var(--glass);
+  border: 1px solid rgba(255, 245, 230, 0.25);
+  touch-action: none;
+}
+body.touch.playing #touch-lever { display: block; }
+body.menu-open #touch-lever { visibility: hidden; }
+#touch-lever .notch { position: absolute; left: 10px; right: 10px; height: 2px; background: rgba(255, 245, 230, 0.55); }
+#touch-lever .knob {
+  position: absolute; left: 5px; width: 46px; height: 34px; border-radius: 17px;
+  background: var(--accent); box-shadow: 0 3px 10px rgba(30, 15, 5, 0.4);
+  display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; pointer-events: none;
+}
 .menu-panel { background: rgba(30, 20, 14, 0.35); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 40; }
 .clock { text-align: center; font-size: 2.4rem; font-variant-numeric: tabular-nums; margin: -0.4rem 0 0.4rem; }
 .row.off { opacity: 0.45; }
@@ -440,3 +469,49 @@ body.touch #touch-buttons button[data-action='menu'] { display: none; }
 }
 #rescue.hidden { display: none; }
 @keyframes rescue-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+
+/* ---- the postcard you just took: drops in from the side, tilted, then slides away ---- */
+#photo {
+  position: fixed;
+  right: max(1.4rem, env(safe-area-inset-right));
+  top: 50%;
+  margin: 0;
+  z-index: 30;
+  width: min(300px, 46vw);
+  padding: 10px 10px 8px;
+  background: #fbf6ec;
+  border-radius: 4px;
+  box-shadow: 0 14px 40px rgba(30, 15, 5, 0.5);
+  color: #3a2a1c;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(120%, -50%) rotate(8deg);
+}
+#photo.show { animation: photo-in 5.2s ease forwards; }
+#photo img { display: block; width: 100%; border-radius: 2px; background: #222; }
+#photo figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-top: 6px; font-style: italic; font-size: 0.95rem; }
+#photo small { font-style: normal; font-size: 0.72rem; opacity: 0.6; white-space: nowrap; }
+@keyframes photo-in {
+  0% { opacity: 0; transform: translate(40%, -50%) rotate(10deg) scale(1.15); }
+  8% { opacity: 1; transform: translate(0, -50%) rotate(-3deg) scale(1); }
+  85% { opacity: 1; transform: translate(0, -50%) rotate(-3deg) scale(1); }
+  100% { opacity: 0; transform: translate(120%, -50%) rotate(8deg); }
+}
+
+/* ---- postcard album ---- */
+.panel.wide { width: min(760px, 94vw); }
+#album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.7rem; margin: 0.4rem 0 0.8rem; }
+#album-grid .card {
+  display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 5px; border-radius: 3px; border: none;
+  background: #fbf6ec; color: #3a2a1c; box-shadow: 0 4px 14px rgba(20, 10, 5, 0.35); transition: transform 0.15s;
+}
+#album-grid .card:nth-child(odd) { transform: rotate(-1.2deg); }
+#album-grid .card:nth-child(even) { transform: rotate(1deg); }
+#album-grid .card:hover { transform: rotate(0) scale(1.04); }
+#album-grid .card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 2px; }
+#album-grid .card span { font-style: italic; font-size: 0.8rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#album-view { margin: 0 0 0.8rem; padding: 10px; background: #fbf6ec; border-radius: 4px; color: #3a2a1c; }
+#album-view img { display: block; width: 100%; border-radius: 2px; }
+#album-view figcaption { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-top: 8px; font-style: italic; font-size: 0.9rem; }
+#album-view button { color: #3a2a1c; border-color: rgba(58, 42, 28, 0.35); font-size: 0.8rem; padding: 0.2rem 0.7rem; }
+.lg.dock { color: #c98a46; }

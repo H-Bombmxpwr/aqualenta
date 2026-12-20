@@ -29,6 +29,8 @@ export class Jobs {
     this.scene = scene;
     this.ui = hooks.ui;
     this.audio = hooks.audio;
+    this.snap = hooks.snap; // (cb) => cb(dataUrl of the next frame drawn)
+    this.onPhoto = hooks.onPhoto; // (img, name) => file it in the album
     this.cache = new Map(); // cell -> { stands, bottles, views }
     this.meshes = new Map(); // id -> object3d
     this.markers = [];
@@ -89,6 +91,7 @@ export class Jobs {
     const all = load();
     this.earned = all.earned || 0;
     this.fares = all.fares || 0;
+    this.deliveries = all.deliveries || 0;
     const mine = all[this._key()] || {};
     this.got = new Set([...(mine.b || []), ...(mine.v || [])]);
   }
@@ -97,6 +100,7 @@ export class Jobs {
     const all = load();
     all.earned = this.earned;
     all.fares = this.fares;
+    all.deliveries = this.deliveries || 0;
     all[this._key()] = { b: [...this.got].filter((i) => i[0] === 'b'), v: [...this.got].filter((i) => i[0] === 'v') };
     try { localStorage.setItem(STORE, JSON.stringify(all)); } catch { /* ignore */ }
   }
@@ -104,7 +108,7 @@ export class Jobs {
   get stats() {
     const b = [...this.got].filter((i) => i[0] === 'b').length;
     const v = [...this.got].filter((i) => i[0] === 'v').length;
-    return { earned: this.earned, fares: this.fares, bottles: b, postcards: v };
+    return { earned: this.earned, fares: this.fares, deliveries: this.deliveries || 0, bottles: b, postcards: v };
   }
 
   reset() {
@@ -268,7 +272,7 @@ export class Jobs {
     this._save();
     this.audio.chime(3);
     const msg = MESSAGES[Math.floor(Math.abs(Math.sin(b.x * 12.9 + b.z * 78.2)) * MESSAGES.length)];
-    this.ui.toast(`🍾 Message in a bottle (${this.stats.bottles}): “${msg}”`, 4200);
+    this.ui.toast(`🍾 Message in a bottle: “${msg}”`, 4200);
   }
 
   _photo(v) {
@@ -276,7 +280,10 @@ export class Jobs {
     this._save();
     this.ui.flash();
     this.audio.beep(1400, 0.06);
-    this.ui.toast(`📷 Postcard ${this.stats.postcards}: ${v.name}`, 3200);
+    // show the shot itself, as a postcard
+    const n = this.stats.postcards;
+    if (this.snap) this.snap((img) => { this.ui.showPhoto(img, v.name, n); if (this.onPhoto) this.onPhoto(img, v.name); });
+    else this.ui.toast(`📷 Postcard: ${v.name}`, 3200);
   }
 
   _pickup(st, player) {

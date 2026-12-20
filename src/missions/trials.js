@@ -13,8 +13,9 @@ export const TRIALS = {
   sprint: { name: 'Sprint', length: 600, gateEvery: 85 },
   tour: { name: 'Grand Tour', length: 1500, gateEvery: 105 },
   timeattack: { name: 'Time Attack', length: Infinity, gateEvery: 90, startTime: 22 },
+  regatta: { name: 'Regatta', length: 900, gateEvery: 95, race: true },
 };
-export const TRIAL_ORDER = ['sprint', 'tour', 'timeattack'];
+export const TRIAL_ORDER = ['sprint', 'tour', 'timeattack', 'regatta'];
 
 // medal thresholds as average speeds (m/s) over the route
 const MEDALS = [['Gold', 15], ['Silver', 12], ['Bronze', 9.5]];
@@ -34,6 +35,9 @@ export class Trials {
     this.ui = hooks.ui;
     this.audio = hooks.audio;
     this.onTeleport = hooks.onTeleport || (() => {});
+    this.onRace = hooks.onRace || (() => {}); // (trials) => line up the rivals
+    this.onRaceEnd = hooks.onRaceEnd || (() => {});
+    this.place = 1; // regatta: your place, kept up to date by the game
     this.state = 'idle';
     this.bests = loadBests();
   }
@@ -60,6 +64,7 @@ export class Trials {
     }
     const from = this.planner.start ? { x: this.planner.start[0], z: this.planner.start[1] } : player;
     this.cursor = { x: from.x, z: from.z, acc: 0, since: -30 };
+    this.path = [{ x: from.x, z: from.z, s: 0 }]; // the course's centreline, for the regatta's rivals
     this.route = [];
     const target = def.length === Infinity ? 4 : Infinity;
     while (this.route.length < target) {
@@ -90,6 +95,18 @@ export class Trials {
     this.lastBeep = 4;
     this.state = 'countdown';
     this.ui.trialShow(def.name);
+    if (def.race) {
+      // run the path on a little past the finish so rivals aim through it
+      const c = { ...this.cursor };
+      for (let k = 0; k < 30; k++) {
+        const w = this.planner.shift();
+        c.acc += Math.hypot(w.x - c.x, w.z - c.z);
+        c.x = w.x; c.z = w.z;
+        this.path.push({ x: w.x, z: w.z, s: c.acc });
+      }
+      this.place = 1;
+      this.onRace(this);
+    }
     return true;
   }
 
@@ -102,6 +119,7 @@ export class Trials {
       c.since += d;
       c.x = w.x;
       c.z = w.z;
+      if (this.path) this.path.push({ x: w.x, z: w.z, s: c.acc });
       if (!w.node && c.since >= this.def.gateEvery) {
         const n = this.planner.wps[0];
         let dx = n.x - w.x, dz = n.z - w.z;
@@ -117,6 +135,7 @@ export class Trials {
   cancel(reason) {
     if (this.state === 'idle') return;
     this.state = 'idle';
+    this.onRaceEnd();
     this.gates.clear();
     this.ui.trialHide();
     if (reason) {
@@ -174,6 +193,7 @@ export class Trials {
         bearing, dist: Math.hypot(next.x - player.x, next.z - player.z),
         best: this.bests[this._bestKey(this.type)],
         timeAttack: !!this.def.startTime,
+        place: this.def.race ? this.place : null,
       });
     }
   }
@@ -198,6 +218,7 @@ export class Trials {
   }
 
   _finish() {
+    if (this.def.race) return this._finishRace();
     const len = this.route[this.route.length - 1].dist;
     const avg = len / this.time;
     const medal = (MEDALS.find(([, v]) => avg >= v) || [null])[0];
@@ -216,6 +237,29 @@ export class Trials {
       name: this.def.name, type: this.type, time: this.time, medal, record, best: this.bests[key],
       detail: `${(len / 1000).toFixed(2)} km at ${(avg * 1.94384).toFixed(1)} kn average`,
       targets: MEDALS.map(([m, v]) => `${m} ${fmtTime(len / v)}`).join(' · '),
+    });
+  }
+
+  _finishRace() {
+    const place = this.place;
+    const medal = ['Gold', 'Silver', 'Bronze'][place - 1] || null;
+    const key = this._bestKey(this.type);
+    const prev = this.bests[key];
+    const record = place === 1 && (prev === undefined || this.time < prev);
+    if (record) {
+      this.bests[key] = this.time;
+      saveBests(this.bests);
+    }
+    this.state = 'finished';
+    this.gates.clear();
+    this.ui.trialHide();
+    this.onRaceEnd();
+    this.audio.fanfare(place === 1);
+    const ord = ['1st', '2nd', '3rd', '4th'][place - 1] || `${place}th`;
+    this.ui.trialResult({
+      name: `Regatta: ${ord} place`, type: this.type, time: this.time, medal, record, best: this.bests[key],
+      detail: place === 1 ? 'You won the regatta!' : `${place - 1} crew${place > 2 ? 's' : ''} beat you to the line`,
+      targets: 'Win for gold · 2nd silver · 3rd bronze',
     });
   }
 

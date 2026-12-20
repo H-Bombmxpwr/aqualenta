@@ -90,35 +90,133 @@ export function setNavNight(night) {
   return o > 0.02;
 }
 
-/** warm pools of light under the street lamps nearest the focus */
+/** brightness for unlit white effects (wake foam, spray): 1 by day, dim at night */
+export const FOAM_LIGHT = { value: 1 };
+
+// ---- street lamps ----
+// Every lantern in a built cell gets painted-on light: a soft warm pool on its
+// wall, another on the pavement below, and a halo round the lantern. They are
+// one cheap mesh per cell, so lamps read as lit from as far as you can see
+// them. Real point lights (LampPool) add true lighting close to the boat.
+const LAMP_COL = new THREE.Color(1.0, 0.68, 0.32);
+let poolMat = null, haloMat = null;
+const LAMP_U = { value: 0 }; // night 0..1, shared by every cell
+function lampMats() {
+  if (poolMat) return;
+  const t = glowTexture();
+  poolMat = new THREE.MeshBasicMaterial({
+    map: t, color: LAMP_COL, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, opacity: 0, fog: true, toneMapped: false,
+  });
+  haloMat = new THREE.PointsMaterial({
+    map: t, color: new THREE.Color(1.0, 0.8, 0.5), size: 2.6, sizeAttenuation: true, transparent: true,
+    depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: true, toneMapped: false,
+  });
+}
+
+/** the painted light of a cell's lamps (null with no lamps); lamps: lampsW */
+export function lampGlowMesh(lamps) {
+  if (!lamps.length || !glowTexture()) return null;
+  lampMats();
+  const pos = [], uv = [], idx = [], hp = [];
+  const quad = (c, ux, uy, uz, vx, vy, vz) => {
+    const b = pos.length / 3;
+    for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(c[0] + ux * s + vx * t, c[1] + uy * s + vy * t, c[2] + uz * s + vz * t);
+      uv.push((s + 1) / 2, (t + 1) / 2);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  for (const l of lamps) {
+    const tx = -l.nz, tz = l.nx; // along the wall
+    const wx = l.x - l.nx * 0.47, wz = l.z - l.nz * 0.47; // on the wall face
+    // on the wall: wide, centred a little below the lantern
+    quad([wx, l.y - 0.9, wz], tx * 3.6, 0, tz * 3.6, 0, 3.4, 0);
+    // on the pavement (or, over water, a faint shimmer just above it)
+    const gw = l.ground > 0 ? Math.min(2.6, l.ground) : 2.2;
+    const gy = l.ground > 0 ? 0.83 : 0.12;
+    quad([wx + l.nx * gw * 0.5, gy, wz + l.nz * gw * 0.5], tx * 3.4, 0, tz * 3.4, l.nx * Math.max(1.6, gw * 0.9), 0, l.nz * Math.max(1.6, gw * 0.9));
+    hp.push(l.x, l.y - 0.15, l.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  const grp = new THREE.Group();
+  const m = new THREE.Mesh(g, poolMat);
+  m.renderOrder = 3;
+  const hg = new THREE.BufferGeometry();
+  hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
+  const pts = new THREE.Points(hg, haloMat);
+  pts.renderOrder = 4;
+  grp.add(m, pts);
+  grp.matrixAutoUpdate = false;
+  grp.visible = LAMP_U.value > 0.02;
+  return grp;
+}
+const lampGroups = new Set();
+export function trackLampGroup(g, on) { if (on) lampGroups.add(g); else lampGroups.delete(g); }
+
+/** how lit the lamps are (night 0..1) */
+export function setLampNight(night) {
+  const k = Math.max(0, Math.min(1, (night - 0.2) / 0.5));
+  if (Math.abs(k - LAMP_U.value) < 0.002 && poolMat) return;
+  LAMP_U.value = k;
+  if (poolMat) { poolMat.opacity = 0.55 * k; haloMat.opacity = 0.9 * k; }
+  for (const g of lampGroups) g.visible = k > 0.02;
+}
+
+/**
+ * Real point lights on the lamps around and ahead of the boat. Lights fade
+ * out before they move and fade in at their new lamp, and fade with distance,
+ * so none of them switches on in front of you.
+ */
 export class LampPool {
   constructor(scene, n) {
     this.lights = [];
     for (let i = 0; i < n; i++) {
-      const l = new THREE.PointLight(0xffb86a, 0, 26, 2);
+      const l = new THREE.PointLight(0xffb86a, 0, 30, 2);
       l.castShadow = false;
+      l.userData = { lamp: null, want: null, k: 0 };
       scene.add(l);
       this.lights.push(l);
     }
     this.t = 0;
+    this.active = n;
   }
 
-  /** lamps: [{x, y, z}] near the focus; night 0..1 */
+  /** focus: {x, z, heading}; lamps: [{x, y, z}] around it; night 0..1 */
   update(dt, focus, lamps, night) {
-    if (!this.lights.length) return;
+    const L = this.lights.slice(0, this.active);
+    const on = Math.max(0, Math.min(1, (night - 0.2) / 0.5));
     this.t -= dt;
     if (this.t <= 0 && lamps) {
-      this.t = 0.4;
-      const near = lamps
-        .map((l) => ({ l, d: (l.x - focus.x) ** 2 + (l.z - focus.z) ** 2 }))
+      this.t = 0.3;
+      // favour lamps ahead of the boat: score by distance from a point 30 m ahead
+      const fx = focus.x + Math.sin(focus.heading || 0) * 30, fz = focus.z + Math.cos(focus.heading || 0) * 30;
+      const best = lamps
+        .map((l) => ({ l, d: Math.hypot(l.x - fx, l.z - fz) * 0.6 + Math.hypot(l.x - focus.x, l.z - focus.z) * 0.4 }))
         .sort((a, b) => a.d - b.d)
-        .slice(0, this.lights.length);
-      this.lights.forEach((pl, i) => {
-        const n = near[i];
-        if (n) { pl.position.set(n.l.x, n.l.y - 0.3, n.l.z); pl.userData.on = true; } else pl.userData.on = false;
-      });
+        .slice(0, L.length)
+        .map((e) => e.l);
+      const chosen = new Set(best);
+      const free = [];
+      for (const pl of L) {
+        if (pl.userData.lamp && chosen.has(pl.userData.lamp)) { chosen.delete(pl.userData.lamp); pl.userData.want = pl.userData.lamp; }
+        else free.push(pl);
+      }
+      const rest = [...chosen];
+      free.forEach((pl, i) => { pl.userData.want = rest[i] || null; });
     }
-    const I = 32 * Math.max(0, Math.min(1, (night - 0.2) / 0.5));
-    for (const pl of this.lights) pl.intensity = pl.userData.on ? I : 0;
+    for (const pl of L) {
+      const u = pl.userData;
+      if (u.want !== u.lamp) {
+        u.k = Math.max(0, u.k - dt * 3); // fade out, then hop to the new lamp
+        if (u.k === 0) { u.lamp = u.want; if (u.lamp) pl.position.set(u.lamp.x, u.lamp.y - 0.4, u.lamp.z); }
+      } else if (u.lamp) u.k = Math.min(1, u.k + dt * 1.5);
+      const d = u.lamp ? Math.hypot(u.lamp.x - focus.x, u.lamp.z - focus.z) : 999;
+      const far = Math.max(0, Math.min(1, (140 - d) / 50));
+      pl.intensity = u.lamp ? 30 * on * u.k * far : 0;
+    }
   }
 }

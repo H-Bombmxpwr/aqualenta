@@ -122,7 +122,7 @@ export function buildCell(ci, cj, quality) {
   const terrain = new MeshBuilder(); // single-sided ground (island hills)
   const out = {
     facade, plain, glow, terrain,
-    walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], lamps: [], parking: [], loaders: [], piers: [],
+    walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], lamps: [], cafes: [], parking: [], loaders: [], piers: [],
   };
   const rng = rngFrom(ci, cj, 9001);
   const sl = slab(ci, cj);
@@ -276,6 +276,22 @@ export function buildCell(ci, cj, quality) {
       }
     }
 
+    // lanterns where there is no fondamenta to light: down the calli, and on
+    // houses rising straight from the water (hash-placed so the rng, and with
+    // it the rest of the city, stays as it was)
+    if ((!side.canal || dF < 2) && !squero && s !== cSide && hash(ci * 5 + s, cj, 7100) < (side.canal ? 0.55 : 0.85)) {
+      const step = side.canal ? 22 : 15;
+      const face = side.canal && dF === 0 ? -0.06 : dF - 0.05;
+      for (const [ra, rb] of runs) {
+        for (let u = ra + 2.5 + hash(ci, cj * 5 + s, 7101) * step * 0.6; u < rb - 2.5; u += step) {
+          const p = P(s, u, face);
+          const y = side.canal ? (dF === 0 ? 3.1 : 3.6) : 3.3;
+          lamp(plain, glow, p, NRM[s], y);
+          out.lamps.push({ g: [p[0] + NRM[s][0] * 0.5, p[1] + NRM[s][1] * 0.5], n: NRM[s], y: y + 0.2, ground: side.canal ? (dF > 0 ? dF : 0) : 1.3, alley: !side.canal });
+        }
+      }
+    }
+
     // fondamenta extras: lamps, walkers, pigeons, moored boats
     if (side.canal && dF >= 2) {
       const len = (s < 2 ? z1 - z0 : x1 - x0) - 2;
@@ -292,7 +308,7 @@ export function buildCell(ci, cj, quality) {
       for (let u = ua + 5; u < ub - 3; u += 14 + rng() * 6) {
         const p = P(s, u, dF - 0.05);
         lamp(plain, glow, p, NRM[s], 3.6);
-        out.lamps.push({ g: [p[0] + NRM[s][0] * 0.5, p[1] + NRM[s][1] * 0.5], y: 3.8 });
+        out.lamps.push({ g: [p[0] + NRM[s][0] * 0.5, p[1] + NRM[s][1] * 0.5], n: NRM[s], y: 3.8, ground: dF });
       }
       let parked = false;
       const brg = bridgeOnEdge(side.axis, side.i, side.j);
@@ -302,15 +318,22 @@ export function buildCell(ci, cj, quality) {
       if ((side.major || side.openBeyond) && len > 26 && hash(ci * 13 + s, cj, 5500) < 0.3) {
         const u = ua + 3 + (len - 20) * hash(ci, cj * 13 + s, 5501);
         if (clearOf(u, 15) && !inCampo(u, 15)) {
-          CD.gondolaStation(out, P, s, u, POLE_STRIPES[Math.floor(rng() * POLE_STRIPES.length)], pole);
-          parked = true;
+          const pal = POLE_STRIPES[Math.floor(rng() * POLE_STRIPES.length)]; // drawn either way, so the rest of the block stays put
+          // 40% of would-be stations are left out: rows of gondolas moored across the quay were too common
+          if (hash(ci * 13 + s, cj, 5502) >= 0.4) {
+            CD.gondolaStation(out, P, s, u, pal, pole);
+            parked = true;
+          }
         }
       }
       // café terraces under striped awnings
       if (dF >= 2.4 && len > 18 && hash(ci * 11 + s, cj, 5400) < 0.35) {
         const L = 8 + rng() * 7;
         const u = ua + 2 + (len - L - 4) * rng();
-        if (clearOf(u, L) && !inCampo(u, L)) CD.cafe(plain, rng, P, s, u, u + L, dF, NRM[s]);
+        if (clearOf(u, L) && !inCampo(u, L)) {
+          CD.cafe(plain, rng, P, s, u, u + L, dF, NRM[s]);
+          out.cafes.push({ g: P(s, u + L / 2, dF * 0.6) });
+        }
       }
       // stone steps down into the water
       if (rng() < 0.3) {

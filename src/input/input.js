@@ -5,7 +5,7 @@ import { IS_TOUCH } from '../core/settings.js';
 
 const KEYMAP = {
   KeyC: 'camera', KeyP: 'autopilot', KeyH: 'hud', KeyM: 'map', KeyK: 'mute', Escape: 'menu', KeyF: 'fullscreen',
-  KeyT: 'trial', KeyN: 'minimap', KeyB: 'barge', KeyV: 'cycleBoat', KeyL: 'party', KeyE: 'ability', KeyR: 'favBoat',
+  KeyT: 'trial', KeyN: 'minimap', KeyB: 'barge', KeyV: 'cycleBoat', KeyL: 'party', KeyE: 'ability', KeyR: 'favBoat', KeyG: 'moor',
   BracketLeft: 'windLeft', BracketRight: 'windRight', Minus: 'windSlower', Equal: 'windFaster',
 };
 
@@ -58,7 +58,7 @@ export class Input {
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
 
-    if (IS_TOUCH) this._initTouch();
+    if (IS_TOUCH) { this._initTouch(); this._initLever(); }
     const tb = document.getElementById('touch-boost');
     if (tb) {
       tb.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touchBoost = true; this.activity(); });
@@ -84,6 +84,46 @@ export class Input {
     mgr.on('end', () => {
       this.touch.x = 0; this.touch.y = 0; this.touch.active = false;
     });
+  }
+
+  // The throttle lever: drag up for ahead, down for astern; it stays where you
+  // leave it, with a soft detent at neutral. While it's in use the joystick only steers.
+  _initLever() {
+    const el = document.getElementById('touch-lever');
+    if (!el) return;
+    const knob = el.querySelector('.knob'), notch = el.querySelector('.notch');
+    const N = 1 / 3; // neutral sits a third of the way up (more travel ahead than astern)
+    const draw = () => {
+      const h = el.clientHeight, kh = 34;
+      const f = this.lever >= 0 ? N + this.lever * (1 - N) : N + this.lever * N * 2;
+      knob.style.top = `${(1 - f) * (h - kh)}px`;
+      knob.textContent = Math.abs(this.lever) < 0.04 ? 'N' : this.lever > 0 ? `${Math.round(this.lever * 100)}` : 'R';
+      notch.style.top = `${(1 - N) * (h - kh) + kh / 2}px`;
+    };
+    const set = (e) => {
+      const r = el.getBoundingClientRect();
+      const f = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 17) / (r.height - 34)));
+      let v = f >= N ? (f - N) / (1 - N) : -(N - f) / N * 0.5;
+      if (Math.abs(v) < 0.06) v = 0; // detent
+      this.lever = v;
+      this.leverUsed = true;
+      this.activity();
+      draw();
+    };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); this._leverDrag = true; set(e); });
+    el.addEventListener('pointermove', (e) => { if (this._leverDrag) set(e); });
+    for (const ev of ['pointerup', 'pointercancel']) el.addEventListener(ev, () => { this._leverDrag = false; });
+    // double-tap: back to neutral
+    el.addEventListener('dblclick', () => { this.lever = 0; draw(); });
+    this._drawLever = draw;
+    requestAnimationFrame(draw);
+    window.addEventListener('resize', draw);
+  }
+
+  /** put the lever back to neutral (teleports, boat swaps) */
+  resetLever() {
+    this.lever = 0;
+    if (this._drawLever) this._drawLever();
   }
 
   on(name, fn) {
@@ -154,10 +194,11 @@ export class Input {
       this._kSteer = 0;
     }
     if (this.pad.active) { throttle = this.pad.throttle; steer = this.pad.steer; }
-    if (this.touch.active) { throttle = this.touch.y; steer = this.touch.x; }
+    if (this.leverUsed && !keyActive && !this.pad.active) throttle = this.lever; // the lever owns the throttle once you've touched it
+    if (this.touch.active) { if (!this.leverUsed) throttle = this.touch.y; steer = this.touch.x; }
     this.throttle = throttle;
     this.steer = steer;
     this.boost = k.has('ShiftLeft') || k.has('ShiftRight') || !!this.pad.boost || this.touchBoost;
-    this.manual = keyActive || this.pad.active || this.touch.active;
+    this.manual = keyActive || this.pad.active || this.touch.active || (this.leverUsed && Math.abs(this.lever) > 0.05);
   }
 }

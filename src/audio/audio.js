@@ -166,7 +166,7 @@ export class AudioEngine {
     this.eOsc.frequency.setTargetAtTime(f * 2, t, 0.05);
     this.eSub.frequency.setTargetAtTime(f, t, 0.05);
     this.eLP.frequency.setTargetAtTime((260 + rpm * 2600 + (boat.boosting ? 900 : 0)) * (es.tone ?? 1), t, 0.08);
-    const off = boat.spec && boat.spec.noEngine;
+    const off = (boat.spec && boat.spec.noEngine) || boat.tiedUp; // tied up: engine off
     this.eGain.gain.setTargetAtTime(off ? 0 : (0.1 + rpm * 0.32) * (es.gain ?? 1), t, 0.15);
     this.eRumble.frequency.setTargetAtTime(26 + rpm * 20, t, 0.1);
     this.eRumbleG.gain.setTargetAtTime(off || !es.rumble ? 0 : (0.3 + rpm * 0.4) * es.rumble, t, 0.2);
@@ -178,6 +178,7 @@ export class AudioEngine {
 
     this.wet.gain.setTargetAtTime(0.06 + enclosure * 0.55, t, 0.4);
 
+    if (this.scape) return; // the soundscape runs bells and gulls (see soundscape.js)
     this.nextBell -= dt;
     if (this.nextBell <= 0) {
       this.bells();
@@ -196,13 +197,14 @@ export class AudioEngine {
     return p;
   }
 
-  bells() {
+  /** a church bell: strikes times (default a random peal), loud 0..1 */
+  bells(strikes = 3 + Math.floor(Math.random() * 6), loud = 1) {
     const ctx = this.ctx;
+    if (!ctx) return;
     const base = 180 + Math.random() * 200;
-    const strikes = 3 + Math.floor(Math.random() * 6);
     const pan = this._panner(Math.random() * 1.6 - 0.8);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
-    const g = ctx.createGain(); g.gain.value = 0.18;
+    const g = ctx.createGain(); g.gain.value = 0.18 * loud;
     lp.connect(pan).connect(g);
     g.connect(this.ambBus);
     g.connect(this.reverb);
@@ -408,12 +410,12 @@ export class AudioEngine {
     }
   }
 
-  _voice(freq, t0, dur) {
+  _voice(freq, t0, dur, dest = null, vol = 0.09) {
     const ctx = this.ctx;
     const e = ctx.createGain();
     e.gain.setValueAtTime(0, t0);
-    e.gain.linearRampToValueAtTime(0.09, t0 + 0.08);
-    e.gain.setValueAtTime(0.09, t0 + Math.max(0.1, dur - 0.12));
+    e.gain.linearRampToValueAtTime(vol, t0 + 0.08);
+    e.gain.setValueAtTime(vol, t0 + Math.max(0.1, dur - 0.12));
     e.gain.linearRampToValueAtTime(0, t0 + dur);
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 1500;
@@ -428,8 +430,41 @@ export class AudioEngine {
       o.connect(og).connect(lp);
       o.start(t0); o.stop(t0 + dur + 0.05);
     }
-    lp.connect(e); e.connect(this.master); e.connect(this.reverb);
+    lp.connect(e); e.connect(dest || this.master); e.connect(this.reverb);
     vib.start(t0); vib.stop(t0 + dur + 0.05);
+  }
+
+  /** steady rain hiss, 0..1 */
+  setRain(level) {
+    if (!this.ctx) return;
+    if (!this.rainG) {
+      const src = this._loop(this.white);
+      const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000;
+      this.rainG = this.ctx.createGain(); this.rainG.gain.value = 0;
+      src.connect(hp).connect(lp).connect(this.rainG).connect(this.ambBus);
+    }
+    this.rainG.gain.setTargetAtTime(level * 0.16, this.ctx.currentTime, 0.8);
+  }
+
+  /** a roll of thunder, `delay` s after the flash */
+  thunder(delay = 1) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.brown;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160 + Math.random() * 120;
+    const g = ctx.createGain();
+    const loud = 0.9 * Math.max(0.35, 1 - delay / 5);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(loud, t0 + 0.15 + Math.random() * 0.3);
+    g.gain.exponentialRampToValueAtTime(loud * 0.35, t0 + 1.4);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 5 + Math.random() * 2);
+    src.connect(lp).connect(g);
+    g.connect(this.ambBus);
+    g.connect(this.reverb);
+    src.start(t0, Math.random() * 2);
+    src.stop(t0 + 7.5);
   }
 
   bump(strength) {

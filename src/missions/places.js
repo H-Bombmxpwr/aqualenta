@@ -58,7 +58,7 @@ export function taxiStands(ci, cj) {
     out.push({
       id, name: placeName(id),
       gQuay: sideP(sl, s, u, dF * 0.5), gSign: sideP(sl, s, u + 1.4, dF * 0.85), nrm: [[-1, 0], [1, 0], [0, -1], [0, 1]][s],
-      quay: W(sideP(sl, s, u, dF * 0.5)), water: W(sideP(sl, s, u, -Math.min(side.hw * 0.55, 2.6))),
+      quay: W(sideP(sl, s, u, dF * 0.5)), water: W(sideP(sl, s, u, -Math.min(side.hw * 0.55, 2.6))), hw: side.hw,
     });
   }
   return out;

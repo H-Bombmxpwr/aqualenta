@@ -21,8 +21,9 @@ npm run preview    # production build + server.js, http://localhost:3000
 
 | | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
-| Throttle / reverse (while held) | `W` / `S` | RT / LT | left stick |
+| Throttle / reverse (while held) | `W` / `S` | RT / LT | throttle lever (right; stays put) |
 | Steer | `A` / `D` | left stick | left stick |
+| Tie up at a quay / cast off | `G` | | tap prompt |
 | Boost | `Shift` | A | Boost button |
 | Autopilot | `P` | X | ⛵ |
 | Camera (chase / cockpit / cinematic) | `C` | Y | ◉ |
@@ -37,9 +38,16 @@ npm run preview    # production build + server.js, http://localhost:3000
 
 - **Boats:** skiff (tiny and yellow, ~27 kn), dinghy (sky blue, ~40 kn), twin-engine runabout (racing red, ~62 kn), sailboat
   (wind-driven, ~14 kn on a reach), gondola (rowed, ~4.5 kn), and a 104 m barge on the lakes.
-- **Things to do** (all on the minimap): speed trials, water-taxi fares, parking berths, message bottles, postcard viewpoints.
-- **World:** canal mazes, lakes with islands, docks, vaporetto stops, traffic, pigeons, bells, rotating lighthouses.
-- **Menu:** boat choice, teleport to a grand canal or open water, seed entry / random world, graphics, spray, volumes, logbook.
+- **Things to do** (all on the minimap): speed trials, a regatta against three rival crews, water-taxi fares, deliveries
+  from the loading docks (bigger boats carry more, knocks break the goods), parking berths, message bottles, postcard
+  viewpoints (kept in the postcard album), and tying up at any quay for a scenic rest.
+- **World:** canal mazes, lakes with islands, docks, vaporetto stops, traffic, pigeons, rotating lighthouses.
+- **Time & weather:** a day/night cycle (or fixed midday, golden hour or night) with sun, moon and stars; lamps, lit
+  windows and boat navigation lights after dark; clear skies, rain, fog and thunderstorms. `?time=night` and
+  `?weather=rain` in the link pick them.
+- **Sound:** synthesized engines and water, bells striking the hour, gondoliers singing, café chatter, gulls, crickets.
+- **Menus:** Boats, Teleport, Album, Time & weather and Settings along the top (on phones: ☰, then the links at the top).
+  Settings has the seed, graphics (incl. water reflections), sound, trials and the logbook.
 - **Seeds:** the city comes from the hex seed in the URL (`/#715b8c74`). Share the link to share the city.
 
 ## Code layout
@@ -48,9 +56,10 @@ npm run preview    # production build + server.js, http://localhost:3000
 src/core/        game loop, settings, seeded RNG
 src/world/       layout (canal graph + distance field), cells, landmarks, islands, textures, streaming
 src/boats/       models, player physics, traffic, wake, spray
-src/missions/    trials, parking, taxi / bottles / viewpoints
-src/navigation/  path following, autopilot
-src/environment/ sky, sun, water
+src/missions/    trials, regatta, parking, taxi / bottles / viewpoints, deliveries
+src/navigation/  route + pilot (shared by autopilot and traffic), open water, mooring
+src/environment/ sky, time of day, weather, night lights, water
+src/physics/     masses and momentum collisions
 src/camera/ src/input/ src/audio/ src/life/ src/ui/
 ```
 

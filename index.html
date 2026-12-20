@@ -28,6 +28,7 @@
           <span><kbd>V</kbd> change boat</span>
           <span><kbd>B</kbd> barge (lakes)</span>
           <span><kbd>E</kbd> quirk</span>
+          <span><kbd>G</kbd> tie up</span>
           <span><kbd>R</kbd> saved boat</span>
           <span><kbd>C</kbd> camera</span>
           <span><kbd>M</kbd> map</span>
@@ -105,6 +106,7 @@
       <button class="trial-cancel" id="job-cancel"><span class="desktop-only"><kbd>T</kbd> cancel</span><span class="touch-only">✕ Cancel</span></button>
     </div>
     <div id="flash"></div>
+    <figure id="photo"><img id="photo-img" alt="The postcard you just took" /><figcaption><span id="photo-cap"></span><small id="photo-n"></small></figcaption></figure>
 
     <div id="trial-result" class="overlay hidden">
       <div class="panel result">
@@ -131,12 +133,14 @@
       <button data-action="menu" aria-label="Menu">☰</button>
     </div>
     <button id="touch-boost" class="touch-only" aria-label="Boost">Boost</button>
+    <div id="touch-lever" aria-label="Throttle"><div class="notch"></div><div class="knob">N</div></div>
 
 
     <!-- top-right toolbar: each opens its own panel -->
     <div id="topbar">
       <button data-panel="boats-menu" title="Boats"><span class="ic">⛵</span><span class="lb">Boats</span></button>
       <button data-panel="teleport-menu" title="Teleport"><span class="ic">✦</span><span class="lb">Teleport</span></button>
+      <button data-panel="album-menu" title="Postcard album"><span class="ic">🖼</span><span class="lb">Album</span></button>
       <button data-panel="time-menu" title="Time of day"><span class="ic" id="tb-time-ic">☀</span><span class="lb">Time</span></button>
       <button data-panel="menu" title="Settings (Esc)"><span class="ic">⚙</span><span class="lb">Settings</span></button>
     </div>
@@ -175,13 +179,28 @@
       </div>
     </div>
 
+    <div id="album-menu" class="overlay menu-panel hidden">
+      <div class="panel wide">
+        <h2>Postcards</h2>
+        <div id="album-empty" class="row hint center">No postcards yet. Find a viewpoint ring on a grand canal or out on the lagoon and stop in it.</div>
+        <div id="album-grid"></div>
+        <figure id="album-view" class="hidden"><img id="album-view-img" alt="" /><figcaption><span id="album-view-cap"></span><button id="album-del" title="Remove this postcard">Remove</button></figcaption></figure>
+        <div class="row center"><button class="primary close-panel">Done</button></div>
+      </div>
+    </div>
+
     <div id="time-menu" class="overlay menu-panel hidden">
       <div class="panel">
-        <h2>Time of day</h2>
+        <h2>Time &amp; weather</h2>
         <div class="clock" id="m-clock">18:54</div>
         <div class="row center">
           <div class="seg" id="m-time">
             <button data-v="cycle">Day &amp; night</button><button data-v="day">Midday</button><button data-v="golden">Golden hour</button><button data-v="night">Night</button>
+          </div>
+        </div>
+        <div class="row center">
+          <div class="seg" id="m-weather">
+            <button data-v="auto">Changing</button><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="fog">Fog</button><button data-v="storm">Storm</button>
           </div>
         </div>
         <div class="row"><label for="m-hour">Set the clock</label><input id="m-hour" type="range" min="0" max="23.99" step="0.05" /></div>
@@ -199,6 +218,9 @@
     <div id="menu" class="overlay menu-panel hidden">
       <div class="panel">
         <h2>Settings</h2>
+        <div class="panel-nav">
+          <button data-goto="boats-menu">⛵ Boats</button><button data-goto="teleport-menu">✦ Teleport</button><button data-goto="album-menu">🖼 Album</button><button data-goto="time-menu">☀ Time</button>
+        </div>
         <div class="row center">
           <button id="m-resume" class="primary">Resume</button>
         </div>
@@ -220,12 +242,13 @@
           <button class="trial-btn" data-trial="sprint">Sprint<small>~0.6 km</small></button>
           <button class="trial-btn" data-trial="tour">Grand Tour<small>~1.5 km</small></button>
           <button class="trial-btn" data-trial="timeattack">Time Attack<small>endless</small></button>
+          <button class="trial-btn" data-trial="regatta">Regatta<small>race 3 crews</small></button>
         </div>
         <div class="row hint">Gates float along the canals from where you are. Follow the light beam. Press <kbd>T</kbd> to start a sprint or cancel.</div>
 
         <h3>Logbook</h3>
         <div class="row hint" id="m-log"></div>
-        <div class="row hint">Look for these on the minimap: <span class="lg taxi">●</span> taxi passengers, <span class="lg bottle">●</span> message bottles, <span class="lg view">◎</span> postcard viewpoints, <span class="lg park">P</span> parking.</div>
+        <div class="row hint">Look for these on the minimap: <span class="lg taxi">●</span> taxi passengers, <span class="lg bottle">●</span> message bottles, <span class="lg view">◎</span> postcard viewpoints, <span class="lg park">P</span> parking, <span class="lg dock">▣</span> loading docks (deliveries).</div>
 
         <h3>World</h3>
         <div class="row seed-row">
@@ -276,7 +299,7 @@
             <li><kbd>Shift</kbd>: boost (uses the meter under the throttle; it refills)</li>
             <li><kbd>P</kbd>: autopilot (steering or throttle takes back control)</li>
             <li><kbd>T</kbd>: start a sprint trial / cancel the current trial</li>
-            <li><kbd>V</kbd>: cycle boats. <kbd>R</kbd>: your saved boat (save one in Boats). <kbd>E</kbd>: your boat's quirk</li>
+            <li><kbd>V</kbd>: cycle boats. <kbd>R</kbd>: your saved boat (save one in Boats). <kbd>E</kbd>: your boat's quirk. <kbd>G</kbd>: tie up at a quay (and cast off)</li>
             <li><kbd>B</kbd>: take the barge (out on a big lake) / back to your boat</li>
             <li>Taxi: stop next to a waiting passenger (yellow), then deliver them to the yellow beam before time runs out</li>
             <li>Bottles: drive through floating bottles. Viewpoints: stop inside the orange ring for a postcard</li>

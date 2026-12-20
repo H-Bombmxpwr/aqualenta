@@ -6,6 +6,7 @@ import { buildCell } from './cell.js';
 import { makeFacadeTextures } from './textures.js';
 import { cellGameplay } from './cellGameplay.js';
 import { MooredFleet } from '../boats/moored.js';
+import { lampGlowMesh, trackLampGroup } from '../environment/nightLights.js';
 import { DockWorkers } from '../life/dockWorkers.js';
 
 export class World {
@@ -17,7 +18,7 @@ export class World {
     this.shadows = true;
     this.tex = makeFacadeTextures(renderer);
     this.mats = {
-      facade: new THREE.MeshLambertMaterial({ map: this.tex.map, vertexColors: true }),
+      facade: this._facadeMat(),
       plain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 1.8, 1.3) }),
       terrain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide }),
@@ -80,10 +81,37 @@ export class World {
     this.time = 0;
   }
 
+  // House fronts. After dark a random share of the windows glow warm, more of
+  // them as the evening goes on: which ones comes from the bay, the floor and
+  // the house's tint, so the pattern holds still and differs house to house.
+  _facadeMat() {
+    const m = new THREE.MeshLambertMaterial({ map: this.tex.map, vertexColors: true });
+    this.windowU = { uGlass: { value: this.tex.glass }, uNight: { value: 0 } };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.windowU);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float vWY;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uGlass;\nuniform float uNight;\nvarying float vWY;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          if (uNight > 0.01 && vMapUv.y < 0.75) { // not row 0: ground-floor doors stay dark
+            float glass = texture2D(uGlass, vMapUv).r;
+            float bay = floor(vMapUv.x), fl = floor(vWY / 3.3);
+            float hs = fract(sin(dot(vec3(bay, fl, vColor.r * 97.0 + vColor.g * 13.0 + vColor.b * 5.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            float lit = step(hs, 0.34 * uNight);
+            vec3 warm = mix(vec3(1.0, 0.5, 0.18), vec3(1.0, 0.7, 0.38), fract(hs * 7.31));
+            totalEmissiveRadiance += smoothstep(0.35, 0.8, glass) * lit * warm * 0.85 * smoothstep(0.0, 0.4, uNight);
+          }`);
+    };
+    return m;
+  }
+
   /** after dark: lanterns blaze, lighthouse beams sweep bright (night 0..1) */
   setNight(n) {
     if (Math.abs(n - (this._night ?? -1)) < 0.005) return;
     this._night = n;
+    if (this.windowU) this.windowU.uNight.value = n;
     // unlit glass by day, a warm blaze at night
     const k = 0.55 + 1.6 * n;
     this.mats.glow.color.setRGB(2.2 * k * (0.75 + 0.25 * n), 1.8 * k * (0.8 + 0.2 * n), 1.3 * k * (0.9 + 0.1 * n));
@@ -157,6 +185,11 @@ export class World {
     }
     this.workers.remove(`${c.ci},${c.cj}`);
     this.fleet.removeCell(c.data.mooredBodies);
+    if (c.lampGlow) {
+      this.scene.remove(c.lampGlow);
+      trackLampGroup(c.lampGlow, false);
+      c.lampGlow.children.forEach((m) => m.geometry.dispose());
+    }
     for (const g of c.beams || []) {
       this.scene.remove(g);
       this.beams.delete(g);
@@ -199,7 +232,10 @@ export class World {
         pts: l.pts.map(([gx, y, gz]) => { const w = toWorld(gx, gz); return [w[0], y, w[1]]; }),
       })));
     }
-    return { ci, cj, meshes, beams, data };
+    // painted lamplight, seen from afar after dark
+    const lampGlow = lampGlowMesh(data.lampsW);
+    if (lampGlow) { this.scene.add(lampGlow); trackLampGroup(lampGlow, true); }
+    return { ci, cj, meshes, beams, data, lampGlow };
   }
 
   // Build everything within radius immediately (used at start / after reset).

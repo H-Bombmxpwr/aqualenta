@@ -34,7 +34,13 @@ import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, near
 import { IS_TOUCH } from './settings.js';
 import { collidePair, collideAnchored } from '../physics/collide.js';
 import { PRESET_HOURS, fmtClock } from '../environment/timeOfDay.js';
-import { LampPool, setNavNight } from '../environment/nightLights.js';
+import { Album } from '../ui/album.js';
+import { Soundscape } from '../audio/soundscape.js';
+import { Mooring } from '../navigation/mooring.js';
+import { Weather, WEATHER_MODES } from '../environment/weather.js';
+import { Deliveries } from '../missions/delivery.js';
+import { Regatta } from '../missions/regatta.js';
+import { LampPool, setNavNight, setLampNight, FOAM_LIGHT } from '../environment/nightLights.js';
 
 const STEP = 1 / 60;
 
@@ -65,7 +71,13 @@ export class Game {
     if (['cycle', 'day', 'golden', 'night'].includes(qt)) settings.timeMode = qt;
     // the clock (hours): cycling starts at golden hour
     this.clock = PRESET_HOURS[settings.timeMode] ?? (settings.timeMode === 'custom' ? settings.hour ?? 17.6 : 17.6);
-    this.lamps = new LampPool(this.scene, 8);
+    this.lamps = new LampPool(this.scene, 12);
+    // ?weather=rain (clear, fog, storm, auto) in the link picks the weather
+    const qw = new URLSearchParams(location.search).get('weather');
+    if (WEATHER_MODES.includes(qw)) settings.weather = qw;
+    this.weather = new Weather(this.scene);
+    this.weather.setMode(settings.weather || 'auto');
+    this.weather.snap(); // start in it, not blending in
     this.world = new World(this.scene, this.renderer);
     this.farLod = new FarLod(this.scene);
     this.boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -105,13 +117,19 @@ export class Game {
       onTimeMode: (m) => this.setTimeMode(m),
       onHour: (h) => { this.clock = h; settings.hour = h; if (settings.timeMode !== 'cycle') this.setTimeMode('custom', true); },
       onDayLength: (m) => { settings.dayMinutes = m; saveSettings(); },
+      onWeather: (m) => { settings.weather = m; saveSettings(); this.weather.setMode(m); if (m !== 'auto') this.ui.toast(this.weather.label()); },
       onRescue: () => this.rescue(),
       onTrial: (t) => this.startTrial(t),
       onTeleport: (k) => this.teleport(k),
-      onMenuOpen: () => { this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total }); this._boatRoom(); },
+      onMenuOpen: (id) => {
+        if (id === 'album-menu') this.ui.renderAlbum(this.album.cards, (at) => { this.album.remove(at); this.ui.renderAlbum(this.album.cards); });
+        this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
+        this._boatRoom();
+      },
     });
     this.ui.setSeed(seedToHex(getSeed()));
     this.ui.setTime(settings.timeMode, this.clock);
+    this.ui.setSeg('m-weather', settings.weather || 'auto');
     this.minimap = new Minimap(document.getElementById('minimap'));
     document.getElementById('minimap').addEventListener('click', () => this.action('map'));
     document.getElementById('bigmap-close').addEventListener('click', () => this._toggleMap(false));
@@ -121,12 +139,27 @@ export class Game {
     document.getElementById('bigmap-canvas').addEventListener('wheel', (e) => { e.preventDefault(); this._zoomMap(Math.exp(e.deltaY * 0.0015)); }, { passive: false });
     this.minimap.setVisible(settings.minimap);
     this.ui.setMinimap(settings.minimap);
+    this.regatta = new Regatta(this.scene, this.boatMat);
     this.trials = new Trials(this.scene, {
       ui: this.ui, audio: this.audio,
       onTeleport: () => { this.wakes.forEach((w) => w.clear()); this.spray.clear(); this.player.updateVisual(0); this.rig.snap(this.player); },
+      onRace: (t) => {
+        const last = t.route[t.route.length - 1];
+        this.regatta.start(this.player.type, t.path, t.startPos, last.dist, this.player);
+        this._raceI = 0;
+      },
+      onRaceEnd: () => this.regatta.clear(),
     });
     this.parking = new Parking(this.scene, { ui: this.ui, audio: this.audio });
-    this.jobs = new Jobs(this.scene, { ui: this.ui, audio: this.audio });
+    this.album = new Album();
+    this.scape = new Soundscape(this.audio);
+    this.moor = new Mooring();
+    this.jobs = new Jobs(this.scene, {
+      ui: this.ui, audio: this.audio,
+      snap: (cb) => { this._snapCb = cb; },
+      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, seed: seedToHex(getSeed()) }),
+    });
+    this.deliveries = new Deliveries(this.jobs, { ui: this.ui, audio: this.audio });
     this.abilities = new Abilities(this);
     this.abilities.onBoat(this.player);
     this.homeBoat = settings.boat;
@@ -263,6 +296,8 @@ export class Game {
 
   setBoat(type) {
     if (!PLAYER_BOATS[type]) return;
+    this.moor.release(this.player);
+    if (this.deliveries.job && type !== this.player.type) this.deliveries.cancel('Delivery cancelled: the crates stay with the old boat');
     if (!PLAYER_BOATS[type].openWaterOnly) {
       settings.boat = type;
       this.homeBoat = type;
@@ -292,7 +327,7 @@ export class Game {
   }
 
   _zoomMap(f) {
-    this.mapRange = Math.max(120, Math.min(1500, (this.mapRange || 600) * f)); // fully out, the scale bar reads 500 m
+    this.mapRange = Math.max(120, Math.min(750, (this.mapRange || 600) * f)); // fully out: 750 m to each side, at full detail
     this._mapT = 1;
   }
 
@@ -315,6 +350,9 @@ export class Game {
 
   teleport(kind) {
     if (!this.started) return;
+    this.input.resetLever();
+    this.moor.release(this.player);
+    this.deliveries.cancel(null);
     const p = this.player;
     // a different spot every time: skip the last few places this teleport used
     // (and where the boat is now); if everything nearby is used up, start over
@@ -400,6 +438,7 @@ export class Game {
         if (this.trials.active) this.trials.cancel('Trial cancelled');
         else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
         else if (this.jobs.cargoRun) this.jobs.cancelCargo('Cargo run cancelled');
+        else if (this.deliveries.job) this.deliveries.cancel('Delivery cancelled: the crates go back');
         else if (!this.ui.menuOpen && !this.ui.resultOpen) this.startTrial('sprint');
         break;
       // wind controls only do anything with the sailboat out
@@ -447,6 +486,15 @@ export class Game {
       case 'ability':
         if (this.started) this.abilities.trigger(this.player);
         break;
+      case 'moor': {
+        if (!this.started || this.trials.active) break;
+        if (this.moor.active) { this.moor.release(this.player); break; }
+        if (this.autopilot.enabled) { this.ui.toast('Switch off the autopilot to tie up'); break; }
+        const why = this.moor.tie(this.player);
+        if (why) this.ui.toast(why);
+        else { this.audio.bump(0.15); this.input.resetLever(); } // or a lever left ahead would cast straight off
+        break;
+      }
       case 'barge':
         if (this.player.type === 'barge') {
           this.setBoat(this.homeBoat);
@@ -528,10 +576,12 @@ export class Game {
     this.world.setQuality(p.detail, p.radius, p.shadows);
     this.traffic.setMax(p.traffic);
     // street-lamp light pools after dark (none on Low)
-    this.lampCount = p.reflections ? (p.shadowSize >= 2048 ? 8 : 4) : 0;
+    this.lampCount = p.reflections ? (p.shadowSize >= 2048 ? 12 : 6) : 0;
+    this.lamps.active = this.lampCount;
     this.lamps.lights.forEach((l, i) => { l.visible = i < this.lampCount; });
     this.water.setReflect(settings.reflect ?? 0.5);
     this.ui?.setReflectEnabled(p.reflections);
+    this._walkers = p.walkers; // thinned out by rain and night (see _timeOfDay)
     this.pedestrians.setMax(p.walkers);
     if (shadowsChanged) this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
   }
@@ -569,18 +619,32 @@ export class Game {
     if (settings.timeMode === 'cycle') this.clock = (this.clock + (dt * 24) / (60 * (settings.dayMinutes || 30))) % 24;
     const a = this.atmosphere;
     a.setHour(this.clock);
+    // weather on top of the hour's light
+    const W = this.weather;
+    const turned = W.update(dt, this.clock, this.camera);
+    W.apply(a);
+    if (turned && this.started) this.ui.toast(turned);
+    if (W.bolt) this.audio.thunder(W.bolt.delay);
+    this.audio.setRain(W.lv.rain);
+    this._crowdT = (this._crowdT || 0) - dt;
+    if (this._crowdT <= 0 && this._walkers !== undefined) {
+      this._crowdT = 2;
+      this.pedestrians.setMax(Math.round(this._walkers * (1 - 0.75 * W.lv.rain) * (1 - 0.5 * a.night)));
+    }
     const n = a.night;
     this.renderer.toneMappingExposure = a.exposure;
     this.world.setNight(n);
     this.water.setNight(n);
-    const on = setNavNight(n);
+    setLampNight(n);
+    FOAM_LIGHT.value = 1 - 0.72 * n; // white wake and spray would glow in the dark
+    const on = (this._navOn = setNavNight(n));
     this.player.setNight(on);
     this.traffic.setNight(on);
     this._lampT = (this._lampT || 0) - dt;
     if (this._lampT <= 0) {
       this._lampT = 0.4;
       this._lampList = [];
-      if (n > 0.2) this.world.near(this.player.x, this.player.z, 1, (d) => { for (const l of d.lampsW || []) this._lampList.push(l); });
+      if (n > 0.2) this.world.near(this.player.x, this.player.z, 2, (d) => { for (const l of d.lampsW || []) this._lampList.push(l); });
     }
     this.lamps.update(dt, this.player, this._lampList, this.lampCount ? n : 0);
     if (this.ui.menuOpen) this.ui.setClock(this.clock);
@@ -601,10 +665,20 @@ export class Game {
       : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };
     p.unlimitedBoost = !this.trials.active;
     if (p.unlimitedBoost) p.boost = 1;
-    const qctrl = this.abilities.preStep(STEP, p, ctrl);
-    p.step(STEP, qctrl);
+    // tied up: held alongside until you throttle away (or take the autopilot)
+    if (this.moor.active && (Math.abs(this.input.throttle) > 0.5 || this.autopilot.enabled)) this.moor.release(p);
+    if (this.moor.active) this.moor.step(p, STEP);
+    else p.step(STEP, this.abilities.preStep(STEP, p, ctrl));
     this.traffic.step(STEP, p, this.world);
     fleet.step(STEP);
+    // regatta rivals: race along the course; your place from how far along it you are
+    const R = this.regatta;
+    if (R.active) {
+      const pr = R.progress(p.x, p.z, this._raceI || 0);
+      this._raceI = pr.i;
+      R.step(STEP, this.trials.state === 'countdown', pr.s, this.trials.time);
+      this.trials.place = R.place(pr.s);
+    }
     // collisions: a moored boat that gets touched wakes up and starts swinging
     const pair = (A, B) => {
       const bx = B.x, bz = B.z, ax = A.x, az = A.z;
@@ -617,6 +691,16 @@ export class Game {
     if (!airborne) {
       for (const b of this.traffic.boats) pair(p, b);
       for (const m of moor) pair(p, m);
+    }
+    // the rivals bump into you, each other, the traffic and the posts like anyone else
+    const rv = R.rivals;
+    for (let i = 0; i < rv.length; i++) {
+      const a = rv[i].b;
+      if (!airborne) pair(p, a);
+      for (let j = i + 1; j < rv.length; j++) pair(a, rv[j].b);
+      for (const b of this.traffic.boats) pair(a, b);
+      for (const o of obs) collideAnchored(a, o);
+      for (const m of moor) pair(a, m);
     }
     const tb = this.traffic.boats;
     for (let i = 0; i < tb.length; i++) {
@@ -633,7 +717,10 @@ export class Game {
     this._bumped = false;
     const parkMsg = this.parking.update(dt, this.player, this.world, bumped, !this.trials.active);
     const key = (k) => (IS_TOUCH ? '' : `<kbd>${k}</kbd> `);
-    const jobMsg = this.jobs.update(dt, this.player, !this.trials.active);
+    const jobMsg = this.jobs.update(dt, this.player, !this.trials.active && !this.deliveries.job);
+    this._dockT = (this._dockT || 0) - dt;
+    if (this._dockT <= 0) { this._dockT = 1; this.deliveries.refreshDocks(this.world, this.player); }
+    const delMsg = this.deliveries.update(dt, this.player, !this.trials.active, bumped);
     if (this.trials.active) return this.ui.setPrompt(null);
     // first-run shortcut hints come first: nothing else bumps them off the pill
     if (this.input.boost) this.hints.done('boost');
@@ -641,8 +728,13 @@ export class Game {
     const hint = this.autopilot.enabled || this.player.type === 'yacht' ? null : this.hints.update(dt);
     if (hint) return this.ui.setPrompt(hint.text, hint.action);
     if (jobMsg) return this.ui.setPrompt(jobMsg);
+    if (delMsg) return this.ui.setPrompt(delMsg);
     if (parkMsg) return this.ui.setPrompt(parkMsg);
     if (this.player.type === 'yacht') return this.ui.setPrompt(null); // the hidden yacht: no prompts at all
+    if (this.moor.active) return this.ui.setPrompt(`Tied up. ${key('G')}or throttle to cast off`, 'moor');
+    // stopped beside a quay for a moment: offer to tie up
+    this._tieT = this.moor.canTie(this.player) && !this.autopilot.enabled ? (this._tieT || 0) + dt : 0;
+    if (this._tieT > 1.5) return this.ui.setPrompt(`${key('G')}Tie up here`, 'moor');
     if (this.player.type === 'barge') {
       return this.ui.setPrompt(`${key('B')}Back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
     }
@@ -718,6 +810,8 @@ export class Game {
       this._bumped = this._bumped || pl.bump > 0.6;
       if (pl.bump > 0.6) {
         this.audio.bump(pl.bump);
+        // a buzz in the hand on phones that can (Android; iPhones ignore it)
+        if (IS_TOUCH && navigator.vibrate) navigator.vibrate(Math.round(Math.min(70, 12 + pl.bump * 22)));
         this.rig.addShake(Math.min(0.5, pl.bump * 0.12));
         if (pl.bumpNormal) {
           const [nx, nz] = pl.bumpNormal;
@@ -732,6 +826,7 @@ export class Game {
       }, 1);
       this.player.bump = 0;
       this.player.updateVisual(dt);
+      this.regatta.updateVisual(dt, !!this._navOn);
       for (const w of this.wakes) if (w.mesh.visible) w.update(dt, this.player);
       this.traffic.update(dt, this.player);
       if (this.started) this.abilities.update(dt, this.player);
@@ -762,7 +857,7 @@ export class Game {
       // fill the distance with low-detail scenery
       const [pgx, pgz] = toGrid(this.player.x, this.player.z);
       const base = this.atmosphere.baseFog;
-      const far = nearGiant(pgx, pgz, 900) ? Math.max(base, 1500) : base;
+      const far = (nearGiant(pgx, pgz, 900) ? Math.max(base, 1500) : base) * this.weather.fogMul;
       this.atmosphere.setFogTarget(far, dt);
       const fog = this.atmosphere.fogFar;
       this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.radius - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0);
@@ -789,7 +884,20 @@ export class Game {
       this.ui.setWind(true, windRel(pl.heading), `${L.name} · ${L.kn} kn`, Math.max(0, pl.throttle) * pl.sailEff, pl.sailEff < 0.3);
     } else if (this._windShown) this.ui.setWind(false);
     this._windShown = sailing;
-    this.audio.update(dt, this.player, this._enclosure(), nearOpen);
+    const encl = this._enclosure();
+    this.audio.update(dt, this.player, encl, nearOpen);
+    if (this.started) {
+      this._scapeT = (this._scapeT || 0) - dt;
+      if (this._scapeT <= 0) {
+        this._scapeT = 0.5;
+        this._cafes = [];
+        this.world.near(this.player.x, this.player.z, 1, (d) => { for (const c of d.cafesW || []) this._cafes.push(c); });
+      }
+      this.scape.update(dt, {
+        hour: this.clock, night: this.atmosphere.night || 0, p: this.player, enclosure: encl, nearOpen,
+        gondolas: this.traffic.boats.filter((b) => b.type === 'gondola'), cafes: this._cafes || [],
+      });
+    }
     this.music.duck(this.player.type === 'yacht' ? 0 : 1); // the yacht brings its own song
     this.music.tick(dt);
 
@@ -803,5 +911,16 @@ export class Game {
       this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this.jobs.markers });
     }
     this.renderer.render(this.scene, this.camera);
+    if (this._snapCb) {
+      // a photo of this very frame (read straight after drawing, before the buffer clears)
+      const cb = this._snapCb;
+      this._snapCb = null;
+      const src = this.renderer.domElement;
+      const w = 400, h = Math.round((w * src.height) / src.width);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(src, 0, 0, w, h);
+      cb(c.toDataURL('image/jpeg', 0.8));
+    }
   }
 }

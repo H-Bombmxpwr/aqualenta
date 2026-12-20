@@ -15,7 +15,11 @@ export function sunAt(h) {
   // a 60° high summer sun by day; below the horizon it sinks to -30° at midnight
   const elev = t >= 0 && t <= 1 ? 60 * Math.sin(t * Math.PI) : -30 * Math.sin(((h < SUNRISE ? h + 24 - SUNSET : h - SUNSET) / (24 - (SUNSET - SUNRISE))) * Math.PI);
   const az = 90 + 180 * Math.min(1, Math.max(0, t)) + (t > 1 ? 30 : t < 0 ? -30 : 0); // east -> south -> west
-  return { elev, az };
+  // a full moon: rises in the east at sunset, highest in the south at midnight, sets west at dawn
+  const nf = ((h - SUNSET + 24) % 24) / (24 - (SUNSET - SUNRISE)); // 0..1 through the night
+  const moonElev = nf <= 1 ? 50 * Math.sin(nf * Math.PI) - 4 : -10;
+  const moonAz = 90 + 180 * Math.min(1, nf);
+  return { elev, az, moonElev, moonAz };
 }
 
 // looks at a few sun elevations (deg), blended between
@@ -45,6 +49,8 @@ export function lightAt(h, out = {}) {
   const t = Math.min(1, Math.max(0, (elev - A.e) / (B.e - A.e)));
   const L = (k) => A[k] + (B[k] - A[k]) * t;
   out.elev = elev; out.az = az;
+  const m = sunAt(h);
+  out.moonElev = m.moonElev; out.moonAz = m.moonAz;
   out.sun = mixHex(A.sun, B.sun, t, out.sun || new THREE.Color());
   out.sky = mixHex(A.sky, B.sky, t, out.sky || new THREE.Color());
   out.gnd = mixHex(A.gnd, B.gnd, t, out.gnd || new THREE.Color());

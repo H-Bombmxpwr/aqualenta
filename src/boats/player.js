@@ -38,7 +38,9 @@ export function swell(x, z, t) {
   return h;
 }
 
-const CARRY_DECEL = 1.2; // m/s² while a carried-over speed fades
+// a carried-over speed fades fast while far over this hull's top speed, then
+// eases in: excess/CARRY_TAU m/s², at least CARRY_DECEL
+const CARRY_DECEL = 2.2, CARRY_TAU = 2.2;
 const GRAVITY = 9.8;
 // per-step handling multipliers a boat's quirk can set (see abilities.js)
 const NO_MODS = { thrust: 1, boost: 1, drag: 1, latDrag: 1, turn: 1, response: 1 };
@@ -290,10 +292,11 @@ export class PlayerBoat {
     const thrust = this.throttle >= 0 ? this.throttle * sp.thrust * bt * drive : this.throttle * sp.thrust * (sp.reverse || REVERSE);
     const vf0 = vf;
     vf += (thrust - sp.quadDrag * bd * vf * Math.abs(vf) - sp.linDrag * vf) * dt;
-    // switched from a faster boat: keep that speed and let it fade over ~10 s,
+    // switched from a faster boat: shed the extra speed over a few seconds
     // instead of this hull's drag killing it at once (reverse still brakes hard)
     if (this.carry) {
-      if (vf0 > this.vTop + 0.1 && this.throttle >= 0) vf = Math.max(vf, vf0 - CARRY_DECEL * dt);
+      const excess = vf0 - this.vTop;
+      if (excess > 0.1 && this.throttle >= 0) vf = Math.max(vf, vf0 - Math.max(CARRY_DECEL, excess / CARRY_TAU) * dt);
       else this.carry = false;
     }
     // the wind pushes a sailboat downwind, sheet in or out, and makes it slip sideways
