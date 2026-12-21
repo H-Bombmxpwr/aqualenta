@@ -48,6 +48,115 @@ export function canalPath(x0, z0, x1, z1) {
   return r ? straighten(r) : null;
 }
 
+/** canalPath, or the water search run to the end at once (for tests and tools) */
+export function canalPathFull(x0, z0, x1, z1) {
+  const r = canalPath(x0, z0, x1, z1);
+  if (r) return r;
+  const job = waterPath(x0, z0, x1, z1);
+  let v;
+  do v = job.next(); while (!v.done);
+  return v.value ? straighten(v.value) : null;
+}
+
+// ---- the fallback: A* over the water itself, on a square grid (for goals off the
+// canal network: a lion's boat off a region, a stand out on the lagoon's edge) ----
+class Heap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(f, v) {
+    const a = this.a; a.push([f, v]);
+    let i = a.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; }
+  }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) {
+      a[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1, r = l + 1;
+        let m = i;
+        if (l < a.length && a[l][0] < a[m][0]) m = l;
+        if (r < a.length && a[r][0] < a[m][0]) m = r;
+        if (m === i) break;
+        [a[m], a[i]] = [a[i], a[m]]; i = m;
+      }
+    }
+    return top[1];
+  }
+}
+
+/** the last water search's numbers (for tuning) */
+export let waterStats = null;
+const WATER_MAX = 2500000; // expansions before giving up
+const C = 6; // grid step, m: fine enough for the narrowest canals
+
+/** a generator: yields now and then (so it can run a few ms a frame), returns the polyline or null */
+function* waterPath(x0, z0, x1, z1) {
+  const D = Math.hypot(x1 - x0, z1 - z0);
+  const pad = Math.min(2500, 200 + D * 0.5); // (room to swing round an island or a headland)
+  const ox = Math.min(x0, x1) - pad, oz = Math.min(z0, z1) - pad;
+  const W = Math.ceil((Math.abs(x1 - x0) + pad * 2) / C), H = Math.ceil((Math.abs(z1 - z0) + pad * 2) / C);
+  if (W * H > 9e6) return null;
+  const pass = new Int8Array(W * H); // 0 unknown, 1 water, -1 not
+  const ok = (i, j) => {
+    const k = j * W + i;
+    if (!pass[k]) pass[k] = sdfWorld(ox + (i + 0.5) * C, oz + (j + 0.5) * C) > 0.6 ? 1 : -1;
+    return pass[k] > 0;
+  };
+  // the nearest water cell to a point (the ends may be by a quay, or on a boat's deck)
+  const snap = (x, z, R = 8) => {
+    const ci = Math.floor((x - ox) / C), cj = Math.floor((z - oz) / C);
+    for (let r = 0; r < R; r++)
+      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+        if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue;
+        const i = ci + a, j = cj + b;
+        if (i >= 0 && j >= 0 && i < W && j < H && ok(i, j)) return j * W + i;
+      }
+    return -1;
+  };
+  const s0 = snap(x0, z0), s1 = snap(x1, z1, 70); // (a goal ashore, like the hillside lion: to the nearest water, then straight up to it)
+  if (s0 < 0 || s1 < 0) return null;
+  const ti = s1 % W, tj = (s1 / W) | 0;
+  const h = (i, j) => { const dx = Math.abs(i - ti), dz = Math.abs(j - tj); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+  const g = new Float32Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1);
+  const heap = new Heap();
+  g[s0] = 0;
+  heap.push(h(s0 % W, (s0 / W) | 0), s0);
+  const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  let seen = 0, found = false, near = s0, nearH = Infinity;
+  const closed = new Uint8Array(W * H);
+  while (heap.size && seen++ < WATER_MAX) {
+    if ((seen & 2047) === 0) yield;
+    const k = heap.pop();
+    if (closed[k]) continue;
+    closed[k] = 1;
+    if (k === s1) { found = true; break; }
+    const hk = h(k % W, (k / W) | 0);
+    if (hk < nearH) { nearH = hk; near = k; } // (the closest water reached, if the goal never is)
+    const i = k % W, j = (k / W) | 0;
+    for (const [di, dj, c] of STEPS) {
+      const ni = i + di, nj = j + dj;
+      if (ni < 0 || nj < 0 || ni >= W || nj >= H || !ok(ni, nj)) continue;
+      if (di && dj && !(ok(i + di, j) || ok(i, j + dj))) continue; // no squeezing between two corners of land
+      const nk = nj * W + ni, ng = g[k] + c;
+      if (ng < g[nk]) { g[nk] = ng; from[nk] = k; heap.push(ng + 1.4 * h(ni, nj), nk); } // (weighted: heads for the goal, near enough the shortest)
+    }
+  }
+  waterStats = { seen, found, emptied: !heap.size, W, H, nearM: Math.round(nearH * C) };
+  // no way through the water: as far as the water goes, then straight on (the arrow does the rest)
+  const last = found ? s1 : near;
+  if (!found && last === s0) return null;
+  const out = [];
+  for (let k = last; k >= 0; k = from[k]) out.push([ox + ((k % W) + 0.5) * C, oz + (((k / W) | 0) + 0.5) * C]);
+  out.reverse();
+  // thin it (every few cells) before it's straightened
+  const thin = [[x0, z0]];
+  for (let i = 2; i < out.length - 1; i += 2) thin.push(out[i]);
+  thin.push([x1, z1]);
+  return thin;
+}
+
 function gridPath(x0, z0, x1, z1) {
   const [ga, gb] = [toGrid(x0, z0), toGrid(x1, z1)];
   const ea = nearestEdge(ga[0], ga[1]), eb = nearestEdge(gb[0], gb[1]);
@@ -103,24 +212,42 @@ function gridPath(x0, z0, x1, z1) {
   return out;
 }
 
-/** keeps a route to the current goal, worked out again when the boat or the goal moves on */
+/** keeps a route to the current goal, worked out again when the boat or the goal moves on.
+ * Near goals (or in sight) are found at once; far ones off the canal network by a water
+ * search that runs a few ms a frame, the old line staying up meanwhile */
 export class Guide {
   constructor() {
     this.path = null;
     this.goal = null;
     this.t = 0;
+    this.job = null;
   }
 
   /** goal: { x, z } or null. Returns the polyline (or null) */
   update(dt, player, goal) {
     this.t -= dt;
-    if (!goal) { this.path = this.goal = null; return null; }
+    if (!goal) { this.path = this.goal = null; this.job = null; return null; }
     const moved = !this.goal || Math.hypot(goal.x - this.goal.x, goal.z - this.goal.z) > 5;
-    if (moved || this.t <= 0) {
-      this.t = 0.6;
+    if (moved) this.path = null;
+    if (moved || (this.t <= 0 && !this.job)) {
+      const far = Math.hypot(goal.x - player.x, goal.z - player.z);
+      this.t = far > 600 ? 4 : 0.6; // (long ways: less often)
       this.goal = { x: goal.x, z: goal.z };
-      this.path = canalPath(player.x, player.z, goal.x, goal.z);
-    } else if (this.path) this.path[0] = [player.x, player.z];
+      const r = canalPath(player.x, player.z, goal.x, goal.z);
+      if (r) { this.path = r; this.job = null; }
+      else this.job = { it: waterPath(player.x, player.z, goal.x, goal.z) };
+    }
+    // the water search: a slice of it each frame
+    if (this.job) {
+      const t0 = performance.now();
+      let v;
+      do v = this.job.it.next(); while (!v.done && performance.now() - t0 < 4);
+      if (v.done) {
+        this.job = null;
+        if (v.value) this.path = straighten(v.value);
+      }
+    }
+    if (this.path) this.path[0] = [player.x, player.z];
     return this.path;
   }
 }

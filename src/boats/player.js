@@ -220,7 +220,7 @@ export class PlayerBoat {
     this.info = info;
     if (this.spec.glow) this.tilt.add(this.spec.glow()); // the liner's lit windows
     // navigation lights, shown from dusk (see setNight)
-    this.nav = makeNavLights({ length: this.spec.length, halfBeam: this.spec.halfBeam, scale: sc, deckY: info.deckY ?? info.gunwale ?? 0.6 });
+    this.nav = makeNavLights({ length: this.spec.length, halfBeam: this.spec.halfBeam, scale: sc, deckY: info.deckY ?? info.gunwale ?? 0.6, sternLight: info.sternLight });
     this.nav.visible = !!this.navOn;
     this.tilt.add(this.nav);
     // people stay life-size on slightly scaled small boats (not on the 8x barge)

@@ -479,6 +479,9 @@ export class Lions {
   get everFoundAll() { return this.data.core.length >= N_LIONS; }
 
   /** the cabinet's list: each core lion (name, got, the boat it needs) */
+  /** the seeds (worlds) whose golden lion you've found, as hex codes */
+  get goldSeeds() { return Object.keys(this.data.gold); }
+
   get collection() {
     return CORE.map((c) => ({ ...c, got: this.data.core.includes(c.id), here: this.list.some((l) => l.core != null && CORE[l.core].id === c.id) }));
   }
@@ -640,7 +643,10 @@ export class Lions {
       // the halo keeps a size on screen far off, so a lion is seen from the air
       if (l.halo.visible && this.haloMat.opacity > 0) {
         const dc = Math.hypot(d, (player.lift || 0) + 2 - l.wy);
-        l.halo.scale.setScalar(Math.max(l.column ? 16 : 11, dc * 0.09));
+        // ...out to about a mile and a bit: fading from 1.2 km, gone by 1.8 km
+        const fade = dc < 1200 ? 1 : Math.max(0, 1 - (dc - 1200) / 600);
+        l.halo.scale.setScalar(Math.max(l.column ? 16 : 11, Math.min(dc, 1200) * 0.09) * fade);
+        if (fade <= 0.02) l.halo.visible = false;
       }
       // driving by the foot of the column: say how it's reached (once each visit)
       if (l.column && !got && py < 20) {

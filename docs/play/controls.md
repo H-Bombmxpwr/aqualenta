@@ -12,7 +12,7 @@
 | Boost | {kbd}`Shift` | A | Boost button |
 | Autopilot | {kbd}`P` | X | ship's wheel |
 | Your boat's quirk | {kbd}`E` | | quirk button |
-| Searchlight (after dark) | {kbd}`Q` | LB | Light button |
+| Searchlight (after dark): a lamp rises on the bow, sized to the boat | {kbd}`Q` | LB | Light button |
 | Next boat (in a big ship: back to your own) | {kbd}`V` | | Boats panel |
 | Your saved boat | {kbd}`R` | | |
 | Big ships, on a big lake: barge, garbage barge, liner, in turn | {kbd}`B` | | tap the prompt |

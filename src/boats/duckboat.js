@@ -65,6 +65,7 @@ export function modelDuckboat(b) {
   b.box(-0.6, 2.75, 1.8, 0.6, 3.1, 1.86, cream);
   return {
     sternZ: -L / 2, gunwale: sec(0).h, noOutboard: true,
+    sternLight: [0, 2.9, -3.75], // (on the canopy's roof, at its back edge)
     plate: [0, 0.85, -L / 2 - 0.03, 1.8], flag: [1.1, 2.75, -3.9], // (the flag flies off the canopy's back corner)
     driver: [0.5, 0.75, 1.5], passenger: [-0.5, 0.65, -1.2], eye: [0.5, 2.1, 1.6],
   };

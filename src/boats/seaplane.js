@@ -27,8 +27,9 @@ const TAKEOFF = 15, LIFTOFF = 34.5; // m/s: the least it flies at once up (29 kn
 const FLY = 108.5, APPROACH = 30; // top speed in the air (211 kn), and slowed for the landing (58 kn)
 const PROP = [0, 2.05, 3.55]; // propeller hub (model space)
 
-export function modelSeaplane(b) {
-  const cream = col('#efe6d0'), red = col('#a8262b'), dark = col('#26282b'), glass = col('#2a3a44'), steel = col('#7d8286');
+/** pal: { body, trim } to paint it otherwise (the planes in the sky: life/airTraffic.js) */
+export function modelSeaplane(b, pal = null) {
+  const cream = col(pal ? pal.body : '#efe6d0'), red = col(pal ? pal.trim : '#a8262b'), dark = col('#26282b'), glass = col('#2a3a44'), steel = col('#7d8286');
   // two floats on struts
   for (const sg of [-1, 1]) {
     const x = sg * 1.35;
@@ -61,7 +62,7 @@ export function modelSeaplane(b) {
   };
 }
 
-function modelPropeller(b) {
+export function modelPropeller(b) {
   const dark = col('#2a2b2e'), tip = col('#e2c14a');
   b.box(-0.08, -1.0, -0.05, 0.08, 1.0, 0.05, dark);
   b.box(-0.08, 0.85, -0.06, 0.08, 1.0, 0.06, tip);

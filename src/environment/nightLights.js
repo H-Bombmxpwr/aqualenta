@@ -56,7 +56,7 @@ function light(color, size) {
  * under the scaled tilt group, so world metres are divided by `scale`).
  * length, halfBeam: world metres; deckY: model-space gunwale height.
  */
-export function makeNavLights({ length, halfBeam, scale = 1, deckY = 0.6 }) {
+export function makeNavLights({ length, halfBeam, scale = 1, deckY = 0.6, sternLight = null }) {
   const k = 1 / scale;
   const grp = new THREE.Group();
   const size = Math.max(0.045, Math.min(0.4, length * 0.009)) * k;
@@ -70,6 +70,8 @@ export function makeNavLights({ length, halfBeam, scale = 1, deckY = 0.6 }) {
   pole.position.set(0, deckY + poleH / 2, -length * 0.42 * k);
   const stern = light(NAV.white, size * 1.1);
   stern.position.set(0, deckY + poleH + size, -length * 0.42 * k);
+  // a boat with a roof over its stern (the duck's canopy): the light sits on the roof, no pole
+  if (sternLight) { stern.position.set(...sternLight); pole.visible = false; }
   grp.add(port, stbd, pole, stern);
   grp.userData.halos = [];
   grp.traverse((o) => { if (o.isSprite) grp.userData.halos.push(o); });

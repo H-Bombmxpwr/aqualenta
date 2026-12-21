@@ -108,13 +108,14 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
   - Once you're within 350 m of a charted lion, a column of golden light rises over it.
   - An *exact chart* (from €120) puts a gold pin right on the nearest lion.
   - Either way you're guided straight there: a panel at the top of the screen shows an arrow and the
-    distance, and an exact chart also draws the gold route line on the minimap. The ✕ on the panel
+    distance, and an exact chart also draws the gold route line on the minimap (by the canals, across
+    the open water, round headlands, out to the farthest lions; a far one takes a second or two to work out). The ✕ on the panel
     stops it.
   - Each chart you buy in a world raises the next one's price (+€10 rough, +€25 exact).
 - **Free clues:**
-  - About a third of message bottles hold a torn piece of a chart: a free rough chart.
-  - Passengers sometimes tell you a rumour as they leave ("maybe 400 m to the north-east…").
-  - The radio's listeners phone in lion sightings now and then.
+  - About one message bottle in ten holds a torn piece of a chart: a free rough chart.
+  - About one passenger in seven tells you a rumour as they leave ("maybe 400 m to the north-east…").
+  - Now and then (about one radio item in fifteen) a listener phones in a lion sighting.
   - Each clue comes with a **Follow** button. Click the message (or the radio line) to follow it:
     the arrow up top points the way, and a rumour's area (wider than a chart's) is circled on your
     maps. Missed it? The **Recent** list (the bell) keeps the button.

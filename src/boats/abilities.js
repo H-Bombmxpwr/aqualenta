@@ -32,7 +32,7 @@ export const QUIRKS = {
   speedboat: { name: 'Water-skier', key: 'skier', text: 'E: send a water-skier out on the tow line. They swing wide in the turns, so mind the walls.' },
   taxi: { name: 'Radio dispatch', key: 'radio', text: 'E: radio for a fare from wherever you are. Fares pay 1.5×.' },
   topo: { name: 'Cargo hold', key: 'cargo', text: 'E: unload the hold to run light and quick. Stop by a quay and press E to load up: loaded, nothing knocks you about.' },
-  market: { name: 'Market run', key: 'sell', text: 'E: the arrow and a gold route line take you to the nearest fruit stand (striped awnings on the quays). Stop beside it and E sells a crate (€5–11, and half as much again at the morning market). Twelve crates aboard; one more is packed every 30 s.' },
+  market: { name: 'Market run', key: 'sell', text: 'E: the arrow and a gold route line take you to the nearest café terrace or market stand on the quays. Stop alongside and E sells the whole load at once (€5–12 a crate, more at cafés, half as much again at the morning market). Twelve crates; one more is packed every 20 s.' },
   police: { name: 'Siren', key: 'siren', text: 'E: blue lights and siren. Boats ahead pull over and wait.' },
   ambulance: { name: 'Emergency call', key: 'call', text: 'E: take an emergency call and race the patient to hospital; the siren clears the way.' },
   gondola: { name: 'Serenade', key: 'sing', text: 'E: your gondolier sings and people on the quays stop to listen. Fares pay double; boost rows hard.' },
@@ -49,6 +49,7 @@ export const QUIRKS = {
   yacht: { name: 'Party', text: 'The music and the dancers come with it. L: back to your boat.' },
 };
 
+const RESTOCK = 20; // s: the fruit boat packs another crate
 const STOP_NAMES = ['San Marco', 'Rialto', 'Accademia', 'San Zaccaria', 'Ca’ d’Oro', 'Arsenale', 'Giardini', 'San Tomà', 'Salute', 'Zattere'];
 
 export class Abilities {
@@ -132,28 +133,27 @@ export class Abilities {
         return;
       case 'sell': {
         const st = this.stall || (this.stall = { crates: 12, t: 0 });
-        const near = g.jobs.nearFruit(p.x, p.z);
-        // at a fruit stand (stopped beside it): sell a crate to the stallholder's customers
-        if (near && near.d < 14) {
-          if (p.speed > 1.5) return ui.toast(`${near.name}: stop alongside the stand to sell`, 2200);
-          if (st.crates <= 0) return ui.toast(`Sold out! One more crate is packed every 30 s (next in ${Math.ceil(30 - st.t)} s)`, 2600);
-          if (g._sellT && performance.now() - g._sellT < 1200) return; // (one sale at a time)
-          g._sellT = performance.now();
-          const goods = ['blood oranges', 'artichokes', 'peaches', 'lemons', 'figs', 'radicchio', 'melons', 'cherries', 'tomatoes', 'grapes', 'courgette flowers', 'apricots'];
-          const what = goods[Math.floor(Math.random() * goods.length)];
+        const near = this._nearBuyer(p);
+        if (!near) return ui.toast('No café or market stand anywhere near: try the city canals', 3000);
+        // alongside a café terrace or a market stand: the whole load goes at once
+        if (near.d < 16) {
+          if (p.speed > 1.5) return ui.toast(`Stop alongside the ${near.label} to sell`, 2200);
+          if (st.crates <= 0) return ui.toast(`Sold out! A crate is packed every ${RESTOCK} s (next in ${Math.ceil(RESTOCK - st.t)} s)`, 2600);
           const morning = cityPhase(g.clock).id === 'market';
-          const eur = Math.round((5 + Math.random() * 6) * (morning ? 1.5 : 1));
-          st.crates--;
+          let eur = 0;
+          for (let k = 0; k < st.crates; k++) eur += (near.kind === 'cafe' ? 6 : 5) + Math.random() * 6;
+          eur = Math.round(eur * (morning ? 1.5 : 1));
+          const n = st.crates;
+          st.crates = 0; st.t = 0;
           g.jobs.earn(eur);
-          g.audio.chime(1);
+          g.audio.chime(3);
           g.marketLead = null;
-          ui.toast(`🍑 A crate of ${what} for the stand at ${near.name}! +€${eur}${morning ? ' (market morning)' : ''} · ${st.crates} left`, 2600);
+          ui.toast(`🍑 Sold all ${n} crate${n > 1 ? 's' : ''} to the ${near.label}! +€${eur}${morning ? ' (market morning: half as much again)' : ''}. The hold restocks a crate every ${RESTOCK} s`, 4500);
           return;
         }
-        // anywhere else: off to the nearest stand, with the arrow and the route line
-        if (!near) return ui.toast('No fruit stands anywhere near: try the city canals', 2600);
-        g.marketLead = { x: near.water[0], z: near.water[1], label: `Fruit stand · ${near.name}` };
-        ui.toast(`🍑 The nearest fruit stand is ${Math.round(near.d)} m away: follow the arrow and the gold line, then E to sell`, 3600);
+        // anywhere else: off to the nearest one, with the arrow and the route line
+        g.marketLead = { x: near.x, z: near.z, label: near.label[0].toUpperCase() + near.label.slice(1) };
+        ui.toast(`🍑 The nearest buyer is a ${near.label}, ${Math.round(near.d)} m away: follow the arrow and the gold line, then E to sell the lot`, 4000);
         return;
       }
       case 'siren':
@@ -191,6 +191,31 @@ export class Abilities {
       default:
         ui.toast(`${q ? q.name : 'Quirk'}: ${q ? q.text : ''}`, 3200);
     }
+  }
+
+  /** the fruit boat's nearest buyer: a market stand, or a café terrace on the quay (in the cells loaded round you);
+   * { x, z (the water alongside), d, kind, label } */
+  _nearBuyer(p) {
+    const g = this.g;
+    let best = null;
+    const f = g.jobs.nearFruit(p.x, p.z);
+    if (f) best = { x: f.water[0], z: f.water[1], d: f.d, kind: 'stand', label: `market stand at ${f.name}` };
+    for (const c of g.world.cells.values()) {
+      for (const cf of (c.data && c.data.cafesW) || []) {
+        const d0 = Math.hypot(cf.x - p.x, cf.z - p.z);
+        if (best && d0 > best.d + 20) continue;
+        // the water alongside the terrace
+        let w = null;
+        for (let r = 2; r <= 16 && !w; r += 1) for (let a = 0; a < 8 && !w; a++) {
+          const x = cf.x + Math.cos((a / 8) * Math.PI * 2) * r, z = cf.z + Math.sin((a / 8) * Math.PI * 2) * r;
+          if (sdfWorld(x, z) > 1.6) w = [x, z];
+        }
+        if (!w) continue;
+        const d = Math.hypot(w[0] - p.x, w[1] - p.z);
+        if (!best || d < best.d) best = { x: w[0], z: w[1], d, kind: 'cafe', label: 'café terrace' };
+      }
+    }
+    return best;
   }
 
   _load(p) {
@@ -269,7 +294,7 @@ export class Abilities {
       case 'speedboat': if (this.skier) this._skierUpdate(dt, p); break;
       case 'market': {
         const st = this.stall || (this.stall = { crates: 12, t: 0 });
-        if (st.crates < 12 && (st.t += dt) >= 30) { st.t = 0; st.crates++; }
+        if (st.crates < 12 && (st.t += dt) >= RESTOCK) { st.t = 0; st.crates++; }
         break;
       }
       case 'gondola':

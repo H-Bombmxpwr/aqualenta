@@ -361,8 +361,9 @@ export class UI {
   }
 
   /** a message up top; with action ({ label, fn }) it's a button too: click it to act */
-  toast(msg, ms = 1800, action = null) {
-    this.note('msg', msg, '', action);
+  toast(msg, ms = 1800, action = null, log = ms >= 3000 || !!action) {
+    // into Recent only the real announcements: not quick flashes (a boat's name, "Hop!", "Siren off")
+    if (log) this.note('msg', msg, '', action);
     const t = $('toast');
     t.textContent = msg;
     t.classList.toggle('act', !!action);
@@ -575,6 +576,8 @@ export class UI {
 
   /** the trophy cabinet: medals won and to win, and the lions */
   renderCabinet(list, lions, onChart) {
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const hex = (k) => (parseInt(k, 16) >>> 0).toString(16).padStart(8, '0');
     const won = list.filter((a) => a.won).length;
     $('cab-sum').textContent = `${won} of ${list.length} medals`;
     $('cab-medals').innerHTML = list.map((a) => {
@@ -582,13 +585,19 @@ export class UI {
       return `<div class="medal-card${a.won ? ' won' : ''}">${medalSVG(a, a.won)}<b>${name}</b><span>${text}</span>${a.won ? `<em>${new Date(a.at).toLocaleDateString()}</em>` : ''}</div>`;
     }).join('');
     const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
+    // the thirteen, each named, with where it's found
     $('cab-lions').innerHTML = lions.collection.map((c) =>
-      `<span class="lion${c.got ? ' got' : ''}" title="${c.name}: ${c.got ? 'collected' : c.here === false ? `${c.how} (none in this world: try another seed)` : c.how}">${icon}</span>`).join('') +
-      `<span class="lion gold${lions.goldHere ? ' got' : ''}" title="${lions.goldHere ? 'This world’s golden lion: found' : 'This world’s golden lion: every world hides one'}">${icon}</span>`;
+      `<div class="lt${c.got ? ' got' : ''}" title="${esc(c.how)}"><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'In your collection' : c.here === false ? 'Not in this world' : c.need ? `Needs the ${c.need === 'seaplane' ? 'seaplane' : c.need === 'gondola' ? 'gondola' : 'duck boat'}` : 'Still to find'}</em></div>`).join('');
+    // this world: its own golden lion, and the golden lions of every world you've found
+    $('cab-world-h').textContent = `This world · seed ${hex(lions.seed)}`;
+    const others = lions.goldSeeds.filter((k) => k !== lions.seed);
+    $('cab-world').innerHTML =
+      `<div class="lt gold${lions.goldHere ? ' got' : ''}"><span class="lion gold${lions.goldHere ? ' got' : ''}">${icon}</span><b>Golden lion</b><em>${lions.goldHere ? 'Found (+€100)' : 'Still hidden: on a raft by a quay near the start, in the same spot every visit'}</em></div>` +
+      `<div class="gold-tally"><b>${lions.goldCount}</b> golden lion${lions.goldCount === 1 ? '' : 's'} found in all.${others.length ? ` Other worlds: ${others.map((k) => `<code>${hex(k)}</code>`).join(' ')}` : ''}</div>`;
     $('cab-lion-hint').innerHTML = (lions.count >= lions.total
       ? `All ${lions.total} lions are in your collection: gold leaf, the golden lion flag and the figurehead are yours.`
       : `${lions.count} of ${lions.total} in your collection. The same ${lions.total} stand in every world, and once you've found one it's yours for good. Hover a lion above to see where it is.`) +
-      ` Golden lions: ${lions.goldCount} (every world, or seed, hides one of its own).` +
+      ''+
       (lions.hint ? ` The nearest one you haven’t found is about ${lions.hint.d >= 1500 ? `${(lions.hint.d / 1000).toFixed(1)} km` : `${Math.round(lions.hint.d / 50) * 50} m`} to the ${lions.hint.dir}.` : '');
     $('cab-money').innerHTML = `<div class="pl"><small>Your purse</small><span>Earned from fares, deliveries, salvage and lions</span></div><b>€${Math.floor(lions.money).toLocaleString()}</b>`;
     $('cab-charts').innerHTML = lions.charts.map((c) =>

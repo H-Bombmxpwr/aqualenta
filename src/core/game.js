@@ -67,6 +67,7 @@ import { Searchlight } from '../boats/searchlight.js';
 import { cityPhase } from '../life/schedule.js';
 import { Lions } from '../missions/lions.js';
 import { Guide } from '../navigation/guide.js';
+import { AirTraffic } from '../life/airTraffic.js';
 import { Achievements } from '../missions/achievements.js';
 import { setPaint } from '../boats/paint.js';
 import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
@@ -228,6 +229,7 @@ export class Game {
     this.regatta = new Regatta(this.scene, this.boatMat);
     this.ghosts = new Ghosts(this.scene, this.boatMat);
     this.fishing = new Fishing(this.scene, { ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) } });
+    this.air = new AirTraffic(this.scene, this.boatMat);
     this.festival = new Festival(this.scene, { ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) }, traffic: this.traffic });
     this.trials = new Trials(this.scene, {
       ui: this.ui, audio: this.audio,
@@ -367,12 +369,12 @@ export class Game {
     });
     // the lions' clues: a passenger's rumour after some fares, a torn chart in some bottles
     this.jobs.onFare = (p) => {
-      if (Math.random() > 0.35) return;
+      if (Math.random() > 1 / 7) return; // (one fare in seven)
       const r = this.lions.rumour(p.x, p.z);
       if (r) this.ui.toast(`💬 Your passenger, leaving: “${r.text}”`, 8000, this._followAction(r.lead));
     };
     this.jobs.onBottle = (b) => {
-      if (hash(b.x | 0, b.z | 0, 9130) > 0.34) return false; // a third of the bottles
+      if (hash(b.x | 0, b.z | 0, 9130) > 0.1) return false; // one bottle in ten
       const l = this.lions.chart('rough', this.player.x, this.player.z, false);
       if (!l) return false;
       this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A golden lion' : 'A lion'} is somewhere in the circle it marks on your map`, 8000, this._followAction(this.lions.chartLead(l, 'rough')));
@@ -993,7 +995,7 @@ export class Game {
         break;
       case 'garbage':
         // in the barge: G swaps to the garbage barge and back
-        if (this.player.type === 'barge') { this.setBoat('garbage'); this.ui.toast('The garbage barge: stop by floating junk and press E to work the crane', 3200); }
+        if (this.player.type === 'barge') { this.setBoat('garbage'); this.ui.toast('The garbage barge: stop by floating junk and press E to work the crane', 3200, null, false); }
         else if (this.player.type === 'garbage') { this.setBoat('barge'); this.ui.toast('Back in the barge'); }
         else this.ui.toast(this._inLake ? 'Take the barge first (B): B again for the garbage barge' : 'The garbage barge is out on the big lakes: B for the big ships');
         break;
@@ -1003,7 +1005,7 @@ export class Game {
           // B cycles the big ships; V takes you back to your own boat
           const next = BIG_SHIPS[(BIG_SHIPS.indexOf(this.player.type) + 1) % BIG_SHIPS.length];
           this.setBoat(next);
-          this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The cruise ship: E for the horn' : 'Back in the barge', 3000);
+          this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The cruise ship: E for the helicopter' : 'Back in the barge', 3000, null, false);
         } else if (this._inLake) {
           this.setBoat('barge');
           this.ui.toast('All aboard the barge');
@@ -1076,7 +1078,7 @@ export class Game {
   _renderCabinet() {
     const L = this.lions, p = this.player;
     this.ui.renderCabinet(this.achievements.list(), {
-      count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount,
+      count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
       hint: L.hint(p.x, p.z), money: this.jobs.earned,
       charts: ['rough', 'exact'].map((k) => ({ kind: k, price: L.price(k), any: !!L.chartTarget(k, p.x, p.z) })),
     }, (kind) => {
@@ -1611,6 +1613,7 @@ export class Game {
       this.regatta.updateVisual(dt, !!this._navOn);
       for (const w of this.wakes) if (w.mesh.visible) w.update(dt, dry ? { x: pl.x, z: pl.z, heading: pl.heading, speed: 0 } : this.player);
       this.traffic.update(dt, this.player);
+      this.air.update(dt, this.player);
       {
         // wakes reaching the moored boats, the traffic and you
         const P = this.player, src = (this._waveSrc ||= []);
