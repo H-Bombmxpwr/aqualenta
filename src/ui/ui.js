@@ -1,3 +1,4 @@
+import { SHIRTS } from '../boats/models.js';
 // DOM overlay: title screen, fading HUD, toasts, settings menu, speed-trial
 // HUD and results, touch buttons.
 import { settings, saveSettings, IS_TOUCH, CAMERA_NAMES } from '../core/settings.js';
@@ -73,6 +74,7 @@ export class UI {
     this._seg('m-units', settings.units, (v) => { settings.units = v; saveSettings(); });
     $('m-boat').innerHTML = BOAT_ORDER.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('');
     this._seg('m-boat', settings.boat, (v) => this.h.onBoat(v));
+    this.markRotation();
     this._seg('m-spray', String(settings.spray), (v) => this.h.onSpray(Number(v)));
     // water reflections
     const refl = $('m-reflect');
@@ -250,6 +252,25 @@ export class UI {
     $('wind-power').style.width = `${Math.round(power * 100)}%`;
   }
 
+  /** boats V skips get a struck-through look in the boat list */
+  markRotation() {
+    const L = settings.skipBoats || [];
+    $('m-boat').querySelectorAll('button').forEach((b) => b.classList.toggle('no-rot', L.includes(b.dataset.v)));
+  }
+
+  /** Boats › Skipper: shirt swatches, man or woman, cap or not; onChange after each */
+  renderSkipper(onChange) {
+    const sk = settings.skipper || (settings.skipper = { shirt: SHIRTS[0], woman: false, hat: true });
+    $('sk-shirt').innerHTML = SHIRTS.map((c) => `<button data-v="${c}" class="sw${sk.shirt === c ? ' on' : ''}" style="--c:${c}" title="${c}"></button>`).join('');
+    $('sk-shirt').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sk.shirt = b.dataset.v; saveSettings(); this.renderSkipper(onChange); onChange(); };
+    for (const [id, cur, set] of [['sk-who', sk.woman ? 'woman' : 'man', (v) => { sk.woman = v === 'woman'; }], ['sk-hat', sk.hat === false ? 'off' : 'on', (v) => { sk.hat = v === 'on'; }]]) {
+      $(id).querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('on', b.dataset.v === cur);
+        b.onclick = () => { set(b.dataset.v); saveSettings(); this.renderSkipper(onChange); onChange(); };
+      });
+    }
+  }
+
   /** dim and disable boat buttons for which ok(type) is false */
   setBoatRoom(ok) {
     $('m-boat').querySelectorAll('button').forEach((b) => {
@@ -266,12 +287,23 @@ export class UI {
     if (!b || b.hidden || !q) { $('m-boat-card').innerHTML = ''; return; }
     const st = boatStats(type);
     const bar = (label, v, note) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.round(v * 100)}%"></b></i><em>${note}</em></div>`;
-    const fav = settings.favBoat === type;
+    const fav = settings.favBoat === type, skip = (settings.skipBoats || []).includes(type);
     $('m-boat-card').innerHTML =
       `<div class="quirk"><strong>★ ${q.name}</strong> ${q.text}</div>` +
       bar('Speed', st.speed, `${st.kn} kn`) + bar('Acceleration', st.accel, '') +
       bar('Handling', st.handling, '') + bar('Size', st.size, `${st.m < 10 ? st.m.toFixed(1) : Math.round(st.m)} m · ${st.massLabel}`) +
-      `<button class="fav-btn${fav ? ' on' : ''}" id="m-fav">${fav ? `<kbd>R</kbd> Your saved boat` : `Save as my <kbd>R</kbd> boat`}</button>`;
+      `<div class="card-btns"><button class="fav-btn${fav ? ' on' : ''}" id="m-fav">${fav ? `<kbd>R</kbd> Your saved boat` : `Save as my <kbd>R</kbd> boat`}</button>` +
+      `<button class="fav-btn rot-btn${skip ? '' : ' on'}" id="m-rot" title="Whether V stops at this boat">${skip ? 'Skipped by <kbd>V</kbd>' : 'In the <kbd>V</kbd> rotation'}</button></div>`;
+    $('m-rot').onclick = () => {
+      const L = new Set(settings.skipBoats || []);
+      if (L.has(type)) L.delete(type);
+      else if (BOAT_ORDER.filter((k) => !L.has(k)).length <= 1) return this.toast('Keep at least one boat in the V rotation');
+      else L.add(type);
+      settings.skipBoats = [...L];
+      saveSettings();
+      this.setBoatBlurb(type);
+      this.markRotation();
+    };
     $('m-fav').onclick = () => {
       settings.favBoat = type;
       saveSettings();
@@ -305,12 +337,12 @@ export class UI {
   }
 
   /** remember a message for the Recent panel (kind: 'msg', 'radio' or 'trophy') */
-  note(kind, text, extra = '') {
+  note(kind, text, extra = '', action = null) {
     if (!text || (kind === 'msg' && text.length < 8)) return; // ("Hop!", "BWAAAH": not worth keeping)
     const L = (this.news = this.news || []);
     const last = L[0];
     if (last && last.text === text && Date.now() - last.at < 5000) return;
-    L.unshift({ kind, text, extra, at: Date.now() });
+    L.unshift({ kind, text, extra, action, at: Date.now() });
     if (L.length > 80) L.length = 80;
     if (this.openPanel === 'news-menu') this.renderNews();
     else document.querySelector('#tb-news .news-dot')?.classList.remove('hidden');
@@ -323,14 +355,25 @@ export class UI {
     const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
     const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
     $('news-list').innerHTML = L.length
-      ? L.map((n) => `<div class="news-item ${n.kind}"><span class="news-k">${n.kind === 'trophy' ? '<svg class="ic"><use href="#i-trophy"/></svg>' : n.kind === 'radio' ? '<svg class="ic"><use href="#i-radio"/></svg>' : '<svg class="ic"><use href="#i-bell"/></svg>'}</span><div><b>${esc(n.text)}</b>${n.extra ? `<span>${esc(n.extra)}</span>` : ''}</div><em>${ago(n.at)}</em></div>`).join('')
+      ? L.map((n, i) => `<div class="news-item ${n.kind}"><span class="news-k">${n.kind === 'trophy' ? '<svg class="ic"><use href="#i-trophy"/></svg>' : n.kind === 'radio' ? '<svg class="ic"><use href="#i-radio"/></svg>' : '<svg class="ic"><use href="#i-bell"/></svg>'}</span><div><b>${esc(n.text)}</b>${n.extra ? `<span>${esc(n.extra)}</span>` : ''}</div>${n.action ? `<button class="news-act" data-i="${i}">${esc(n.action.label)} →</button>` : ''}<em>${ago(n.at)}</em></div>`).join('')
       : '<div class="row hint center">Nothing yet: messages show up here as they happen.</div>';
+    for (const b of $('news-list').querySelectorAll('.news-act')) b.onclick = () => { const n = L[+b.dataset.i]; if (n && n.action) { n.action.fn(); this.closeMenu(); } };
   }
 
-  toast(msg, ms = 1800) {
-    this.note('msg', msg);
+  /** a message up top; with action ({ label, fn }) it's a button too: click it to act */
+  toast(msg, ms = 1800, action = null) {
+    this.note('msg', msg, '', action);
     const t = $('toast');
     t.textContent = msg;
+    t.classList.toggle('act', !!action);
+    t.onclick = null;
+    if (action) {
+      const b = document.createElement('button');
+      b.className = 'toast-act';
+      b.textContent = `${action.label} →`;
+      t.appendChild(b);
+      t.onclick = () => { action.fn(); t.classList.remove('show', 'act'); t.onclick = null; };
+    }
     t.classList.add('show');
     clearTimeout(this._toastT);
     this._toastT = setTimeout(() => t.classList.remove('show'), ms);
@@ -595,11 +638,20 @@ export class UI {
   }
 
   // ---- Radio Venezia: one line at the top left ----
-  setRadio(text, urgent = false) {
+  setRadio(text, urgent = false, action = null) {
     const el = $('radio');
-    if (!text) { el.classList.remove('show'); return; }
+    if (!text) { el.classList.remove('show', 'act'); el.onclick = null; return; }
     $('radio-t').textContent = text;
-    this.note('radio', text);
+    this.note('radio', text, '', action);
+    el.classList.toggle('act', !!action);
+    el.onclick = null;
+    if (action) {
+      const b = document.createElement('button');
+      b.className = 'toast-act';
+      b.textContent = `${action.label} →`;
+      $('radio-t').appendChild(b);
+      el.onclick = () => { action.fn(); el.classList.remove('act'); el.onclick = null; b.remove(); };
+    }
     el.classList.toggle('urgent', urgent);
     el.classList.remove('hidden');
     el.classList.add('show');
@@ -658,6 +710,18 @@ export class UI {
   // ---- free-roam jobs ----
   jobShow() { $('job').classList.remove('hidden'); }
   jobHide() { $('job').classList.add('hidden'); }
+
+  /** the lion lead you're following: an arrow, how far, and what to do; null hides it */
+  leadUpdate(n) {
+    const el = $('lead');
+    if (!n) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    $('lead-title').textContent = n.title;
+    const b = Math.atan2(Math.sin(n.bearing), Math.cos(n.bearing));
+    $('lead-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
+    $('lead-dist').textContent = n.dist >= 1500 ? `${(n.dist / 1000).toFixed(1)} km` : `${Math.round(n.dist)} m`;
+    $('lead-sub').textContent = n.sub;
+  }
   jobUpdate(j) {
     $('job-title').textContent = j.title;
     const t = $('job-time');

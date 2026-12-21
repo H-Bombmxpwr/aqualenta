@@ -130,26 +130,45 @@ export function modelOar(b) {
   b.rod([end[0] * 0.92, end[1] * 0.92, end[2] * 0.92], [end[0] * 1.12, end[1] * 1.12, end[2] * 1.12], 0.1, wood);
 }
 
-export function modelSeatedDriver(b) {
+/** your skipper's look (Boats › Skipper): shirt colour, man or woman, cap or none */
+export const SHIRTS = ['#2f4f7a', '#8e1f24', '#2f6b4a', '#e9e2d0', '#1d1d20', '#d8892a', '#5a3a7a', '#c9a24a'];
+
+export function modelSeatedDriver(b, look = null) {
   const skin = SKIN[1];
-  const shirt = col('#2f4f7a');
+  const shirt = col(look && look.shirt ? look.shirt : '#2f4f7a');
   const pants = col('#3c3a36');
+  const woman = !!(look && look.woman), cap = !look || look.hat !== false;
+  const hair = col(woman ? '#4a2c1c' : '#2a201a');
   // hips & legs bent forward
   b.box(-0.18, 0, -0.15, 0.18, 0.16, 0.15, pants);
   b.box(-0.17, 0.02, 0.1, -0.03, 0.16, 0.55, pants);
   b.box(0.03, 0.02, 0.1, 0.17, 0.16, 0.55, pants);
   b.box(-0.17, -0.38, 0.45, -0.03, 0.06, 0.58, pants);
   b.box(0.03, -0.38, 0.45, 0.17, 0.06, 0.58, pants);
-  // torso, leaning slightly
-  b.box(-0.2, 0.16, -0.14, 0.2, 0.72, 0.12, shirt);
-  // left arm resting, right arm back to tiller
-  b.box(-0.27, 0.34, -0.06, -0.19, 0.68, 0.06, shirt);
-  b.box(0.19, 0.4, -0.3, 0.27, 0.68, 0.02, shirt);
+  // torso, leaning slightly (a little narrower at the shoulders for a woman)
+  const sh = woman ? 0.18 : 0.2;
+  b.box(-sh, 0.16, -0.14, sh, 0.72, 0.12, shirt);
+  // both arms forward: upper arms down from the shoulders, forearms out to the hands on the helm
+  for (const sg of [-1, 1]) {
+    const x0 = sg > 0 ? sh - 0.01 : -sh - 0.07, x1 = x0 + 0.08;
+    b.box(x0, 0.42, -0.06, x1, 0.7, 0.06, shirt);
+    b.box(x0, 0.38, -0.02, x1, 0.48, 0.32, shirt);
+    b.box(x0 + 0.005, 0.39, 0.32, x1 - 0.005, 0.47, 0.4, skin);
+  }
   b.box(-0.06, 0.72, -0.06, 0.06, 0.8, 0.06, skin);
   b.cyl(0, 0, 0.8, 1.02, 0.12, 0.11, 7, skin);
-  // flat cap
-  b.cyl(0, 0.01, 1.0, 1.07, 0.13, 0.12, 8, col('#4a4036'));
-  b.box(-0.1, 1.0, 0.08, 0.1, 1.03, 0.22, col('#4a4036'));
+  // hair: cropped for a man, long and down the back for a woman
+  if (woman) {
+    b.cyl(0, -0.01, 0.94, 1.05, 0.13, 0.12, 8, hair);
+    b.box(-0.13, 0.62, -0.14, 0.13, 1.0, -0.05, hair);
+    b.box(-0.135, 0.78, -0.08, -0.11, 0.98, 0.06, hair);
+    b.box(0.11, 0.78, -0.08, 0.135, 0.98, 0.06, hair);
+  } else if (!cap) b.cyl(0, -0.01, 0.97, 1.04, 0.125, 0.115, 8, hair);
+  if (cap) {
+    // flat cap
+    b.cyl(0, 0.01, 1.0, 1.07, 0.13, 0.12, 8, col('#4a4036'));
+    b.box(-0.1, 1.0, 0.08, 0.1, 1.03, 0.22, col('#4a4036'));
+  }
 }
 
 // ---------- player dinghy ----------
@@ -230,13 +249,14 @@ export function modelGondola(b, opts = {}) {
   } else {
     // passenger seat: red cushions, gold trim
     const red = col('#8e1f24'), gold = col('#c59a3c');
-    b.box(-0.5, 0.15, -1.2, 0.5, 0.5, -0.2, red);
+    b.box(-0.5, -0.05, -1.2, 0.5, 0.5, -0.2, red); // (down to the floor)
     b.box(-0.52, 0.5, -1.25, 0.52, 0.95, -1.05, red);
     b.box(-0.55, 0.45, -1.3, -0.48, 0.98, -0.2, gold);
     b.box(0.48, 0.45, -1.3, 0.55, 0.98, -0.2, gold);
-    b.box(-0.45, 0.1, 0.4, 0.45, 0.35, 1.0, red);
+    b.box(-0.45, -0.05, 0.4, 0.45, 0.35, 1.0, red);
     // stern deck where the gondolier stands
     b.box(-0.4, 0.5, -4.6, 0.4, 0.56, -3.8, col('#3a2e24'));
+    b.box(-0.3, 0.15, -4.5, 0.3, 0.5, -3.9, col('#2a2119')); // its frame, down to the hull
     // forcola (oarlock) on the right
     b.box(-0.62, 0.4, -3.4, -0.5, 1.15, -3.25, col('#6b4a30'));
   }
@@ -354,7 +374,10 @@ export function modelSailboat(b, pal = { bottom: '#2b3a4f', side: '#f3efe6', str
   }
   // cockpit benches and the tiller
   const c = sec(0.18);
-  for (const sg of [-1, 1]) b.box(sg * (c.w - 0.35) - 0.2, c.h - 0.35, -2.9, sg * (c.w - 0.35) + 0.2, c.h - 0.28, -0.6, teak);
+  for (const sg of [-1, 1]) {
+    b.box(sg * (c.w - 0.35) - 0.18, -0.15, -2.85, sg * (c.w - 0.35) + 0.18, c.h - 0.35, -0.65, shade(teak, 0.78)); // the locker under it
+    b.box(sg * (c.w - 0.35) - 0.2, c.h - 0.35, -2.9, sg * (c.w - 0.35) + 0.2, c.h - 0.28, -0.6, teak);
+  }
   b.rod([0, sec(0).h + 0.05, -3.55], [0, sec(0).h + 0.25, -2.5], 0.04, col('#7a5232'));
   // mast and forestay
   const mz = 1.0, deck = sec(0.64).h;

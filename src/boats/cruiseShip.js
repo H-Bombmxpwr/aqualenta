@@ -274,7 +274,7 @@ export function modelCruiseShip(b) {
   b.cyl(0, wz - 7, yAt(wz - 7), yAt(wz - 7) + 0.9, 0.6, 0.5, 10, steel);
   return {
     sternZ: -L / 2, gunwale: 9, deckY: 9, noOutboard: true, standing: true, driver: [capX, WY + 0.15, WZ1 - 2.0], // the captain, in the chair at the console
-    eye: [capX + 1.2, WY + 1.85, WZ0 + 1.6], eyeBehind: true, // you: at the back of the captain's post, looking out past the captain
+    eye: [capX - 0.55, WY + 1.95, WZ1 - 3.1], eyeBehind: true, // you: just over the captain’s right shoulder (starboard, -x)
     helipad: [0, HELI.y, HELI.z], // where the helicopter sits (boats/cruiseHeli.js)
     funnels: [[0, Y + 13.6, fz - 3]], // its smoke (boats/funnelSmoke.js)
   };

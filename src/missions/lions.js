@@ -182,6 +182,7 @@ const BOAT_R = 3; // what you bump into round it
 const PED_H = 0.9; // the pedestal under a lion ashore
 const LION_S = 1.4; // lions are a little larger than life, to be seen
 const COLUMN_H = 44; // m: over the rooftops (canal fronts reach ~32 m)
+const LEAD_R = 260; // a rumour's circle, m
 const CHART = { rough: 160 }; // a rough chart's circle, m (and the light shows within 350 m)
 
 /** what charts cost: see docs/play/activities.md (the time they save against the time to earn them) */
@@ -236,6 +237,8 @@ export class Lions {
     this.t = 0;
     this.night = 0;
     this.warned = new Set();
+    this.lead = null; // what you're following: { id, x, z, r?, kind: 'exact' | 'area', label }
+    this.leads = new Map(); // rumours you've followed: lion id -> its area (circled on the maps)
     this.data = this._load();
   }
 
@@ -258,6 +261,38 @@ export class Lions {
       } catch { /* none */ }
     }
     return d;
+  }
+
+  // ---- cheats (Settings › Cheats) ----
+  /** every core lion, and this world's golden one; true if that completes the collection just now */
+  cheatAll() {
+    const was = this.everFoundAll;
+    this.data.core = CORE.map((c) => c.id);
+    this.data.gold[this.seedKey] = true;
+    this.lead = null; this.leads.clear();
+    this._save();
+    return !was;
+  }
+
+  /** the next core lion you haven't got (null: none left) */
+  cheatOne() {
+    const c = CORE.find((q) => !this.data.core.includes(q.id));
+    if (!c) return null;
+    this.data.core.push(c.id);
+    if (this.lead && this.lead.id === c.id) this.lead = null;
+    this.leads.delete(c.id);
+    this._save();
+    return c;
+  }
+
+  cheatGold() { this.data.gold[this.seedKey] = true; this._save(); }
+
+  /** exact charts for every lion still to find in this world, free */
+  cheatCharts() {
+    let n = 0;
+    for (const l of this.list) if (!this._got(l)) { this.charts[l.id] = 'exact'; n++; }
+    this._save();
+    return n;
   }
 
   /** forget the whole collection, golden lions and charts (Settings › Progress); then setup() again */
@@ -331,6 +366,8 @@ export class Lions {
       return { ...p, root, mesh, glint, halo, beam, wy, phase: hash(p.x | 0, p.z | 0, 9102) * 6 };
     });
     this.warned.clear();
+    this.lead = null;
+    this.leads.clear();
     this.charts = this.data.charts[this.seedKey] || (this.data.charts[this.seedKey] = {});
   }
 
@@ -431,7 +468,36 @@ export class Lions {
       `My grandmother always said ${what} watches the water, ${d} m or so ${dir}.${need}`,
       `Somewhere ${dir} of here, ${d} m perhaps: ${what}. Go and look!${need}`,
     ];
-    return lines[Math.floor(Math.random() * lines.length)];
+    // the lead: a wide circle somewhere round it (a rumour's vaguer than a chart)
+    const a = Math.random() * Math.PI * 2, o = Math.random() * LEAD_R * 0.5;
+    const lead = { id: l.id, x: l.x + Math.cos(a) * o, z: l.z + Math.sin(a) * o, r: LEAD_R, kind: 'area', label: l.gold ? 'A golden lion (rumour)' : 'A lion (rumour)' };
+    return { text: lines[Math.floor(Math.random() * lines.length)], lead };
+  }
+
+  /** follow a lead: the arrow up top points to it (and an exact one gets the route line); area leads are circled on the maps */
+  follow(lead) {
+    if (!lead) return false;
+    const l = this.list.find((q) => q.id === lead.id);
+    if (!l || this._got(l)) { this.h.ui.toast('That lion’s already in your collection'); return false; }
+    this.lead = lead;
+    if (lead.kind === 'area' && !(this.charts && this.charts[lead.id])) this.leads.set(lead.id, lead);
+    return true;
+  }
+
+  stopFollowing() { this.lead = null; }
+
+  /** a chart's circle round lion l (the same each time) */
+  _chartArea(l) {
+    const a = hash(l.x | 0, l.z | 0, 9120) * Math.PI * 2, o = hash(l.z | 0, l.x | 0, 9121) * CHART.rough * 0.55;
+    return { x: l.x + Math.cos(a) * o, z: l.z + Math.sin(a) * o, r: CHART.rough };
+  }
+
+  /** for the arrow up top: distance and bearing (relative to the heading) to what you're following */
+  nav(px, pz, heading) {
+    const L = this.lead;
+    if (!L) return null;
+    const dx = L.x - px, dz = L.z - pz, d = Math.hypot(dx, dz);
+    return { ...L, dist: d, bearing: Math.atan2(dx, dz) - heading, inside: L.kind === 'area' && d < L.r };
   }
 
   // ---- the cartographer ----
@@ -448,18 +514,31 @@ export class Lions {
   }
 
   /** mark a chart; free (a bottle's torn chart) or bought. Returns the lion or null */
-  chart(kind, px, pz, bought = true) {
+  chart(kind, px, pz, bought = true, go = bought) {
     const l = this.chartTarget(kind, px, pz);
     if (!l) return null;
     this.charts[l.id] = kind;
     if (bought) this.data.bought[this.seedKey] = this.bought + 1;
     this._save();
+    this.leads.delete(l.id); // (the chart's circle replaces a rumour's)
+    // and off you go: an exact chart gets the arrow and the route, a rough one the arrow to its circle
+    if (go) this.follow(this.chartLead(l, kind));
     return l;
   }
 
-  /** map markers: charted lions, rough (an area) or exact (a pin) */
+  /** the lead a chart gives for lion l: an exact chart the lion itself, a rough one its circle */
+  chartLead(l, kind) {
+    const label = l.gold ? 'The golden lion' : CORE[l.core].name;
+    return kind === 'exact' ? { id: l.id, x: l.x, z: l.z, kind: 'exact', label } : { id: l.id, ...this._chartArea(l), kind: 'area', label: `${label} (rough chart)` };
+  }
+
+  /** map markers: charted lions, rough (an area) or exact (a pin), and the rumours you've followed (an area) */
   get markers() {
     const out = [];
+    for (const [id, a] of this.leads) {
+      const l = this.list.find((q) => q.id === id);
+      if (l && !this._got(l) && !(this.charts && this.charts[id])) out.push({ x: a.x, z: a.z, r: a.r, kind: 'lionArea', gold: !!l.gold });
+    }
     // nine lions: the minimap's rim points to the nearest one still to find
     if (this.count >= 9 && this._pp) {
       const b = this._nearest(this._pp.x, this._pp.z);
@@ -469,11 +548,7 @@ export class Lions {
       const c = this.charts && this.charts[l.id];
       if (!c || this._got(l)) continue;
       if (c === 'exact') out.push({ x: l.x, z: l.z, kind: 'lion', gold: !!l.gold });
-      else {
-        // the circle's centre is off the lion by up to half its radius (the same each time)
-        const a = hash(l.x | 0, l.z | 0, 9120) * Math.PI * 2, o = hash(l.z | 0, l.x | 0, 9121) * CHART.rough * 0.55;
-        out.push({ x: l.x + Math.cos(a) * o, z: l.z + Math.sin(a) * o, r: CHART.rough, kind: 'lionArea', gold: !!l.gold });
-      }
+      else out.push({ ...this._chartArea(l), kind: 'lionArea', gold: !!l.gold }); // (centred up to half its radius off the lion)
     }
     return out;
   }
@@ -500,7 +575,7 @@ export class Lions {
       }
       // the chart's light: a column over a charted lion still to find, once you're within 350 m
       if (l.beam) {
-        const on = !got && !!(this.charts && this.charts[l.id]) && d < 350;
+        const on = !got && !!((this.charts && this.charts[l.id]) || this.leads.has(l.id) || (this.lead && this.lead.id === l.id)) && d < 350;
         l.beam.visible = on;
         if (on) this.beamMat.opacity = 0.14 + 0.06 * Math.sin(this.t * 2.4);
       }
@@ -538,6 +613,8 @@ export class Lions {
   }
 
   _found(l) {
+    if (this.lead && this.lead.id === l.id) this.lead = null;
+    this.leads.delete(l.id);
     if (l.gold) this.data.gold[this.seedKey] = true;
     else if (!this.data.core.includes(CORE[l.core].id)) this.data.core.push(CORE[l.core].id);
     this._save();

@@ -3,6 +3,7 @@
 // hard rowing); most have an action on E. Quirks change handling only through
 // player.mods (per-step multipliers) and act on the world through the game's
 // traffic, jobs, audio, pedestrians and spray.
+import { cityPhase } from '../life/schedule.js';
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelWaterSkier } from './workboats.js';
@@ -31,6 +32,7 @@ export const QUIRKS = {
   speedboat: { name: 'Water-skier', key: 'skier', text: 'E: send a water-skier out on the tow line. They swing wide in the turns, so mind the walls.' },
   taxi: { name: 'Radio dispatch', key: 'radio', text: 'E: radio for a fare from wherever you are. Fares pay 1.5×.' },
   topo: { name: 'Cargo hold', key: 'cargo', text: 'E: unload the hold to run light and quick. Stop by a quay and press E to load up: loaded, nothing knocks you about.' },
+  market: { name: 'Market stall', key: 'sell', text: 'Stop alongside a quay and press E: the passers-by buy a crate (€4–9 each, and more at the morning market). Twelve crates aboard; the stall restocks one every 30 s.' },
   police: { name: 'Siren', key: 'siren', text: 'E: blue lights and siren. Boats ahead pull over and wait.' },
   ambulance: { name: 'Emergency call', key: 'call', text: 'E: take an emergency call and race the patient to hospital; the siren clears the way.' },
   gondola: { name: 'Serenade', key: 'sing', text: 'E: your gondolier sings and people on the quays stop to listen. Fares pay double; boost rows hard.' },
@@ -128,6 +130,22 @@ export class Abilities {
           this._load(p);
         } else ui.toast('Stop alongside a quay to load cargo');
         return;
+      case 'sell': {
+        const st = this.stall || (this.stall = { crates: 12, t: 0 });
+        if (st.crates <= 0) return ui.toast(`Sold out! One more crate is packed every 30 s (next in ${Math.ceil(30 - st.t)} s)`, 2600);
+        if (p.speed > 1 || sdfWorld(p.x, p.z) > p.beam * 0.5 + 3) return ui.toast(`${q.name}: stop alongside a quay to sell (${st.crates} crates aboard)`, 2600);
+        if (g._sellT && performance.now() - g._sellT < 1500) return; // (one sale at a time)
+        g._sellT = performance.now();
+        const goods = ['blood oranges', 'artichokes', 'peaches', 'lemons', 'figs', 'radicchio', 'melons', 'cherries', 'tomatoes', 'grapes', 'courgette flowers', 'apricots'];
+        const what = goods[Math.floor(Math.random() * goods.length)];
+        const morning = cityPhase(g.clock).id === 'market';
+        const eur = Math.round((4 + Math.random() * 5) * (morning ? 1.5 : 1));
+        st.crates--;
+        g.jobs.earn(eur);
+        g.audio.chime(1);
+        ui.toast(`🍑 A crate of ${what}, sold! +€${eur}${morning ? ' (market morning)' : ''} · ${st.crates} left`, 2400);
+        return;
+      }
       case 'siren':
         if (this.siren) { this._sirenOff(); ui.toast('Siren off'); } else { this._sirenOn(p); ui.toast('🚨 Siren on: boats ahead pull over'); }
         return;
@@ -239,6 +257,11 @@ export class Abilities {
       case 'dinghy': this._wakeHop(p); break;
       case 'runabout': if (p.boosting && p.speed > 7) this._roosterTail(dt, p); break;
       case 'speedboat': if (this.skier) this._skierUpdate(dt, p); break;
+      case 'market': {
+        const st = this.stall || (this.stall = { crates: 12, t: 0 });
+        if (st.crates < 12 && (st.t += dt) >= 30) { st.t = 0; st.crates++; }
+        break;
+      }
       case 'gondola':
         if (this.singing) { g.audio.serenadeTick(); g.pedestrians.listen = { x: p.x, z: p.z }; }
         break;

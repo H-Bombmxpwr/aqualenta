@@ -5,7 +5,7 @@
 // quays are too high to climb, and the regions keep their walls.
 import { hull } from './models.js';
 import * as THREE from 'three';
-import { MeshBuilder, col } from '../world/meshbuilder.js';
+import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { toGrid, slabSdfGrid } from '../world/layout.js';
 import { islandsNear, islandHeight } from '../world/islandLayout.js';
 import { regionSdf } from '../world/regions/index.js';
@@ -47,7 +47,12 @@ export function modelDuckboat(b) {
     b.box(x + sg * 0.21 - 0.03, -0.4, z - 0.2, x + sg * 0.21 + 0.03, 0.0, z + 0.2, steel);
   }
   // benches for the tour, a windscreen up front and a striped canopy on poles
-  for (let z = -3.4; z < 1.6; z += 1.0) b.box(-1.0, 0.6, z, 1.0, 0.95, z + 0.35, red);
+  // a flat deck over the hull's floor, and the benches on solid bases down to it
+  b.box(-1.0, 0.12, -L / 2 + 0.35, 1.0, 0.2, 2.0, col('#4a4a48'));
+  for (let z = -3.4; z < 1.6; z += 1.0) {
+    b.box(-0.95, 0.2, z + 0.05, 0.95, 0.6, z + 0.3, shade(red, 0.7));
+    b.box(-1.0, 0.6, z, 1.0, 0.95, z + 0.35, red);
+  }
   b.box(-1.15, 1.25, 2.1, 1.15, 1.62, 2.18, glass); // a low windscreen: the driver sees over it
   for (const [x, z] of [[-1.1, -3.9], [1.1, -3.9], [-1.1, 2.1], [1.1, 2.1], [-1.1, -0.9], [1.1, -0.9]]) b.rod([x, 1.25, z], [x, 2.65, z], 0.04, cream);
   for (let i = 0; i < 8; i++) {

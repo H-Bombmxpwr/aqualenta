@@ -2,7 +2,10 @@
 // soft collisions against quay walls (layout distance field) and obstacles.
 import { TIDE } from '../environment/tide.js';
 import * as THREE from 'three';
-import { MeshBuilder } from '../world/meshbuilder.js';
+
+let _probe = null;
+const _ray = new THREE.Raycaster();
+import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { modelOutboard, modelSeatedDriver, modelGondolier, modelOar, modelMainsail, modelJib, modelWindex, jibStayAxis, maskGeometry, MASK_MAT } from './models.js';
 import { modelTopoCargo, modelSpinnaker } from './workboats.js';
 import { wind, windRel, sailDrive, boomAngle, windStrength } from '../environment/wind.js';
@@ -143,7 +146,7 @@ export class PlayerBoat {
 
     const db = new MeshBuilder(false);
     if (info.gondolier) modelGondolier(db);
-    else modelSeatedDriver(db);
+    else modelSeatedDriver(db, settings.skipper);
     this.driver = new THREE.Mesh(db.build(), this.material);
     this.oar = null;
     if (info.gondolier) {
@@ -237,6 +240,10 @@ export class PlayerBoat {
     this.passenger.position.set(...pp);
     this.passenger.visible = !!this.hasPassenger;
     this.tilt.add(this.passenger);
+    // nobody hovers: whoever sits gets a seat down to the deck under them, and
+    // whoever stands is lowered onto it (the models' own seats don't always line up)
+    if (!info.gondolier && !info.hideDriver) this._settle(this.driver, hull.geometry, !!info.standing, people);
+    this._settle(this.passenger, hull.geometry, false, people);
     // cockpit eye point (model space; tilt's scale is applied by headWorld)
     this.headLocal = info.eye
       ? new THREE.Vector3(...info.eye)
@@ -252,6 +259,50 @@ export class PlayerBoat {
   setPassenger(on) {
     this.hasPassenger = on;
     if (this.passenger) this.passenger.visible = on;
+  }
+
+  /** rebuild your skipper after a change of look (Boats › Skipper) */
+  restyleDriver() {
+    if (this.info.gondolier || !this.driver) return;
+    const db = new MeshBuilder(false);
+    modelSeatedDriver(db, settings.skipper);
+    this.driver.geometry.dispose();
+    this.driver.geometry = db.build();
+  }
+
+  /** what's below (x, y, z) in the hull, in model space: the distance down, or null */
+  _below(geo, x, y, z) {
+    const m = _probe || (_probe = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+    m.geometry = geo;
+    _ray.set(new THREE.Vector3(x, y, z), new THREE.Vector3(0, -1, 0));
+    _ray.far = 4;
+    const h = _ray.intersectObject(m, false);
+    return h.length ? h[0].distance : null;
+  }
+
+  _settle(who, geo, standing, k) {
+    const P = who.position;
+    const gap = this._below(geo, P.x, P.y + 0.05, P.z);
+    if (gap == null) return;
+    const drop = gap - 0.05;
+    if (standing) {
+      // the feet (0.38 below the hips) onto the deck
+      const off = drop - 0.38 * k;
+      if (off > 0.05) P.y -= off;
+      return;
+    }
+    if (drop < 0.08) return; // already sat on something
+    const b = new MeshBuilder(false);
+    const up = col('#3a2f28'), cushion = col('#8e1f24');
+    b.box(-0.12, -drop, -0.12, 0.12, -0.08, 0.1, up); // the pedestal
+    b.box(-0.22, -0.08, -0.2, 0.22, 0, 0.16, cushion); // the seat
+    const seat = new THREE.Mesh(b.build(), this.material);
+    seat.castShadow = true;
+    seat.scale.setScalar(k);
+    seat.position.copy(P);
+    // (an empty seat stays: it's part of the boat)
+    this.tilt.add(seat);
+    if (who === this.passenger) this.passengerSeat = seat;
   }
 
   place(x, z, heading) {

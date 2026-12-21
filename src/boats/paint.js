@@ -18,6 +18,7 @@ const KEYS = {
   fanboat: { hull: ['#5a1420'], trim: ['#c9a24a'], uph: ['#8e1f24'] },
   taxi: { hull: ['#7b4a2b'], trim: ['#e8e0cc'] },
   topo: { hull: ['#e9e4d8'], trim: ['#b03a2e'] },
+  market: { hull: ['#2f6b5a'], trim: ['#f2d23c'] },
   police: { hull: ['#2f5fa8'], trim: ['#f1eee6'] },
   ambulance: { hull: ['#f1eee6'], trim: ['#e8742a'] },
   gondola: { hull: ['#17171a', '#121214'], trim: ['#b08a3a'], uph: ['#8e1f24'] },

@@ -51,10 +51,10 @@ export class Radio {
   }
 
   /** queue a line; urgent ones go first and jump the gap */
-  say(text, urgent = false) {
+  say(text, urgent = false, action = null) {
     if (!this.on) return;
-    if (urgent) this.queue.unshift({ text, urgent });
-    else if (this.queue.length < 4) this.queue.push({ text, urgent });
+    if (urgent) this.queue.unshift({ text, urgent, action });
+    else if (this.queue.length < 4) this.queue.push({ text, urgent, action });
   }
 
   // ---- events the game reports ----
@@ -79,7 +79,7 @@ export class Radio {
       const place = this.h.placeName(p.x, p.z) || 'the Rialto';
       // a third of the time: a listener's tip about a lion of St Mark
       const tip = Math.random() < 0.35 && this.h.lionRumour ? this.h.lionRumour(p.x, p.z) : null;
-      if (tip) this.say(`Lion watch on Radio Venezia: a listener near ${place} writes, “${tip}”`);
+      if (tip) this.say(`Lion watch on Radio Venezia: a listener near ${place} writes, “${tip.text}”`, false, this.h.follow && this.h.follow(tip.lead));
       else this.say(pool[Math.floor(Math.random() * pool.length)].replace('{place}', place).replace('{time}', fmtClock(ctx.clock)));
     }
     // the line on screen
@@ -89,7 +89,7 @@ export class Radio {
       if (this.lineT <= 0) this.h.setLine(null);
     } else if (this.queue.length && (this.quiet <= 0 || this.queue[0].urgent)) {
       const m = this.queue.shift();
-      this.h.setLine(m.text, m.urgent);
+      this.h.setLine(m.text, m.urgent, m.action);
       this.h.audio.radioBlip(m.urgent);
       this.lineT = SHOW + Math.min(4, m.text.length / 30);
       this.quiet = this.lineT + GAP;

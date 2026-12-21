@@ -9,6 +9,7 @@ import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } fr
 import { buildYacht } from '../easter/yachtModel.js';
 import { modelFanboat } from './fanboat.js';
 import { modelHydrofoil } from './hydrofoil.js';
+import { modelMarketBoat } from './cityBoats.js';
 import { modelFireboat } from './fireboat.js';
 import { modelDuckboat } from './duckboat.js';
 import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
@@ -142,6 +143,15 @@ export const PLAYER_BOATS = {
     hull: hullPts(4, 1.05), halfBeam: 1.05, length: 8, camDist: 12, camHeight: 4.4,
     pitchHz: 0.75, rollHz: 0.8, damp: 0.5, trim: 0.4, bank: 0.35,
     cargo: true, build: 1.25, // a stout working hull (and heavier again when loaded)
+  },
+  market: {
+    name: 'Fruit boat',
+    blurb: 'the market boat, heaped with fruit and vegetables under a striped awning: tie up by a quay and sell',
+    model: (b) => modelMarketBoat(b),
+    // ~16 kn: laden and in no hurry
+    thrust: 3.2, linDrag: 0.05, quadDrag: dragFor(8.2, 3.2, 0.05), latDrag: 2.8, turn: 0.75, response: 2.0,
+    hull: hullPts(4, 1.05), halfBeam: 1.05, length: 8, camDist: 12, camHeight: 4.4, build: 1.25,
+    pitchHz: 0.75, rollHz: 0.8, damp: 0.5, trim: 0.35, bank: 0.3,
   },
   speedboat: {
     name: 'Speedboat',
@@ -315,4 +325,4 @@ for (const s of Object.values(PLAYER_BOATS)) {
   s.inertia = yawInertia(s.mass, s.length, s.halfBeam * 2);
 }
 
-export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'hydrofoil', 'fanboat', 'taxi', 'topo', 'police', 'ambulance', 'fireboat', 'duck', 'gondola', 'sailboat', 'seaplane', 'vaporetto'];
+export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'hydrofoil', 'fanboat', 'taxi', 'topo', 'market', 'police', 'ambulance', 'fireboat', 'duck', 'gondola', 'sailboat', 'seaplane', 'vaporetto'];

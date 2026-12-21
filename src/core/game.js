@@ -205,6 +205,7 @@ export class Game {
         if (id === 'boats-menu') this.ui.renderPaint(this.player.type, this.lions.count);
         if (id === 'tides-menu') this._renderTides();
         if (id === 'cabinet-menu') this._renderCabinet();
+        if (id === 'boats-menu') this.ui.renderSkipper(() => this.player.restyleDriver());
         if (id === 'news-menu') this.ui.renderNews();
         if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));
         this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
@@ -274,6 +275,32 @@ export class Game {
         this.ui.toast('Progress reset: a fresh start', 2500);
       });
     }
+    // Settings › Cheats: a code box (see docs/play/settings.md)
+    const cheat = (raw) => {
+      const code = raw.trim().toUpperCase().replace(/\s+/g, '');
+      const L = this.lions, J = this.jobs;
+      const done = (msg) => { this.audio.chime(3); this.ui.toast(`✨ ${msg}`, 3200); document.getElementById('m-cheat-note').textContent = `Done: ${msg}`; this._lionKey = null; this._updateLionBadge(); };
+      switch (code) {
+        case 'LEONI': { const fin = L.cheatAll(); if (fin && L.h.onAll) L.h.onAll(); return done(`every lion is in your collection (${L.total} of ${L.total}, and this world's golden one)`); }
+        case 'LEONE': { const c = L.cheatOne(); return c ? done(`${c.name} added to your collection (${L.count} of ${L.total})`) : done('you already have every lion'); }
+        case 'NOLEONI': L.reset(); if (this._lionStart) L.setup(...this._lionStart); settings.figurehead = false; saveSettings(); this._repaint(); return done('your lion collection is empty again');
+        case 'ORO': L.cheatGold(); return done('this world’s golden lion is yours');
+        case 'MAPPA': return done(`exact charts for ${L.cheatCharts()} lions in this world, pinned on your map`);
+        case 'SOLDI': J.earn(1000); return done('+€1,000 in your purse');
+        case 'RICCO': J.earn(10000); return done('+€10,000 in your purse');
+        case 'POVERO': J.spend(J.earned); return done('your purse is empty');
+        case 'MEDAGLIE': this.achievements.unlockAll(); return done('every trophy is in your cabinet');
+        case 'NOMEDAGLIE': this.achievements.reset(); return done('your trophy cabinet is empty');
+        default:
+          document.getElementById('m-cheat-note').textContent = code ? `“${raw.trim()}” isn’t a code.` : 'Type a code first.';
+      }
+    };
+    const box = document.getElementById('m-cheat');
+    const go = () => { cheat(box.value); box.value = ''; };
+    document.getElementById('m-cheat-go').addEventListener('click', go);
+    box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
+    box.addEventListener('keyup', (e) => e.stopPropagation());
+    document.getElementById('lead-x').addEventListener('click', () => { this.lions.stopFollowing(); this.ui.toast('Stopped following'); });
     this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)
     this.lions = new Lions(this.scene, this.boatMat, {
       ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) },
@@ -333,21 +360,22 @@ export class Game {
     this.deliveries.onDelivered = (j) => { if (j.daily && this.dailyRun) this._dailyDone('delivery', j.t + KNOCK_S * (j.knocks || 0)); };
     this.radio = new Radio({
       audio: this.audio,
-      setLine: (t, urgent) => this.ui.setRadio(t, urgent),
+      setLine: (t, urgent, action) => this.ui.setRadio(t, urgent, action),
       placeName: (x, z) => { const st = this.jobs.nearStand(x, z, 160); return st ? st.name : null; },
       lionRumour: (x, z) => this.lions.rumour(x, z),
+      follow: (lead) => this._followAction(lead),
     });
     // the lions' clues: a passenger's rumour after some fares, a torn chart in some bottles
     this.jobs.onFare = (p) => {
       if (Math.random() > 0.35) return;
       const r = this.lions.rumour(p.x, p.z);
-      if (r) this.ui.toast(`💬 Your passenger, leaving: “${r}”`, 6000);
+      if (r) this.ui.toast(`💬 Your passenger, leaving: “${r.text}”`, 8000, this._followAction(r.lead));
     };
     this.jobs.onBottle = (b) => {
       if (hash(b.x | 0, b.z | 0, 9130) > 0.34) return false; // a third of the bottles
       const l = this.lions.chart('rough', this.player.x, this.player.z, false);
       if (!l) return false;
-      this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A golden lion' : 'A lion'} is somewhere in the circle it marks on your map`, 5500);
+      this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A golden lion' : 'A lion'} is somewhere in the circle it marks on your map`, 8000, this._followAction(this.lions.chartLead(l, 'rough')));
       return true;
     };
     this.radio.setOn(settings.radio !== false);
@@ -941,7 +969,7 @@ export class Game {
         let next = null;
         for (let k = 1; k <= BOAT_ORDER.length && !next; k++) {
           const t = BOAT_ORDER[(cur + k) % BOAT_ORDER.length];
-          if (t !== this.player.type && this.boatFits(t)) next = t;
+          if (t !== this.player.type && !(settings.skipBoats || []).includes(t) && this.boatFits(t)) next = t;
         }
         if (!next) { this.ui.toast('No room to switch boats here'); break; }
         this.setBoat(next);
@@ -1055,9 +1083,31 @@ export class Game {
       const l = L.chart(kind, p.x, p.z);
       this.audio.chime(2);
       const need = l.island ? 'the duck boat' : l.column ? 'the seaplane' : l.rio ? 'a gondola' : null;
-      this.ui.toast(`🗺 ${kind === 'rough' ? 'A rough chart: the lion is somewhere in the circle on your map' : 'An exact chart: the lion is pinned on your map'}${need ? `. You’ll need ${need}` : ''} (−€${price})`, 4500);
+      this.ui.toast(`🗺 ${kind === 'rough' ? 'A rough chart: the lion is in the circle on your map, and the arrow up top points to it' : 'An exact chart: the lion is pinned on your map, with the arrow up top and a gold route line to it'}${need ? `. You’ll need ${need}` : ''} (−€${price})`, 5000);
       this._renderCabinet();
       this._updateLionBadge();
+    });
+  }
+
+  /** a "Follow" button for a lion lead (on a message, a radio line, or in Recent) */
+  _followAction(lead) {
+    if (!lead) return null;
+    return {
+      label: 'Follow',
+      fn: () => {
+        if (!this.lions.follow(lead)) return;
+        this.ui.toast(`🧭 Following: ${lead.label}. The arrow up top points the way${lead.kind === 'area' ? ', and it’s circled on your map' : ''}`, 3500);
+      },
+    };
+  }
+
+  /** the arrow up top to the lion lead you're following (and its route, for an exact chart) */
+  _updateLead() {
+    const n = this.lions.nav(this.player.x, this.player.z, this.player.heading);
+    this.ui.leadUpdate(n && {
+      title: n.label,
+      dist: n.dist, bearing: n.bearing,
+      sub: n.kind === 'exact' ? 'Exact chart: follow the gold line' : n.inside ? 'You’re in the circle: look for the glint (and the light)' : 'Head for the circle on your map',
     });
   }
 
@@ -1569,10 +1619,12 @@ export class Game {
         {
           // the minimap's route: to the fare's stand or the delivery, else the next trial gate
           const dest = this.jobs.markers.find((m) => m.kind === 'dest'), gate = this.trials.upcoming[0];
-          const goal = dest || (gate ? { x: gate.x, z: gate.z } : null);
+          const lead = this.lions.lead && this.lions.lead.kind === 'exact' ? this.lions.lead : null;
+          const goal = dest || (gate ? { x: gate.x, z: gate.z } : null) || lead;
           this.guide.update(dt, this.player, settings.guideRoute === false ? null : goal);
         }
         this._updateLionBadge();
+        this._updateLead();
         this.quayLife.update(dt, { world: this.world, player: this.player, hour: this.clock, lv: this.weather.lv, night: this.atmosphere.night || 0 });
         this.riverWorks.update(dt, this.player);
         this._regionToast(dt);

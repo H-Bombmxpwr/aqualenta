@@ -155,7 +155,10 @@ export function modelService(b, kind = 'police') {
       rim: col('#2a2a2a'), inner: col('#d8d4ca'), floor: col('#6a6a66'), transom: col(pal.side),
     },
   });
-  b.box(-0.95, 0.6, -1.8, 0.95, 1.35, 1.6, col(pal.cabin));
+  // a flat deck through the open cockpit (over the hull's V), and the cabin built down onto it
+  b.box(-0.84, 0.02, -4.35, 0.84, 0.1, 1.7, col('#7a7a74'));
+  for (let z = -4.2; z < -1.9; z += 0.45) b.box(-0.84, 0.101, z, 0.84, 0.106, z + 0.04, col('#5e5e5a'));
+  b.box(-0.95, 0.1, -1.8, 0.95, 1.35, 1.6, col(pal.cabin));
   b.box(-0.96, 1.35, -1.7, 0.96, 1.7, 1.5, col('#1d2328'));
   b.box(-1.0, 1.7, -1.9, 1.0, 1.82, 1.7, col(pal.roof));
   // light bar: a blue pod to port and a red one to starboard on a dark base

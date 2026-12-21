@@ -32,6 +32,7 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Sailboat** | Wind-driven (~14 kn on a reach). | *Spinnaker:* boost hoists it. {kbd}`E` tacks. |
 | **Water taxi** | The classic varnished motor launch. | *Radio dispatch:* {kbd}`E` radios for a fare from anywhere. Fares pay 1.5×. |
 | **Topo** | The city's workhorse cargo boat. | *Cargo hold:* unload to run light. Stop by a quay and {kbd}`E` to load up. Loaded, nothing knocks you about. |
+| **Fruit boat** | The market boat, heaped with crates of fruit and vegetables under a striped awning (~16 kn). | *Market stall:* stop alongside a quay and {kbd}`E` sells a crate to the passers-by (€4–9, half as much again at the morning market). Twelve crates aboard; one more is packed every 30 s. |
 | **Polizia** | A police launch. | *Siren:* {kbd}`E` for lights and siren. Boats ahead pull over. |
 | **Ambulanza** | A water ambulance. | *Emergency call:* {kbd}`E` takes a call. Race the patient to hospital. |
 | **Hydrofoil** | A Venetian runabout on foils: an ivory hull with a burgundy stripe, a varnished mahogany deck, leather seats and brass fittings. | *Foils:* it handles nimbly in the water; it rises onto its foils once you boost ({kbd}`Shift`) past about 40 kn on open water (it makes only about 37 kn on {kbd}`W` alone), and only up there does it get fast, building speed gradually to about 115 kn, a little quicker than the speedboat. Up there it's fast but slow to answer the helm, and it slides in the turns. Drop below about 33 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
@@ -42,7 +43,7 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
-| **Cruise ship** | 190 m, navy and white, eight decks of cabins with balconies, a foredeck with a helicopter on its pad and the anchor windlasses, and a lido deck on the roof: two pools, hot tubs, twin water slides, a bar and a sports court. You con it from the captain's post out on the starboard bridge wing: the cockpit view puts you at the back of that room, behind the captain at the console, looking out through the windows. Its funnel smokes as you get under way, and its cabins light up after dark. Open water only; about 22 kn. | *Helicopter:* {kbd}`E` and it lifts off the foredeck, flies a lap round the ship and lands again (about 50 s). {kbd}`E` while it's up sounds the horn, and everything ahead gets out of the way. |
+| **Cruise ship** | 190 m, navy and white, eight decks of cabins with balconies, a foredeck with a helicopter on its pad and the anchor windlasses, and a lido deck on the roof: two pools, hot tubs, twin water slides, a bar and a sports court. You con it from the captain's post out on the starboard bridge wing: the cockpit view looks over the captain's right shoulder at the console and out through the windows. Its funnel smokes as you get under way, and its cabins light up after dark. Open water only; about 22 kn. | *Helicopter:* {kbd}`E` and it lifts off the foredeck, flies a lap round the ship and lands again (about 50 s). {kbd}`E` while it's up sounds the horn, and everything ahead gets out of the way. |
 
 Out on the biggest lakes you may also meet the cruise ship, the barge or the garbage barge going about
 their business as traffic, but only one big ship at a time (the port's own working barges aside).
@@ -65,6 +66,15 @@ a runabout hitting a moored gondola moves it, and a barge hitting anything moves
 
 Storms make the water choppy: the bow slams, small boats lose speed, and spray flies. Wakes, yours and
 everyone else's, travel outwards, fold back off the quay walls, and rock whatever they reach.
+
+## The V rotation and your skipper
+
+{kbd}`V` steps through the fleet. In the Boats panel, each boat's card has an **In the V rotation**
+button: switch it off and {kbd}`V` passes that boat by (it's struck through in the list). You can still
+pick it from the list. At least one boat always stays in.
+
+Under **Skipper** you choose who drives: a shirt colour, a man or a woman, and a flat cap or none.
+The gondola keeps its gondolier.
 
 ## The paint shop
 

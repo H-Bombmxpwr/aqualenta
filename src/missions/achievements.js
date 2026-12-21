@@ -53,6 +53,12 @@ export class Achievements {
     this._m = 0;
   }
 
+  /** win every trophy at once, quietly (the MEDAGLIE cheat) */
+  unlockAll() {
+    for (const a of TROPHIES) if (!this.got[a.id]) this.got[a.id] = Date.now();
+    this._save();
+  }
+
   /** forget every trophy (Settings › Progress) */
   reset() {
     try { localStorage.removeItem(STORE); } catch { /* ignore */ }

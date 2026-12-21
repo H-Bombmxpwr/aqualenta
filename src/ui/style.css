@@ -852,12 +852,12 @@ body.touch #purse { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) 
 
 /* ---- paint shop (Boats panel) ---- */
 .panel h3 svg.ic { color: var(--brass); }
-#paint-shop .paint-row { display: flex; align-items: center; gap: 0.6rem; margin: 0.35rem 0; flex-wrap: wrap; }
-#paint-shop .paint-row > label { width: 3.6rem; font-size: 0.88rem; opacity: 0.8; }
-#paint-shop .swatches { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-#paint-shop .sw { width: 26px; height: 26px; padding: 0; border-radius: 50%; background: var(--c, transparent); box-shadow: inset 0 0 0 1px rgba(255, 245, 230, 0.35); border: none; }
+#paint-shop .paint-row, #skipper .paint-row { display: flex; align-items: center; gap: 0.6rem; margin: 0.35rem 0; flex-wrap: wrap; }
+#paint-shop .paint-row > label, #skipper .paint-row > label { width: 3.6rem; font-size: 0.88rem; opacity: 0.8; }
+#paint-shop .swatches, #skipper .swatches { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+#paint-shop .sw, #skipper .sw { width: 26px; height: 26px; padding: 0; border-radius: 50%; background: var(--c, transparent); box-shadow: inset 0 0 0 1px rgba(255, 245, 230, 0.35); border: none; }
 #paint-shop .sw.orig { background: repeating-linear-gradient(45deg, rgba(255, 245, 230, 0.25) 0 4px, transparent 4px 8px); }
-#paint-shop .sw.on { box-shadow: 0 0 0 2px var(--cream), 0 0 0 4px var(--accent); }
+#paint-shop .sw.on, #skipper .sw.on { box-shadow: 0 0 0 2px var(--cream), 0 0 0 4px var(--accent); }
 #paint-shop .sw:disabled { opacity: 0.3; cursor: not-allowed; }
 #paint-shop .flags button { font-size: 0.8rem; padding: 0.3rem 0.6rem; }
 #paint-shop .flags button:disabled { opacity: 0.35; cursor: not-allowed; }
@@ -925,3 +925,26 @@ html.big-text .hint, html.big-text #toast, html.big-text #prompt { font-size: 1.
 #tb-news { position: relative; }
 .news-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff7a4a; box-shadow: 0 0 4px rgba(255, 120, 70, 0.8); }
 .news-dot.hidden { display: none; }
+
+/* messages and radio lines you can act on (a lion rumour: Follow) */
+#toast.act, #radio.act { pointer-events: auto; cursor: pointer; }
+.toast-act { margin-left: 0.7rem; padding: 0.15rem 0.7rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.8); background: rgba(214, 178, 106, 0.25); color: #ffe39a; font: 600 0.85rem Georgia, serif; font-style: normal; cursor: pointer; }
+.toast-act:hover { background: rgba(214, 178, 106, 0.45); }
+.news-act { align-self: center; padding: 0.2rem 0.7rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.7); background: rgba(214, 178, 106, 0.18); color: #ffe39a; cursor: pointer; font: inherit; font-size: 0.82rem; white-space: nowrap; }
+/* the lion lead you're following: under the trial or job panel's spot, top centre */
+#lead { position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); top: calc(max(1rem, env(safe-area-inset-top)) + 5.6rem); min-width: 220px; padding: 0.45rem 0.9rem 0.5rem; border-radius: 14px; background: var(--glass); border: 1px solid rgba(214, 178, 106, 0.5); color: #fbf3e6; text-align: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#job:not(.hidden) ~ #lead, #trial:not(.hidden) ~ #lead { top: calc(max(1rem, env(safe-area-inset-top)) + 11rem); }
+#lead.hidden { display: none; }
+#lead .lead-row { display: flex; align-items: center; justify-content: center; gap: 0.45rem; }
+#lead .lead-row svg.ic { width: 18px; height: 18px; color: #d6b26a; }
+#lead b { font-weight: 600; font-size: 0.92rem; }
+#lead #lead-dist { font: 600 1.15rem Georgia, serif; color: #ffd76a; }
+#lead .trial-arrow { color: #ffd76a; display: inline-flex; }
+#lead .lead-sub { font-size: 0.75rem; opacity: 0.75; margin-top: 0.1rem; }
+#lead-x { margin-left: 0.3rem; border: none; background: none; color: inherit; opacity: 0.6; cursor: pointer; font-size: 0.85rem; }
+#lead-x:hover { opacity: 1; }
+body.photo-mode #lead { visibility: hidden !important; }
+
+/* the boat card's two buttons, and boats left out of the V rotation */
+.boat-card .card-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+#m-boat button.no-rot { opacity: 0.55; text-decoration: line-through; text-decoration-color: rgba(214, 178, 106, 0.7); }

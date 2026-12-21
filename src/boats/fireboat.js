@@ -83,8 +83,12 @@ export class Fireboat {
   }
 
   update(dt, p) {
-    if (!this.on) return;
+    if (!this.on) { this.splashes = null; return; }
     let doused = false;
+    // the splashes: each lands where (and when) the water it marks comes down
+    this.t = (this.t || 0) + dt;
+    const q = this.splashes || (this.splashes = []);
+    while (q.length && q[0].at <= this.t) { const s = q.shift(); this.g.spray.burst(s.x, s.z, 0, 0, 1.2); }
     for (const j of this.jets) doused = this._jet(dt, p, j) || doused;
     if (doused) this.g.fires.douse(dt);
   }
@@ -123,7 +127,12 @@ export class Fireboat {
     if (!onFire) {
       // soak whoever's where it comes down
       for (const b of g.traffic.boats) if (Math.hypot(b.x - tx, b.z - tz) < b.spec.L * 0.5 + 2) b.rock = Math.max(b.rock || 0, 0.8);
-      if (Math.random() < dt * 4) g.spray.burst(tx, tz, 0, 0, 1.2);
+      if (Math.random() < dt * 4) {
+        // the water leaving now lands T s from now, carried on by the boat's own way too
+        const carry = (1 - Math.exp(-drag * T)) / drag;
+        const q = this.splashes || (this.splashes = []);
+        q.push({ x: tx + p.vx * carry, z: tz + p.vz * carry, at: (this.t || 0) + T });
+      }
     }
     return onFire;
   }

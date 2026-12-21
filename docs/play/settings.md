@@ -22,10 +22,10 @@ The middle of the screen stays clear for the trial and job panels. On phones, th
 
 ## Settings
 
-<figure class="shot narrow"><img src="../_static/shots/panel-settings.webp" alt="Settings" loading="lazy" /><figcaption>Settings</figcaption></figure>
+The sections run from how you drive and what you see and hear, through the world and your logbook,
+to the things that change your progress, at the bottom.
 
-World
-: The **seed** of the city. Type one, or generate a new one.
+<figure class="shot narrow"><img src="../_static/shots/panel-settings.webp" alt="Settings" loading="lazy" /><figcaption>Settings</figcaption></figure>
 
 Graphics
 : - **Quality presets:** Low, Medium or High. These set the view distance, shadows, reflections, traffic and how many people are about.
@@ -50,12 +50,32 @@ Accessibility
   - larger text
   - rumble on or off
 
+World
+: The **seed** of the city. Type one, or generate a new one.
+
 Logbook
 : Your totals: distance, fares, deliveries, catches.
+
+About
+: Credits for the music.
 
 Progress
 : **Reset lions**, **Reset trophies** or **Reset both** to start the collection over. Each asks first.
   Your money, best times and postcards are kept.
+
+Cheats
+: A code box at the bottom. The codes change your saved progress for real:
+
+  | Code | Does |
+  | --- | --- |
+  | `LEONI` | every lion (and this world's golden one) |
+  | `LEONE` | the next lion you haven't got |
+  | `ORO` | this world's golden lion |
+  | `NOLEONI` | empties your lion collection |
+  | `MAPPA` | exact charts for every lion left in this world |
+  | `SOLDI` / `RICCO` | +€1,000 / +€10,000 |
+  | `POVERO` | empties your purse |
+  | `MEDAGLIE` / `NOMEDAGLIE` | every trophy / none
 
 ## Time & weather
 

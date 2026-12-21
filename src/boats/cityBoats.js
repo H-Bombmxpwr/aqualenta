@@ -47,7 +47,7 @@ export function modelMarketBoat(b) {
   b.rod([0, 2.3, 0.2], [0, 1.7, 0.2], 0.01, col('#8a8a86'));
   b.box(-0.18, 1.62, 0.05, 0.18, 1.7, 0.35, col('#c9a24a'));
   b.box(1.05, 0.9, -0.5, 1.07, 1.5, 0.5, col('#262626'));
-  return { sternZ: -4, gunwale: sec(0).h, noOutboard: true, driver: [0.5, 0.45, -3.2] };
+  return { sternZ: -4, gunwale: sec(0).h, noOutboard: true, driver: [0.5, 0.45, -3.2], eye: [0.5, 1.55, -3.0] };
 }
 
 /** the rubbish boat: white and green, a skip amidships and a grab crane forward */

@@ -127,6 +127,11 @@
     </div>
     <div id="flash"></div>
     <!-- Radio Venezia: one line at a time -->
+    <div id="lead" class="hidden">
+      <div class="lead-row"><svg class="ic"><use href="#i-lion"/></svg><b id="lead-title">A lion</b><button id="lead-x" title="Stop following">✕</button></div>
+      <div class="lead-row"><span class="trial-arrow" id="lead-arrow"><svg viewBox="0 0 16 28" width="14" height="24" aria-hidden="true"><path d="M8 0 L15 11 L10 10 L10 28 L6 28 L6 10 L1 11 Z" fill="currentColor"/></svg></span><span id="lead-dist">0 m</span></div>
+      <div class="lead-sub" id="lead-sub"></div>
+    </div>
     <div id="radio" class="hidden"><span class="rd-ic"><svg class="ic"><use href="#i-radio"/></svg></span><span id="radio-t"></span></div>
     <!-- the gondola's rhythm bar: stroke when the marker is in the green -->
     <div id="row-meter" class="hidden"><div class="rm-l">Row in time<span class="desktop-only">: tap <kbd>W</kbd></span></div><div class="rm-bar"><div class="rm-zone"></div><div class="rm-mk"></div></div><div class="rm-g" id="rm-g"></div></div>
@@ -320,6 +325,13 @@
         </div>
         <div class="row hint" id="m-boat-blurb"></div>
         <div class="boat-card" id="m-boat-card"></div>
+        <h3>Skipper</h3>
+        <div id="skipper">
+          <div class="paint-row"><label>Shirt</label><div class="swatches" id="sk-shirt"></div></div>
+          <div class="paint-row"><label>Skipper</label><div class="seg" id="sk-who"><button data-v="man">Man</button><button data-v="woman">Woman</button></div></div>
+          <div class="paint-row"><label>Cap</label><div class="seg" id="sk-hat"><button data-v="on">Flat cap</button><button data-v="off">No hat</button></div></div>
+          <div class="row hint">Whoever drives your boats (the gondola keeps its gondolier).</div>
+        </div>
         <h3><svg class="ic"><use href="#i-brush"/></svg> Paint shop</h3>
         <div id="paint-shop">
           <div class="paint-row"><label>Hull</label><div class="swatches" data-part="hull"></div></div>
@@ -478,28 +490,6 @@
           </div>
         </div>
 
-        <h3>Logbook</h3>
-        <div class="row hint" id="m-log"></div>
-        <div class="row hint">Look for these on the minimap: <span class="lg taxi">●</span> taxi passengers, <span class="lg bottle">●</span> message bottles, <span class="lg view">◎</span> postcard viewpoints, <span class="lg park">P</span> parking, <span class="lg dock">▣</span> loading docks (deliveries).</div>
-
-        <h3>Progress</h3>
-        <div class="row">
-          <label>Start over</label>
-          <button id="m-reset-lions">Reset lions</button>
-          <button id="m-reset-trophies">Reset trophies</button>
-          <button id="m-reset-both">Reset both</button>
-        </div>
-        <div class="row hint">Each asks first. Money, best times and postcards are kept.</div>
-
-        <h3>World</h3>
-        <div class="row seed-row">
-          <label for="m-seed-input">Seed</label>
-          <input id="m-seed-input" type="text" maxlength="8" spellcheck="false" autocomplete="off" />
-          <button id="m-gen">Generate</button>
-          <button id="m-new">Random world</button>
-          <button id="m-copy">Copy link</button>
-        </div>
-
         <h3>Display &amp; sound</h3>
         <div class="row">
           <label>Graphics</label>
@@ -554,8 +544,39 @@
         <div class="row"><label>Larger text</label><button id="m-bigtext" class="toggle">Off</button></div>
         <div class="row hint">Keys can be changed in Controls (Log → the key).</div>
 
+        <h3>World</h3>
+        <div class="row seed-row">
+          <label for="m-seed-input">Seed</label>
+          <input id="m-seed-input" type="text" maxlength="8" spellcheck="false" autocomplete="off" />
+          <button id="m-gen">Generate</button>
+          <button id="m-new">Random world</button>
+          <button id="m-copy">Copy link</button>
+        </div>
+
+        <h3>Logbook</h3>
+        <div class="row hint" id="m-log"></div>
+        <div class="row hint">Look for these on the minimap: <span class="lg taxi">●</span> taxi passengers, <span class="lg bottle">●</span> message bottles, <span class="lg view">◎</span> postcard viewpoints, <span class="lg park">P</span> parking, <span class="lg dock">▣</span> loading docks (deliveries).</div>
+
+        <h3>About</h3>
         <div class="row hint">Classical playlist: Mendelssohn, Chopin and Vivaldi from Wikimedia Commons. Recordings by Musopen (CC BY 3.0), FAE Piano cafe (CC BY 3.0), Paul De Bra (CC BY 4.0), Membeth (CC0) and The Modena Chamber Orchestra (public domain).</div>
         <div class="row"><a class="btn" href="/credits.html" target="_blank" rel="noopener">Credits ↗</a></div>
+
+        <h3>Progress</h3>
+        <div class="row">
+          <label>Start over</label>
+          <button id="m-reset-lions">Reset lions</button>
+          <button id="m-reset-trophies">Reset trophies</button>
+          <button id="m-reset-both">Reset both</button>
+        </div>
+        <div class="row hint">Each asks first. Money, best times and postcards are kept.</div>
+
+        <h3>Cheats</h3>
+        <div class="row cheat-row">
+          <label for="m-cheat">Code</label>
+          <input id="m-cheat" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="type a code" />
+          <button id="m-cheat-go">Enter</button>
+        </div>
+        <div class="row hint" id="m-cheat-note">Codes are in the docs (Settings › Cheats). They change your saved progress for real.</div>
 
       </div>
     </div>
