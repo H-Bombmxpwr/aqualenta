@@ -122,7 +122,7 @@ slams and boost (Settings → Accessibility).
 
 ### Regions
 
-Beyond the city and open lagoon, the world also grows ten kinds of region, each in a lagoon of its own that blends into the surrounding water: a fishing town, a painted island village, a glassworks district, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled shipyard, a mainland port with a long arched causeway, and a river with working locks and swing bridges. Each one has a teleport, and the teleport menu is split into City, Towns, Lagoon and Shores. The posts with lamps (bricole) on open water now mark channel lines between waypoints instead of standing about at random.
+Beyond the city and open lagoon, the world also grows ten kinds of region, each in a lagoon of its own that blends into the surrounding water: a fishing town, a painted island village, a glassworks district, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled shipyard, a mainland port with a long arched causeway, and a river with working locks and swing bridges. Each one has a teleport. The teleport menu is split into City, Towns, Lagoon and Shores, and each place has a small bird's-eye picture (`public/tp/`). Each region's water hugs its own land rather than opening out into a great round lake, and now and then two regions sit side by side in shared water. The posts with lamps (bricole) on open water now mark channel lines between waypoints instead of standing about at random.
 
 ## Code layout
 

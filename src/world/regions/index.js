@@ -52,21 +52,62 @@ function pickName(K, I, J) {
   return a;
 }
 
-/** the region of coarse block (I, J), or null */
+// Some kinds sit well together: now and then a block holds a pair, side by
+// side in shared water (a marsh beside the fish farms, the port beside the
+// shipyard, a village by the ruins), instead of each alone in the city.
+const PAIRS = {
+  fishingTown: ['fishFarms', 'marsh', 'ruins'],
+  paintedVillage: ['marsh', 'ruins', 'fishFarms'],
+  glassworks: ['ruins', 'arsenale', 'paintedVillage'],
+  marsh: ['fishFarms', 'paintedVillage', 'ruins'],
+  fishFarms: ['marsh', 'fishingTown', 'paintedVillage'],
+  ruins: ['marsh', 'glassworks', 'paintedVillage'],
+  lido: ['ruins', 'paintedVillage'],
+  arsenale: ['port', 'glassworks'],
+  port: ['arsenale', 'riverLocks'],
+  riverLocks: ['port', 'marsh'],
+};
+const P_PAIR = 0.5;
+// the land a region covers, as a radius (its lagoon goes a little past this)
+const core = (kind, size) => size.town || size.ext - 300;
+
+function makeRegion(kind, id, I, J, cx, cz, salt) {
+  const K = KINDS[kind];
+  const h = (k) => hash(I, J, salt + k);
+  const { ext, town = 0 } = K.size(h);
+  if (Math.hypot(cx, cz) < ext + 1300) return null; // the start stays in the city
+  for (const g of hugeNear(cx, cz)) if (Math.hypot(g.cx - cx, g.cz - cz) < g.R * 1.25 + 230 + ext + 300) return null;
+  const reg = { id, I, J, kind, K, type: K.type, cx, cz, ext, town, h, yaw: h(2) * Math.PI * 2, name: pickName(K, I, J) };
+  K.make(reg);
+  return reg;
+}
+
+/** the regions of coarse block (I, J): none, one, or a pair */
 export function regionAt(I, J) {
   return cached(`R${I},${J}`, () => {
-    if (hash(I, J, 9800) > 0.62) return null;
+    if (hash(I, J, 9800) > 0.62) return [];
     const kind = ORDER[Math.floor(hash(I, J, 9801) * ORDER.length) % ORDER.length];
-    const K = KINDS[kind];
     const h = (k) => hash(I, J, 9810 + k);
-    const { ext, town = 0 } = K.size(h);
-    const jit = Math.max(0, RG / 2 - ext - 150);
+    const size = KINDS[kind].size(h);
+    // a partner? (seeded apart from the first: its own I, J for its hashes)
+    const I2 = I * 2 + 100001, J2 = J * 2 + 100003;
+    if (hash(I, J, 9802) < P_PAIR) {
+      const list = PAIRS[kind], kind2 = list[Math.floor(hash(I, J, 9803) * list.length) % list.length];
+      const size2 = KINDS[kind2].size((k) => hash(I2, J2, 9850 + k));
+      const sep = core(kind, size) + core(kind2, size2) + 260; // shared water between them
+      const room = RG / 2 - 120 - sep / 2 - Math.max(size.ext, size2.ext);
+      if (room >= 0) {
+        const a = hash(I, J, 9804) * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
+        const mx = (I + 0.5) * RG + (h(0) - 0.5) * 2 * room, mz = (J + 0.5) * RG + (h(1) - 0.5) * 2 * room;
+        const A = makeRegion(kind, `G${I},${J}`, I, J, mx - (ux * sep) / 2, mz - (uz * sep) / 2, 9810);
+        const B = makeRegion(kind2, `G${I},${J}b`, I2, J2, mx + (ux * sep) / 2, mz + (uz * sep) / 2, 9850);
+        if (A && B) return [A, B];
+      }
+    }
+    const jit = Math.max(0, RG / 2 - size.ext - 150);
     const cx = (I + 0.5) * RG + (h(0) - 0.5) * 2 * jit, cz = (J + 0.5) * RG + (h(1) - 0.5) * 2 * jit;
-    if (Math.hypot(cx, cz) < ext + 1300) return null; // the start stays in the city
-    for (const g of hugeNear(cx, cz)) if (Math.hypot(g.cx - cx, g.cz - cz) < g.R * 1.25 + 230 + ext + 300) return null;
-    const reg = { id: `G${I},${J}`, I, J, kind, K, type: K.type, cx, cz, ext, town, h, yaw: h(2) * Math.PI * 2, name: pickName(K, I, J) };
-    K.make(reg);
-    return reg;
+    const A = makeRegion(kind, `G${I},${J}`, I, J, cx, cz, 9810);
+    return A ? [A] : [];
   });
 }
 
@@ -75,7 +116,7 @@ export function regionsNear(gx, gz, margin = 0) {
   const I = Math.floor(gx / RG), J = Math.floor(gz / RG);
   const list = cached(`N${I},${J}`, () => {
     const out = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const r = regionAt(I + a, J + b); if (r) out.push(r); }
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) out.push(...regionAt(I + a, J + b));
     return out;
   });
   if (!list.length) return list;
@@ -87,20 +128,32 @@ export function extAt(r, gx, gz) {
   return r.ext * wobble(Math.atan2(gz - r.cz, gx - r.cx), 0.1, 9820 + (r.I & 7));
 }
 
-/** the region whose lagoon holds (gx, gz), or null */
+// A region's own water hugs what it holds: this far (m) out from its land, a
+// little more here and less there, and the city (or whatever else is about)
+// takes over beyond. A long barrier beach gets a channel along each side,
+// not a great round lake.
+const WATER = 165;
+const townR = (r, gx, gz) => r.town * wobble(Math.atan2(gz - r.cz, gx - r.cx), 0.12, 9830 + (r.J & 7));
+function hugs(r, gx, gz) {
+  const d = Math.hypot(gx - r.cx, gz - r.cz);
+  if (d > extAt(r, gx, gz)) return false;
+  const m = (r.K.water ?? WATER) * (0.8 + 0.4 * (vnoise(gx / 320, gz / 320, 9840 + (r.I & 7)) + 1) / 2);
+  if (r.type === 'town') return d < townR(r, gx, gz) + m;
+  return r.K.sdf(r, gx, gz) < m;
+}
+
+/** the region whose water holds (gx, gz), or null */
 export function regionAtPoint(gx, gz) {
-  for (const r of regionsNear(gx, gz)) if (Math.hypot(gx - r.cx, gz - r.cz) < extAt(r, gx, gz)) return r;
+  for (const r of regionsNear(gx, gz)) if (hugs(r, gx, gz)) return r;
   return null;
 }
 
-/** layout.rawOpen: true (lagoon), false (a town's land), or null (no region here) */
+/** layout.rawOpen: true (a region's water), false (a town's land), or null (no region here) */
 export function regionOpen(ci, cj) {
   const gx = (ci + 0.5) * CELL, gz = (cj + 0.5) * CELL;
-  for (const r of regionsNear(gx, gz)) {
-    const d = Math.hypot(gx - r.cx, gz - r.cz);
-    if (r.type === 'town' && d < r.town * wobble(Math.atan2(gz - r.cz, gx - r.cx), 0.12, 9830 + (r.J & 7))) return false;
-    if (d < extAt(r, gx, gz)) return true;
-  }
+  const near = regionsNear(gx, gz);
+  for (const r of near) if (r.type === 'town' && Math.hypot(gx - r.cx, gz - r.cz) < townR(r, gx, gz)) return false;
+  for (const r of near) if (hugs(r, gx, gz)) return true;
   return null;
 }
 
@@ -170,9 +223,7 @@ export function regionSpots(kind, gx, gz, maxR = 7) {
   const found = [];
   for (let a = -maxR; a <= maxR; a++)
     for (let b = -maxR; b <= maxR; b++) {
-      const r = regionAt(I0 + a, J0 + b);
-      if (!r || r.kind !== kind) continue;
-      found.push({ reg: r, d: Math.hypot(r.cx - gx, r.cz - gz) });
+      for (const r of regionAt(I0 + a, J0 + b)) if (r.kind === kind) found.push({ reg: r, d: Math.hypot(r.cx - gx, r.cz - gz) });
     }
   return found.sort((p, q) => p.d - q.d).map((f) => f.reg);
 }

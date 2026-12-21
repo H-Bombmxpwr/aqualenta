@@ -8,7 +8,7 @@
 
 import { hash, fbm, vnoise } from '../core/rng.js';
 import { islandSdf, resetIslands, lagoonOpen, giantShoreDist } from './islandLayout.js';
-import { regionOpen, regionEdge, regionNoForce, regionMajor, regionBlocksEdge, inRegionLagoon, resetRegions } from './regions/index.js';
+import { regionOpen, regionSdf, regionEdge, regionNoForce, regionMajor, regionBlocksEdge, inRegionLagoon, resetRegions } from './regions/index.js';
 import { resetChannels } from './channels.js';
 
 export const S = 72; // cell size (m, grid space)
@@ -90,6 +90,8 @@ export function cellOpen(ci, cj) {
       }
     // land blocks mostly surrounded by water join the lake
     if (!rawOpen(ci, cj)) return n4 >= 3 || n8 >= 6;
+    // a region's own land or water close to it is never paved over with city
+    if (regionSdf((ci + 0.5) * S, (cj + 0.5) * S) < 60) return true;
     // isolated open cells stay city
     return n8 >= 3;
   });

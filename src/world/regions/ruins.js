@@ -46,6 +46,7 @@ const shoreDist = (r, gx, gz) => sdf(r, gx, gz) / 0.9; // m from the shore (- in
 
 export default {
   kind: 'ruins', type: 'lagoon', label: 'Abandoned islands', group: 'Lagoon',
+  water: 230, // the islands stand well apart: keep the water between them open
   names: ['Isole Perse', 'San Giacomo in Paludo', 'Isola del Lazzaretto', 'Poveglia Nuova', 'Sant\u2019Ariano', 'Isola dei Morti', 'San Secondo'],
   size: (h) => ({ ext: 800 + h(3) * 200 }),
   make(r) {

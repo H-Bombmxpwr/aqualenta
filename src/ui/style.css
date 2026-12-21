@@ -831,9 +831,13 @@ html.big-text .hint, html.big-text #toast, html.big-text #prompt { font-size: 1.
 .td-note { margin: 0.4rem 0; font-size: 0.85rem; line-height: 1.45; }
 .dl-me label { white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; }
 
-/* ---- teleport menu: four sections ---- */
-.tp-sections { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem 1rem; margin: 0.5rem 0; }
-.tp-sections section { display: flex; flex-wrap: wrap; gap: 0.35rem; align-content: flex-start; }
-.tp-sections h3 { flex-basis: 100%; margin: 0 0 0.1rem; font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; font-style: italic; font-weight: 500; opacity: 0.7; }
-.tp-sections button { font-size: 0.88rem; }
-@media (max-width: 560px) { .tp-sections { grid-template-columns: 1fr; } }
+/* ---- teleport menu: four sections of picture cards, scrolling ---- */
+.tp-sections { display: block; margin: 0.5rem 0; }
+.tp-scroll { max-height: min(62vh, 560px); overflow-y: auto; padding-right: 0.4rem; scrollbar-width: thin; }
+.tp-sections section { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 0.5rem; margin-bottom: 0.9rem; }
+.tp-sections h3 { grid-column: 1 / -1; margin: 0.1rem 0 0; font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; font-style: italic; font-weight: 500; opacity: 0.7; }
+.tp-card { display: flex; flex-direction: column; padding: 0 !important; overflow: hidden; border-radius: 10px !important; text-align: left; }
+.tp-card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: rgba(255, 255, 255, 0.06); transition: transform 0.25s; }
+.tp-card:hover img { transform: scale(1.05); }
+.tp-card span { padding: 0.35rem 0.55rem 0.45rem; font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#teleport-menu .panel { width: min(680px, 94vw); max-width: none; }
