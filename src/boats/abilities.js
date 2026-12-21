@@ -35,8 +35,8 @@ export const QUIRKS = {
   gondola: { name: 'Serenade', key: 'sing', text: 'E: your gondolier sings and people on the quays stop to listen. Fares pay double; boost rows hard.' },
   sailboat: { name: 'Spinnaker', key: 'tack', text: 'Boost hoists a spinnaker that pulls hard with the wind behind you. E: quick tack.' },
   vaporetto: { name: 'Water bus', key: 'horn', text: 'Stop at a yellow taxi stand and riders get on and off (€1.50 a ticket). E: horn.' },
-  hydrofoil: { name: 'Foils', text: 'Over 20 kn on open water it rises onto its foils and flies: the drag all but vanishes (about 65 kn). Another boat’s wake across the foils, or a knock, drops it back in.' },
-  fireboat: { name: 'Water cannons', key: 'cannons', text: 'Fires break out about the city while you’re aboard: follow the smoke. E: cannons on and off; they swing onto a fire within 45 m (and soak anyone else in the way).' },
+  hydrofoil: { name: 'Foils', text: 'Over 20 kn on open water it rises onto its foils and flies: the drag all but vanishes (about 170 kn). Another boat’s wake across the foils, or a knock, drops it back in.' },
+  fireboat: { name: 'Water cannons', key: 'cannons', text: 'Fires break out about the city while you’re aboard: follow the smoke. E: both cannons on and off, the bow one ahead and the stern one astern, blue lights flashing; each swings onto a fire within 45 m (and they soak anyone else in the way).' },
   duck: { name: 'Amphibious', text: 'Drives straight up any island’s beach and on across the fields, round the houses (not up the mountains, or the city’s quays). Slow on land, wobbly afloat.' },
   seaplane: { name: 'Take off', key: 'fly', text: 'E at 30 kn with clear water ahead: take off and fly anywhere, over the city and the mountains. E again to come down: it only lands on open water. Needs wide water to taxi (the wings).' },
   garbage: { name: 'Crane', key: 'crane', text: 'Stop beside floating junk (on the minimap) and press E: the crane grabs it and drops it in the hold. Paid by weight. G: back to the barge.' },
@@ -246,12 +246,13 @@ export class Abilities {
       case 'fanboat': this._fan(dt, p); break;
     }
     if (this.special && this.special.update) this.special.update(dt, p);
-    if (this.siren) {
-      // alternate the two light pods; boats ahead keep pulling over
+    if (this.siren || this.beacons) {
+      // alternate the two light pods
       const on = Math.floor(this.t * 6) % 2;
       this.lights.forEach((l, k) => { l.material.opacity = (k % 2) === on ? 1 : 0.1; });
-      g.traffic.clearWay(p, { radius: 90, cone: true, hold: 1.2, shift: 1.8 });
     }
+    // boats ahead keep pulling over
+    if (this.siren) g.traffic.clearWay(p, { radius: 90, cone: true, hold: 1.2, shift: 1.8 });
   }
 
   // ---- fan boat: prop wash, and drifts (sliding sideways) scored as you hold them ----
@@ -392,6 +393,15 @@ export class Abilities {
 
   // ---- police / ambulance: lights + siren ----
   _sirenOn(p) {
+    this.beaconsOn(p);
+    this.siren = this.g.audio.siren(p.type === 'police' ? 'wail' : 'hilo');
+    this.sirenBoat = p;
+  }
+
+  /** the flashing light pods alone (the fireboat's, while its cannons are on) */
+  beaconsOn(p) {
+    if (this.lights && this.lights.length) return;
+    this.beacons = true;
     const pts = (p.info && p.info.lights) || [[0, 2, 0.5]];
     this.lights = pts.map((pt, k) => {
       const sp = new THREE.Sprite(this.lightMats[k % 2].clone());
@@ -400,15 +410,18 @@ export class Abilities {
       p.tilt.add(sp);
       return sp;
     });
-    this.siren = this.g.audio.siren(p.type === 'police' ? 'wail' : 'hilo');
-    this.sirenBoat = p;
+  }
+
+  beaconsOff() {
+    this.beacons = false;
+    for (const l of this.lights || []) { l.parent && l.parent.remove(l); l.material.dispose(); }
+    this.lights = [];
   }
 
   _sirenOff() {
     if (this.siren) this.siren.stop();
     this.siren = null;
-    for (const l of this.lights || []) { l.parent && l.parent.remove(l); l.material.dispose(); }
-    this.lights = [];
+    this.beaconsOff();
   }
 
   // ---- vaporetto: riders at the taxi stands ----

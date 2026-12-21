@@ -99,17 +99,26 @@ export class CameraRig {
     this.dist += (want - this.dist) * Math.min(1, snap ? 1 : dt * (want < this.dist ? 6 : 1.5));
     const tx = boat.x + dx * this.dist, tz = boat.z + dz * this.dist;
     const k = snap ? 1 : Math.min(1, dt * 4);
+    // carried along with the boat first, then eased onto the spot: at 200 kn a
+    // pure ease would trail tens of metres and lurch in every turn
+    if (!snap) this._carry(boat, dt);
     this.pos.x += (tx - this.pos.x) * k;
     this.pos.z += (tz - this.pos.z) * k;
     this.pos.y += (h - this.pos.y) * k;
     const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
     const lx = boat.x + fx * 3, lz = boat.z + fz * 3;
     const kl = snap ? 1 : Math.min(1, dt * 6);
+    if (!snap) { this.look.x += (boat.vx || 0) * dt; this.look.z += (boat.vz || 0) * dt; }
     this.look.x += (lx - this.look.x) * kl;
     this.look.z += (lz - this.look.z) * kl;
     this.look.y += (1.0 + lift - this.look.y) * kl;
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.look);
+  }
+
+  _carry(boat, dt) {
+    this.pos.x += (boat.vx || 0) * dt;
+    this.pos.z += (boat.vz || 0) * dt;
   }
 
   _cockpit(dt, boat) {
@@ -131,8 +140,8 @@ export class CameraRig {
     if (type === 'fixed') {
       const m = shotScale(boat);
       const p = path ? path.pointAhead(boat.x, boat.z, 45 * m) : { x: boat.x + Math.sin(boat.heading) * 40 * m, z: boat.z + Math.cos(boat.heading) * 40 * m };
-      shot.x = p.x; shot.z = p.z; shot.y = (1.2 + Math.random() * 3) * m;
-      if (sdfWorld(p.x, p.z) < 1) shot.type = 'drone';
+      shot.x = p.x; shot.z = p.z; shot.y = (1.2 + Math.random() * 3) * m + (boat.lift || 0);
+      if (sdfWorld(p.x, p.z) < 1 && !boat.noWalls) shot.type = 'drone';
     }
     this.shot = shot;
   }
@@ -181,10 +190,14 @@ export class CameraRig {
     const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
     const rx = fz, rz = -fx;
     // every shot's distances/heights grow with the boat, so big boats are framed from outside
-    const m = shotScale(boat);
+    // (and a plane in the air from further off still, to see where it's going)
+    const m = shotScale(boat) * (boat.noWalls ? 2.6 : 1);
     let tx, ty, tz, lx = boat.x, ly = 0.8 * m, lz = boat.z, k = Math.min(1, dt * 2);
     let sideOff = 7 * m;
-    if (s.type === 'side') {
+    // flying, on its foils or up a beach: every shot is framed from where the
+    // boat is, not from the water (or it'd be looking at an empty lagoon)
+    const up = boat.lift || 0;
+    if (s.type === 'side' && !boat.noWalls) {
       while (sideOff > 2 * m && sdfWorld(boat.x + rx * sideOff * s.side, boat.z + rz * sideOff * s.side) < 0.8) sideOff -= m;
       if (sideOff < 4.5 * m) s.type = 'low'; // canal too narrow for a side shot
     }
@@ -214,7 +227,10 @@ export class CameraRig {
         lx = boat.x + fx * 6 * m; lz = boat.z + fz * 6 * m; ly = 0.9 * m;
         k = Math.min(1, dt * 5);
     }
+    if (s.type !== 'fixed') { ty += up; ly += up; }
+    else ly += up;
     if (snap || s.t < dt * 1.5) k = 1;
+    else if (s.type !== 'fixed') this._carry(boat, dt);
     this.pos.x += (tx - this.pos.x) * k;
     this.pos.y += (ty - this.pos.y) * k;
     this.pos.z += (tz - this.pos.z) * k;

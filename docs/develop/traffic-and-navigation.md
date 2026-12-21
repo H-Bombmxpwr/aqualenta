@@ -62,12 +62,17 @@ its own colours (`boats/trafficSpecs.js`). Size decides where each may go:
 | --- | --- |
 | Up to 10 m long, 2.5 m beam | Every canal and the open water. |
 | The 22 m vaporetto (`wideOnly`) | Wide canals and open water. |
-| Sailboats and the 104 m freighter (`lakeOnly`) | Open water only. |
+| Sailboats, the 104 m freighter and the 190 m cruise ship (`lakeOnly`) | Open water only. The cruise ship is rare and spawns only where there's at least 55 m of water all round. |
 | The rowed gondola (`canalOnly`) | The canals. |
 
 **Spawning.** Boats spawn and despawn out of sight, and only on water with clear room to either side. Their
 number thins inside the regions (to 45% in towns and 25% in lagoon places), so a quiet marsh stays quiet. Now and
-then a boat launches out of a squero's boatshed.
+then a boat launches out of a squero's boatshed. Boats spawn in their lane, already pointing along the canal,
+and at speed none spawn close ahead of you.
+
+**Loops.** A region can give a fixed beat with `trafficLoop(r)`, a closed list of grid points. While you're in
+it, two barges go round it (`_loopBarges`), steered by `loopSteer` instead of the pilot: they aim 60 m ahead
+along the loop and slow or stop for anything in front. The port uses this for its working barges.
 
 **Reactions.** AI boats pull over for a siren, scatter from the barge's foghorn and toot if you sit in their
 way.

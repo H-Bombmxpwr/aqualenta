@@ -308,8 +308,8 @@ export class World {
   update(x, z, budgetMs = 6, vx = 0, vz = 0) {
     // where the boat will be shortly, in grid cells (fractional)
     let lx = vx * LEAD_T, lz = vz * LEAD_T;
-    const ll = Math.hypot(lx, lz);
-    if (ll > LEAD_MAX) { lx *= LEAD_MAX / ll; lz *= LEAD_MAX / ll; }
+    const ll = Math.hypot(lx, lz), cap = Math.max(LEAD_MAX, Math.hypot(vx, vz) * 2.4); // (the seaplane: ~260 m ahead)
+    if (ll > cap) { lx *= cap / ll; lz *= cap / ll; }
     const [gx, gz] = toGrid(x, z), [hx, hz] = toGrid(x + lx, z + lz);
     const pc = [gx / S - 0.5, gz / S - 0.5], lc = [hx / S - 0.5, hz / S - 0.5];
     this._pc = pc; this._lc = lc;

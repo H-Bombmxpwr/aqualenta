@@ -1,6 +1,6 @@
 # Boats
 
-<p class="lede">Thirteen boats, each with its own handling and one trick of its own: its quirk.</p>
+<p class="lede">Eighteen boats, each with its own handling and one trick of its own: its quirk.</p>
 
 Change boat in the *Boats* panel (top bar, left), or cycle with {kbd}`V`. {kbd}`R` jumps to your saved
 favourite. Your boat's quirk is described in the panel. Where a quirk has an action, it's on {kbd}`E`.
@@ -34,13 +34,13 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Topo** | The city's workhorse cargo boat. | *Cargo hold:* unload to run light. Stop by a quay and {kbd}`E` to load up. Loaded, nothing knocks you about. |
 | **Polizia** | A police launch. | *Siren:* {kbd}`E` for lights and siren. Boats ahead pull over. |
 | **Ambulanza** | A water ambulance. | *Emergency call:* {kbd}`E` takes a call. Race the patient to hospital. |
-| **Hydrofoil** | A white-and-teal foiling launch. | *Foils:* past about 20 kn it rises onto its foils and runs fast and smooth (~45 kn). A big wake or chop knocks it back down. |
-| **Fireboat** | The fire brigade's red launch with roof cannons. | *Water cannons:* {kbd}`E` turns them on. They aim at a burning building nearby. Fires break out around the city while you're aboard; put them out for pay. |
-| **Duck boat** | A yellow amphibious tour bus. | *Amphibious:* drive up a gentle beach and keep going on land. It's slow ashore, and walls and houses still stop it. |
-| **Seaplane** | A high-wing floatplane. Too wide for narrow canals. | *Fly:* on open water at 15 kn or more, {kbd}`E` takes off. In the air, {kbd}`E` lands, but only where there's a long stretch of open water. |
+| **Hydrofoil** | A graphite racing foiler with an orange flash, a bubble canopy and yellow foils. | *Foils:* past about 20 kn on open water it rises onto its foils, and only up there does it get fast: about 170 kn flat out, quicker than the speedboat. Drop below about 18 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
+| **Fireboat** | The fire brigade's red launch with two roof cannons. | *Water cannons:* {kbd}`E` turns both on, the bow one firing ahead and the stern one astern, with the blue lights flashing. Each swings onto a burning building in its reach. Fires break out around the city while you're aboard; put them out for pay. |
+| **Duck boat** | A yellow amphibious tour bus (~16 kn). | *Amphibious:* drive up a gentle beach and keep going on land, about as fast as afloat. Its wheels turn as it goes, and spin and throw up grass if you floor it from a standstill. Walls and houses still stop it. |
+| **Seaplane** | A high-wing floatplane. | *Fly:* with 15 kn on and clear water ahead, {kbd}`E` takes off. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. |
 | **Vaporetto** | A water bus. | *Water bus:* stop at a yellow stand and riders get on and off (€1.50 a ticket). |
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
-| **Garbage barge** | 46 m, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
+| **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
 Out on the biggest lakes you may meet a 190 m cruise ship. It isn't one you can drive.
 

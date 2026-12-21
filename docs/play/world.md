@@ -88,7 +88,7 @@ Salt marsh
 
 Fish farms (valli da pesca)
 : Ponds walled in by grassy dikes with plank walks and sluice gates, in blocks of four with channels between
-  them. Thatched huts stand at the corners and square lift nets hang out over the channels.
+  them. Thatched huts stand at the corners and square lift nets hang out over the channels. You can pass under their arms.
 
 Abandoned islands
 : A scatter of small islands left to the brambles. On them stand a roofless monastery round its cloister,
@@ -165,9 +165,13 @@ level at which your boat stops fitting under the low bridges.
 
 The minimap (bottom right) turns with your heading. The big map ({kbd}`M`) faces north and zooms.
 
+In the seaplane the view opens out with height, to about 2 km at cruising height, so the lagoons and islands
+beyond the city come into sight.
+
 - **Places:** land, islands, bridges and lighthouses appear even before they're built near you. Each kind of
   region has its own colour.
-- **Markers:** fares, deliveries, parking berths, bottles, viewpoints, trial gates, stranded people and the
-  police.
+- **Markers:** fares, deliveries, parking berths, bottles, viewpoints, trial gates, stranded people, fires,
+  floating salvage and the police.
 
-The map has no text labels.
+The map itself has no text labels, but under the minimap (and in the big map's corner) a label names the
+kind of place you're in.

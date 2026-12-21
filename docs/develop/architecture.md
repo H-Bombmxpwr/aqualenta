@@ -27,11 +27,13 @@ src/
   world/             the city: layout, cells, islands, giant islands, landmarks, streaming,
                      far LOD, lagoon channels, finder (teleport spots), showcase (teleport shots)
   world/regions/     the ten region kinds, one file each, plus kit.js, index.js and riverWorks.js
-  boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint
+  boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint,
+                     and one file each for the boats with a mechanism of their own (hydrofoil,
+                     fireboat, duckboat, seaplane, garbageBarge) plus the cruise ship's model
   navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot
   physics/           capsule collisions and momentum, masses
   missions/          trials, regatta, jobs (taxi, bottles, viewpoints), deliveries, parking, police,
-                     fishing, ghosts, lions, trophies, daily challenge, leaderboard client
+                     fires (the fireboat's call-outs), salvage (junk for the garbage barge), fishing, ghosts, lions, trophies, daily challenge, leaderboard client
   environment/       sky and atmosphere, time of day, weather, wind, tides, water, night lights
   life/              pedestrians, birds, wildlife, quay life, dock workers, festival, radio, schedule
   audio/             synthesized sound, hull sounds, soundscape, music, the adaptive score
@@ -63,10 +65,14 @@ Each animation frame runs `frame()`, which runs these steps in order:
 3. **Physics**: fixed steps (`_physicsStep`). Player thrust and steering, wall collisions against the
    distance field, boat-on-boat impulses and moored bodies.
 4. **The world**: `world.update(x, z, budget, vx, vz)` streams cells in and out ahead of the boat, then
-   culls cells lost in the fog.
+   culls cells lost in the fog. Above 45 m/s (the seaplane) the budget doubles and the lead point looks
+   further ahead (2.4 s of travel). In the air the fog is pushed back with height, and the far scenery
+   (`world/farLod.js`) fills in the distance.
 5. **Everything alive**: traffic, quay life, wildlife, the river works (locks and swing bridges), missions,
    the police, and the festival.
-6. **Camera, audio and HUD**: the camera rig, engine and ambience, prompts and the minimap.
+6. **Camera, audio and HUD**: the camera rig, engine and ambience, prompts, the minimap, and the seaplane's
+   flight panel. The rig is carried along with the boat's velocity before easing, so it doesn't trail at
+   speed, and its cinematic shots are framed from the boat's height (`lift`), not the water's.
 7. **Render**: one `renderer.render(scene, camera)`, or photo mode's own pipeline.
 
 `_autoQuality` watches the frame rate and steps the graphics preset down (and back up) for the visit.

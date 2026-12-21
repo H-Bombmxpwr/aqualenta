@@ -45,6 +45,9 @@ screen readers through `aria-label`).
   <figure><img src="../_static/shots/panel-cabinet.webp" alt="" loading="lazy" /><figcaption>Trophy cabinet</figcaption></figure>
 </div>
 
+Two small HUD cards show only for one boat: the sailboat's wind dial (`#wind`, `ui.setWind`) and the
+seaplane's flight panel (`#flight`, `ui.setFlight`), fed from `Seaplane.instruments()` a few times a second.
+
 Each panel is a `<div class="overlay" id="…-menu">` with a `.panel` inside. `UI` opens one at a time and
 pauses the game behind menus where it makes sense. Common pieces:
 - `.seg`: segmented controls.
@@ -69,11 +72,15 @@ Region outlines
   Works such as quays and dikes are drawn a shade darker. This is why the marsh and the ruins look as smooth
   as the big islands instead of blocky.
 
-Markers
-: Traffic, fares, deliveries, berths, bottles, viewpoints, gates, the route ahead, lighthouses, and police
-  flashing red and blue.
+  A region can draw a simpler outline (`mapSdf`) and shapes of its own on top (`mapShapes`): the port's
+  docks, ships, cranes and containers.
 
-The map has no text labels. The colour-blind palette swaps the marker colours for blues, oranges, yellow and
+Markers
+: Traffic, fares, deliveries, berths, bottles, viewpoints, gates, the route ahead, lighthouses, fires (pinned
+  to the rim when off the map), floating salvage, and police flashing red and blue.
+
+The map itself has no text labels. Under the minimap, and in the big map's corner, a label names the kind of
+place you're in and the region's name (`world/whereAmI.js`, refreshed every 0.4 s). The colour-blind palette swaps the marker colours for blues, oranges, yellow and
 white. The big map ({kbd}`M`) uses the same drawing, north-up and zoomable.
 
 ## Input

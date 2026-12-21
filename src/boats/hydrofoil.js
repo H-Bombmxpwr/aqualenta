@@ -1,50 +1,65 @@
 // The hydrofoil: a slender lagoon runabout on two sets of foils. Below about
 // 20 kn it wallows like any heavy hull; above that, out on open water, the
 // foils lift the hull clear, the drag all but vanishes and it flies along a
-// metre up. A wake taken across the foils (or a knock) drops it back down.
+// metre up, at up to ~170 kn. A wake taken across the foils (or a knock) drops it back down.
 import { hull } from './models.js';
 import { col, shade } from '../world/meshbuilder.js';
 
 const L = 8.4;
-const TAKEOFF = 10.3, LAND = 8.2; // m/s: up on the foils above the first, off below the second
+const TAKEOFF = 10.3, LAND = 9.5; // m/s: up on the foils above the first (20 kn), off below the second (18.5 kn)
 const LIFT = 1.15; // m the hull rises when it's flying
 
 export function modelHydrofoil(b) {
-  const white = col('#f2efe8'), teal = col('#1f7f86'), steel = col('#5c6468'), glass = col('#1c2329');
+  // a racing foiler: graphite hull, a safety-orange flash, a bubble canopy,
+  // twin tail fins and bright yellow foils you can see from across the lagoon
+  const hullC = col('#2c3138'), orange = col('#ff6a1a'), deck = col('#3b4048'), foilC = col('#f2c230');
+  const glass = col('#2f5566'), frame = col('#1a1d21'), steel = col('#8a9096');
   const sec = hull(b, {
     L, stations: 16,
     // long and narrow, a fine entry
     w: (t) => (t < 0.55 ? 1.05 + 0.08 * t : 1.13 * Math.sqrt(Math.max(0, 1 - ((t - 0.55) / 0.45) ** 2))),
     h: (t) => 0.8 + 0.28 * Math.max(0, (t - 0.55) / 0.45) ** 2,
     k: (t) => -0.32 + 0.55 * Math.max(0, (t - 0.72) / 0.28) ** 2,
-    stripeH: 0.16,
+    stripeH: 0.2,
     colors: {
-      bottom: col('#22333a'), side: white, stripe: teal,
-      rim: col('#c9c4b8'), inner: col('#e8e4da'), floor: col('#9a8f7c'), transom: white,
+      bottom: col('#16191c'), side: hullC, stripe: orange,
+      rim: orange, inner: deck, floor: col('#4a4f57'), transom: hullC,
     },
   });
-  // foredeck and a low wraparound cabin
+  // a flush foredeck with an orange arrow down its spine
   const f0 = sec(0.58), f1 = sec(0.95);
-  b.quad([-f0.w, f0.h + 0.02, f0.z], [f0.w, f0.h + 0.02, f0.z], [f1.w, f1.h + 0.02, f1.z], [-f1.w, f1.h + 0.02, f1.z], white, [0, 1, 0]);
-  b.box(-0.95, 0.55, -0.6, 0.95, 1.25, 1.9, white);
-  b.box(-0.96, 1.25, -0.4, 0.96, 1.62, 1.75, glass);
-  b.box(-1.0, 1.62, -0.7, 1.0, 1.72, 1.95, teal);
-  // cockpit seats aft
-  for (const x of [-0.45, 0.45]) b.box(x - 0.3, 0.5, -2.2, x + 0.3, 0.95, -1.6, col('#e2ddd0'));
-  // the foils: a bow pair on raked struts, and a wide stern foil
-  const strut = (x, z, top, bot) => b.box(x - 0.05, bot, z - 0.18, x + 0.05, top, z + 0.18, steel);
+  b.quad([-f0.w, f0.h + 0.02, f0.z], [f0.w, f0.h + 0.02, f0.z], [f1.w, f1.h + 0.02, f1.z], [-f1.w, f1.h + 0.02, f1.z], deck, [0, 1, 0]);
+  b.quad([-0.12, f0.h + 0.03, f0.z], [0.12, f0.h + 0.03, f0.z], [0.02, f1.h + 0.03, f1.z - 0.2], [-0.02, f1.h + 0.03, f1.z - 0.2], orange, [0, 1, 0]);
+  // the bubble canopy: a low teardrop of tinted glass in stepped rings, on a dark frame
+  b.box(-0.9, 0.55, -0.9, 0.9, 0.95, 2.1, frame);
+  const rings = [[0.82, 0.95, 1.12, -0.7, 1.95], [0.7, 1.12, 1.32, -0.5, 1.6], [0.5, 1.32, 1.46, -0.2, 1.1]];
+  for (const [hw, y0, y1, z0, z1] of rings) b.box(-hw, y0, z0, hw, y1, z1, glass);
+  b.rod([0, 1.46, -0.2], [0, 1.46, 1.1], 0.06, orange); // the canopy's spine
+  b.rod([-0.85, 0.95, -0.8], [0, 1.6, -0.8], 0.06, orange); // and a roll hoop behind it
+  b.rod([0.85, 0.95, -0.8], [0, 1.6, -0.8], 0.06, orange);
+  // two seats aft, open
+  for (const x of [-0.45, 0.45]) b.box(x - 0.3, 0.5, -2.3, x + 0.3, 0.95, -1.6, col('#e9e3d6'));
+  // twin raked tail fins at the transom, orange-tipped
+  for (const sg of [-1, 1]) {
+    const x = sg * 0.8, z = -L / 2 + 0.35;
+    b.quad([x, 0.9, z], [x, 0.9, z + 1.2], [x, 1.9, z + 0.1], [x, 1.9, z - 0.5], hullC, [sg, 0, 0]);
+    b.quad([x, 0.9, z + 1.2], [x, 0.9, z], [x, 1.9, z - 0.5], [x, 1.9, z + 0.1], hullC, [-sg, 0, 0]);
+    b.box(x - 0.05, 1.9, z - 0.55, x + 0.05, 2.05, z + 0.15, orange);
+  }
+  // the foils: a bow pair on raked struts, and a wide stern foil (yellow)
+  const strut = (x, z, top, bot) => b.box(x - 0.06, bot, z - 0.2, x + 0.06, top, z + 0.2, steel);
   const bowZ = L * 0.28, sternZ = -L * 0.36;
   for (const sg of [-1, 1]) strut(sg * 0.75, bowZ, sec(0.78).k + 0.3, -1.45);
-  b.box(-1.55, -1.5, bowZ - 0.3, 1.55, -1.42, bowZ + 0.35, steel); // bow foil, wider than the hull
-  b.box(-1.6, -1.53, bowZ - 0.36, -1.48, -1.2, bowZ + 0.3, shade(steel, 0.9)); // its tip fins
-  b.box(1.48, -1.53, bowZ - 0.36, 1.6, -1.2, bowZ + 0.3, shade(steel, 0.9));
+  b.box(-1.7, -1.5, bowZ - 0.3, 1.7, -1.42, bowZ + 0.35, foilC); // bow foil, wider than the hull
+  b.box(-1.76, -1.53, bowZ - 0.36, -1.64, -1.15, bowZ + 0.3, orange); // its tip fins
+  b.box(1.64, -1.53, bowZ - 0.36, 1.76, -1.15, bowZ + 0.3, orange);
   strut(0, sternZ, sec(0.14).k + 0.25, -1.4);
-  b.box(-1.2, -1.45, sternZ - 0.28, 1.2, -1.38, sternZ + 0.3, steel);
+  b.box(-1.3, -1.45, sternZ - 0.28, 1.3, -1.38, sternZ + 0.3, foilC);
   // the drive leg and its propeller at the foot of the stern strut
   b.cyl(0, sternZ - 0.15, -1.48, -1.25, 0.12, 0.12, 8, steel);
   return {
     sternZ: -L / 2, gunwale: sec(0).h, noOutboard: true,
-    driver: [0.35, 0.5, -0.1], passenger: [-0.4, 0.5, -1.9], eye: [0.35, 1.55, 0.6],
+    driver: [0.35, 0.5, -0.1], passenger: [-0.4, 0.5, -1.9], eye: [0.3, 1.82, -0.25], // just over the canopy, as the racer's helmet would be
   };
 }
 
@@ -60,14 +75,18 @@ export class Hydrofoil {
   pre(dt, p, m) {
     this.knock -= dt;
     // knocked off the foils by a hard bump
-    if (p.bump > 1.4 && this.foil > 0.3) this._drop(p, 'Knocked off the foils!');
+    if (p.bump > 1.1 && this.foil > 0.3) this._drop(p, 'Knocked off the foils!');
     const v = p.forwardSpeed;
     const open = (p.sea || 0) > 0.45;
     const up = this.foil > 0.5;
-    const want = open && this.knock <= 0 && (up ? v > LAND : v > TAKEOFF) && (p.chop || 0) < 0.65;
+    const want = open && this.knock <= 0 && (up ? v > LAND : v > TAKEOFF) && (p.chop || 0) < 0.5;
     this.foil += ((want ? 1 : 0) - this.foil) * Math.min(1, dt * (want ? 0.9 : 2.6));
     const k = this.foil;
-    m.drag *= 1 - 0.88 * k; // the hull's out of the water
+    // the hull's out of the water: the drag all but vanishes and the drive,
+    // no longer pushing a hull, gets its full bite: ~170 kn flat out. Only up
+    // on the foils (k is how far up); in the water it's a ~23 kn boat.
+    m.drag *= 1 - 0.96 * k;
+    m.thrust *= 1 + 1.6 * k;
     m.latDrag *= 1 + 0.8 * k; // and the foils bite in the turns
     m.turn *= 1 - 0.3 * k;
   }

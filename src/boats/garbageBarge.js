@@ -8,13 +8,14 @@ import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { hull } from './models.js';
 import { debrisPay } from '../missions/salvage.js';
 
-const L = 46, BEAM = 5.6; // m, half beam
-const DECK = 2.2;
-const PED = [0, DECK, 7]; // crane pedestal (model space)
-const PIVOT = 4.2; // boom pivot height above the deck
-const BOOM = 26; // m
-const HOLD = [0, DECK - 0.6, -8]; // where junk lands (model space)
-const REACH = 24; // how far out (m, level) it can pick things up
+const L = 100, BEAM = 15; // m, half beam: as big as the lake barge
+const DECK = 3;
+const PED = [0, DECK, 14]; // crane pedestal (model space)
+const PIVOT = 5; // boom pivot height above the deck
+const BOOM = 36; // m
+const HOLD = [0, DECK - 0.8, -18]; // where junk lands (model space)
+const HOLD_Z = [-37, 1]; // the hold's ends
+const REACH = 33; // how far out (m, level) it can pick things up
 
 export function modelGarbageBarge(b) {
   const green = col('#3c5a44'), rust = col('#8a4a2a'), dark = col('#26292b'), yellow = col('#d8b04a'), white = col('#e8e2d2');
@@ -28,30 +29,37 @@ export function modelGarbageBarge(b) {
     colors: { bottom: col('#4a2e24'), side: green, stripe: rust, rim: dark, inner: green, floor: green, transom: green },
   });
   // flat deck fore and aft, the open hold between
-  b.box(-BEAM + 0.1, DECK - 0.2, 0, BEAM - 0.1, DECK, sec(0.97).z - 1, shade(green, 0.8), { top: col('#5d5a52') });
-  b.box(-BEAM + 0.1, DECK - 0.2, -L / 2 + 0.3, BEAM - 0.1, DECK, -17, shade(green, 0.8), { top: col('#5d5a52') });
+  const [h0, h1] = HOLD_Z;
+  b.box(-BEAM + 0.1, DECK - 0.2, h1, BEAM - 0.1, DECK, sec(0.97).z - 1, shade(green, 0.8), { top: col('#5d5a52') });
+  b.box(-BEAM + 0.1, DECK - 0.2, -L / 2 + 0.3, BEAM - 0.1, DECK, h0, shade(green, 0.8), { top: col('#5d5a52') });
   // the hold: steel walls, a rusty floor, a heap of rubbish already in it
-  b.box(-BEAM + 0.1, -0.2, -17, BEAM - 0.1, 0.2, 0, rust);
-  for (const sg of [-1, 1]) b.box(sg * (BEAM - 0.5) - 0.2, 0.2, -17, sg * (BEAM - 0.5) + 0.2, DECK + 1.2, 0, dark);
-  for (const z of [-17, 0]) b.box(-BEAM + 0.3, 0.2, z - 0.2, BEAM - 0.3, DECK + 1.2, z + 0.2, dark);
+  b.box(-BEAM + 0.1, -0.2, h0, BEAM - 0.1, 0.2, h1, rust);
+  for (const sg of [-1, 1]) b.box(sg * (BEAM - 0.6) - 0.25, 0.2, h0, sg * (BEAM - 0.6) + 0.25, DECK + 1.4, h1, dark);
+  for (const z of [h0, h1]) b.box(-BEAM + 0.3, 0.2, z - 0.25, BEAM - 0.3, DECK + 1.4, z + 0.25, dark);
+  // its frames: ribs across the hold's walls
+  for (let z = h0 + 4; z < h1 - 1; z += 4) for (const sg of [-1, 1]) b.box(sg * (BEAM - 1.1) - 0.15, 0.2, z - 0.15, sg * (BEAM - 1.1) + 0.15, DECK + 1.4, z + 0.15, shade(dark, 1.3));
   const junk = [col('#6b5a44'), col('#3f4a3a'), col('#7d6f5c'), col('#4a3a2e'), col('#5e6b6b')];
-  for (let i = 0; i < 26; i++) {
-    const x = ((i * 37) % 9) - 4, z = -15.5 + ((i * 53) % 14), s = 0.7 + ((i * 7) % 5) * 0.25;
+  for (let i = 0; i < 70; i++) {
+    const x = ((i * 37) % 23) - 11, z = h0 + 2 + ((i * 53) % 34), s = 0.8 + ((i * 7) % 5) * 0.35;
     b.box(x - s, 0.2, z - s * 0.8, x + s, 0.2 + s * (0.8 + ((i * 3) % 4) * 0.25), z + s * 0.8, junk[i % junk.length]);
   }
-  // wheelhouse aft, with a mast and a yellow funnel
-  b.box(-3.2, DECK, -21.5, 3.2, DECK + 3.2, -18, white);
-  b.box(-3.21, DECK + 2, -18.3, 3.21, DECK + 2.9, -18.01, col('#2a343c'));
-  b.box(-3.4, DECK + 3.2, -21.7, 3.4, DECK + 3.4, -17.8, dark);
-  b.cyl(2.2, -21, DECK + 3.4, DECK + 6, 0.45, 0.45, 8, yellow);
-  b.rod([0, DECK + 3.4, -19.5], [0, DECK + 8, -19.5], 0.08, white);
+  // wheelhouse aft (two storeys), with a mast and a yellow funnel
+  const wz0 = -L / 2 + 3, wz1 = h0 - 3;
+  b.box(-5.5, DECK, wz0, 5.5, DECK + 3.2, wz1, white);
+  b.box(-4.5, DECK + 3.2, wz0 + 0.5, 4.5, DECK + 6.2, wz1, white);
+  b.box(-4.51, DECK + 4.9, wz1 - 0.3, 4.51, DECK + 5.9, wz1 + 0.01, col('#2a343c'));
+  b.box(-4.8, DECK + 6.2, wz0 + 0.2, 4.8, DECK + 6.45, wz1 + 0.3, dark);
+  b.cyl(3.4, wz0 + 1.5, DECK + 3.2, DECK + 9, 0.8, 0.8, 10, yellow);
+  b.cyl(3.4, wz0 + 1.5, DECK + 9, DECK + 9.6, 0.85, 0.85, 10, dark);
+  b.rod([0, DECK + 6.45, (wz0 + wz1) / 2], [0, DECK + 12, (wz0 + wz1) / 2], 0.1, white);
   // the crane pedestal (the turret and boom are their own parts, they move)
-  b.cyl(PED[0], PED[2], DECK, DECK + 1.6, 1.5, 1.3, 12, yellow);
+  b.cyl(PED[0], PED[2], DECK, DECK + 1.6, 2.2, 1.9, 14, yellow);
   // fenders: old tyres along both sides
-  for (let z = -20; z <= 18; z += 4.5) for (const sg of [-1, 1]) b.cyl(sg * (BEAM + 0.05), z, DECK - 1.2, DECK - 0.4, 0.45, 0.45, 8, dark);
+  for (let z = -L / 2 + 4; z <= L / 2 - 8; z += 6) for (const sg of [-1, 1]) b.cyl(sg * (BEAM + 0.05), z, DECK - 1.4, DECK - 0.5, 0.55, 0.55, 8, dark);
+  const ez = (wz0 + wz1) / 2;
   return {
     sternZ: -L / 2, gunwale: DECK, noOutboard: true, standing: true,
-    driver: [0, DECK, -19.2], passenger: [1.5, DECK, -16], eye: [0, DECK + 2.6, -18.4], deckY: DECK,
+    driver: [0, DECK + 3.2, ez], passenger: [2, DECK, h0 + 2], eye: [0, DECK + 5.6, wz1 + 0.5], deckY: DECK, // (just in front of the bridge windows)
   };
 }
 
@@ -59,9 +67,9 @@ function crane() {
   const yellow = col('#d8b04a'), dark = col('#26292b'), steel = col('#8a8f92');
   const tb = new MeshBuilder(false);
   // the turret: a cab with the boom's hinge
-  tb.box(-1.4, 1.6, -1.6, 1.4, 3.6, 1.2, yellow);
-  tb.box(-1.41, 2.6, 0.2, 1.41, 3.4, 1.21, col('#2a343c'));
-  tb.box(-0.6, 3.6, -0.5, 0.6, PIVOT, 0.7, dark);
+  tb.box(-1.9, 1.6, -2.2, 1.9, 4.2, 1.6, yellow);
+  tb.box(-1.91, 3.0, 0.4, 1.91, 4.0, 1.61, col('#2a343c'));
+  tb.box(-0.8, 4.2, -0.6, 0.8, PIVOT, 0.9, dark);
   const bb = new MeshBuilder(false);
   // the boom: a lattice of two chords and cross braces, out along +z
   for (const sg of [-1, 1]) {
@@ -238,7 +246,7 @@ export class Garbage {
     // it stays in the hold (as part of the boat) until you leave the barge
     p.tilt.attach(it.mesh);
     const k = this.load.n;
-    it.mesh.position.set(-3.5 + (k % 4) * 2.3, HOLD[1] + 1.1 + Math.floor(k / 12) * 1.1, HOLD[2] - 6 + Math.floor((k % 12) / 4) * 4);
+    it.mesh.position.set(-9 + (k % 4) * 6, HOLD[1] + 1.1 + Math.floor(k / 12) * 1.1, HOLD[2] - 6 + Math.floor((k % 12) / 4) * 4);
     this.load.n++;
     this.load.kg += it.kg;
     const pay = debrisPay(it);

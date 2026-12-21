@@ -41,11 +41,14 @@ Keys can be remapped in the Controls panel. Touch controls appear on phones.
 
 ## Features
 
-- **Boats:** skiff, dinghy, runabout, sailboat, rowed gondola, fan boat and a lake barge, with a paint shop.
+- **Boats:** sixteen to drive, from a skiff and a rowed gondola to a hydrofoil, a fireboat, an amphibious duck
+  boat and a seaplane, plus a lake barge and a garbage barge with a crane, and a paint shop. A cruise ship
+  sails the biggest lakes.
 - **World:** canal mazes, lagoons, islands, giant islands with rivers, and ten regions. The regions are a fishing
   town, a painted village, glassworks, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled
   shipyard, a port and a river with locks.
-- **Things to do:** speed trials, a regatta, taxi fares, deliveries, parking, fishing, postcards, hidden lions,
+- **Things to do:** speed trials, a regatta, taxi fares, deliveries, parking, fishing, firefighting, salvage,
+  postcards, hidden lions,
   trophies, police chases and a daily challenge with a shared leaderboard.
 - **Living city:** traffic that follows the time of day, people on the quays, festa nights with fireworks.
 - **Weather and tides:** day and night, rain, fog and storms, acqua alta, and a tide planner.
@@ -59,7 +62,7 @@ src/core/         game loop, settings, seeded RNG
 src/world/        layout, cells, islands, streaming, teleport shots (showcase.js)
 src/world/regions/  one file per region kind
 src/boats/        models, physics, traffic, wakes
-src/missions/     trials, jobs, police, fishing, daily
+src/missions/     trials, jobs, police, fishing, fires, salvage, daily
 src/environment/  sky, weather, tides, water
 src/ui/ src/audio/ src/life/ src/camera/ src/input/ src/navigation/ src/physics/
 src/dev/          thumbnails.js: renders the teleport pictures (dev only, `?thumbs`)

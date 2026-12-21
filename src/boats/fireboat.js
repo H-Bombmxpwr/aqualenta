@@ -9,6 +9,7 @@ import { col } from '../world/meshbuilder.js';
 const L = 11;
 const REACH = 46; // m: how far the cannons throw
 const NOZZLE = [0, 3.1, 1.6]; // the forward monitor (model space)
+const AFT = [0, 3.05, -2.75]; // the aft monitor, pointing astern
 
 export function modelFireboat(b) {
   const red = col('#b3221c'), white = col('#efece4'), brass = col('#c49a3c'), dark = col('#1f2326'), glass = col('#1d2328');
@@ -27,11 +28,12 @@ export function modelFireboat(b) {
   b.box(-1.15, 0.7, -2.4, 1.15, 1.75, 1.2, white);
   b.box(-1.16, 1.75, -2.2, 1.16, 2.2, 1.05, glass);
   b.box(-1.2, 2.2, -2.5, 1.2, 2.35, 1.3, red);
-  // the roof monitors: a turret, a barrel and a nozzle (forward, and a second aft)
-  for (const [z, s] of [[NOZZLE[2] - 0.6, 1], [-2.0, 0.8]]) {
+  // the roof monitors: a turret, a barrel and a nozzle (forward, pointing ahead;
+  // and a second aft, pointing astern)
+  for (const [z, s, dir] of [[NOZZLE[2] - 0.6, 1, 1], [AFT[2] + 0.75, 0.8, -1]]) {
     b.cyl(0, z, 2.35, 2.75, 0.28 * s, 0.24 * s, 10, brass);
-    b.rod([0, 2.75, z], [0, 3.05, z + 0.9 * s], 0.11 * s, brass);
-    b.cyl(0, z + 0.95 * s, 3.0, 3.12, 0.08 * s, 0.06 * s, 8, dark);
+    b.rod([0, 2.75, z], [0, 3.05, z + dir * 0.9 * s], 0.11 * s, brass);
+    b.cyl(0, z + dir * 0.95 * s, 3.0, 3.12, 0.08 * s, 0.06 * s, 8, dark);
   }
   // a ladder mast with a blue lamp, and hose reels on deck
   b.rod([0, 2.35, -1.2], [0, 5.2, -1.2], 0.07, white);
@@ -46,8 +48,8 @@ export function modelFireboat(b) {
   for (const sg of [-1, 1]) b.quad([sg * (bow.w + 0.01), bow.h - 0.55, bow.z - 0.6], [sg * (bow.w + 0.01), bow.h - 0.55, bow.z + 0.4], [sg * (bow.w + 0.01), bow.h - 0.2, bow.z + 0.4], [sg * (bow.w + 0.01), bow.h - 0.2, bow.z - 0.6], white, [sg, 0, 0]);
   return {
     sternZ: -L / 2, gunwale: sec(0).h, noOutboard: true, standing: true, hideDriver: true,
-    driver: [0.4, 0.1, 0], passenger: [-0.5, 0.3, -3], eye: [0.4, 2.55, 1.0],
-    lights: [[-0.15, 5.5, -1.2], [0.15, 5.5, -1.2]],
+    driver: [0.4, 0.1, 0], passenger: [-0.5, 0.3, -3], eye: [0.55, 2.0, 1.3], // in the wheelhouse's windscreen, under the forward monitor
+    lights: [[-1.0, 2.55, 1.15], [1.0, 2.55, 1.15], [0.3, 5.55, -1.2], [-0.3, 5.55, -1.2]], // roof corners and mast head
   };
 }
 
@@ -57,56 +59,69 @@ export class Fireboat {
     this.g = g;
     this.on = false;
     this.acc = 0;
-    this.aim = 0; // monitor bearing, relative to the bow
+    // the two monitors: bearing relative to the way each faces (bow, stern)
+    this.jets = [{ at: NOZZLE, face: 0, aim: 0, acc: 0 }, { at: AFT, face: Math.PI, aim: 0, acc: 0 }];
     g.fires.enable(true);
   }
 
   trigger() {
     this.on = !this.on;
     this.g.audio.waterJet(this.on ? 1 : 0);
+    // blue lights flashing while the water's on
+    if (this.on) this.g.abilities.beaconsOn(this.g.player);
+    else this.g.abilities.beaconsOff();
     if (this.on) this.g.ui.toast(this.g.fires.fire ? 'Cannons on: get within 45 m and they swing onto the fire' : 'Cannons on', 2200);
   }
 
   update(dt, p) {
-    const g = this.g;
     if (!this.on) return;
-    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
+    let doused = false;
+    for (const j of this.jets) doused = this._jet(dt, p, j) || doused;
+    if (doused) this.g.fires.douse(dt);
+  }
+
+  // one monitor's jet: onto a fire in its reach, else out the way it faces
+  // (the bow one nudged by the helm); true if it's on the fire
+  _jet(dt, p, j) {
+    const g = this.g;
+    const bx = Math.sin(p.heading), bz = Math.cos(p.heading);
+    const fx = j.face ? -bx : bx, fz = j.face ? -bz : bz, rx = fz, rz = -fx;
     const sc = p.spec.scale || 1;
-    const nx = p.x + fx * NOZZLE[2] * sc, nz = p.z + fz * NOZZLE[2] * sc, ny = NOZZLE[1] * sc + (p.heave || 0);
-    // swing onto a fire in reach; otherwise straight ahead, nudged by the helm
+    const nx = p.x + bx * j.at[2] * sc, nz = p.z + bz * j.at[2] * sc, ny = j.at[1] * sc + (p.heave || 0);
     const f = g.fires.fire;
     let tx, tz, ty = 0.2, onFire = false;
     if (f && !f.out) {
       const dx = f.x - nx, dz = f.z - nz, d = Math.hypot(dx, dz);
-      const rel = Math.atan2(dx * fz - dz * fx, dx * fx + dz * fz); // bearing off the bow (+ = port)
+      const rel = Math.atan2(dx * fz - dz * fx, dx * fx + dz * fz);
       if (d < REACH && Math.abs(rel) < 2.2) { onFire = true; tx = f.x; tz = f.z; ty = f.y; }
     }
-    const want = onFire ? Math.atan2((tx - nx) * rx + (tz - nz) * rz, (tx - nx) * fx + (tz - nz) * fz) : -p.steer * 0.35;
-    this.aim += (want - this.aim) * Math.min(1, dt * 3);
-    const D = onFire ? Math.hypot(tx - nx, tz - nz) : 30;
-    const ax = fx * Math.cos(this.aim) + rx * Math.sin(this.aim), az = fz * Math.cos(this.aim) + rz * Math.sin(this.aim);
+    const want = onFire ? Math.atan2((tx - nx) * rx + (tz - nz) * rz, (tx - nx) * fx + (tz - nz) * fz) : (j.face ? p.steer : -p.steer) * 0.35;
+    j.aim += (want - j.aim) * Math.min(1, dt * 3);
+    const D = onFire ? Math.hypot(tx - nx, tz - nz) : j.face ? 24 : 30;
+    const ax = fx * Math.cos(j.aim) + rx * Math.sin(j.aim), az = fz * Math.cos(j.aim) + rz * Math.sin(j.aim);
     if (!onFire) { tx = nx + ax * D; tz = nz + az * D; }
     // a ballistic jet (the spray particles' drag is allowed for: see spray.js)
     const T = 0.6 + D / 38, drag = 0.6;
     const vh = (D * drag) / (1 - Math.exp(-drag * T)), vy = (ty - ny + 0.5 * 9.8 * T * T) / T;
-    this.acc += dt * 90;
-    while (this.acc >= 1) {
-      this.acc -= 1;
-      const j = 0.04;
+    j.acc += dt * (j.face ? 70 : 90);
+    while (j.acc >= 1) {
+      j.acc -= 1;
+      const jt = 0.04;
       g.spray.spawn(nx, ny, nz,
-        ax * vh * (1 + (Math.random() - 0.5) * j) + p.vx, vy * (1 + (Math.random() - 0.5) * j), az * vh * (1 + (Math.random() - 0.5) * j) + p.vz,
+        ax * vh * (1 + (Math.random() - 0.5) * jt) + p.vx, vy * (1 + (Math.random() - 0.5) * jt), az * vh * (1 + (Math.random() - 0.5) * jt) + p.vz,
         T + 0.25, 0.45 + Math.random() * 0.4);
     }
-    if (onFire) g.fires.douse(dt);
-    else {
+    if (!onFire) {
       // soak whoever's where it comes down
       for (const b of g.traffic.boats) if (Math.hypot(b.x - tx, b.z - tz) < b.spec.L * 0.5 + 2) b.rock = Math.max(b.rock || 0, 0.8);
       if (Math.random() < dt * 4) g.spray.burst(tx, tz, 0, 0, 1.2);
     }
+    return onFire;
   }
 
   dispose() {
     this.g.audio.waterJet(0);
+    this.g.abilities.beaconsOff();
     this.g.fires.enable(false);
   }
 }

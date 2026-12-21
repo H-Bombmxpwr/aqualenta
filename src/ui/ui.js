@@ -219,6 +219,22 @@ export class UI {
     $(id)._set(String(v));
   }
 
+  // ---- seaplane flight panel ----
+  setFlight(f) {
+    const el = $('flight');
+    el.classList.toggle('hidden', !f);
+    if (!f) return;
+    const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+    set('fl-kn', String(Math.round(f.kn)));
+    set('fl-alt', String(Math.round(f.alt)));
+    set('fl-vs', `${f.climb > 0.3 ? '↑' : f.climb < -0.3 ? '↓' : ''}${Math.abs(f.climb).toFixed(1)}`);
+    set('fl-hdg', String(Math.round(f.heading) % 360).padStart(3, '0'));
+    $('fl-altbar').style.width = `${Math.round(Math.min(1, f.alt / 120) * 100)}%`;
+    set('fl-below', `Below: ${f.below}`);
+    set('fl-status', f.status);
+    el.classList.toggle('warn', f.warn);
+  }
+
   // ---- sailboat wind panel ----
   /** rel: wind direction relative to the bow (+ = from the right); power 0..1 */
   setWind(show, rel = 0, name = '', power = 0, irons = false) {

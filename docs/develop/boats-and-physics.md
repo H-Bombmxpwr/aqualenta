@@ -36,6 +36,24 @@ Flags
 That covers the skier on the tow line, the rooster tail, the spinnaker, the cargo hold, the siren, the
 serenade, the fan boat's drift scoring and the rest. `boats/rowing.js` is the gondola's rhythm.
 
+Boats with a whole mechanism of their own get a class in their own file, listed in `SPECIAL` in
+`abilities.js`: `hydrofoil.js`, `fireboat.js`, `duckboat.js`, `seaplane.js` and `garbageBarge.js`. Each takes
+`(game, player, previous)`, where `previous` is the same boat's last instance (so the seaplane stays in the air
+and the garbage barge keeps its load through a respawn), and may define `pre(p, mods, dt)` to change the
+step's thrust, drag and turn, `update(dt)`, `trigger()` for {kbd}`E`, a `msg` for the prompt, and `dispose()`.
+They drive the player body through three fields:
+
+`lift`
+: Metres above the water. The hydrofoil on its foils, the duck boat on land, the seaplane in the air.
+  `updateVisual`, the camera, the bridges and the shallows all allow for it.
+
+`wallSdf`
+: A distance field to collide with instead of `sdfWorld`. The duck boat's leaves out the island slopes it can
+  drive up, but keeps the city's blocks and the houses' footprint obstacles.
+
+`noWalls`
+: Skip wall collisions (the seaplane in flight).
+
 ## The player boat
 
 `boats/player.js` integrates the boat at a fixed step:
@@ -49,6 +67,17 @@ serenade, the fan boat's drift scoring and the rest. `boats/rowing.js` is the go
 5. **Collisions** (below).
 
 Then `updateVisual` sets the model's pitch, roll and bob from the motion.
+
+**Drawn between steps.** Physics runs at a fixed 60 Hz, which often isn't the screen's rate (120 Hz on most
+Macs). Each step keeps the pose before it (`px`, `pz`, `ph`, for the player and every traffic boat), and
+`game._blend` sets a drawn pose (`rx`, `rz`, `rh`) that fraction of the way to the current one. `updateVisual`,
+traffic and the camera (through `game._viewBody()`) use that pose. Without it a fast boat judders and looks
+doubled. Jumps of more than 30 m, such as teleports, aren't blended.
+
+**Speeds that aren't the hull's.** A special boat can drive the speed itself in `pre`, inside the fixed step:
+the seaplane in the air sets its velocity from the throttle (up to 108.5 m/s, 211 kn) and zeroes the drag,
+and the hydrofoil scales thrust and drag by how far up its foils it is (`foil`, 0 to 1), so its ~170 kn
+comes only on the foils.
 
 ## Collisions
 

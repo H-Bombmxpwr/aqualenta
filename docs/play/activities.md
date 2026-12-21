@@ -26,7 +26,8 @@ your city.
 
 ## Water-taxi fares
 
-Passengers wait at the yellow taxi stands. Pull up, stop, and they board. Each passenger has a name and a
+Passengers wait at the yellow taxi stands. Not every stand has someone waiting, and a stand you've just served
+stays empty for a while. Pull up, stop, and they board. Each passenger has a name and a
 request, and that sets the clock and the tip:
 - one has a train to catch
 - one gets seasick
@@ -49,7 +50,7 @@ earns three stars.
 ## Fires
 
 Take the fireboat and, now and then, a building somewhere in the city catches fire. A flame on the map shows
-where. Get within range, turn on the cannons with {kbd}`E` and keep the water on it until the smoke turns to
+where. Get within range, turn on the cannons with {kbd}`E` (the bow one covers what's ahead, the stern one what's behind) and keep the water on it until the smoke turns to
 steam. The quicker you put it out, the more it pays. A fire left too long burns out and pays nothing.
 
 ## Salvage

@@ -199,12 +199,12 @@ export const PLAYER_BOATS = {
     name: 'Hydrofoil',
     blurb: 'heavy and slow until 20 kn on open water, then it lifts onto its foils and flies',
     model: (b) => modelHydrofoil(b),
-    // ~23 kn in the water; up on the foils (hydrofoil.js) the drag falls away: ~65 kn
+    // ~23 kn in the water; up on the foils (hydrofoil.js) the drag falls away: ~170 kn
     thrust: 8, linDrag: 0.05, quadDrag: dragFor(11.8, 8, 0.05), latDrag: 2.2, turn: 0.95, response: 3, speedDamp: 0.3,
     hull: hullPts(4.2, 1.13), halfBeam: 1.13, length: 8.4, camDist: 12.5, camHeight: 4,
     pitchHz: 0.85, rollHz: 0.95, damp: 0.42, trim: 0.9, bank: 0.8,
     engineSound: { pitch: 1.15, tone: 1.1, gain: 1.1 },
-    statTop: 33.4, // on the foils (the picker's speed bar)
+    statTop: 88, // on the foils (the picker's speed bar)
   },
   fireboat: {
     name: 'Fireboat',
@@ -220,8 +220,8 @@ export const PLAYER_BOATS = {
     name: 'Duck boat',
     blurb: 'an amphibious tour bus: drive straight up an island’s beach and across the fields',
     model: (b) => modelDuckboat(b),
-    // ~12 kn afloat, rolling about (low damping); on land see duckboat.js
-    thrust: 3, linDrag: 0.06, quadDrag: dragFor(6.2, 3, 0.06), latDrag: 1.6, turn: 0.75, response: 1.8,
+    // ~16 kn afloat, rolling about (low damping); about the same on land (duckboat.js)
+    thrust: 3, linDrag: 0.06, quadDrag: dragFor(8.06, 3, 0.06), latDrag: 1.6, turn: 0.75, response: 1.8,
     hull: boxPts(4.6, 1.4), halfBeam: 1.4, length: 9.4, camDist: 13.5, camHeight: 5.2, build: 1.5,
     pitchHz: 0.55, rollHz: 0.5, damp: 0.14, trim: 0.25, bank: -0.3,
     engineSound: { pitch: 0.6, tone: 0.55, gain: 1.3, rumble: 0.4 },
@@ -230,7 +230,7 @@ export const PLAYER_BOATS = {
     name: 'Seaplane',
     blurb: 'taxi it about the lagoon, then take off (E) and fly anywhere: lands on open water only',
     model: (b) => modelSeaplane(b),
-    // ~41 kn on the water; ~72 kn in the air (seaplane.js)
+    // ~41 kn on the water; up to 211 kn in the air (seaplane.js)
     thrust: 9, linDrag: 0.04, quadDrag: dragFor(21, 9, 0.04), latDrag: 1.6, turn: 0.9, response: 2.2,
     hull: SEAPLANE_HULL, halfBeam: 1.6, length: 9.6, camDist: 17, camHeight: 5.5, build: 0.7,
     pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
@@ -243,13 +243,13 @@ PLAYER_BOATS.garbage = {
   name: 'Garbage barge',
   blurb: 'a lagoon scow with a crane: haul floating junk into the hold for pay',
   model: (b) => modelGarbageBarge(b),
-  // ~18 kn, heavy and slow in the turns
-  thrust: 0.9, linDrag: 0.01, quadDrag: dragFor(9.5, 0.9, 0.01), latDrag: 0.5, turn: 0.22, response: 0.45,
-  spool: 0.3, coastDrag: 0.04, reverse: 0.8,
-  hull: boxPts(23, 5.6), halfBeam: 5.6, length: 46, camDist: 62, camHeight: 26, build: 1.6,
+  // 100 m, as big as the lake barge; ~18 kn, heavy and slow in the turns
+  thrust: 0.9, linDrag: 0.01, quadDrag: dragFor(9.5, 0.9, 0.01), latDrag: 0.4, turn: 0.16, response: 0.36,
+  spool: 0.25, coastDrag: 0.04, reverse: 0.8,
+  hull: boxPts(50, 15), halfBeam: 15, length: 100, camDist: 115, camHeight: 38, build: 1.6,
   heavy: true, openWaterOnly: true,
   pitchHz: 0.3, rollHz: 0.35, damp: 0.6, trim: 0.15, bank: 0.2,
-  wake: { life: 20, spread: 0.32, scale: 3.5, churn: 0.8 },
+  wake: { life: 24, spread: 0.32, scale: 5.5, churn: 1 },
   engineSound: { pitch: 0.42, tone: 0.35, gain: 2, rumble: 0.9 },
 };
 

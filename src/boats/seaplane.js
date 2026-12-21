@@ -2,13 +2,28 @@
 // water it taxis like a boat, wings and all, so it only fits on the wide
 // canals and the lagoon. With 30 kn on and clear water ahead, E takes off; up
 // there nothing's in the way, it climbs over the islands' mountains by itself,
-// and E again brings it down, but only onto open water.
+// and E again brings it down: onto the lagoon, or right into a canal if you
+// line it up (miss, and the rooftops bounce you back up).
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { sdfWorld, toGrid } from '../world/layout.js';
 import { islandsNear, islandHeight } from '../world/islandLayout.js';
+import { whereAmI } from '../world/whereAmI.js';
+import { regionAtPoint } from '../world/regions/index.js';
 
-const SPAN = 11.2, CRUISE = 55, TAKEOFF = 15; // wingspan m, cruising height m, take-off speed m/s
+// how high the roofs (or the ground) are where there's no water: below this
+// over land, a plane coming down has hit something
+function roofAt(x, z) {
+  const ground = terrainAt(x, z);
+  const [gx, gz] = toGrid(x, z);
+  const r = regionAtPoint(gx, gz);
+  if (r && r.type === 'town') return ground + 13; // low houses
+  if (r) return ground + 5; // dikes, huts, quays
+  if (ground > 0.5) return ground + 6; // an island: trees and houses
+  return 24; // the city's palazzi
+}
+const SPAN = 11.2, CRUISE = 105, TAKEOFF = 15; // wingspan m, cruising height m, take-off speed m/s
+const FLY = 108.5, APPROACH = 30; // top speed in the air (211 kn), and slowed for the landing (58 kn)
 const PROP = [0, 2.05, 3.55]; // propeller hub (model space)
 
 export function modelSeaplane(b) {
@@ -39,7 +54,7 @@ export function modelSeaplane(b) {
   b.box(-0.08, 1.9, 3.4, 0.08, 2.2, 3.5, dark); // spinner base
   return {
     sternZ: -5, gunwale: 1.2, noOutboard: true,
-    driver: [0.25, 1.3, 1.2], passenger: [-0.25, 1.3, 0.2], eye: [0.25, 2.25, 1.5], deckY: 1.3,
+    driver: [0.25, 1.3, 1.2], passenger: [-0.25, 1.3, 0.2], eye: [0.25, 2.72, 2.05], deckY: 1.3, // (just over the cabin roof, ahead of the wing: the view clear past the nose)
   };
 }
 
@@ -51,10 +66,11 @@ function modelPropeller(b) {
   b.box(-0.15, -0.15, -0.1, 0.15, 0.15, 0.25, col('#a8262b'));
 }
 
-/** hull outline for collisions: floats and wingtips */
+/** hull outline for collisions: the floats and the tailplane (the high wing
+ * clears the quays, so it can come down into a canal) */
 export const SEAPLANE_HULL = [
   [0, 3.4], [1.35, 3.1], [-1.35, 3.1], [1.6, 0], [-1.6, 0], [1.35, -2.6], [-1.35, -2.6], [0, -6.2],
-  [SPAN / 2, 1.0], [-SPAN / 2, 1.0], [SPAN / 4, 1.0], [-SPAN / 4, 1.0], [1.9, -5.7], [-1.9, -5.7],
+  [1.9, -5.7], [-1.9, -5.7],
 ];
 
 function terrainAt(x, z) {
@@ -104,11 +120,23 @@ export class Seaplane {
 
   pre(dt, p, m) {
     if (!this.flying) return;
-    // no drag from the water: quick, and it turns on its wings
-    m.drag *= this.landing && this.alt < 25 ? 0.75 : 0.32; // flaps down on the approach
+    // it turns on its wings
     m.latDrag *= 3;
     m.turn *= 0.75;
     m.response *= 0.8;
+    // airspeed: the throttle sets it, from flying speed up to 211 kn, and the
+    // engine spools to it over a few seconds; on the approach it slows. Up here
+    // nothing slips sideways: it's all along the heading. (Done here, in the
+    // fixed physics step, so it never fights the step's own integration.)
+    const thr = Math.max(0, p.throttle) * (p.boosting ? 1 : 0.92) + (p.boosting ? 0.08 : 0);
+    let want = TAKEOFF + (FLY - TAKEOFF) * thr;
+    if (this.landing && this.alt < 30) want = Math.min(want, APPROACH);
+    const v = Math.max(TAKEOFF, p.forwardSpeed);
+    const nv = v + (want - v) * Math.min(1, dt * (want > v ? 0.3 : 0.5));
+    p.vx = Math.sin(p.heading) * nv;
+    p.vz = Math.cos(p.heading) * nv;
+    // no drag left for the step to apply: the airspeed above is the whole story
+    m.drag = 0;
   }
 
   update(dt, p) {
@@ -119,34 +147,45 @@ export class Seaplane {
     this.disc.material.opacity = Math.max(0, Math.min(0.3, (p.rpm - 0.25) * 0.5));
     if (!this.flying) { p.lift = 0; return; }
     p.noWalls = true;
-    // never below flying speed up there
-    const v = p.forwardSpeed;
-    if (v < TAKEOFF) {
-      const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-      p.vx += fx * (TAKEOFF - v);
-      p.vz += fz * (TAKEOFF - v);
-    }
     // height: cruise, well clear of the ground ahead; or down to the water to land
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
     let ground = 0;
-    for (const d of [0, 60, 140]) ground = Math.max(ground, terrainAt(p.x + fx * d, p.z + fz * d));
+    const la = Math.max(1, p.forwardSpeed / 25); // look further ahead the faster it goes
+    for (const d of [0, 60, 140, 260]) ground = Math.max(ground, terrainAt(p.x + fx * d * la, p.z + fz * d * la));
     let target = Math.max(CRUISE, ground + 40);
     let msg = null;
+    this.spring = Math.max(0, (this.spring || 0) - dt);
     if (this.landing) {
-      let clear = true;
-      for (let d = -20; d <= 120; d += 20) if (sdfWorld(p.x + fx * d, p.z + fz * d) < 14) { clear = false; break; }
-      target = clear ? 0 : Math.max(18, ground + 25);
-      if (!clear) msg = '✈ Find open water to land on';
+      // straight down, anywhere: the lagoon, a lake, or threaded into a canal.
+      // Water under the floats when they touch, and it's down. Come down on a
+      // roof or a quay instead (below the rooftops with no water under the
+      // fuselage) and it bounces you back up to try again.
+      target = this.spring > 0 ? this.springTo : 0;
+      const water = sdfWorld(p.x, p.z);
+      if (this.spring <= 0 && water < 1.2 && this.alt < roofAt(p.x, p.z)) {
+        this.spring = 1.6;
+        this.springTo = this.alt + 18;
+        this.climbBoost = 16; // m/s, a sharp hop up
+        g.audio.bump(1.2);
+        g.rig.addShake(0.3);
+        g.ui.toast('Boing! Clipped the rooftops: line up on the water and try again', 2200);
+      }
+      if (this.alt < 20 && water < 1.2) msg = '✈ Not over water: you’ll bounce off';
     }
     const was = this.alt;
-    const rate = target > this.alt ? 7 : 5;
+    this.climbBoost = Math.max(0, (this.climbBoost || 0) - dt * 14);
+    const rate = target > this.alt ? 7 + this.climbBoost : this.landing ? (this.alt > 30 ? 12 : 6) : 5;
     this.alt += Math.max(-rate * dt, Math.min(rate * dt, target - this.alt));
     this.climb = (this.alt - was) / Math.max(1e-4, dt);
     p.lift = this.alt;
     p.camExtra = Math.min(14, this.alt * 0.25);
-    // a plane's attitude: nose up in the climb, banked in the turns
-    p.pitch = -this.climb * 0.025;
-    p.roll = Math.max(-0.6, Math.min(0.6, -p.yawRate * 0.9));
+    // a plane's attitude: nose up in the climb, banked in the turns, both
+    // eased (straight from the turn rate they'd shiver with every nudge)
+    const k = Math.min(1, dt * 2.5);
+    this.bank = (this.bank || 0) + (Math.max(-0.6, Math.min(0.6, -p.yawRate * 0.9)) - (this.bank || 0)) * k;
+    this.nose = (this.nose || 0) + (-this.climb * 0.025 - (this.nose || 0)) * k;
+    p.pitch = this.nose;
+    p.roll = this.bank;
     p.pitchVel = p.rollVel = 0;
     p.heave = 0;
     if (this.alt <= 0.05 && this.landing) {
@@ -160,6 +199,21 @@ export class Seaplane {
       g.ui.toast('Down on the water', 1800);
     }
     this.msg = msg;
+    this.ground = ground;
+  }
+
+  /** for the flight panel (game._flightPanel) */
+  instruments(p) {
+    const kn = Math.max(0, p.forwardSpeed) * 1.944;
+    let status;
+    if (!this.flying) status = kn >= TAKEOFF * 1.944 ? 'Ready: E to take off' : `Taxi · take-off at ${Math.round(TAKEOFF * 1.944)} kn`;
+    else if (this.landing) status = this.spring > 0 ? 'Bounced! Going round' : this.alt < 14 ? 'Final approach' : 'Descending to land';
+    else status = this.climb > 1 ? 'Climbing' : this.climb < -1 ? 'Descending' : 'Cruising';
+    return {
+      kn, alt: this.alt, agl: Math.max(0, this.alt - (this.ground || 0)),
+      climb: this.climb, heading: ((p.heading * 180) / Math.PI + 360) % 360, flying: this.flying, status,
+      below: whereAmI(p.x, p.z).label, warn: !!(this.flying && this.landing && (this.spring > 0 || (this.alt < 20 && sdfWorld(p.x, p.z) < 1.2))),
+    };
   }
 
   dispose(p) {

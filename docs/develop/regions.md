@@ -46,10 +46,13 @@ src/world/regions/
 | `water` | | How far its water reaches from its land (m). The default is 165. |
 | `blocksEdge(r, gx, gz)` | | `true` where the city's lagoon routes should not run (inside works, behind walls). |
 | `mapKind(r, gx, gz)` | | `2` for built works (quays, dikes) rather than natural land. |
+| `mapSdf(r, gx, gz)` | | A simpler outline for the map than `sdf` (the port leaves out its ships and causeway piers). |
+| `mapShapes(r)` | | Polygons the map draws over the land: `[{ poly: [[gx, gz], …], fill, stroke? }]` (the port's ships, cranes, containers, causeway). |
+| `trafficLoop(r)` | | A closed loop of grid points that a couple of AI barges follow while the player is in the region. |
 | `edge(r, axis, i, j)` | town | Its own canal plan: is this grid edge a canal? |
 | `major(r, axis, i, j)` | town | Its grand canal's half width on this edge (0 for none). |
 | `style(r, ci, cj)` | town | How its blocks look: `{ reg, color(rng), floors(rng, grand), noSpecial, moored?, mooredStep?, laundry?, heart }`. |
-| `buildBlock(out, r, ci, cj, slab, rng, quality, building)` | town | Extras on one of its blocks: the market hall, the leaning tower, the furnaces. |
+| `buildBlock(out, r, ci, cj, slab, rng, quality, building, fond)` | town | Extras on one of its blocks: the market hall, the leaning tower, the furnaces, the street furniture. `fond` is the quay width on each side (0 where houses rise from the water); `canalFronts(slab, fond, fn)` in the kit walks its canal fronts. |
 
 The region object `r` that `make` receives already has these fields:
 - `id`, `I`, `J`, `kind`, `K` (the kind object), `type`

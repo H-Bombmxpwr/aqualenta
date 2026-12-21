@@ -554,8 +554,10 @@ export class PlayerBoat {
   }
 
   updateVisual(dt) {
-    this.root.position.set(this.x, TIDE.h + this.lift, this.z);
-    this.root.rotation.y = this.heading;
+    // the blended pose between physics steps, when there is one (game._blend)
+    const sync = this.rx !== undefined && Math.abs(this.rx - this.x) + Math.abs(this.rz - this.z) < 30;
+    this.root.position.set(sync ? this.rx : this.x, TIDE.h + this.lift, sync ? this.rz : this.z);
+    this.root.rotation.y = sync ? this.rh : this.heading;
     this.tilt.position.y = this.heave + 0.02 + this.air;
     this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll, 'YXZ');
     if (this.crew) danceCrew(this.crew, this.time);

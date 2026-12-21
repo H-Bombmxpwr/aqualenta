@@ -1139,8 +1139,36 @@ export class Game {
 
   // One fixed step of the water world: who is steering what, then everything
   // moves, then collisions settle who pushed whom (physics/collide.js).
+  /**
+   * Physics runs at a fixed 60 Hz; screens often run faster (120 Hz) or out of
+   * step with it. Drawn where the last step left them, boats would move on
+   * some frames and not others, a judder that reads as a double image at
+   * speed. So they're drawn this fraction (a) of the way from the step before
+   * to the last one. (A jump, such as a teleport, isn't blended.)
+   */
+  _blend(a) {
+    const p = this.player;
+    const lerpPose = (o) => {
+      if (o.px === undefined || Math.abs(o.x - o.px) + Math.abs(o.z - o.pz) > 30) { o.rx = o.x; o.rz = o.z; o.rh = o.heading; return; }
+      o.rx = o.px + (o.x - o.px) * a; o.rz = o.pz + (o.z - o.pz) * a;
+      o.rh = o.ph + Math.atan2(Math.sin(o.heading - o.ph), Math.cos(o.heading - o.ph)) * a;
+    };
+    lerpPose(p);
+    for (const b of this.traffic.boats) lerpPose(b);
+  }
+
+  /** the player as the camera should see it: the blended pose (see _blend) */
+  _viewBody() {
+    const p = this.player;
+    if (p.rx === undefined) return p;
+    const v = this._view && Object.getPrototypeOf(this._view) === p ? this._view : (this._view = Object.create(p));
+    v.x = p.rx; v.z = p.rz; v.heading = p.rh;
+    return v;
+  }
+
   _physicsStep() {
     const p = this.player, fleet = this.world.fleet;
+    p.px = p.x; p.pz = p.z; p.ph = p.heading; // (for drawing between steps: see _blend)
     const obs = this.obstacles, moor = (this._moor ||= []);
     obs.length = 0; moor.length = 0;
     this.world.near(p.x, p.z, p.L > 40 ? 2 : 1, (d) => {
@@ -1337,6 +1365,7 @@ export class Game {
         this._physicsStep();
         this.distance += this.player.speed * STEP;
       }
+      this._blend(this.acc / STEP);
       const pl = this.player;
       this._bumped = this._bumped || pl.bump > 0.6;
       if (pl.bump > 0.6) {
@@ -1445,7 +1474,10 @@ export class Game {
       }
     }
 
-    this.world.update(this.player.x, this.player.z, this.started ? 5 : 12, this.player.vx, this.player.vz);
+    // flying at 200 kn the city goes by a cell every two thirds of a second:
+    // give the builder double time so it keeps up
+    const fast = this.player.speed > 45 ? 2 : 1;
+    this.world.update(this.player.x, this.player.z, this.started ? 5 * fast : 12, this.player.vx, this.player.vz);
     if (!this.started) {
       const pct = this.world.loading;
       this.ui.setLoading(pct ? `Building the city… ${pct}` : '');
@@ -1462,7 +1494,7 @@ export class Game {
     else if (this.player.speed > 1.2) this._fishHold = false;
     this.rig.holdOrbit = this._fishHold;
     if (this.photo.active) this.photo.update(dt);
-    else this.rig.update(dt, this.player, this.autopilot.enabled ? this.autopilot.path : null);
+    else this.rig.update(dt, this._viewBody(), this.autopilot.enabled ? this.autopilot.path : null);
     this._timeOfDay(paused ? 0 : dt);
     this.atmosphere.update(dt, this.camera, this.player);
     {
@@ -1470,7 +1502,12 @@ export class Game {
       // fill the distance with low-detail scenery
       const [pgx, pgz] = toGrid(this.player.x, this.player.z);
       const base = this.atmosphere.baseFog;
-      const far = (nearGiant(pgx, pgz, 900) ? Math.max(base, 1500) : base) * this.weather.fogMul;
+      let far = nearGiant(pgx, pgz, 900) ? Math.max(base, 1500) : base;
+      // up in the seaplane: the view opens out with height (to ~2 km at cruise),
+      // the far scenery filling in the lagoons, islands and city beyond
+      const alt = this.player.noWalls ? this.player.lift || 0 : 0;
+      if (alt > 8) far = Math.max(far, Math.min(2100, base + alt * 17));
+      far *= this.weather.fogMul;
       this.atmosphere.setFogTarget(far, this._snapFog ? 10 : dt);
       this._snapFog = false;
       const fog = this.atmosphere.fogFar;
@@ -1494,6 +1531,15 @@ export class Game {
     const seaT = Math.min(1, 0.12 + openN / 9);
     this.player.sea += ((nearOpen ? seaT : 0.12) - this.player.sea) * Math.min(1, dt * 0.5);
     if (this.started && !paused) { this._prompts(dt); this._watchStuck(dt); }
+    // seaplane flight panel (only in the seaplane), a few times a second
+    {
+      const sp = this.started && this.player.type === 'seaplane' && this.abilities.special;
+      const now = performance.now();
+      if (sp && sp.instruments) {
+        if (!(now - (this._flT || 0) < 120)) { this._flT = now; this.ui.setFlight(sp.instruments(this.player)); }
+      } else if (this._flShown) this.ui.setFlight(null);
+      this._flShown = !!(sp && sp.instruments);
+    }
     // sailboat wind panel (only while sailing)
     const sailing = this.started && !!this.player.spec.sail;
     if (sailing) {

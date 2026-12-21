@@ -4,7 +4,8 @@
 // houses, and not up the steep mountainsides), then splashes back in. The city's
 // quays are too high to climb, and the regions keep their walls.
 import { hull } from './models.js';
-import { col } from '../world/meshbuilder.js';
+import * as THREE from 'three';
+import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { toGrid, slabSdfGrid } from '../world/layout.js';
 import { islandsNear, islandHeight } from '../world/islandLayout.js';
 import { regionSdf } from '../world/regions/index.js';
@@ -47,7 +48,7 @@ export function modelDuckboat(b) {
   }
   // benches for the tour, a windscreen up front and a striped canopy on poles
   for (let z = -3.4; z < 1.6; z += 1.0) b.box(-1.0, 0.6, z, 1.0, 0.95, z + 0.35, red);
-  b.box(-1.15, 1.25, 2.1, 1.15, 1.95, 2.18, glass);
+  b.box(-1.15, 1.25, 2.1, 1.15, 1.62, 2.18, glass); // a low windscreen: the driver sees over it
   for (const [x, z] of [[-1.1, -3.9], [1.1, -3.9], [-1.1, 2.1], [1.1, 2.1], [-1.1, -0.9], [1.1, -0.9]]) b.rod([x, 1.25, z], [x, 2.65, z], 0.04, cream);
   for (let i = 0; i < 8; i++) {
     const z0 = -4.05 + i * 0.78;
@@ -59,7 +60,7 @@ export function modelDuckboat(b) {
   b.box(-0.6, 2.75, 1.8, 0.6, 3.1, 1.86, cream);
   return {
     sternZ: -L / 2, gunwale: sec(0).h, noOutboard: true,
-    driver: [0.5, 0.75, 1.5], passenger: [-0.5, 0.65, -1.2], eye: [0.5, 2.0, 1.7],
+    driver: [0.5, 0.75, 1.5], passenger: [-0.5, 0.65, -1.2], eye: [0.5, 2.1, 1.6],
   };
 }
 
@@ -87,13 +88,37 @@ export class Duck {
     p.wallSdf = duckSdf;
     this.ashore = false;
     this.told = false;
+    // spokes and tread lugs over each tyre (the tyres themselves are in the
+    // hull's mesh), turned as the wheels roll, and faster when they spin
+    this.wheels = [];
+    for (const sg of [-1, 1]) {
+      const b = new MeshBuilder(false), steel = col('#c9ccce'), lug = col('#4a4a4c');
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI;
+        b.rod([sg * 0.23, Math.cos(a) * 0.4, Math.sin(a) * 0.4], [sg * 0.23, -Math.cos(a) * 0.4, -Math.sin(a) * 0.4], 0.05, steel);
+      }
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+        b.rod([0, c * 0.6, s * 0.6], [0, c * 0.66, s * 0.66], 0.11, lug);
+        b.rod([sg * 0.2, c * 0.6, s * 0.6], [sg * 0.2, c * 0.66, s * 0.66], 0.05, lug);
+      }
+      const geo = b.build();
+      for (const z of DUCK_WHEELS) {
+        const m = new THREE.Mesh(geo, g.boatMat);
+        m.position.set(sg * 1.18, -0.2, z);
+        p.tilt.add(m);
+        this.wheels.push(m);
+      }
+    }
+    this.turn = 0; // the wheels' angle
+    this.spin = 0; // their spin rate, rad/s
   }
 
   pre(dt, p, m) {
     if (!this.ashore) return;
-    // wheels on grass: slow, but they grip
-    m.drag *= 3.4;
-    m.thrust *= 0.9;
+    // on its wheels: a touch quicker than afloat (~16 kn), and they grip
+    m.drag *= 1.19;
+    m.thrust *= 1.2;
     m.latDrag *= 3;
     m.response *= 1.5;
   }
@@ -113,6 +138,24 @@ export class Duck {
       if (!ashore && p.speed > 2) { g.spray.burst(p.x + fx * hl, p.z + fz * hl, fx, fz, Math.min(3, 1 + p.speed * 0.3)); g.audio.splash(8); }
       this.ashore = ashore;
     }
+    // the wheels: rolling with the ground ashore, and spinning when the
+    // throttle's opened faster than the grass will take (or they first bite on
+    // the beach); in the water they just idle round with the drive
+    {
+      const v = p.forwardSpeed, R = 0.62;
+      const roll = v / R;
+      const slip = this.ashore ? Math.max(0, p.throttle) * Math.max(0, 1 - Math.abs(v) / 8) * 22 : 0;
+      const want = this.ashore ? roll + slip : Math.max(0, p.throttle) * 4;
+      this.spin += (want - this.spin) * Math.min(1, dt * (this.ashore ? 6 : 2));
+      this.turn += this.spin * dt;
+      for (const m of this.wheels) m.rotation.x = this.turn;
+      // spinning: grass and sand flung up behind the back wheels
+      if (this.ashore && slip > 4 && Math.random() < dt * slip * 0.8) {
+        const z = DUCK_WHEELS[0];
+        for (const sg of [-1, 1]) g.spray.spawn(p.x + fx * z + rx * sg * 1.18, p.root.position.y + 0.1, p.z + fz * z + rz * sg * 1.18,
+          -fx * (2 + Math.random() * 2), 1.5 + Math.random() * 1.5, -fz * (2 + Math.random() * 2), 0.6, 0.25 + Math.random() * 0.2);
+      }
+    }
     if (this.ashore) {
       // follow the slope: bow up the hill, lean with the camber
       const hf = Math.max(w, groundAt(p.x + fx * hl, p.z + fz * hl)), hs = Math.max(w, groundAt(p.x - fx * hl, p.z - fz * hl));
@@ -126,5 +169,8 @@ export class Duck {
 
   dispose(p) {
     p.wallSdf = null;
+    for (const m of this.wheels) p.tilt.remove(m);
+    if (this.wheels[0]) this.wheels[0].geometry.dispose();
+    if (this.wheels[3]) this.wheels[3].geometry.dispose();
   }
 }

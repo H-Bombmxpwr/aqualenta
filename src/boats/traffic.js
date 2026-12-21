@@ -341,6 +341,7 @@ export class Traffic {
    */
   step(dt, player, world) {
     for (const b of this.boats) {
+      b.px = b.x; b.pz = b.z; b.ph = b.heading; // (drawn between steps: game._blend)
       if (--b.ctxT <= 0) { b.ctxT = 3; this._perceive(b, player, world); }
       // pulled over for a siren or a horn: edge right and wait
       if (b.yieldT > 0) {
@@ -403,7 +404,8 @@ export class Traffic {
       b.phase += dt;
       const s = Math.max(0, b.speed);
       const pitch = b.spec.spray ? -Math.min(0.07, s * 0.007) : 0;
-      b.root.position.set(b.x, TIDE.h + Math.sin(b.phase * 1.4) * 0.03, b.z);
+      const bl = b.rx !== undefined && Math.abs(b.rx - b.x) + Math.abs(b.rz - b.z) < 30;
+      b.root.position.set(bl ? b.rx : b.x, TIDE.h + Math.sin(b.phase * 1.4) * 0.03, bl ? b.rz : b.z);
       let heel = 0;
       if (b.spec.sail) {
         // sail on the side away from the wind (the rig is baked to +x), heeled over
@@ -415,7 +417,7 @@ export class Traffic {
       let rock = 0;
       if (b.rock > 0) { b.rock = Math.max(0, b.rock - dt * 0.6); rock = Math.sin(b.phase * 5) * 0.16 * b.rock; }
       const rough = 1 + 6 * (this.chop || 0); // storms toss them about
-      b.root.rotation.set(pitch + Math.sin(b.phase * 0.9) * 0.01 * rough, b.heading, heel + rock + Math.sin(b.phase * 1.1) * 0.015 * rough - b.yawRate * 0.08, 'YXZ');
+      b.root.rotation.set(pitch + Math.sin(b.phase * 0.9) * 0.01 * rough, bl ? b.rh : b.heading, heel + rock + Math.sin(b.phase * 1.1) * 0.015 * rough - b.yawRate * 0.08, 'YXZ');
       if (b.gondolier) {
         const stroke = Math.sin(b.phase * 1.6);
         b.gondolier.rotation.x = stroke * 0.12;

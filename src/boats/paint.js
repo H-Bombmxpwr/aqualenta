@@ -23,7 +23,7 @@ const KEYS = {
   gondola: { hull: ['#17171a', '#121214'], trim: ['#b08a3a'], uph: ['#8e1f24'] },
   sailboat: { hull: ['#f3efe6'], trim: ['#1f3f66'] },
   vaporetto: { hull: ['#3a3d40'], trim: ['#111111'] },
-  hydrofoil: { hull: ['#f2efe8'], trim: ['#1f7f86'] },
+  hydrofoil: { hull: ['#2c3138'], trim: ['#ff6a1a'] },
   fireboat: { hull: ['#b3221c'], trim: ['#efece4'] },
   duck: { hull: ['#f2c230'], trim: ['#c8402e'] },
   seaplane: { hull: ['#efe6d0'], trim: ['#a8262b'] },
