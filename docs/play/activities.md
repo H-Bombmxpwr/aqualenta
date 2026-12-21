@@ -7,7 +7,7 @@
 <figure class="shot narrow"><img src="../_static/shots/panel-trials.webp" alt="The Trials panel" loading="lazy" /><figcaption>The Trials panel</figcaption></figure>
 
 Press {kbd}`T` or open *Trials* to start a course from wherever you are. Gates appear ahead, and you pass through
-them in order.
+them in order. In the city, the minimap draws the way to the next gate along the canals as a gold line.
 
 | Trial | Course |
 | --- | --- |
@@ -25,6 +25,9 @@ boat drives it beside you. *Copy challenge link* makes a `?ghost=…` link, so a
 your city.
 
 ## Water-taxi fares
+
+With a passenger aboard (or a delivery to make), the minimap and big map draw the shortest way to the
+stand along the canals as a gold line, turn by turn, to use with the arrow at the top of the screen.
 
 Passengers wait at the yellow taxi stands. Not every stand has someone waiting, and a stand you've just served
 stays empty for a while. Pull up, stop, and they board. Each passenger has a name and a
@@ -71,34 +74,38 @@ The *Pescatore* trophy asks for five different kinds.
   the album.
 - **Message bottles:** they float in the canals. Drive over one to fish it out.
 
-## Lions of St Mark
+## Lions
 
-Collecting the lions is the game's long quest. The badge at the corner of the minimap shows your
-collection (3/10, say); click it to open the trophy cabinet and the cartographer.
+Collecting the lions is the game's long quest. The badge at the top-left corner of the minimap shows your
+collection (3/13, say); click it to open the trophy cabinet and the cartographer.
 
-- **The ten core lions:** the same ten stand in every Venice, each with a name. Find one and it goes
-  into your collection for good, whichever Venice you found it in. Each pays €25.
-  - Seven are winged bronze lions on stone plinths, on the fondamenta within a kilometre or so of the start.
-  - *Leone dell'Isola* is up on the slope of the nearest big island. Only the duck boat, driving ashore,
+- **The thirteen core lions** stand in every world (every seed), each with a name. Find one and it goes
+  into your collection for good: find the salt-marsh lion in one world and it's yours in all of them.
+  Each pays €25. Hover a lion in the cabinet to see where it stands.
+  - **Ten region lions,** one for each kind of region: the salt marsh, the glassworks, the fishing town,
+    the painted village, the barrier beach, the walled shipyard, the abandoned islands, the fish farms,
+    the mainland port, and the river and locks. Each stands on a stone pier in the water just off the
+    nearest region of its kind, usually 4–8 km from the start, so you'll have to go exploring (or
+    teleport there). The pier is solid: steer past close by.
+  - **The hillside lion** is up the slope of the nearest big island. Only the duck boat, driving ashore,
     reaches it.
-  - *Leone della Colonna* stands on a granite column high above the rooftops. Fly the seaplane low past it.
-  - *Leone del Rio* is up the narrowest canal near the start. It shows itself only to a gondolier.
-- **The golden lion:** every Venice hides one golden lion of its own, worth €100. Find it and it's
-  marked in your cabinet; golden lions from different Venices add up (there are trophies for one and
-  for five).
-- **Seeing them:** lions glint in the daylight as you pass. After dark each one glows warm gold, and
-  the glow stays visible from far off, so you can spot them from the air. Collected lions go dark;
-  the golden one keeps shining.
-- **The cartographer** (in the trophy cabinet) sells charts with the money you earn from fares,
-  deliveries and other work:
+  - **The column lion** stands on a tall column above the city's rooftops. Fly the seaplane low past it.
+  - **The canal lion** is up the narrowest canal near the start. It shows itself only to a gondolier.
+- **The golden lion:** every world hides one golden lion of its own on a quay near the start, worth €100.
+  Golden lions from different worlds add up (there are trophies for one and for five).
+- **Seeing them:** lions glint in daylight as you pass. After dark each one glows warm gold, and the
+  glow stays visible from far off, so you can spot them from the air. Collected lions go dark; the
+  golden one keeps shining.
+- **The cartographer** (in the trophy cabinet, with your purse shown large) sells charts with the
+  money you earn from fares, deliveries and other work:
   - A *rough chart* (from €40) draws a dashed circle on the minimap and big map. The nearest
     uncharted lion is somewhere inside it.
   - An *exact chart* (from €120) puts a gold pin right on the nearest lion.
-  - Each chart you buy in a Venice raises the next one's price (+€10 rough, +€25 exact).
+  - Each chart you buy in a world raises the next one's price (+€10 rough, +€25 exact).
 - **Free clues:**
   - About a third of message bottles hold a torn piece of a chart: a free rough chart.
   - Passengers sometimes tell you a rumour as they leave ("maybe 400 m to the north-east…").
-  - Radio Venezia's listeners phone in lion sightings now and then.
+  - The radio's listeners phone in lion sightings now and then.
   - The cabinet always tells you how far, and which way, the nearest lion is.
 
 Your collection pays off as it grows:
@@ -106,9 +113,9 @@ Your collection pays off as it grows:
 | Lions | Unlocks |
 |---|---|
 | 3 | Rose marble hull paint. Lions glint from twice as far (180 m). |
-| 6 | Murano glass trim. The cartographer's charts are a quarter off. |
-| 9 | The Doge's standard flag. A gold arrow on the minimap's rim points to the nearest lion left. |
-| 10 | Fireworks over your boat and the city's bells. Gold leaf, the golden lion flag, and a gilt lion figurehead on your bow (on every boat; switch it off in the Boats panel). |
+| 6 | Blown-glass trim. The cartographer's charts are a quarter off. |
+| 9 | The lion standard flag. A gold arrow on the minimap's rim points to the nearest lion left. |
+| 13 | Fireworks over your boat and the city's bells. Gold leaf, the golden lion flag, and a gilt lion figurehead on your bow (on every boat; switch it off in the Boats panel). |
 
 ```{note}
 Chart prices follow your earnings. A taxi fare pays roughly €10–30 and takes two or three minutes,
@@ -155,7 +162,7 @@ raised walkways for a fare. The *Tide planner* shows when the next acqua alta is
 
 ## Trophies
 
-<figure class="shot narrow"><img src="../_static/shots/panel-cabinet.webp" alt="The trophy cabinet, with the lions of St Mark at the top" loading="lazy" /><figcaption>The trophy cabinet, with the lions of St Mark at the top</figcaption></figure>
+<figure class="shot narrow"><img src="../_static/shots/panel-cabinet.webp" alt="The trophy cabinet, with the lions at the top" loading="lazy" /><figcaption>The trophy cabinet, with the lions at the top</figcaption></figure>
 
 The trophy cabinet (*Log → cup*) holds 28 medals in bronze, silver and gold. They cover:
 - **Work and play:** fares, deliveries, three-star parking, a trial gold, a regatta win.

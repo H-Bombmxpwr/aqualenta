@@ -66,6 +66,7 @@ import { NavLights } from '../environment/navLights.js';
 import { Searchlight } from '../boats/searchlight.js';
 import { cityPhase } from '../life/schedule.js';
 import { Lions } from '../missions/lions.js';
+import { Guide } from '../navigation/guide.js';
 import { Achievements } from '../missions/achievements.js';
 import { setPaint } from '../boats/paint.js';
 import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
@@ -204,6 +205,7 @@ export class Game {
         if (id === 'boats-menu') this.ui.renderPaint(this.player.type, this.lions.count);
         if (id === 'tides-menu') this._renderTides();
         if (id === 'cabinet-menu') this._renderCabinet();
+        if (id === 'news-menu') this.ui.renderNews();
         if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));
         this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
         this._boatRoom();
@@ -253,6 +255,7 @@ export class Game {
     this.quayLife = new QuayLife(this.scene, { spray: this.spray, audio: this.audio });
     // the river regions' lock gates and swing bridges (world/regions/riverWorks.js)
     this.riverWorks = new RiverWorks(this.scene, { ui: this.ui, audio: this.audio, spray: this.spray });
+    this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)
     this.lions = new Lions(this.scene, this.boatMat, {
       ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) },
       // the finale: fireworks over you, every bell in the city, and the figurehead goes on
@@ -325,7 +328,7 @@ export class Game {
       if (hash(b.x | 0, b.z | 0, 9130) > 0.34) return false; // a third of the bottles
       const l = this.lions.chart('rough', this.player.x, this.player.z, false);
       if (!l) return false;
-      this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A golden lion' : 'A lion of St Mark'} is somewhere in the circle it marks on your map`, 5500);
+      this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A golden lion' : 'A lion'} is somewhere in the circle it marks on your map`, 5500);
       return true;
     };
     this.radio.setOn(settings.radio !== false);
@@ -554,7 +557,7 @@ export class Game {
     if (this._mapT < 1 / 20) return; // a map needs only a few fps
     this._mapT = 0;
     this.minimap.drawBig(document.getElementById('bigmap-canvas'), {
-      player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers(),
+      player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers(), guide: this.guide.path,
     }, this.mapRange);
   }
 
@@ -1028,26 +1031,28 @@ export class Game {
       charts: ['rough', 'exact'].map((k) => ({ kind: k, price: L.price(k), any: !!L.chartTarget(k, p.x, p.z) })),
     }, (kind) => {
       const price = L.price(kind);
-      if (!L.chartTarget(kind, p.x, p.z)) return this.ui.toast('Nothing left to chart in this Venice');
+      if (!L.chartTarget(kind, p.x, p.z)) return this.ui.toast('Nothing left to chart in this world');
       if (!this.jobs.spend(price)) return this.ui.toast(`Not enough money: a chart costs €${price} (you have €${Math.floor(this.jobs.earned)})`);
       const l = L.chart(kind, p.x, p.z);
       this.audio.chime(2);
-      const need = l.core != null && l.core >= 7 && ['the duck boat', 'the seaplane', 'a gondola'][l.core - 7];
+      const need = l.island ? 'the duck boat' : l.column ? 'the seaplane' : l.rio ? 'a gondola' : null;
       this.ui.toast(`🗺 ${kind === 'rough' ? 'A rough chart: the lion is somewhere in the circle on your map' : 'An exact chart: the lion is pinned on your map'}${need ? `. You’ll need ${need}` : ''} (−€${price})`, 4500);
       this._renderCabinet();
       this._updateLionBadge();
     });
   }
 
-  /** the lion badge by the minimap: your collection, and this Venice's golden lion */
+  /** the lion badge by the minimap (your collection, and this world's golden lion), and your purse */
   _updateLionBadge() {
     const L = this.lions, el = document.getElementById('lion-badge');
     if (!el) return;
+    const eur = Math.floor(this.jobs.earned);
+    if (eur !== this._purse) { this._purse = eur; document.getElementById('purse').textContent = `€${eur.toLocaleString()}`; }
     const key = `${L.count}/${L.total}/${L.goldHere}`;
     if (key === this._lionKey) return;
     this._lionKey = key;
     el.innerHTML = `<svg class="ic"><use href="#i-lion"/></svg> ${L.count}/${L.total}${L.goldHere ? ' <b class="gold">✦</b>' : ''}`;
-    el.title = `Lions of St Mark: ${L.count} of ${L.total} collected${L.goldHere ? ', and this Venice’s golden lion' : ''}. Click for the cartographer`;
+    el.title = `Lions: ${L.count} of ${L.total} collected${L.goldHere ? ', and this world’s golden lion' : ''}. Click for the cartographer`;
   }
 
   _onTabHidden(hidden) {
@@ -1542,6 +1547,12 @@ export class Game {
       }
       if (this.started) {
         this.lions.update(dt, this.player);
+        {
+          // the minimap's route: to the fare's stand or the delivery, else the next trial gate
+          const dest = this.jobs.markers.find((m) => m.kind === 'dest'), gate = this.trials.upcoming[0];
+          const goal = dest || (gate ? { x: gate.x, z: gate.z } : null);
+          this.guide.update(dt, this.player, settings.guideRoute === false ? null : goal);
+        }
         this._updateLionBadge();
         this.quayLife.update(dt, { world: this.world, player: this.player, hour: this.clock, lv: this.weather.lv, night: this.atmosphere.night || 0 });
         this.riverWorks.update(dt, this.player);
@@ -1708,7 +1719,7 @@ export class Game {
     if (this.started) {
       const now = performance.now(); // wall clock: a slow frame rate shouldn't make the label lag
       if (!(now < this._whereT)) { this._whereT = now + 400; this._updateWhere(); }
-      this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers() });
+      this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers(), guide: this.guide.path });
     }
     // photos show the place, not the game's markers (the viewpoint ring and its camera, beams, gates)
     const clean = this.photo.active || !!this._snapCb;

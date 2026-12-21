@@ -30,7 +30,8 @@ src/
   boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint, funnel smoke,
                      and one file each for the boats with a mechanism of their own (hydrofoil,
                      fireboat, duckboat, seaplane, garbageBarge) plus the cruise ship's and the hidden ocean liner's models
-  navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot
+  navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot,
+                     the minimap's guide line (guide.js: A* over the canal junctions)
   physics/           capsule collisions and momentum, masses
   missions/          trials, regatta, jobs (taxi, bottles, viewpoints), deliveries, parking, police,
                      fires (the fireboat's call-outs), salvage (junk for the garbage barge), fishing, ghosts, lions (the quest, the
@@ -122,8 +123,8 @@ Everything the player keeps lives in `localStorage`, under keys starting `acqua-
 - best times and ghosts
 - the postcard album and catch log
 - trophies and the daily streak
-- the lion collection (`acqua-lenta-lions-v2`): the core lions for good, golden lions and charts per
-  seed. An old v1 save (twelve lions per Venice) becomes as many core lions as your best Venice had
+- the lion collection (`acqua-lenta-lions-v3`): the core lions by id, for good; golden lions and
+  charts per seed. Older saves (v2 by index, v1 twelve per seed) become as many core lions as they had
 - paint jobs
 
 The only server state is the daily leaderboard (see {doc}`../operate/leaderboard-api`).

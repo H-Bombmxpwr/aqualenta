@@ -43,7 +43,7 @@ export const QUIRKS = {
   cruise: { name: 'Ship’s horn', key: 'foghorn', text: 'E: a long blast on the horn and everything ahead gets out of the way. B: the next big ship; V: back to your boat.' },
   liner: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. Switch to the cinematic camera for something special. O or V: back to your boat.' },
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
-  yacht: { name: 'Party', text: '' },
+  yacht: { name: 'Party', text: 'The music and the dancers come with it. L: back to your boat.' },
 };
 
 const STOP_NAMES = ['San Marco', 'Rialto', 'Accademia', 'San Zaccaria', 'Ca’ d’Oro', 'Arsenale', 'Giardini', 'San Tomà', 'Salute', 'Zattere'];
@@ -107,7 +107,8 @@ export class Abilities {
     if (this.special && this.special.trigger) return this.special.trigger(p);
     switch (q && q.key) {
       case 'hop':
-        if (p.speed > 3 && p.hop(2.4 + Math.min(1.5, p.speed * 0.08))) g.audio.whoosh();
+        if (p.speed > 3 && p.hop(2.4 + Math.min(1.5, p.speed * 0.08))) { g.audio.whoosh(); ui.toast('Hop!', 900); }
+        else ui.toast(`${q.name}: ${q.text} (get moving to hop)`, 3600);
         return;
       case 'skier':
         if (this.skier) { this._skierOff(); ui.toast('Skier back aboard'); } else this._skierOn(p);
@@ -127,7 +128,7 @@ export class Abilities {
         } else ui.toast('Stop alongside a quay to load cargo');
         return;
       case 'siren':
-        if (this.siren) this._sirenOff(); else this._sirenOn(p);
+        if (this.siren) { this._sirenOff(); ui.toast('Siren off'); } else { this._sirenOn(p); ui.toast('🚨 Siren on: boats ahead pull over'); }
         return;
       case 'call':
         if (g.jobs.taxi && g.jobs.taxi.kind === 'emergency') { if (this.siren) this._sirenOff(); else this._sirenOn(p); return; }
@@ -143,11 +144,13 @@ export class Abilities {
       case 'tack': {
         const w = windRel(p.heading);
         this.tack = { target: wrap(p.heading + 2 * w), t: 3 };
+        ui.toast('⛵ Ready about… tacking through the wind', 1800);
         return;
       }
       case 'horn':
         g.audio.horn(false);
         g.traffic.clearWay(p, { radius: 70, hold: 3, shift: 1.5 });
+        ui.toast('📯 Toot! (stop at a yellow taxi stand for riders)', 2000);
         return;
       case 'foghorn':
         if (this.clearCool > 0) return;

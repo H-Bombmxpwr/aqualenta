@@ -21,7 +21,12 @@ that in the Daily panel.
 
 Under the minimap is the kind of place you're in: the city canals, a grand canal, the open lagoon, a lighthouse,
 an island's coast, or a region by name (a painted village, the fish farms, the abandoned islands and so on). The big
-map ({kbd}`M`) shows it too, in its bottom-left corner.
+map ({kbd}`M`) shows it too, in its bottom-left corner. Above the minimap are your lion collection (left;
+click it for the trophy cabinet) and your purse (right): the money you've earned in this world.
+
+Messages at the top of the screen and trophy pop-ups don't stay up long. The bell in the *Log* group of
+the top bar (with an orange dot when there's something new) opens *Recent*: the last 80 messages, radio
+lines and trophies, newest first.
 
 ## Running it yourself
 

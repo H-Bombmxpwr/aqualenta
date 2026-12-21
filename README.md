@@ -48,7 +48,7 @@ Keys can be remapped in the Controls panel. Touch controls appear on phones.
   town, a painted village, glassworks, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled
   shipyard, a port and a river with locks.
 - **Things to do:** speed trials, a regatta, taxi fares, deliveries, parking, fishing, firefighting, salvage,
-  postcards, a quest to collect the lions of St Mark (with charts to buy),
+  postcards, a quest to collect thirteen lions across the regions (with charts to buy),
   trophies, police chases and a daily challenge with a shared leaderboard.
 - **Living city:** traffic that follows the time of day, people on the quays, festa nights with fireworks.
 - **Weather and tides:** day and night, rain, fog and storms, acqua alta, and a tide planner.

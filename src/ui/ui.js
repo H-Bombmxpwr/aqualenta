@@ -18,7 +18,7 @@ const GROUPS = { drive: 'Driving', do: 'Things to do', screen: 'Camera & screen'
 const NOTES = {
   drive: ['Gondola: row a stroke in time with the oar with throttle ahead (tap), a back stroke with astern'],
   do: ['Taxi: stop by a yellow passenger, take them to the yellow beam', 'Deliveries: stop at a crate dock, take the load to the beam',
-    'Bottles: drive through them. Postcards: stop in the orange ring. Lions of St Mark: pass close by one', 'Parking: stop inside a berth with blue poles and a P',
+    'Bottles: drive through them. Postcards: stop in the orange ring. Lions: pass close by one (the badge by the map shows your collection)', 'Parking: stop inside a berth with blue poles and a P',
     'Acqua alta: people stranded on flooded campi wave from the edge; stop by them to ferry them to a dry quay'],
   screen: ['Look around: drag the mouse / right stick / drag on the right side'],
 };
@@ -304,7 +304,31 @@ export class UI {
     $('chase-bar').style.width = `${Math.min(100, (d / escape) * 100)}%`;
   }
 
+  /** remember a message for the Recent panel (kind: 'msg', 'radio' or 'trophy') */
+  note(kind, text, extra = '') {
+    if (!text || (kind === 'msg' && text.length < 8)) return; // ("Hop!", "BWAAAH": not worth keeping)
+    const L = (this.news = this.news || []);
+    const last = L[0];
+    if (last && last.text === text && Date.now() - last.at < 5000) return;
+    L.unshift({ kind, text, extra, at: Date.now() });
+    if (L.length > 80) L.length = 80;
+    if (this.openPanel === 'news-menu') this.renderNews();
+    else document.querySelector('#tb-news .news-dot')?.classList.remove('hidden');
+  }
+
+  /** the Recent panel */
+  renderNews() {
+    document.querySelector('#tb-news .news-dot')?.classList.add('hidden');
+    const L = this.news || [];
+    const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
+    const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+    $('news-list').innerHTML = L.length
+      ? L.map((n) => `<div class="news-item ${n.kind}"><span class="news-k">${n.kind === 'trophy' ? '<svg class="ic"><use href="#i-trophy"/></svg>' : n.kind === 'radio' ? '<svg class="ic"><use href="#i-radio"/></svg>' : '<svg class="ic"><use href="#i-bell"/></svg>'}</span><div><b>${esc(n.text)}</b>${n.extra ? `<span>${esc(n.extra)}</span>` : ''}</div><em>${ago(n.at)}</em></div>`).join('')
+      : '<div class="row hint center">Nothing yet: messages show up here as they happen.</div>';
+  }
+
   toast(msg, ms = 1800) {
+    this.note('msg', msg);
     const t = $('toast');
     t.textContent = msg;
     t.classList.add('show');
@@ -385,9 +409,9 @@ export class UI {
     document.querySelectorAll('[data-action="autopilot"]').forEach((x) => x.classList.toggle('on', on));
   }
 
-  /** the paint shop for this boat: swatches (some need lions of St Mark), flag, name, figurehead */
+  /** the paint shop for this boat: swatches (some need lions), flag, name, figurehead */
   renderPaint(type, lions) {
-    const lockText = (n) => ` (collect ${n} lions of St Mark)`;
+    const lockText = (n) => ` (collect ${n} lions)`;
     const shop = $('paint-shop');
     const ok = paintable(type);
     shop.classList.toggle('off', !ok);
@@ -404,17 +428,18 @@ export class UI {
     $('paint-flag').querySelectorAll('button').forEach((b) => {
       const lock = FLAGS.find(([v]) => v === b.dataset.v)[2];
       b.disabled = lions < lionsNeeded(lock);
-      b.title = b.disabled ? `Collect ${lionsNeeded(lock)} lions of St Mark` : '';
+      b.title = b.disabled ? `Collect ${lionsNeeded(lock)} lions` : '';
       b.classList.toggle('on', (settings.flag || '') === b.dataset.v);
     });
     $('paint-name').value = settings.boatName || '';
-    const fig = $('paint-figure'), all = lions >= 10;
+    const fig = $('paint-figure'), all = lions >= lionsNeeded('lions');
     fig.disabled = !all;
     fig.textContent = settings.figurehead && all ? 'On' : 'Off';
     fig.classList.toggle('on', !!(settings.figurehead && all));
-    $('paint-figure-note').textContent = all ? 'a gilt lion on the bow' : 'collect all ten lions';
-    const next = [[3, 'rose marble hull'], [6, 'Murano glass trim'], [9, 'the Doge’s standard'], [10, 'gold leaf, the golden lion flag and the figurehead']].find(([n]) => lions < n);
-    $('paint-unlocks').textContent = next ? `Lions of St Mark: ${lions} of 10. At ${next[0]}: ${next[1]}.` : 'All ten lions of St Mark: everything unlocked.';
+    const N = lionsNeeded('lions');
+    $('paint-figure-note').textContent = all ? 'a gilt lion on the bow' : `collect all ${N} lions`;
+    const next = [[3, 'rose marble hull'], [6, 'blown-glass trim'], [9, 'the lion standard flag'], [N, 'gold leaf, the golden lion flag and the figurehead']].find(([n]) => lions < n);
+    $('paint-unlocks').textContent = next ? `Lions: ${lions} of ${N}. At ${next[0]}: ${next[1]}.` : `All ${N} lions: everything unlocked.`;
   }
 
   _applyA11y() {
@@ -494,6 +519,7 @@ export class UI {
 
   /** a trophy won: the medal and its name, for a few seconds */
   trophy(a) {
+    this.note('trophy', `Trophy won: ${a.real || a.name}`, a.realText || a.text);
     const el = $('trophy-pop');
     el.innerHTML = `${medalSVG(a)}<div><small>Trophy won</small><b>${a.real || a.name}</b><span>${a.realText || a.text}</span></div>`;
     el.classList.remove('hidden');
@@ -514,15 +540,14 @@ export class UI {
     }).join('');
     const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
     $('cab-lions').innerHTML = lions.collection.map((c) =>
-      `<span class="lion${c.got ? ' got' : ''}" title="${c.got ? c.name : c.need ? `Still to find: ${c.how}` : 'Still to find'}">${icon}</span>`).join('') +
-      `<span class="lion gold${lions.goldHere ? ' got' : ''}" title="${lions.goldHere ? 'This Venice’s golden lion: found' : 'This Venice’s golden lion: every Venice hides one'}">${icon}</span>`;
-    const got = lions.collection.filter((c) => c.got).map((c) => c.name);
-    $('cab-lion-hint').textContent = (lions.count >= lions.total
-      ? `All ${lions.total} lions of St Mark are in your collection: gold leaf and the golden lion flag are in the paint shop.`
-      : `${lions.count} of ${lions.total} in your collection${got.length ? ` (${got.join(', ')})` : ''}. The same ten stand in every Venice: seven on the fondamenta near the start, one up on an island, one on a column above the rooftops, one up the narrowest rio.`) +
-      ` Golden lions: ${lions.goldCount} (one per Venice).` +
-      (lions.hint ? ` The nearest one you haven’t found is about ${Math.round(lions.hint.d / 50) * 50} m to the ${lions.hint.dir}.` : '');
-    $('cab-money').textContent = `You have €${Math.floor(lions.money)}.`;
+      `<span class="lion${c.got ? ' got' : ''}" title="${c.name}: ${c.got ? 'collected' : c.here === false ? `${c.how} (none in this world: try another seed)` : c.how}">${icon}</span>`).join('') +
+      `<span class="lion gold${lions.goldHere ? ' got' : ''}" title="${lions.goldHere ? 'This world’s golden lion: found' : 'This world’s golden lion: every world hides one'}">${icon}</span>`;
+    $('cab-lion-hint').innerHTML = (lions.count >= lions.total
+      ? `All ${lions.total} lions are in your collection: gold leaf, the golden lion flag and the figurehead are yours.`
+      : `${lions.count} of ${lions.total} in your collection. The same ${lions.total} stand in every world, and once you've found one it's yours for good. Hover a lion above to see where it is.`) +
+      ` Golden lions: ${lions.goldCount} (every world, or seed, hides one of its own).` +
+      (lions.hint ? ` The nearest one you haven’t found is about ${lions.hint.d >= 1500 ? `${(lions.hint.d / 1000).toFixed(1)} km` : `${Math.round(lions.hint.d / 50) * 50} m`} to the ${lions.hint.dir}.` : '');
+    $('cab-money').innerHTML = `Your purse <b>€${Math.floor(lions.money)}</b>`;
     $('cab-charts').innerHTML = lions.charts.map((c) =>
       `<button class="chart-buy" data-k="${c.kind}"${c.any ? '' : ' disabled'}><b>${c.kind === 'rough' ? 'Rough chart' : 'Exact chart'} · €${c.price}</b><span>${c.kind === 'rough' ? 'A circle on your maps that the nearest uncharted lion is somewhere inside' : 'A pin on your maps, right on the nearest lion'}</span></button>`).join('');
     for (const b of $('cab-charts').querySelectorAll('button')) b.onclick = () => onChart && onChart(b.dataset.k);
@@ -574,6 +599,7 @@ export class UI {
     const el = $('radio');
     if (!text) { el.classList.remove('show'); return; }
     $('radio-t').textContent = text;
+    this.note('radio', text);
     el.classList.toggle('urgent', urgent);
     el.classList.remove('hidden');
     el.classList.add('show');

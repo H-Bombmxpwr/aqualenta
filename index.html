@@ -56,7 +56,8 @@
 
     <canvas id="minimap"></canvas>
     <div id="where" class="where" aria-live="polite"></div>
-    <button id="lion-badge" class="lion-badge" title="Lions of St Mark"></button>
+    <button id="lion-badge" class="lion-badge" title="Lions"></button>
+    <div id="purse" class="purse" title="Your money: earned from fares, deliveries, salvage and lions"></div>
     <div id="bigmap" class="hidden">
       <canvas id="bigmap-canvas"></canvas>
       <div id="bigmap-where" class="where"></div>
@@ -208,6 +209,7 @@
         <symbol id="i-radio" viewBox="0 0 24 24"><rect x="2.6" y="7.6" width="18.8" height="12.4" rx="2"/><path d="M6 7.6l11-4.4"/><circle cx="15.6" cy="13.8" r="3.2"/><path d="M5.6 11.4h5.2M5.6 14h5.2M5.6 16.6h5.2"/></symbol>
         <symbol id="i-lamp" viewBox="0 0 24 24"><path d="M3.4 9.2h6l4.4-3.6v12.8l-4.4-3.6h-6z"/><path d="M16.6 8.4l3.6-2M16.8 12h4M16.6 15.6l3.6 2"/></symbol>
         <symbol id="i-tide" viewBox="0 0 24 24"><path d="M2.4 16c2.4 0 2.4-1.8 4.8-1.8s2.4 1.8 4.8 1.8 2.4-1.8 4.8-1.8 2.4 1.8 4.8 1.8"/><path d="M2.4 20.2c2.4 0 2.4-1.8 4.8-1.8s2.4 1.8 4.8 1.8 2.4-1.8 4.8-1.8 2.4 1.8 4.8 1.8"/><path d="M12 2.6v9M8.8 8.4 12 11.6l3.2-3.2"/></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.8V11a6 6 0 0 1 12 0v5.8l1.8 1.8H4.2z"/><path d="M10 20.6a2 2 0 0 0 4 0M12 3v2"/></symbol>
         <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3.6h10v4.6a5 5 0 0 1-10 0z"/><path d="M7 5.2H4.4a2.6 2.6 0 0 0 3 3.8M17 5.2h2.6a2.6 2.6 0 0 1-3 3.8"/><path d="M12 13.2v3.6M9.4 16.8h5.2v3.4H9.4zM7.8 20.4h8.4"/></symbol>
         <symbol id="i-lion" viewBox="0 0 24 24"><path d="M12 2.8l1.9 2.5 2.9-1.2.4 3.1 3.1.4-1.2 2.9 2.5 1.9-2.5 1.9 1.2 2.9-3.1.4-.4 3.1-2.9-1.2L12 22l-1.9-2.5-2.9 1.2-.4-3.1-3.1-.4 1.2-2.9-2.5-1.9 2.5-1.9-1.2-2.9 3.1-.4.4-3.1 2.9 1.2z"/><circle cx="12" cy="12.6" r="4.6"/><circle cx="10.3" cy="11.6" r=".6" fill="currentColor"/><circle cx="13.7" cy="11.6" r=".6" fill="currentColor"/><path d="M11 14.4l1 .9 1-.9"/></symbol>
         <symbol id="i-fish" viewBox="0 0 24 24"><path d="M2.6 12c3-4.6 9.2-5.6 14.2-1.4l3.6-3v8.8l-3.6-3C11.8 17.6 5.6 16.6 2.6 12z"/><circle cx="7" cy="11.2" r=".9" fill="currentColor"/></symbol>
@@ -236,7 +238,7 @@
         <button data-panel="daily-menu" data-tip="Daily challenge"><svg class="ic"><use href="#i-calendar"/></svg></button>
         <button data-panel="time-menu" data-tip="Time &amp; weather"><svg class="ic"><use id="tb-time-ic" href="#i-sun"/></svg></button>
         <button data-panel="tides-menu" data-tip="Tide planner"><svg class="ic"><use href="#i-tide"/></svg></button>
-        <button data-action="photo" data-tip="Photo mode · O"><svg class="ic"><use href="#i-camera"/></svg></button>
+        <button data-action="photo" data-tip="Photo mode · I"><svg class="ic"><use href="#i-camera"/></svg></button>
       </div>
       <div class="tb-right">
         <div class="tb-group" data-label="Helm">
@@ -245,6 +247,7 @@
           <button data-action="camera" data-tip="Camera view · C"><svg class="ic"><use href="#i-spyglass"/></svg></button>
         </div>
         <div class="tb-group" data-label="Log">
+          <button data-panel="news-menu" data-tip="Recent messages &amp; trophies" id="tb-news"><svg class="ic"><use href="#i-bell"/></svg><i class="news-dot hidden"></i></button>
           <button data-panel="album-menu" data-tip="Postcard album"><svg class="ic"><use href="#i-postcard"/></svg></button>
           <button data-panel="cabinet-menu" data-tip="Trophy cabinet"><svg class="ic"><use href="#i-trophy"/></svg></button>
           <button data-panel="controls-menu" data-tip="Controls"><svg class="ic"><use href="#i-key"/></svg></button>
@@ -282,15 +285,25 @@
       </div>
     </div>
 
+    <div id="news-menu" class="overlay menu-panel hidden">
+      <div class="panel wide">
+        <h2>Recent</h2>
+        <div class="row hint center">Messages, radio lines and trophies from this voyage, newest first.</div>
+        <div class="news" id="news-list"></div>
+        <div class="row center"><button class="primary close-panel">Done</button></div>
+      </div>
+    </div>
+
     <div id="cabinet-menu" class="overlay menu-panel hidden">
       <div class="panel wide">
         <h2>Trophy cabinet</h2>
         <div class="row hint center" id="cab-sum"></div>
-        <h3>Lions of St Mark</h3>
+        <h3>Lions</h3>
         <div class="lions-row" id="cab-lions"></div>
         <div class="row hint" id="cab-lion-hint"></div>
         <h3>The cartographer</h3>
-        <div class="row hint">Old charts of the city, marked with lions. Prices rise as you buy more in a Venice. <span id="cab-money"></span></div>
+        <div class="purse-big" id="cab-money"></div>
+        <div class="row hint">Old charts marked with lions. Prices rise as you buy more in a world.</div>
         <div class="charts" id="cab-charts"></div>
         <h3>Medals</h3>
         <div class="medals" id="cab-medals"></div>
@@ -442,7 +455,7 @@
       <div class="panel">
         <h2>Settings</h2>
         <div class="panel-nav">
-          <button data-goto="boats-menu"><svg class="ic"><use href="#i-gondola"/></svg> Boats</button><button data-goto="teleport-menu"><svg class="ic"><use href="#i-map"/></svg> Teleport</button><button data-goto="trials-menu"><svg class="ic"><use href="#i-watch"/></svg> Trials</button><button data-goto="daily-menu"><svg class="ic"><use href="#i-calendar"/></svg> Daily</button><button data-goto="time-menu"><svg class="ic"><use href="#i-sun"/></svg> Time</button><button data-goto="tides-menu"><svg class="ic"><use href="#i-tide"/></svg> Tides</button><button data-action="photo"><svg class="ic"><use href="#i-camera"/></svg> Photo</button><button data-goto="album-menu"><svg class="ic"><use href="#i-postcard"/></svg> Album</button><button data-goto="cabinet-menu"><svg class="ic"><use href="#i-trophy"/></svg> Trophies</button><button data-goto="controls-menu"><svg class="ic"><use href="#i-key"/></svg> Controls</button>
+          <button data-goto="boats-menu"><svg class="ic"><use href="#i-gondola"/></svg> Boats</button><button data-goto="teleport-menu"><svg class="ic"><use href="#i-map"/></svg> Teleport</button><button data-goto="trials-menu"><svg class="ic"><use href="#i-watch"/></svg> Trials</button><button data-goto="daily-menu"><svg class="ic"><use href="#i-calendar"/></svg> Daily</button><button data-goto="time-menu"><svg class="ic"><use href="#i-sun"/></svg> Time</button><button data-goto="tides-menu"><svg class="ic"><use href="#i-tide"/></svg> Tides</button><button data-action="photo"><svg class="ic"><use href="#i-camera"/></svg> Photo</button><button data-goto="album-menu"><svg class="ic"><use href="#i-postcard"/></svg> Album</button><button data-goto="cabinet-menu"><svg class="ic"><use href="#i-trophy"/></svg> Trophies</button><button data-goto="news-menu"><svg class="ic"><use href="#i-bell"/></svg> Recent</button><button data-goto="controls-menu"><svg class="ic"><use href="#i-key"/></svg> Controls</button>
         </div>
         <div class="row center">
           <button id="m-resume" class="primary">Resume</button>

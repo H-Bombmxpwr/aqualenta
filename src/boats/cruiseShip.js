@@ -2,7 +2,8 @@
 // big lakes, as the freighter does (boats/traffic.js), and one of the big
 // ships B cycles through on a lake. Built life-size: a navy-and-white hull
 // decked over from stern to stem, eight decks of cabins with balconies (a
-// near-sheer front with the bridge on top, terraces stepping down aft), a row
+// near-sheer front with the bridge on top and the captain's post out on its
+// starboard wing, terraces stepping down aft), a row
 // of orange lifeboats under their davits, and on the roof a lido deck: two
 // pools with tiled surrounds, hot tubs, a pair of twisting water slides off a
 // tower, a bar under awnings, sun loungers and umbrellas, a sports court,
@@ -70,6 +71,23 @@ export function modelCruiseShip(b) {
   b.box(-HB - 0.4, top - DH + 0.6, T.front - 6, HB + 0.4, top + 0.2, T.front, white);
   b.box(-HB - 0.41, top - DH + 1.5, T.front - 0.02, HB + 0.41, top - 0.5, T.front + 0.02, glass);
   wins.push([-HB - 0.41, top - DH + 1.5, T.front - 0.06, HB + 0.41, top - 0.5, T.front + 0.06]); // the bridge stays lit
+  // the captain's post: an enclosed bridge wing on the starboard side (local -x),
+  // standing out past the hull so the ship is conned looking down its flank
+  // when docking. Glass ahead, outboard and in the floor's edge; a console
+  // and a chair inside. You drive from here, and the cockpit view is from it.
+  const WX0 = -HB - 3.4, WX1 = -HB - 0.2, WY = top - DH + 0.6, WZ0 = T.front - 5.5, WZ1 = T.front + 0.6;
+  b.box(WX0, WY, WZ0, WX1, top + 0.2, WZ1, white, { top: shade(white, 0.92) });
+  b.box(WX0 - 0.2, top + 0.2, WZ0 - 0.2, WX1, top + 0.45, WZ1 + 0.2, white); // its roof's overhang
+  b.box(WX0 + 0.2, WY + 0.9, WZ1 - 0.02, WX1 - 0.2, top - 0.3, WZ1 + 0.03, glass); // ahead
+  b.box(WX0 - 0.03, WY + 0.9, WZ0 + 0.3, WX0 + 0.02, top - 0.3, WZ1 - 0.3, glass); // outboard
+  b.box(WX0 + 0.2, WY - 0.8, WZ0 + 0.5, WX0 + 1.2, WY + 0.02, WZ1 - 0.5, glass); // looking down
+  wins.push([WX0 + 0.2, WY + 0.9, WZ1 - 0.06, WX1 - 0.2, top - 0.3, WZ1 + 0.07], [WX0 - 0.07, WY + 0.9, WZ0 + 0.3, WX0 + 0.05, top - 0.3, WZ1 - 0.3]);
+  b.box(WX0 - 0.1, WY - 0.9, WZ0 - 0.1, WX1, WY, WZ1 + 0.1, shade(white, 0.85)); // its underside
+  const capX = (WX0 + WX1) / 2;
+  b.box(capX - 1, WY, WZ1 - 1.3, capX + 1, WY + 1.1, WZ1 - 0.5, dark); // the docking console
+  b.box(capX - 0.9, WY + 1.1, WZ1 - 1.2, capX + 0.9, WY + 1.2, WZ1 - 0.6, col('#3f8fd0')); // its screens
+  b.box(capX - 0.35, WY, WZ1 - 2.6, capX + 0.35, WY + 0.55, WZ1 - 2.0, dark); // the chair
+  b.box(capX - 0.35, WY + 0.55, WZ1 - 2.75, capX + 0.35, WY + 1.3, WZ1 - 2.6, dark);
   WINS = wins;
   // lifeboats along the promenade (deck 1), hung just outboard of it, all within its length
   const P = deck(0);
@@ -158,13 +176,71 @@ export function modelCruiseShip(b) {
   const cz = R1 - 3.5;
   b.box(-6, Y + 0.15, cz - 3, 6, Y + 0.2, cz + 3, col('#3f7d55'));
   b.box(-6, Y + 0.2, cz - 0.05, 6, Y + 1.1, cz + 0.05, white);
-  // mast and radar on the bridge roof
+  // the radar mast on the bridge roof: a tapered pylon with a platform of
+  // radomes and a scanner (no crossbar: from the bow it read as a cross)
   const br = T.front - 3;
-  b.rod([0, top + 0.2, br], [0, top + 10, br - 2], 0.3, white);
-  b.box(-3, top + 7, br - 2.4, 3, top + 7.4, br - 1.6, white);
+  b.box(-1.1, top + 0.2, br - 3.2, 1.1, top + 4.2, br - 0.8, white);
+  b.box(-0.7, top + 4.2, br - 2.8, 0.7, top + 7.2, br - 1.2, white);
+  b.box(-2.6, top + 7.2, br - 3.4, 2.6, top + 7.5, br - 0.6, shade(white, 0.92)); // the platform
+  for (const x of [-1.6, 1.6]) b.cyl(x, br - 2, top + 7.5, top + 9.1, 0.9, 0.35, 10, white); // radomes
+  b.box(-2.4, top + 8.3, br - 1.05, 2.4, top + 8.6, br - 0.75, dark); // the scanner
+  b.rod([0, top + 7.5, br - 2], [0, top + 11, br - 2], 0.09, white); // a light pole
+  b.box(-0.18, top + 11, br - 2.18, 0.18, top + 11.3, br - 1.82, col('#ffd86a'));
+
+  // ---- the foredeck: mooring deck, helipad and the breakwater ----
+  const tAt = (z) => (z + L / 2) / L, yAt = (z) => H(tAt(z)), wAt = (z) => W(tAt(z));
+  const F0 = deck(0).front, F1 = L / 2 - 2.5;
+  const paint = col('#5f716b'), steel = col('#3a3d42'), yellow = col('#f2c230');
+  // the painted deck, a hand's breadth over the plating, inside a white bulwark
+  const NF = 20;
+  for (let i = 0; i < NF; i++) {
+    const z0 = F0 + ((F1 - F0) * i) / NF, z1 = F0 + ((F1 - F0) * (i + 1)) / NF;
+    const w0 = wAt(z0) - 1.2, w1 = wAt(z1) - 1.2;
+    if (w1 < 0.5) break;
+    b.quad([-w0, yAt(z0) + 0.04, z0], [w0, yAt(z0) + 0.04, z0], [w1, yAt(z1) + 0.04, z1], [-w1, yAt(z1) + 0.04, z1], paint, [0, 1, 0]);
+    for (const sg of [-1, 1]) {
+      const o0 = (wAt(z0) - 0.15) * sg, o1 = (wAt(z1) - 0.15) * sg;
+      b.quad([o0, yAt(z0), z0], [o1, yAt(z1), z1], [o1, yAt(z1) + 1.3, z1], [o0, yAt(z0) + 1.3, z0], white, [sg, 0, 0]); // bulwark
+    }
+  }
+  // the breakwater: a V of steel wall that throws green water aside before it reaches the cabins
+  const bw = F0 + 9, bwY = yAt(bw);
+  for (const sg of [-1, 1]) {
+    const e = [sg * (wAt(bw) - 1.3), bwY, bw - 2], m = [0, bwY, bw + 5];
+    b.quad(e, m, [m[0], m[1] + 1.8, m[2]], [e[0], e[1] + 1.8, e[2]], white, [sg * 0.6, 0, 0.8]);
+  }
+  // the helipad: a yellow ring and an H, between the breakwater and the bow
+  const hz = bw + 17, hy = yAt(hz) + 0.06, HR = Math.min(8, wAt(hz) - 2.5);
+  b.cyl(0, hz, hy - 0.02, hy, HR, HR, 28, yellow);
+  b.cyl(0, hz, hy, hy + 0.01, HR - 0.7, HR - 0.7, 28, col('#2f3f3a'));
+  b.box(-2.4, hy + 0.01, hz - 2.6, -1.5, hy + 0.03, hz + 2.6, white);
+  b.box(1.5, hy + 0.01, hz - 2.6, 2.4, hy + 0.03, hz + 2.6, white);
+  b.box(-1.5, hy + 0.01, hz - 0.45, 1.5, hy + 0.03, hz + 0.45, white);
+  // the mooring deck at the bow: two windlasses, their chains to the hawse pipes, bollards
+  const wz = L / 2 - 20, wy = yAt(wz) + 0.04;
+  for (const sg of [-1, 1]) {
+    const x = sg * 3.2;
+    b.box(x - 1.3, wy, wz - 1.2, x + 1.3, wy + 0.5, wz + 1.2, steel); // its bed
+    b.cyl(x, wz, wy + 0.5, wy + 1.6, 0.95, 0.95, 12, col('#b23a2e')); // the gypsy, red
+    b.cyl(x, wz, wy + 1.6, wy + 1.8, 1.15, 1.15, 12, steel);
+    const hz2 = wz + 9, hx = sg * (wAt(hz2) - 1.6), hy2 = yAt(hz2) + 0.1;
+    b.rod([x, wy + 0.8, wz + 0.9], [hx, hy2, hz2], 0.16, col('#55585e')); // the chain
+    b.cyl(hx, hz2, hy2 - 0.05, hy2 + 0.15, 0.55, 0.55, 10, steel); // the hawse pipe
+    // the anchor, stowed in its pocket on the hull side
+    const az = hz2 - 1, ax = sg * (wAt(az) + 0.02), ay = yAt(az) - 3.2;
+    b.box(Math.min(ax, ax + sg * 0.25), ay - 1.6, az - 0.9, Math.max(ax, ax + sg * 0.25), ay + 0.4, az + 0.9, dark);
+    // bollards along each side
+    for (let z = F0 + 4; z < L / 2 - 8; z += 12) {
+      const bx = sg * (wAt(z) - 2.2), by = yAt(z) + 0.04;
+      for (const dz of [-0.6, 0.6]) b.cyl(bx, z + dz, by, by + 0.8, 0.28, 0.28, 8, steel);
+    }
+  }
+  // a jack staff at the stem, and the forward capstan
+  b.rod([0, yAt(F1 - 1) + 1.2, F1 - 1], [0, yAt(F1 - 1) + 6, F1 - 1.2], 0.1, white);
+  b.cyl(0, wz - 7, yAt(wz - 7), yAt(wz - 7) + 0.9, 0.6, 0.5, 10, steel);
   return {
-    sternZ: -L / 2, gunwale: 9, deckY: 9, noOutboard: true, standing: true, driver: [0, top, br], hideDriver: true,
-    eye: [0, top + 1.2, T.front + 0.6], // at the bridge windows, looking down over the bow
+    sternZ: -L / 2, gunwale: 9, deckY: 9, noOutboard: true, standing: true, driver: [capX, WY, WZ1 - 1.8], hideDriver: true,
+    eye: [capX, WY + 1.75, WZ1 + 0.4], // the captain's post on the starboard wing, looking ahead along the flank
     funnels: [[0, Y + 13.6, fz - 3]], // its smoke (boats/funnelSmoke.js)
   };
 }

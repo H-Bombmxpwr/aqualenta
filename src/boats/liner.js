@@ -23,19 +23,27 @@ export function modelLiner(b) {
   const wins = [];
   // a window: dark glass by day, and remembered so it can glow at night
   const win = (x0, y0, z0, x1, y1, z1) => { b.box(x0, y0, z0, x1, y1, z1, glass); wins.push([x0, y0, z0, x1, y1, z1]); };
-  const sec = hull(b, {
+  // a long straight sheer, a counter stern and a plumb, fine bow
+  const W = (t) => (t < 0.06 ? HB * (0.7 + t * 5) : t < 0.72 ? HB : HB * Math.sqrt(Math.max(0, 1 - ((t - 0.72) / 0.28) ** 2.4)));
+  const H = (t) => DECK + 1.5 * Math.max(0, (t - 0.8) / 0.2) ** 2 + 0.8 * Math.max(0, (0.08 - t) / 0.08);
+  hull(b, {
     L, stations: 26,
-    // a long straight sheer, a counter stern and a plumb, fine bow
-    w: (t) => (t < 0.06 ? HB * (0.7 + t * 5) : t < 0.72 ? HB : HB * Math.sqrt(Math.max(0, 1 - ((t - 0.72) / 0.28) ** 2.4))),
-    h: (t) => DECK + 1.5 * Math.max(0, (t - 0.8) / 0.2) ** 2 + 0.8 * Math.max(0, (0.08 - t) / 0.08),
+    w: W,
+    h: H,
     k: (t) => -10 + 9 * Math.max(0, (t - 0.9) / 0.1) ** 2,
     stripeH: 1.1,
     inner: false,
     colors: { bottom: red, side: black, stripe: white, rim: white, inner: white, floor: white, transom: black },
   });
-  // decks: the long main deck, teak fore and aft
-  const d0 = sec(0.03), d1 = sec(0.9);
-  b.box(-HB + 0.4, DECK - 1, d0.z + 1, HB - 0.4, DECK, d1.z, wood, { top: teak });
+  // the main deck, teak: following the hull's own outline from the counter
+  // stern right out to the stem (rising with the sheer), so it fits the hull
+  // exactly, with no corners hanging over and no looking down inside
+  const N = 56;
+  for (let i = 0; i < N; i++) {
+    const t0 = i / N, t1 = (i + 1) / N, z0 = -L / 2 + t0 * L, z1 = -L / 2 + t1 * L;
+    const w0 = W(t0) * 0.995, w1 = W(t1) * 0.995, y0 = H(t0) - 0.02, y1 = H(t1) - 0.02;
+    b.quad([-w0, y0, z0], [w0, y0, z0], [w1, y1, z1], [-w1, y1, z1], teak, [0, 1, 0]);
+  }
   // a white band of hull plating along the top, with portholes in rows below
   for (const sg of [-1, 1]) {
     b.box(sg * HB - 0.06, DECK - 3.2, -L * 0.38, sg * HB + 0.06, DECK - 0.4, L * 0.3, white);

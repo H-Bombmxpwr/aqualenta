@@ -182,7 +182,7 @@ export class Minimap {
     this._render(g, css, state, { range, headingUp: false, round: false, big: true });
   }
 
-  _render(g, W, { player, traffic, world, gates, parkingDone, markers }, o) {
+  _render(g, W, { player, traffic, world, gates, parkingDone, markers, guide }, o) {
     const R = W / 2;
     const k = R / o.range;
     const h = o.headingUp ? player.heading : 0;
@@ -382,6 +382,18 @@ export class Minimap {
         g.textBaseline = 'middle';
         g.fillText('P', x, y + 0.5);
       }
+
+    // the way along the canals to the goal: a bright line with a dark edge, under the markers
+    if (guide && guide.length > 1) {
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      for (const [w, c] of [[o.big ? 7 : 5, 'rgba(20, 30, 40, 0.65)'], [o.big ? 3.5 : 2.6, '#ffd24a']]) {
+        g.strokeStyle = c; g.lineWidth = w;
+        g.beginPath();
+        guide.forEach((p, i) => { const [x, y] = tx(p[0], p[1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+        g.stroke();
+      }
+      g.lineCap = 'butt';
+    }
 
     // activities: taxi passengers, destination, bottles, viewpoints
     for (const m of markers || []) {

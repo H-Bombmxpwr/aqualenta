@@ -42,7 +42,7 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
-| **Cruise ship** | 190 m, navy and white, eight decks of cabins with balconies, and a lido deck on the roof: two pools, hot tubs, twin water slides, a bar and a sports court. Its funnel smokes as you get under way, and its cabins light up after dark. Open water only; about 22 kn. | *Horn:* {kbd}`E`, and everything ahead gets out of the way. |
+| **Cruise ship** | 190 m, navy and white, eight decks of cabins with balconies, a foredeck with a helipad and the anchor windlasses, and a lido deck on the roof: two pools, hot tubs, twin water slides, a bar and a sports court. You con it from the captain's post out on the starboard bridge wing (the cockpit view looks from there). Its funnel smokes as you get under way, and its cabins light up after dark. Open water only; about 22 kn. | *Horn:* {kbd}`E`, and everything ahead gets out of the way. |
 
 Out on the biggest lakes you may also meet the cruise ship, the barge or the garbage barge going about
 their business as traffic, but only one big ship at a time (the port's own working barges aside).
@@ -75,7 +75,7 @@ In the *Boats* panel each boat can be repainted:
 - **Flag:** the Serenissima, the tricolore, a regatta flag or a pennant at the stern.
 - **Name:** painted across the transom.
 
-Your paint shows in photos. Some colours unlock as you collect the lions of St Mark: rose marble hull paint at 3, Murano glass trim
-at 6, the Doge's standard at 9, and gold leaf, the golden lion flag and a gilt lion figurehead at all ten.
+Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
+lion standard flag at 9, and gold leaf, the golden lion flag and a gilt lion figurehead at all thirteen.
 The figurehead goes on the bow of every boat but the seaplane; switch it on or off in the Boats panel
 (see {doc}`activities`) (see {doc}`activities`).

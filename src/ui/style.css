@@ -826,6 +826,12 @@ svg.medal.locked { filter: grayscale(1) brightness(0.55); opacity: 0.55; }
 .lion-badge { position: fixed; z-index: 11; right: calc(max(1.2rem, env(safe-area-inset-right)) + 128px); bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 1.6rem + 158px); display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.55); background: rgba(30, 24, 18, 0.55); color: #f3e2b8; font: 600 0.75rem Georgia, serif; cursor: pointer; pointer-events: auto; }
 .lion-badge svg.ic { width: 14px; height: 14px; }
 .lion-badge .gold { color: #ffd84a; }
+.purse { position: fixed; z-index: 11; right: max(1.2rem, env(safe-area-inset-right)); bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 1.6rem + 158px); padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.55); background: rgba(30, 24, 18, 0.55); color: #ffe39a; font: 700 0.85rem Georgia, serif; pointer-events: none; }
+.purse:empty { display: none; }
+body:not(.playing) #purse, body.no-minimap #purse { display: none !important; }
+body.touch #purse { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 40px); right: calc(max(1rem, env(safe-area-inset-right)) + 70px); }
+.purse-big { display: inline-block; margin: 0.3rem 0 0.2rem; padding: 0.3rem 0.9rem; border-radius: 8px; background: rgba(214, 178, 106, 0.16); border: 1px solid rgba(214, 178, 106, 0.6); font-size: 1.05rem; color: #f3e2b8; }
+.purse-big b { font-size: 1.5rem; color: #ffd76a; margin-left: 0.35rem; }
 .lions-row .lion.got { background: radial-gradient(circle at 35% 30%, #fbe7a0, #b0802a); color: #4a2e0c; box-shadow: 0 0 8px rgba(230, 190, 90, 0.5); }
 
 #trophy-pop {
@@ -902,3 +908,17 @@ html.big-text .hint, html.big-text #toast, html.big-text #prompt { font-size: 1.
 .tp-card:hover img { transform: scale(1.05); }
 .tp-card span { padding: 0.35rem 0.55rem 0.45rem; font-size: 0.86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #teleport-menu .panel { width: min(680px, 94vw); max-width: none; }
+
+/* the Recent panel: messages, radio lines and trophies, newest first */
+.news { display: flex; flex-direction: column; gap: 0.35rem; max-height: 60vh; overflow-y: auto; margin: 0.5rem 0 0.8rem; }
+.news-item { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: rgba(255, 245, 230, 0.05); }
+.news-item > div { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
+.news-item b { font-weight: 500; }
+.news-item span { font-size: 0.82rem; opacity: 0.75; }
+.news-item em { font-size: 0.75rem; opacity: 0.55; white-space: nowrap; font-style: normal; }
+.news-k svg.ic { width: 18px; height: 18px; color: #d6b26a; }
+.news-item.trophy { background: rgba(214, 178, 106, 0.16); border: 1px solid rgba(214, 178, 106, 0.45); }
+.news-item.radio .news-k svg.ic { color: #9fc8e0; }
+#tb-news { position: relative; }
+.news-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff7a4a; box-shadow: 0 0 4px rgba(255, 120, 70, 0.8); }
+.news-dot.hidden { display: none; }
