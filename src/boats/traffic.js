@@ -21,6 +21,7 @@ import { makeSternLight } from '../environment/nightLights.js';
 import { Wake } from './wake.js';
 import { windRel } from '../environment/wind.js';
 import { regionAtPoint } from '../world/regions/index.js';
+const BIG = ['barge', 'garbage', 'cruise'];
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const isWide = (axis, i, j) => edgeMajor(axis, i, j) || edgeHW(axis, i, j) >= 7;
@@ -198,12 +199,15 @@ export class Traffic {
       let type = pickType(wide, this.mix);
       if (TRAFFIC_SPECS[type].wideOnly && !wide) type = 'gondola';
       const lake = lakeEdge(axis, ci, cj);
-      if (lake && Math.random() < this.cruiseChance && !this.boats.some((o) => o.type === 'cruise') && roomyEdge(axis, ci, cj)) {
+      // the big ships (barge, garbage barge, liner): only ever one about at a time
+      // (the port's own loop barges aside)
+      const bigOut = this.boats.some((o) => BIG.includes(o.type) && !o.loop);
+      if (lake && !bigOut && Math.random() < this.cruiseChance && roomyEdge(axis, ci, cj)) {
         if (dp < 230) continue; // appears far off
         type = 'cruise';
-      } else if (lake && Math.random() < this.bargeChance && !this.boats.some((o) => o.type === 'barge')) {
+      } else if (lake && !bigOut && Math.random() < this.bargeChance) {
         if (dp < 200) continue; // big ships appear far off
-        type = 'barge';
+        type = Math.random() < 0.4 ? 'garbage' : 'barge';
       } else if (lake && Math.random() < this.sailChance && this.boats.filter((o) => o.type === 'sailboat').length < 4) {
         type = 'sailboat';
       } else if (TRAFFIC_SPECS[type].lakeOnly) continue;
@@ -255,6 +259,7 @@ export class Traffic {
       oar.position.set(-0.15, 1.3, -3.75);
       root.add(oar);
     }
+    if (spec.glow) root.add(spec.glow()); // the liner's lit windows
     const stern = makeSternLight(spec.L);
     stern.visible = !!this.night;
     root.add(stern);
@@ -270,7 +275,7 @@ export class Traffic {
     };
     const pilot = new Pilot(caps, {
       // keep right, but leave room for the boats moored along the quays
-      lane: (hw, major, open) => (type === 'barge' || type === 'cruise' ? 0 : open ? 3 + spec.beam : type === 'gondola' ? Math.min(hw * 0.25, Math.max(0, hw - 2.8)) : Math.min(hw * 0.35, Math.max(0, hw - spec.beam / 2 - 2.1))),
+      lane: (hw, major, open) => (BIG.includes(type) ? 0 : open ? 3 + spec.beam : type === 'gondola' ? Math.min(hw * 0.25, Math.max(0, hw - 2.8)) : Math.min(hw * 0.35, Math.max(0, hw - spec.beam / 2 - 2.1))),
       straightBias: type === 'vaporetto' ? 3 : 1.4,
       allow: spec.lakeOnly ? (p, q) => lakeEdge(...edgeBetween(p, q))
         : spec.wideOnly ? (p, q) => isWide(...edgeBetween(p, q))
@@ -461,7 +466,7 @@ export class Traffic {
     for (const b of this.boats) {
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
       if (d > radius || (cone && dx * fx + dz * fz < Math.abs(dx * fz - dz * fx) * 0.3 - 10)) continue;
-      if (b.type === 'barge' || b.type === 'cruise') continue;
+      if (BIG.includes(b.type)) continue;
       b.yieldT = Math.max(b.yieldT, hold);
       b.shiftMax = Math.max(b.shiftMax, Math.min(shift, b.spec.L < 12 ? shift : shift * 0.5));
     }

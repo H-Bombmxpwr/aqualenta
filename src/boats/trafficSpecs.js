@@ -8,7 +8,8 @@ import { modelDinghy, modelSmallSkiff, modelRunabout, modelGondola, modelSailboa
 import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } from './workboats.js';
 import { modelMarketBoat, modelRubbishBoat } from './cityBoats.js';
 import { PLAYER_BOATS } from './playerBoats.js';
-import { modelCruiseShip, CRUISE } from './cruiseShip.js';
+import { modelCruiseShip, CRUISE, linerGlow } from './cruiseShip.js';
+import { modelGarbageBarge } from './garbageBarge.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 // Uniform scale composed onto the builder's placement (normals are unchanged).
@@ -71,13 +72,15 @@ export const TRAFFIC_SPECS = {
     model: (b) => { const info = modelSailboat(b, { bottom: '#3a2a22', side: '#e9dfc9', stripe: '#7a2f2a' }); bakedRig(b, info, -0.75); b.withPlacement(-0.45, info.seatY, -2.4, 0, () => modelSeatedDriver(b)); } },
   // the 104 m lake freighter (the player's barge model at 8x); rare, lakes only
   barge: { L: 104, beam: 37.2, speed: 9, turn: 0.07, model: modelBarge, scale: 8, wake: { life: 26, spread: 0.32, scale: 6, churn: 1 }, lakeOnly: true },
+  // the 100 m garbage barge, crane and all, working the lakes like the freighter
+  garbage: { L: 100, beam: 30, speed: 6, turn: 0.07, model: modelGarbageBarge, wake: { life: 24, spread: 0.32, scale: 5.5, churn: 1 }, lakeOnly: true },
   // the 228 m ocean liner: rarer still, only on the roomiest lakes
-  cruise: { ...CRUISE, speed: 6.5, turn: 0.04, model: modelCruiseShip, wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 }, lakeOnly: true },
+  cruise: { ...CRUISE, speed: 6.5, turn: 0.04, model: modelCruiseShip, glow: linerGlow, wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 }, lakeOnly: true },
 };
 
 // Each traffic boat is a player boat underneath: it shares that boat's build
 // (for its mass), helm response and grip.
-const BASE = { cruise: 'barge', market: 'topo', rubbish: 'topo', skiff1: 'skiff', skiff2: 'skiff', dinghy1: 'dinghy', dinghy2: 'dinghy', dinghy3: 'dinghy', runabout1: 'runabout', runabout2: 'runabout' };
+const BASE = { market: 'topo', rubbish: 'topo', skiff1: 'skiff', skiff2: 'skiff', dinghy1: 'dinghy', dinghy2: 'dinghy', dinghy3: 'dinghy', runabout1: 'runabout', runabout2: 'runabout' };
 for (const [k, s] of Object.entries(TRAFFIC_SPECS)) {
   s.base = PLAYER_BOATS[BASE[k] || k];
   s.mass = hullMass(s.L, s.beam, s.base.build ?? 1);

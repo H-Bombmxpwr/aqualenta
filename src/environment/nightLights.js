@@ -83,10 +83,16 @@ export function makeSternLight(length) {
   return g;
 }
 
+/** lit cabin windows (the liner's portholes and promenade decks): warm, fading in with the dark */
+export const WINDOW_GLOW = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.72, 0.36).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+WINDOW_GLOW.visible = false;
+
 /** fade every halo in or out with the dark (night 0..1) */
 export function setNavNight(night) {
   const o = Math.max(0, Math.min(1, (night - 0.15) / 0.5));
   for (const m of Object.values(haloMats)) m.opacity = o * 0.9;
+  WINDOW_GLOW.opacity = o;
+  WINDOW_GLOW.visible = o > 0.02;
   return o > 0.02;
 }
 

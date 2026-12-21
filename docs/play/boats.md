@@ -34,7 +34,7 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Topo** | The city's workhorse cargo boat. | *Cargo hold:* unload to run light. Stop by a quay and {kbd}`E` to load up. Loaded, nothing knocks you about. |
 | **Polizia** | A police launch. | *Siren:* {kbd}`E` for lights and siren. Boats ahead pull over. |
 | **Ambulanza** | A water ambulance. | *Emergency call:* {kbd}`E` takes a call. Race the patient to hospital. |
-| **Hydrofoil** | A Venetian runabout on foils: an ivory hull with a burgundy stripe, a varnished mahogany deck, leather seats and brass fittings. | *Foils:* past about 20 kn on open water it rises onto its foils, and only up there does it get fast, building speed gradually to about 115 kn, a little quicker than the speedboat. Drop below about 18 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
+| **Hydrofoil** | A Venetian runabout on foils: an ivory hull with a burgundy stripe, a varnished mahogany deck, leather seats and brass fittings. | *Foils:* it has to be pushed to about 40 kn on open water (it makes about 45 kn in the water) before it rises onto its foils, and only up there does it get fast, building speed gradually to about 115 kn, a little quicker than the speedboat. Drop below about 33 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
 | **Fireboat** | The fire brigade's red launch with two roof cannons. | *Water cannons:* {kbd}`E` turns both on, the bow one firing ahead and the stern one astern, with the blue lights flashing. Each swings onto a burning building in its reach. Fires break out around the city while you're aboard; put them out for pay. |
 | **Duck boat** | A yellow amphibious tour bus (~16 kn), steady in the water. | *Amphibious:* drive up a gentle beach and keep going on land, faster than afloat. Its wheels turn as it goes, and spin and throw up grass if you floor it from a standstill. Walls and houses still stop it. |
 | **Seaplane** | A high-wing floatplane. | *Fly:* it reaches about 100 kn on the water, and with 67 kn on and clear water ahead {kbd}`E` takes off. Speed builds and falls slowly, and it stays up down to about 29 kn. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. |
@@ -42,9 +42,14 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
-| **Ocean liner** | 228 m, four buff funnels, a black hull over red, lifeboats under their davits. Open water only; about 25 kn, and slow to get there. | *Whistle:* {kbd}`E`, and everything ahead gets out of the way. |
+| **Ocean liner** | 228 m, four buff funnels, a black hull over red, lifeboats under their davits, and lit windows after dark. Open water only; about 25 kn, and slow to get there. | *Whistle:* {kbd}`E`, and everything ahead gets out of the way. |
 
-Out on the biggest lakes you may also meet the liner steaming along as traffic.
+Out on the biggest lakes you may also meet the liner, the barge or the garbage barge going about their
+business as traffic, but only one big ship at a time (the port's own working barges aside).
+
+Switch to the cinematic camera ({kbd}`C`) at the liner's helm and you're asked whether to recreate the movie.
+Say yes and an iceberg rises ahead: the liner runs into it, breaks in two and sinks in about 20 seconds, and
+then you're back in your own boat. {kbd}`V` ends it early. Say no for the usual cinematic camera.
 
 There is also a boat that isn't on the list. Finding it is one of the trophies.
 

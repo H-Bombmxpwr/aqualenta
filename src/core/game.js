@@ -46,6 +46,7 @@ import { Deliveries } from '../missions/delivery.js';
 import { Regatta } from '../missions/regatta.js';
 import { Pursuit } from '../missions/pursuit.js';
 import { PhotoMode } from '../ui/photoMode.js';
+import { MaidenVoyage } from '../easter/maidenVoyage.js';
 import { Fishing } from '../missions/fishing.js';
 import { Wildlife } from '../life/wildlife.js';
 import { Festival } from '../life/festival.js';
@@ -302,6 +303,7 @@ export class Game {
     this.festival.h.onStart = () => this.radio.festaNow();
     this.daily = new Daily();
     this.tutorial = new Tutorial(this);
+    this.voyage = new MaidenVoyage(this); // the liner's movie scene (cinematic camera, in the liner)
     this.abilities = new Abilities(this);
     this.abilities.onBoat(this.player);
     this.homeBoat = settings.boat;
@@ -816,6 +818,11 @@ export class Game {
   action(a) {
     this.hints.done(a);
     if (!this.started && a !== 'fullscreen') return;
+    // the liner's movie scene owns the ship: V ends it, little else gets through
+    if (this.voyage.active) {
+      if (a === 'cycleBoat') this.voyage.finish();
+      if (!['menu', 'pause', 'fullscreen', 'mute', 'cycleBoat'].includes(a)) return;
+    }
     switch (a) {
       case 'searchlight': {
         if (this.photo.active) break;
@@ -981,6 +988,9 @@ export class Game {
     this.rig.snap(this.player);
     this.ui.setSeg('m-camera', mode);
     if (!silent) this.ui.cameraToast(mode);
+    // at the liner's helm, the cinematic camera asks whether to recreate the movie
+    if (mode === 'cinematic' && this.player.type === 'cruise' && !silent) this.voyage.offer();
+    else this.voyage.hideOffer();
   }
 
   setQuality(q) {
@@ -1198,6 +1208,7 @@ export class Game {
     }
     p.unlimitedBoost = !this.trials.active;
     if (p.unlimitedBoost) p.boost = 1;
+    if (this.voyage.active) { ctrl.throttle = 0; ctrl.steer = 0; ctrl.boost = false; }
     p.step(STEP, this.abilities.preStep(STEP, p, ctrl));
     // the tide: too high to get under some bridges, too low for deep hulls in the narrow rii
     if (this.tide.bridges(p)) this._tideMsgT = 2.5;
@@ -1376,6 +1387,7 @@ export class Game {
         this.distance += this.player.speed * STEP;
       }
       this._blend(this.acc / STEP);
+      this.voyage.update(dt);
       const pl = this.player;
       this._bumped = this._bumped || pl.bump > 0.6;
       if (pl.bump > 0.6) {
@@ -1504,6 +1516,7 @@ export class Game {
     else if (this.player.speed > 1.2) this._fishHold = false;
     this.rig.holdOrbit = this._fishHold;
     if (this.photo.active) this.photo.update(dt);
+    else if (this.voyage.active) this.voyage.camera(dt);
     else this.rig.update(dt, this._viewBody(), this.autopilot.enabled ? this.autopilot.path : null);
     this._timeOfDay(paused ? 0 : dt);
     this.atmosphere.update(dt, this.camera, this.player);

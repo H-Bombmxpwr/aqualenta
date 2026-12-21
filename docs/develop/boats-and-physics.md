@@ -77,7 +77,7 @@ doubled. Jumps of more than 30 m, such as teleports, aren't blended.
 **Speeds that aren't the hull's.** A special boat can drive the speed itself in `pre`, inside the fixed step:
 the seaplane in the air sets its velocity from the throttle (up to 108.5 m/s, 211 kn) and zeroes the drag,
 and the hydrofoil scales thrust and drag by how far up its foils it is (`foil`, 0 to 1), so its ~115 kn
-comes only on the foils, and gradually. The seaplane's air speed is rate-limited (+2.5 / −3 m/s²) and it
+comes only on the foils, and gradually. The seaplane's air speed is rate-limited (+3.2 / −3 m/s²) and it
 takes off at 34.5 m/s (67 kn). A special boat that sets its own attitude in the air sets `fixedAttitude`, which
 stops the hull's pitch and roll springs; a spec's `calm` (the duck boat's 0.4) scales down its rocking.
 

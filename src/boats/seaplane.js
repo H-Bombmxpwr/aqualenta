@@ -135,9 +135,9 @@ export class Seaplane {
     const thr = Math.max(0, p.throttle) * (p.boosting ? 1 : 0.92) + (p.boosting ? 0.08 : 0);
     let want = TAKEOFF + (FLY - TAKEOFF) * thr;
     if (this.landing) want = Math.min(want, this.alt < 30 ? APPROACH : 45);
-    // a plane gathers and sheds speed slowly: 2.5 m/s² up, 3 down
+    // a plane gathers and sheds speed slowly: 3.2 m/s² up, 3 down
     const v = Math.max(TAKEOFF, p.forwardSpeed);
-    const nv = want > v ? Math.min(want, v + 2.5 * dt) : Math.max(want, v - 3 * dt);
+    const nv = want > v ? Math.min(want, v + 3.2 * dt) : Math.max(want, v - 3 * dt);
     p.vx = Math.sin(p.heading) * nv;
     p.vz = Math.cos(p.heading) * nv;
     // no drag left for the step to apply: the airspeed above is the whole story

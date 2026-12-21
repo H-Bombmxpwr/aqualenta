@@ -89,7 +89,7 @@ export class PlayerBoat {
     this.spec = PLAYER_BOATS[this.type];
     for (const m of [...this.tilt.children]) {
       this.tilt.remove(m);
-      m.traverse((o) => o.geometry && o.geometry.dispose()); // parts may be groups (sail pivots)
+      m.traverse((o) => o.geometry && !o.userData.shared && o.geometry.dispose()); // parts may be groups (sail pivots)
     }
     const hb = new MeshBuilder(false);
     applyPaint(hb, this.type);
@@ -211,6 +211,7 @@ export class PlayerBoat {
     this.decor = buildDecor(this.type, info, this.spec.halfBeam / sc, hull.geometry);
     if (this.decor) this.tilt.add(this.decor);
     this.info = info;
+    if (this.spec.glow) this.tilt.add(this.spec.glow()); // the liner's lit windows
     // navigation lights, shown from dusk (see setNight)
     this.nav = makeNavLights({ length: this.spec.length, halfBeam: this.spec.halfBeam, scale: sc, deckY: info.deckY ?? info.gunwale ?? 0.6 });
     this.nav.visible = !!this.navOn;

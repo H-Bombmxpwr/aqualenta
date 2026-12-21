@@ -6,7 +6,7 @@ import { hull } from './models.js';
 import { col, shade } from '../world/meshbuilder.js';
 
 const L = 8.4;
-const TAKEOFF = 10.3, LAND = 9.5; // m/s: up on the foils above the first (20 kn), off below the second (18.5 kn)
+const TAKEOFF = 20.6, LAND = 17; // m/s: up on the foils above the first (40 kn), off below the second (33 kn)
 const LIFT = 1.15; // m the hull rises when it's flying
 
 export function modelHydrofoil(b) {
@@ -91,11 +91,11 @@ export class Hydrofoil {
     this.foil += ((want ? 1 : 0) - this.foil) * Math.min(1, dt * (want ? 0.9 : 2.6));
     const k = this.foil;
     // the hull's out of the water: the drag all but vanishes, and it keeps on
-    // gathering speed, gradually, to ~115 kn (a touch quicker than the
+    // gathering speed, steadily, to ~115 kn (a touch quicker than the
     // speedboat). Only up on the foils (k is how far up); in the water it's a
-    // ~23 kn boat. The drive eases a little once flying, so the run up is long.
-    m.drag *= 1 - 0.9816 * k;
-    m.thrust *= 1 - 0.2 * k;
+    // ~45 kn boat that has to work to reach the 40 kn it takes to lift.
+    m.drag *= 1 - 0.8801 * k;
+    m.thrust *= 1 + 0.05 * k;
     m.latDrag *= 1 + 0.8 * k; // and the foils bite in the turns
     m.turn *= 1 - 0.3 * k;
   }

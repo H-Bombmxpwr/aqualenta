@@ -5,8 +5,13 @@
 // promenade decks with rows of windows, a boat deck lined with lifeboats under
 // their davits, four raked buff funnels with black tops, and two tall masts
 // with a wire strung between them.
+import * as THREE from 'three';
 import { hull } from './models.js';
-import { col, shade } from '../world/meshbuilder.js';
+import { col, shade, MeshBuilder } from '../world/meshbuilder.js';
+import { WINDOW_GLOW } from '../environment/nightLights.js';
+
+// every window's box, recorded as the model is built, for the night glow (see linerGlow)
+let WINS = null, glowGeo = null;
 
 export const CRUISE = { L: 228, beam: 28 };
 
@@ -15,6 +20,9 @@ export function modelCruiseShip(b) {
   const black = col('#141516'), red = col('#8a2a22'), white = col('#efece3'), buff = col('#d6a04a'), dark = col('#1b1b1d');
   const glass = col('#2a3440'), teak = col('#b48a5a'), wood = col('#e9e2d0'), steel = col('#8a8f92');
   const DECK = 12; // the main deck, above the water
+  const wins = [];
+  // a window: dark glass by day, and remembered so it can glow at night
+  const win = (x0, y0, z0, x1, y1, z1) => { b.box(x0, y0, z0, x1, y1, z1, glass); wins.push([x0, y0, z0, x1, y1, z1]); };
   const sec = hull(b, {
     L, stations: 26,
     // a long straight sheer, a counter stern and a plumb, fine bow
@@ -31,7 +39,7 @@ export function modelCruiseShip(b) {
   // a white band of hull plating along the top, with portholes in rows below
   for (const sg of [-1, 1]) {
     b.box(sg * HB - 0.06, DECK - 3.2, -L * 0.38, sg * HB + 0.06, DECK - 0.4, L * 0.3, white);
-    for (const y of [DECK - 6, DECK - 8.2]) for (let z = -L * 0.42; z < L * 0.36; z += 3.2) b.box(sg * HB - 0.07, y, z, sg * HB + 0.07, y + 0.7, z + 0.7, glass);
+    for (const y of [DECK - 6, DECK - 8.2]) for (let z = -L * 0.42; z < L * 0.36; z += 3.2) win(sg * HB - 0.07, y, z, sg * HB + 0.07, y + 0.7, z + 0.7);
   }
   // the superstructure: three promenade decks and the boat deck, a little
   // shorter each way, windows all along
@@ -39,14 +47,14 @@ export function modelCruiseShip(b) {
   for (let i = 0; i < 4; i++) {
     const y = DECK + i * DH, back = S0 + i * 3, front = S1 - i * 2, w = HB - 1.4 - i * 0.6;
     b.box(-w, y, back, w, y + DH, front, white, { top: shade(white, 0.92) });
-    for (const sg of [-1, 1]) for (let z = back + 2; z < front - 2; z += 2.6) b.box(sg * w - 0.05, y + 0.9, z, sg * w + 0.05, y + 2.1, z + 1.5, glass);
-    for (let x = -w + 2; x < w - 2; x += 2.6) b.box(x, y + 0.9, front - 0.05, x + 1.5, y + 2.1, front + 0.05, glass); // forward windows
+    for (const sg of [-1, 1]) for (let z = back + 2; z < front - 2; z += 2.6) win(sg * w - 0.05, y + 0.9, z, sg * w + 0.05, y + 2.1, z + 1.5);
+    for (let x = -w + 2; x < w - 2; x += 2.6) win(x, y + 0.9, front - 0.05, x + 1.5, y + 2.1, front + 0.05); // forward windows
   }
   const BOAT = DECK + 4 * DH; // the boat deck
   // the bridge: a narrow white house across the front of the boat deck, wings out to the sides
   const bz = S1 - 8;
   b.box(-HB + 2, BOAT, bz - 5, HB - 2, BOAT + 3.2, bz, white);
-  b.box(-HB + 2.01, BOAT + 1.2, bz - 0.06, HB - 2.01, BOAT + 2.6, bz + 0.06, glass);
+  win(-HB + 2.01, BOAT + 1.2, bz - 0.06, HB - 2.01, BOAT + 2.6, bz + 0.06);
   b.box(-HB + 2, BOAT + 3.2, bz - 5.3, HB - 2, BOAT + 3.6, bz + 0.3, white);
   b.box(-HB - 0.6, BOAT + 2.4, bz - 2.5, HB + 0.6, BOAT + 2.7, bz, white); // the bridge wings
   // lifeboats along both sides of the boat deck, each under a pair of davits
@@ -84,10 +92,31 @@ export function modelCruiseShip(b) {
   b.rod([0, DECK + MH, fm - 3], [0, DECK + MH - 4, am - 3], 0.08, dark);
   // a flagstaff at the stern
   b.rod([0, DECK + 1.5, -L / 2 + 2], [0, DECK + 9, -L / 2 + 1], 0.12, white);
+  WINS = wins;
   return {
     sternZ: -L / 2, gunwale: DECK, noOutboard: true, hideDriver: true, standing: true,
     driver: [0, BOAT, bz - 2], passenger: [3, BOAT, bz - 3],
     eye: [4, BOAT + 2.2, bz + 0.6], // at the bridge windows (beside the foremast), looking down the foredeck
     deckY: DECK,
   };
+}
+
+/** the liner's windows, lit: a mesh over every window that shows after dark
+ * (WINDOW_GLOW fades it in with the nav lights). Build the model first. */
+export function linerGlow() {
+  if (!glowGeo && WINS) {
+    const b = new MeshBuilder(false);
+    const white = col('#ffffff');
+    // a hair proud of the glass, and lit in a pattern: not every cabin's at home
+    WINS.forEach(([x0, y0, z0, x1, y1, z1], i) => {
+      if (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 > 0.62) return;
+      const ex = x1 - x0 < 0.3 ? 0.03 : 0, ez = z1 - z0 < 0.3 ? 0.03 : 0;
+      b.box(x0 - ex, y0, z0 - ez, x1 + ex, y1, z1 + ez, white);
+    });
+    glowGeo = b.build();
+  }
+  const m = new THREE.Mesh(glowGeo || new THREE.BufferGeometry(), WINDOW_GLOW);
+  m.renderOrder = 2;
+  m.userData.shared = true; // (the geometry is shared: never disposed with the boat)
+  return m;
 }

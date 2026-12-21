@@ -13,7 +13,7 @@ import { modelFireboat } from './fireboat.js';
 import { modelDuckboat } from './duckboat.js';
 import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
 import { modelGarbageBarge } from './garbageBarge.js';
-import { modelCruiseShip, CRUISE } from './cruiseShip.js';
+import { modelCruiseShip, CRUISE, linerGlow } from './cruiseShip.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
@@ -144,10 +144,10 @@ export const PLAYER_BOATS = {
   },
   speedboat: {
     name: 'Speedboat',
-    blurb: 'a black-and-red offshore racer with no questions asked: 111 kn flat out',
+    blurb: 'a black-and-red offshore racer with no questions asked: 89 kn flat out',
     model: (b) => modelSpeedboat(b, 'runner'),
-    // ~111 kn: savage acceleration; a deep-vee that grips and answers quickly
-    thrust: 22, linDrag: 0.04, quadDrag: dragFor(57.1, 22, 0.04), latDrag: 2.3, turn: 1.15, response: 4.6, speedDamp: 0.3, carve: 0.09,
+    // ~89 kn: strong acceleration; a deep-vee that grips and answers quickly
+    thrust: 16.5, linDrag: 0.04, quadDrag: dragFor(45.7, 16.5, 0.04), latDrag: 2.3, turn: 1.15, response: 4.6, speedDamp: 0.3, carve: 0.09,
     hull: hullPts(3.5, 1.1), halfBeam: 1.1, length: 7, camDist: 11, camHeight: 3.4,
     pitchHz: 1.0, rollHz: 1.1, damp: 0.36, trim: 1.4, bank: 1.3,
   },
@@ -198,10 +198,10 @@ export const PLAYER_BOATS = {
   },
   hydrofoil: {
     name: 'Hydrofoil',
-    blurb: 'heavy and slow until 20 kn on open water, then it lifts onto its foils and flies',
+    blurb: 'a hard push to 40 kn on open water, then it lifts onto its foils and flies',
     model: (b) => modelHydrofoil(b),
-    // ~23 kn in the water; up on the foils (hydrofoil.js) the drag falls away: ~115 kn
-    thrust: 8, linDrag: 0.05, quadDrag: dragFor(11.8, 8, 0.05), latDrag: 2.2, turn: 0.95, response: 3, speedDamp: 0.3,
+    // ~45 kn in the water; up on the foils (hydrofoil.js) the drag falls away: ~115 kn
+    thrust: 8, linDrag: 0.05, quadDrag: dragFor(23, 8, 0.05), latDrag: 2.2, turn: 0.95, response: 3, speedDamp: 0.3,
     hull: hullPts(4.2, 1.13), halfBeam: 1.13, length: 8.4, camDist: 12.5, camHeight: 4,
     pitchHz: 0.85, rollHz: 0.95, damp: 0.42, trim: 0.9, bank: 0.8,
     engineSound: { pitch: 1.15, tone: 1.1, gain: 1.1 },
@@ -232,7 +232,7 @@ export const PLAYER_BOATS = {
     blurb: 'taxi it about the lagoon, then take off (E) and fly anywhere: lands on open water only',
     model: (b) => modelSeaplane(b),
     // up to ~100 kn on the water, built gradually (take-off at 67 kn); up to 211 kn in the air (seaplane.js)
-    thrust: 4.5, linDrag: 0.04, quadDrag: dragFor(51.4, 4.5, 0.04), spool: 0.5, latDrag: 1.6, turn: 0.9, response: 2.2,
+    thrust: 5.4, linDrag: 0.04, quadDrag: dragFor(51.4, 5.4, 0.04), spool: 0.55, latDrag: 1.6, turn: 0.9, response: 2.2,
     hull: SEAPLANE_HULL, halfBeam: 1.6, length: 9.6, camDist: 17, camHeight: 5.5, build: 0.7,
     pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
     engineSound: { pitch: 1.3, tone: 1.5, gain: 1.3, prop: 1 },
@@ -261,6 +261,7 @@ PLAYER_BOATS.cruise = {
   name: 'Ocean liner',
   blurb: 'a four-funnelled liner of the old school: majestic, slow to answer the helm',
   model: (b) => modelCruiseShip(b),
+  glow: linerGlow, // lit windows after dark
   // ~25 kn flat out, a long time getting there; turns like a city block
   thrust: 0.85, linDrag: 0.01, quadDrag: dragFor(13, 0.85, 0.01), latDrag: 0.3, turn: 0.09, response: 0.22,
   spool: 0.15, coastDrag: 0.03, reverse: 0.5,
