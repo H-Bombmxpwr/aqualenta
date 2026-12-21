@@ -75,5 +75,7 @@ In the *Boats* panel each boat can be repainted:
 - **Flag:** the Serenissima, the tricolore, a regatta flag or a pennant at the stern.
 - **Name:** painted across the transom.
 
-Your paint shows in photos. Gold leaf and the golden lion flag unlock once you've collected all ten core lions of
-St Mark (see {doc}`activities`).
+Your paint shows in photos. Some colours unlock as you collect the lions of St Mark: rose marble hull paint at 3, Murano glass trim
+at 6, the Doge's standard at 9, and gold leaf, the golden lion flag and a gilt lion figurehead at all ten.
+The figurehead goes on the bow of every boat but the seaplane; switch it on or off in the Boats panel
+(see {doc}`activities`) (see {doc}`activities`).

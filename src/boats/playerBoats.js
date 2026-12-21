@@ -230,6 +230,7 @@ export const PLAYER_BOATS = {
     engineSound: { pitch: 0.6, tone: 0.55, gain: 1.3, rumble: 0.4 },
   },
   seaplane: {
+    noFigurehead: true, // (the propeller is at the nose)
     name: 'Seaplane',
     blurb: 'taxi it about the lagoon, then take off (E) and fly anywhere: lands on open water only',
     model: (b) => modelSeaplane(b),

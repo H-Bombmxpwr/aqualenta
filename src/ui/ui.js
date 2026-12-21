@@ -5,7 +5,7 @@ import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
 import { QUIRKS } from '../boats/abilities.js';
 import { boatStats } from '../boats/boatStats.js';
 import { fmtClock } from '../environment/timeOfDay.js';
-import { PAINTS, FLAGS, paintFor, paintable } from '../boats/paint.js';
+import { PAINTS, FLAGS, paintFor, paintable, lionsNeeded } from '../boats/paint.js';
 import { BINDINGS, keyFor, keyName } from '../input/input.js';
 
 // the Controls table: [action or null, label, gamepad, touch] by group; keyboard keys come from the bindings
@@ -101,6 +101,7 @@ export class UI {
     // the paint shop
     $('paint-flag').innerHTML = FLAGS.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('');
     $('paint-flag').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) this.h.onFlag(b.dataset.v); });
+    $('paint-figure').addEventListener('click', (e) => { if (!e.currentTarget.disabled) this.h.onFigurehead(!settings.figurehead); });
     document.querySelectorAll('#paint-shop .swatches').forEach((el) => el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (b && !b.disabled) this.h.onPaint(el.dataset.part, b.dataset.v);
@@ -384,8 +385,9 @@ export class UI {
     document.querySelectorAll('[data-action="autopilot"]').forEach((x) => x.classList.toggle('on', on));
   }
 
-  /** the paint shop for this boat: swatches (locked ones need all the lions), flag, name */
-  renderPaint(type, lionsDone) {
+  /** the paint shop for this boat: swatches (some need lions of St Mark), flag, name, figurehead */
+  renderPaint(type, lions) {
+    const lockText = (n) => ` (collect ${n} lions of St Mark)`;
     const shop = $('paint-shop');
     const ok = paintable(type);
     shop.classList.toggle('off', !ok);
@@ -394,18 +396,25 @@ export class UI {
     shop.querySelectorAll('.swatches').forEach((el) => {
       const part = el.dataset.part;
       el.innerHTML = PAINTS[part].map(([v, n, lock]) => {
-        const locked = lock === 'lions' && !lionsDone;
+        const locked = lions < lionsNeeded(lock);
         const on = (p[part] || '') === v;
-        return `<button data-v="${v}" title="${n}${locked ? ' (find all twelve lions of St Mark)' : ''}" class="sw${on ? ' on' : ''}${v ? '' : ' orig'}"${locked || !ok ? ' disabled' : ''} style="${v ? `--c:${v}` : ''}"></button>`;
+        return `<button data-v="${v}" title="${n}${locked ? lockText(lionsNeeded(lock)) : ''}" class="sw${on ? ' on' : ''}${v ? '' : ' orig'}"${locked || !ok ? ' disabled' : ''} style="${v ? `--c:${v}` : ''}"></button>`;
       }).join('');
     });
     $('paint-flag').querySelectorAll('button').forEach((b) => {
       const lock = FLAGS.find(([v]) => v === b.dataset.v)[2];
-      b.disabled = lock === 'lions' && !lionsDone;
-      b.title = b.disabled ? 'Find all twelve lions of St Mark' : '';
+      b.disabled = lions < lionsNeeded(lock);
+      b.title = b.disabled ? `Collect ${lionsNeeded(lock)} lions of St Mark` : '';
       b.classList.toggle('on', (settings.flag || '') === b.dataset.v);
     });
     $('paint-name').value = settings.boatName || '';
+    const fig = $('paint-figure'), all = lions >= 10;
+    fig.disabled = !all;
+    fig.textContent = settings.figurehead && all ? 'On' : 'Off';
+    fig.classList.toggle('on', !!(settings.figurehead && all));
+    $('paint-figure-note').textContent = all ? 'a gilt lion on the bow' : 'collect all ten lions';
+    const next = [[3, 'rose marble hull'], [6, 'Murano glass trim'], [9, 'the Doge’s standard'], [10, 'gold leaf, the golden lion flag and the figurehead']].find(([n]) => lions < n);
+    $('paint-unlocks').textContent = next ? `Lions of St Mark: ${lions} of 10. At ${next[0]}: ${next[1]}.` : 'All ten lions of St Mark: everything unlocked.';
   }
 
   _applyA11y() {

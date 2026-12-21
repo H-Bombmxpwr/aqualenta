@@ -101,7 +101,14 @@ collection (3/10, say); click it to open the trophy cabinet and the cartographer
   - Radio Venezia's listeners phone in lion sightings now and then.
   - The cabinet always tells you how far, and which way, the nearest lion is.
 
-All ten core lions unlock gold leaf and the golden lion flag in the paint shop.
+Your collection pays off as it grows:
+
+| Lions | Unlocks |
+|---|---|
+| 3 | Rose marble hull paint. Lions glint from twice as far (180 m). |
+| 6 | Murano glass trim. The cartographer's charts are a quarter off. |
+| 9 | The Doge's standard flag. A gold arrow on the minimap's rim points to the nearest lion left. |
+| 10 | Fireworks over your boat and the city's bells. Gold leaf, the golden lion flag, and a gilt lion figurehead on your bow (on every boat; switch it off in the Boats panel). |
 
 ```{note}
 Chart prices follow your earnings. A taxi fare pays roughly €10–30 and takes two or three minutes,

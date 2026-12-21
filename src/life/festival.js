@@ -219,6 +219,57 @@ export class Festival {
   }
 
   // a shell goes up from one of the barge's tubes, fanning out a little so the bursts spread over the sky
+  /** a salute of fireworks over (x, z), outside any festa: the lions' finale */
+  salute(x, z, shells = 30, secs = 18) {
+    this.salvo = { x, z, left: shells, every: secs / shells, next: 0.3 };
+    this.pts.visible = true;
+  }
+
+  _salvo(dt) {
+    const v = this.salvo;
+    if (v.left > 0 && (v.next -= dt) <= 0) {
+      v.next = v.every * (0.4 + Math.random() * 1.2);
+      v.left--;
+      for (let k = Math.random() < 0.35 ? 2 : 1; k > 0; k--) {
+        const a = Math.random() * Math.PI * 2, r = 25 + Math.random() * 40;
+        this.rockets.push({ x: v.x + Math.sin(a) * r, y: TIDE.h + 1, z: v.z + Math.cos(a) * r, vx: (Math.random() - 0.5) * 6, vz: (Math.random() - 0.5) * 6, vy: 55 + Math.random() * 20, top: 60 + Math.random() * 50, c: new THREE.Color(COLORS[Math.floor(Math.random() * COLORS.length)]) });
+      }
+    }
+    if (v.left <= 0 && !this.rockets.length && !this.sp.length) { this.salvo = null; if (!this.on) this.pts.visible = false; }
+  }
+
+  /** rockets climbing, bursting, and the sparks falling (festa or salute) */
+  _sparks(dt, camera) {
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const r = this.rockets[i];
+      r.y += r.vy * dt;
+      r.x += r.vx * dt;
+      r.z += r.vz * dt;
+      r.vy -= 9.8 * dt;
+      if (this.sp.length < MAXP) this.sp.push({ x: r.x, y: r.y, z: r.z, vx: 0, vy: -2, vz: 0, c: new THREE.Color(1, 0.8, 0.5), life: 0, max: 0.4 });
+      if (r.y >= r.top || r.vy < 5) { this._burst(r, camera.position); this.rockets.splice(i, 1); }
+    }
+    let n = 0;
+    for (let i = this.sp.length - 1; i >= 0; i--) {
+      const p = this.sp[i];
+      p.life += dt;
+      if (p.life >= p.max) { this.sp[i] = this.sp[this.sp.length - 1]; this.sp.pop(); continue; }
+      const drag = Math.exp(-1.6 * dt);
+      p.vx *= drag; p.vy = p.vy * drag - 6 * dt; p.vz *= drag;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    }
+    for (const p of this.sp) {
+      const k = 1 - p.life / p.max, tw = k * (0.75 + 0.25 * Math.sin(p.life * 40 + p.x));
+      this.pos[n * 3] = p.x; this.pos[n * 3 + 1] = p.y; this.pos[n * 3 + 2] = p.z;
+      this.col[n * 3] = p.c.r * tw; this.col[n * 3 + 1] = p.c.g * tw; this.col[n * 3 + 2] = p.c.b * tw;
+      n++;
+    }
+    const g = this.pts.geometry;
+    g.setDrawRange(0, n);
+    g.attributes.position.needsUpdate = true;
+    g.attributes.color.needsUpdate = true;
+  }
+
   _shell() {
     const S = this.site, tb = this.tubes[Math.floor(Math.random() * this.tubes.length)];
     const c = Math.cos(S.h), s = Math.sin(S.h);
@@ -259,7 +310,8 @@ export class Festival {
       this.tonight = false;
       this.start(player);
     }
-    if (!this.on) return null;
+    if (this.salvo) this._salvo(dt);
+    if (!this.on) { if (this.salvo) this._sparks(dt, camera); return null; }
     this.t += dt;
     if (this.t > 240 || night < 0.3) { this.stop(); return null; }
 
@@ -270,34 +322,7 @@ export class Festival {
       this._shell();
       if (Math.random() < 0.3) this._shell();
     }
-    for (let i = this.rockets.length - 1; i >= 0; i--) {
-      const r = this.rockets[i];
-      r.y += r.vy * dt;
-      r.x += r.vx * dt;
-      r.z += r.vz * dt;
-      r.vy -= 9.8 * dt;
-      if (this.sp.length < MAXP) this.sp.push({ x: r.x, y: r.y, z: r.z, vx: 0, vy: -2, vz: 0, c: new THREE.Color(1, 0.8, 0.5), life: 0, max: 0.4 });
-      if (r.y >= r.top || r.vy < 5) { this._burst(r, camera.position); this.rockets.splice(i, 1); }
-    }
-    let n = 0;
-    for (let i = this.sp.length - 1; i >= 0; i--) {
-      const p = this.sp[i];
-      p.life += dt;
-      if (p.life >= p.max) { this.sp[i] = this.sp[this.sp.length - 1]; this.sp.pop(); continue; }
-      const drag = Math.exp(-1.6 * dt);
-      p.vx *= drag; p.vy = p.vy * drag - 6 * dt; p.vz *= drag;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-    }
-    for (const p of this.sp) {
-      const k = 1 - p.life / p.max, tw = k * (0.75 + 0.25 * Math.sin(p.life * 40 + p.x));
-      this.pos[n * 3] = p.x; this.pos[n * 3 + 1] = p.y; this.pos[n * 3 + 2] = p.z;
-      this.col[n * 3] = p.c.r * tw; this.col[n * 3 + 1] = p.c.g * tw; this.col[n * 3 + 2] = p.c.b * tw;
-      n++;
-    }
-    const g = this.pts.geometry;
-    g.setDrawRange(0, n);
-    g.attributes.position.needsUpdate = true;
-    g.attributes.color.needsUpdate = true;
+    this._sparks(dt, camera);
 
     // ---- the barge: bobbing at its mooring, the flash dying away, and solid to you ----
     if (this.barge) {

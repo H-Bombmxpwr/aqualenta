@@ -76,13 +76,15 @@ export function placeLions(startX, startZ, want = 12) {
 }
 
 /** a winged lion of St Mark on a plinth, facing +z, base at y = 0 */
-export function modelLion(b, gold = false) {
+export function modelLion(b, gold = false, plinth = true) {
   const stone = col('#e6dcc7'), bronze = col(gold ? '#f0c540' : '#b08a3e'), dark = shade(bronze, gold ? 0.85 : 0.75), page = col('#f2ecd8');
   // the plinth: a moulded base, the die, a cornice
-  b.box(-0.75, 0, -0.75, 0.75, 0.25, 0.75, shade(stone, 0.9));
-  b.box(-0.6, 0.25, -0.6, 0.6, 1.35, 0.6, stone);
-  b.box(-0.72, 1.35, -0.72, 0.72, 1.5, 0.72, shade(stone, 1.05));
-  const y = 1.5;
+  if (plinth) {
+    b.box(-0.75, 0, -0.75, 0.75, 0.25, 0.75, shade(stone, 0.9));
+    b.box(-0.6, 0.25, -0.6, 0.6, 1.35, 0.6, stone);
+    b.box(-0.72, 1.35, -0.72, 0.72, 1.5, 0.72, shade(stone, 1.05));
+  }
+  const y = plinth ? 1.5 : 0;
   // body, striding: one forepaw raised onto the open book
   b.box(-0.24, y + 0.38, -0.55, 0.24, y + 0.78, 0.35, bronze);
   for (const [x, z, up] of [[-0.16, 0.25, 0.12], [0.16, 0.25, 0], [-0.16, -0.45, 0], [0.16, -0.45, 0]]) b.box(x - 0.07, y + up, z - 0.07, x + 0.07, y + 0.42, z + 0.07, dark);
@@ -134,6 +136,12 @@ export function chartPrice(kind, bought) {
   return kind === 'rough' ? r5(40 + 10 * bought) : r5(120 + 25 * bought);
 }
 
+// what each step of the collection brings (boats/paint.js keeps the paint locks)
+export const MILESTONES = {
+  3: 'Rose marble hull paint, and lions now glint from twice as far',
+  6: 'Murano glass trim, and the cartographer’s charts are a quarter off',
+  9: 'The Doge’s standard flag, and the minimap’s rim points to the nearest lion',
+};
 const DIRS = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'];
 const dirTo = (dx, dz) => DIRS[Math.round(((Math.atan2(dx, dz) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
 
@@ -313,7 +321,10 @@ export class Lions {
 
   // ---- the cartographer ----
   get bought() { return this.data.bought[this.seedKey] || 0; }
-  price(kind) { return chartPrice(kind, this.bought); }
+  price(kind) {
+    const p = chartPrice(kind, this.bought);
+    return this.count >= 6 ? Math.round((p * 0.75) / 5) * 5 : p; // six lions: a quarter off
+  }
 
   /** the lion a chart of this kind would show (nearest without one as good) */
   chartTarget(kind, px, pz) {
@@ -334,6 +345,11 @@ export class Lions {
   /** map markers: charted lions, rough (an area) or exact (a pin) */
   get markers() {
     const out = [];
+    // nine lions: the minimap's rim points to the nearest one still to find
+    if (this.count >= 9 && this._pp) {
+      const b = this._nearest(this._pp.x, this._pp.z);
+      if (b) out.push({ x: b.l.x, z: b.l.z, kind: 'lionArrow', gold: !!b.l.gold });
+    }
     for (const l of this.list) {
       const c = this.charts && this.charts[l.id];
       if (!c || this._got(l)) continue;
@@ -356,13 +372,15 @@ export class Lions {
 
   update(dt, player) {
     this.t += dt;
+    this._pp = player;
     const py = player.lift || 0;
+    const glintR = this.count >= 3 ? 180 : 90; // three lions: they glint from twice as far
     for (const l of this.list) {
       const d = Math.hypot(l.x - player.x, l.z - player.z);
       const got = this._got(l);
       // the glint: lions still to find within 90 m catch the light every few seconds
       const ph = (this.t + l.phase) % 4.5;
-      const s = !got && d < 90 && ph < 0.5 ? Math.sin((ph / 0.5) * Math.PI) * 1.6 : 0.01;
+      const s = !got && d < glintR && ph < 0.5 ? Math.sin((ph / 0.5) * Math.PI) * Math.max(1.6, d * 0.03) : 0.01;
       l.glint.scale.setScalar(s);
       l.halo.visible = !got || l.gold; // collected ones go quiet (gold keeps its shine)
       // the halo keeps a size on screen far off, so a lion is seen from the air
@@ -397,8 +415,11 @@ export class Lions {
       this.h.ui.toast(`✨ This Venice’s golden lion! ${this.goldCount} golden lion${this.goldCount > 1 ? 's' : ''} in your collection · +€100`, 4500);
     } else if (n >= N) {
       this.h.audio.fanfare(true);
-      this.h.ui.toast(`🦁 ${CORE[l.core].name}: all ${N} lions of St Mark collected! The paint shop now has gold leaf and the golden lion flag`, 6000);
+      this.h.ui.toast(`🦁 ${CORE[l.core].name}: all ${N} lions of St Mark collected! Fireworks for you, a gilt lion on your bow (Boats panel to take it off), gold leaf and the golden lion flag`, 8000);
       if (this.h.onAll) this.h.onAll();
+    } else if (MILESTONES[n]) {
+      this.h.audio.fanfare(true);
+      this.h.ui.toast(`🦁 ${CORE[l.core].name}! ${n} of ${N} · +€25. Unlocked: ${MILESTONES[n]}`, 6000);
     } else this.h.ui.toast(`🦁 ${CORE[l.core].name}! ${n} of ${N} in your collection · +€25`, 3600);
     if (this.h.onFound) this.h.onFound(n);
   }

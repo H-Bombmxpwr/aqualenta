@@ -426,11 +426,19 @@ export class Minimap {
     }
     // taxi destination: diamond, pinned to the rim when off the map
     for (const m of markers || []) {
-      if (m.kind !== 'dest' && m.kind !== 'fire') continue;
+      if (m.kind !== 'dest' && m.kind !== 'fire' && m.kind !== 'lionArrow') continue;
       let [x, y] = tx(m.x, m.z);
       const dx = x - R, dy = y - R, l = Math.hypot(dx, dy);
       const lim = o.round ? R - 8 : (R - 8) / Math.max(Math.abs(dx), Math.abs(dy), 1e-6) * l;
       if (l > lim) { x = R + (dx / l) * lim; y = R + (dy / l) * lim; }
+      if (m.kind === 'lionArrow') {
+        // nine lions found: a gold arrowhead on the rim, toward the nearest one left
+        if (l <= lim) continue; // on the map already: its glint is enough
+        const ux = dx / l, uy = dy / l;
+        g.fillStyle = m.gold ? '#ffe070' : '#e0a838'; g.strokeStyle = '#3a2408'; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(x + ux * 6, y + uy * 6); g.lineTo(x - ux * 4 - uy * 5, y - uy * 4 + ux * 5); g.lineTo(x - ux * 4 + uy * 5, y - uy * 4 - ux * 5); g.closePath(); g.fill(); g.stroke();
+        continue;
+      }
       if (m.kind === 'fire') {
         // a fire for the fireboat: a pulsing red flame, pinned to the rim when far
         const pulse = 1 + 0.15 * Math.sin(performance.now() / 160);

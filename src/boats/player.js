@@ -11,7 +11,9 @@ import { PLAYER_BOATS } from './playerBoats.js';
 import { sdfWorld, sdfNormal } from '../world/layout.js';
 import { makeNavLights } from '../environment/nightLights.js';
 import { modelFanProp, modelFanRudder, FAN } from './fanboat.js';
-import { applyPaint, buildDecor } from './paint.js';
+import { applyPaint, buildDecor, buildFigurehead } from './paint.js';
+import { modelLion } from '../missions/lions.js';
+import { settings } from '../core/settings.js';
 
 const REVERSE = 0.45;
 const BOOST_THRUST = 1.6; // thrust multiplier while boosting
@@ -210,6 +212,8 @@ export class PlayerBoat {
     // your flag and your boat's name (the paint shop)
     this.decor = buildDecor(this.type, info, this.spec.halfBeam / sc, hull.geometry);
     if (this.decor) this.tilt.add(this.decor);
+    // the gilt lion figurehead (all ten lions of St Mark; toggled in the Boats panel)
+    if (settings.figurehead && !this.spec.noFigurehead) this.tilt.add(buildFigurehead(hull.geometry, this.spec.halfBeam / sc, this.material, modelLion));
     this.info = info;
     if (this.spec.glow) this.tilt.add(this.spec.glow()); // the liner's lit windows
     // navigation lights, shown from dusk (see setNight)

@@ -188,6 +188,7 @@ export class Game {
       // the paint shop
       onPaint: (part, v) => { setPaint(this.player.type, part, v); this._repaint(); },
       onFlag: (v) => { settings.flag = v; saveSettings(); this._repaint(); },
+      onFigurehead: (on) => { settings.figurehead = on; saveSettings(); this._repaint(); this.ui.renderPaint(this.player.type, this.lions.count); },
       onBoatName: (v) => { settings.boatName = v; saveSettings(); this._repaint(); },
       onDaily: (ev) => this.startDaily(ev, this._dailyKey || dayKey()),
       onDailyLink: () => this.copyDailyLink(),
@@ -200,7 +201,7 @@ export class Game {
       onMenuOpen: (id) => {
         if (id === 'album-menu') { this.ui.renderAlbum(this.album.cards, (at) => { this.album.remove(at); this.ui.renderAlbum(this.album.cards); }); this.ui.renderCatch(this.fishing.entries); }
         if (id === 'daily-menu') this._renderDaily();
-        if (id === 'boats-menu') this.ui.renderPaint(this.player.type, this.lions.everFoundAll);
+        if (id === 'boats-menu') this.ui.renderPaint(this.player.type, this.lions.count);
         if (id === 'tides-menu') this._renderTides();
         if (id === 'cabinet-menu') this._renderCabinet();
         if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));
@@ -252,7 +253,16 @@ export class Game {
     this.quayLife = new QuayLife(this.scene, { spray: this.spray, audio: this.audio });
     // the river regions' lock gates and swing bridges (world/regions/riverWorks.js)
     this.riverWorks = new RiverWorks(this.scene, { ui: this.ui, audio: this.audio, spray: this.spray });
-    this.lions = new Lions(this.scene, this.boatMat, { ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) } });
+    this.lions = new Lions(this.scene, this.boatMat, {
+      ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) },
+      // the finale: fireworks over you, every bell in the city, and the figurehead goes on
+      onAll: () => {
+        this.festival.salute(this.player.x, this.player.z);
+        this.audio.bells(10, 1);
+        setTimeout(() => this.audio.bells(6, 0.7), 2500);
+        settings.figurehead = true; saveSettings(); this._repaint();
+      },
+    });
     this.achievements = new Achievements({
       ui: this.ui, audio: this.audio, fleet: BOAT_ORDER,
       stats: () => {
@@ -370,7 +380,7 @@ export class Game {
     p.setType(p.type, true);
     this.abilities.onBoat(p);
     p.updateVisual(0);
-    this.ui.renderPaint(p.type, this.lions.everFoundAll);
+    this.ui.renderPaint(p.type, this.lions.count);
   }
 
   spawn() {
@@ -501,7 +511,7 @@ export class Game {
     else { this.partyMusic.stop(); this.music.duck(1); this.score.duck(1); }
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
-    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(type, this.lions.everFoundAll);
+    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(type, this.lions.count);
     this.rowing.reset();
     if (type === 'gondola' && this.started) this.ui.toast(IS_TOUCH ? '🚣 Tap Row each time the oar comes forward (the marker in the green)' : '🚣 You row: tap W each time the oar comes forward (the marker in the green). S is a back stroke', 4500);
   }

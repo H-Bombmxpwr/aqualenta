@@ -6,7 +6,7 @@
 // settings.boatName and settings.flag for all of them), and seen in photos like
 // the rest of the boat.
 import * as THREE from 'three';
-import { col } from '../world/meshbuilder.js';
+import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { settings, saveSettings } from '../core/settings.js';
 
 // each boat's own colours that the paint shop may change
@@ -34,17 +34,45 @@ export const PAINTS = {
   hull: [
     ['', 'Original'], ['#141416', 'Gondola black'], ['#5a1420', 'Oxblood'], ['#1f4a3c', 'Lagoon green'],
     ['#1d3a6e', 'Ultramarine'], ['#c98a2e', 'Ochre'], ['#efe6d2', 'Istrian white'], ['#7a4526', 'Mahogany'],
-    ['#2f7f86', 'Murano teal'], ['#c4553a', 'Terracotta'], ['#d4af37', 'Gold leaf', 'lions'],
+    ['#2f7f86', 'Murano teal'], ['#c4553a', 'Terracotta'], ['#d8bfb0', 'Rose marble', 'lions3'], ['#d4af37', 'Gold leaf', 'lions'],
   ],
   trim: [
-    ['', 'Original'], ['#c9a24a', 'Gold'], ['#f2efe6', 'White'], ['#b8312f', 'Red'], ['#141416', 'Black'], ['#2f6fb3', 'Blue'], ['#3f8a5a', 'Green'],
+    ['', 'Original'], ['#c9a24a', 'Gold'], ['#f2efe6', 'White'], ['#b8312f', 'Red'], ['#141416', 'Black'], ['#2f6fb3', 'Blue'], ['#3f8a5a', 'Green'], ['#36a9bd', 'Murano glass', 'lions6'],
   ],
   uph: [
     ['', 'Original'], ['#8e1f24', 'Red velvet'], ['#e9e2d0', 'Cream leather'], ['#1f2f5c', 'Navy'], ['#2f5a3a', 'Bottle green'], ['#c9a24a', 'Gold damask'], ['#5a2f5a', 'Doge purple'],
   ],
 };
+// ---- the figurehead: a gilt winged lion on the stem (all ten lions collected; Boats panel) ----
+let figGeo = null;
+/** a gold lion at the bow, sized to the boat; hullGeo finds the stem (model units) */
+export function buildFigurehead(hullGeo, halfBeam, material, modelLion) {
+  if (!figGeo) {
+    const b = new MeshBuilder(false);
+    modelLion(b, true, false);
+    figGeo = b.build();
+  }
+  // the stem: the farthest-forward point of the hull, and the highest point near it
+  const a = hullGeo.attributes.position;
+  let zMax = -Infinity;
+  for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < halfBeam * 0.5) zMax = Math.max(zMax, a.getZ(i));
+  let yTop = -Infinity;
+  for (let i = 0; i < a.count; i++) if (a.getZ(i) > zMax - halfBeam * 0.25 && Math.abs(a.getX(i)) < halfBeam * 0.5) yTop = Math.max(yTop, a.getY(i));
+  const s = Math.max(0.22, Math.min(4, halfBeam * 0.2));
+  const m = new THREE.Mesh(figGeo, material);
+  m.castShadow = true;
+  m.userData.shared = true; // (one geometry for every boat)
+  m.scale.setScalar(s);
+  m.position.set(0, yTop - 0.1 * s, zMax - 0.55 * s);
+  return m;
+}
+
+/** how many core lions unlock a paint or flag tagged `lock` (untagged: none) */
+export const LION_LOCKS = { lions3: 3, lions6: 6, lions9: 9, lions: 10 };
+export const lionsNeeded = (lock) => LION_LOCKS[lock] || 0;
+
 export const FLAGS = [
-  ['', 'No flag'], ['serenissima', 'Serenissima'], ['tricolore', 'Tricolore'], ['regatta', 'Regatta'], ['pennant', 'Pennant'], ['lion', 'Golden lion', 'lions'],
+  ['', 'No flag'], ['serenissima', 'Serenissima'], ['tricolore', 'Tricolore'], ['regatta', 'Regatta'], ['pennant', 'Pennant'], ['doge', 'Doge’s standard', 'lions9'], ['lion', 'Golden lion', 'lions'],
 ];
 
 /** this boat's chosen colours: { hull, trim, uph } (empty = the boat's own) */
@@ -85,6 +113,14 @@ function flagTexture(kind) {
   } else if (kind === 'pennant') {
     g.fillStyle = paintFor(settings.boat).trim || '#c9a24a';
     g.beginPath(); g.moveTo(0, 0); g.lineTo(128, 40); g.lineTo(0, 80); g.fill();
+  } else if (kind === 'doge') {
+    // the Doge's standard: crimson and gold, the ducal cap (the corno) over a golden lion
+    g.fillStyle = '#7d0f1c'; g.fillRect(0, 0, 128, 80);
+    g.strokeStyle = '#e7c35a'; g.lineWidth = 5; g.strokeRect(4, 4, 120, 72);
+    g.fillStyle = '#e7c35a';
+    g.beginPath(); g.moveTo(48, 30); g.quadraticCurveTo(52, 8, 72, 10); g.quadraticCurveTo(84, 14, 80, 30); g.closePath(); g.fill(); // the corno
+    g.fillRect(44, 29, 40, 4);
+    lionGlyph(g, 64, 52, 0.7);
   } else {
     // the banner of St Mark: crimson with a golden winged lion, and tails
     const gold = kind === 'lion';
