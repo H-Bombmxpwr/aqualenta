@@ -91,7 +91,8 @@ npm run preview    # production build + server.js, http://localhost:3000
 - **Music:** an adaptive score (synthesized: accordion and strings when idling, a pulse at speed, drums in a chase,
   a tarantella on festa nights) or the classical playlist. Settings → Music style; its own volume slider.
 - **Performance:** city blocks beyond ~220 m are built without facade detail, blocks lost in the fog aren't
-  drawn, and Auto quality (on by default) steps the graphics down if the frame rate stays under 45.
+  drawn, and Auto quality (on by default) eases the graphics down a level while the frame rate stays under
+  ~42, for that visit only (your own pick in Settings is kept), and back up when there's room again.
 - **Menus:** one bar across the top, icons only (hover for the name). Left, *Voyage*: Boats, Teleport, Trials,
   Daily, Time, Photo. Right, *Helm*: autopilot, boat quirk, camera view; *Log*: postcard album, trophy cabinet, controls,
   Settings. The middle stays free for the trial and job panels. On phones: the gear, then the links at the top.

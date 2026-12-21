@@ -47,6 +47,14 @@ try {
 } catch {
   /* ignore corrupt settings */
 }
+// Auto quality used to save the level it stepped down to, and never stepped back
+// up, so one slow patch left the city on Low for good (no shadows or reflections
+// under the boats). Its drops are for this visit only now; anyone who never
+// picked a level themselves goes back to the default once.
+if (!settings.qualityPicked && settings.quality < defaults.quality) settings.quality = defaults.quality;
+/** this visit only: the level auto quality has stepped down to (null: none) */
+export const session = { qualityCap: null };
+
 // every visit starts in the dinghy with the chase camera (V / C to change)
 settings.boat = 'dinghy';
 settings.camera = 'chase';
@@ -59,6 +67,11 @@ export function saveSettings() {
   }
 }
 
+/** the graphics level in use: your pick, unless auto quality has eased it down for now */
+export function qualityLevel() {
+  return session.qualityCap == null ? settings.quality : Math.min(settings.quality, session.qualityCap);
+}
+
 export function preset() {
-  return QUALITY_PRESETS[settings.quality] || QUALITY_PRESETS[1];
+  return QUALITY_PRESETS[qualityLevel()] || QUALITY_PRESETS[1];
 }

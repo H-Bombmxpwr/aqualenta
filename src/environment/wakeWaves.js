@@ -71,12 +71,17 @@ export class WakeWaves {
       if (w.t > this.t) continue;
       this.q.splice(i, 1);
       if (w.kind === 'moored') fleet.rock(w.target, w.amp * 0.16);
-      else if (w.kind === 'traffic') w.target.rock = Math.min(1, Math.max(w.target.rock || 0, Math.abs(w.amp) * 0.8));
+      else if (w.kind === 'traffic') {
+        // a gentle roll that dies away (long hulls barely notice); a runabout's
+        // rooster tail right alongside still rocks them harder (abilities.js)
+        const k = Math.min(1, 6 / Math.max(5, w.target.spec?.L || 6));
+        w.target.rock = Math.min(1, Math.max(w.target.rock || 0, Math.min(0.35, Math.abs(w.amp) * 0.4 * k)));
+      }
       else if (w.kind === 'player') {
         // a passing wake under you: the hull rolls and the bow lifts over it
         const k = Math.min(1.4, 5 / Math.max(2, player.L)) * (player.spec.heavy ? 0.05 : 1);
-        player.rollVel += w.amp * 0.9 * k;
-        player.pitchVel -= Math.abs(w.amp) * 0.35 * k;
+        player.rollVel += w.amp * 0.38 * k;
+        player.pitchVel -= Math.abs(w.amp) * 0.14 * k;
       }
     }
   }
