@@ -53,6 +53,12 @@ export class Achievements {
     this._m = 0;
   }
 
+  /** forget every trophy (Settings › Progress) */
+  reset() {
+    try { localStorage.removeItem(STORE); } catch { /* ignore */ }
+    this.got = {}; this.km = 0; this.boats = new Set();
+  }
+
   _save() {
     try { localStorage.setItem(STORE, JSON.stringify({ got: this.got, km: this.km, boats: [...this.boats] })); } catch { /* ignore */ }
   }

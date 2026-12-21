@@ -53,6 +53,10 @@ Accessibility
 Logbook
 : Your totals: distance, fares, deliveries, catches.
 
+Progress
+: **Reset lions**, **Reset trophies** or **Reset both** to start the collection over. Each asks first.
+  Your money, best times and postcards are kept.
+
 ## Time & weather
 
 <figure class="shot narrow"><img src="../_static/shots/panel-time.webp" alt="Time & weather" loading="lazy" /><figcaption>Time & weather</figcaption></figure>

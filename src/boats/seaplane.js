@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { sdfWorld, toGrid } from '../world/layout.js';
-import { islandsNear, islandHeight } from '../world/islandLayout.js';
+import { islandsNear, islandHeight, hugeNear } from '../world/islandLayout.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { regionAtPoint } from '../world/regions/index.js';
 
@@ -76,10 +76,38 @@ export const SEAPLANE_HULL = [
   [1.9, -5.7], [-1.9, -5.7],
 ];
 
+// flying into something: a short ray ahead along the flight path, against the
+// world's own meshes (towers, palazzi, mountains: whatever's really there)
+const ray = new THREE.Raycaster(), FROM = new THREE.Vector3(), DIR = new THREE.Vector3();
+function hitAhead(world, x, y, z, dx, dy, dz, len) {
+  FROM.set(x, y, z);
+  DIR.set(dx, dy, dz).normalize();
+  ray.set(FROM, DIR);
+  ray.far = len;
+  const near = [];
+  for (const c of world.cells.values()) for (const m of c.meshes) if (m.isMesh && m.material !== world.mats.glow && m.material !== world.mats.cloth) near.push(m);
+  const h = ray.intersectObjects(near, false);
+  return h.length ? h[0] : null;
+}
+
+/** the nearest open water to (x, z): a spiral out until there's room for the plane to sit */
+function waterNear(x, z) {
+  for (let r = 0; r <= 1500; r += 25) {
+    const n = Math.max(1, Math.round((r * Math.PI * 2) / 40));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, wx = x + Math.cos(a) * r, wz = z + Math.sin(a) * r;
+      if (sdfWorld(wx, wz) > SPAN) return [wx, wz];
+    }
+  }
+  return null;
+}
+
 function terrainAt(x, z) {
   const [gx, gz] = toGrid(x, z);
   let h = 0;
   for (const isl of islandsNear(gx, gz, 1)) h = Math.max(h, islandHeight(isl, gx, gz));
+  // and the giant islands, mountain ranges and all (the plane climbs over them)
+  for (const isl of hugeNear(gx, gz)) h = Math.max(h, islandHeight(isl, gx, gz));
   return h;
 }
 
@@ -158,7 +186,7 @@ export class Seaplane {
     let ground = 0;
     const la = Math.max(1, p.forwardSpeed / 25); // look further ahead the faster it goes
     for (const d of [0, 60, 140, 260]) ground = Math.max(ground, terrainAt(p.x + fx * d * la, p.z + fz * d * la));
-    let target = Math.max(CRUISE, ground + 40);
+    let target = Math.max(CRUISE, ground + 45);
     let msg = null;
     this.spring = Math.max(0, (this.spring || 0) - dt);
     if (this.landing) {
@@ -177,6 +205,12 @@ export class Seaplane {
         g.ui.toast('Boing! Clipped the rooftops: line up on the water and try again', 2200);
       }
       if (this.alt < 20 && water < 1.2) msg = '✈ Not over water: you’ll bounce off';
+    }
+    // into a tower, a palazzo or a mountainside? (not touching down on the water)
+    if (!(this.landing && this.alt < 3)) {
+      const v = Math.max(1, p.forwardSpeed), len = v * dt * 1.5 + 6;
+      const hit = hitAhead(g.world, p.x, this.alt + 1.2, p.z, fx * v, this.climb || 0, fz * v, len);
+      if (hit) return this._crash(p, hit);
     }
     const was = this.alt;
     this.climbBoost = Math.max(0, (this.climbBoost || 0) - dt * 14);
@@ -207,6 +241,27 @@ export class Seaplane {
     }
     this.msg = msg;
     this.ground = ground;
+  }
+
+  /** flew into something: fished out and set down on the nearest open water, stopped dead */
+  _crash(p) {
+    const g = this.g;
+    const at = waterNear(p.x, p.z) || [p.x, p.z];
+    g.audio.bump(3);
+    g.audio.splash(8);
+    g.rig.addShake(0.8);
+    this.flying = this.landing = false;
+    this.alt = this.climb = 0;
+    this.spring = this.climbBoost = 0;
+    p.lift = 0;
+    p.fixedAttitude = false;
+    p.noWalls = false;
+    p.camExtra = 0;
+    p.pitch = p.roll = 0;
+    p.place(at[0], at[1], p.heading); // (velocity and turn rate to zero)
+    g.spray.burst(at[0], at[1], 0, 0, 3);
+    g.ui.toast('💥 Crash! You flew straight into it. The plane’s been fished out, patched up and set down on the nearest open water', 4500);
+    this.msg = null;
   }
 
   /** for the flight panel (game._flightPanel) */

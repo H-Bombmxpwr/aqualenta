@@ -15,6 +15,8 @@ import { WINDOW_GLOW } from '../environment/nightLights.js';
 
 export const CRUISE = { L: 190, beam: 30 };
 let WINS = null, glowGeo = null; // the windows that light up at night (cruiseGlow)
+/** where the helicopter sits on the foredeck (filled in by the model) */
+export const HELI = { z: 70, y: 10 };
 
 export function modelCruiseShip(b) {
   const L = CRUISE.L, HB = CRUISE.beam / 2;
@@ -73,21 +75,43 @@ export function modelCruiseShip(b) {
   wins.push([-HB - 0.41, top - DH + 1.5, T.front - 0.06, HB + 0.41, top - 0.5, T.front + 0.06]); // the bridge stays lit
   // the captain's post: an enclosed bridge wing on the starboard side (local -x),
   // standing out past the hull so the ship is conned looking down its flank
-  // when docking. Glass ahead, outboard and in the floor's edge; a console
-  // and a chair inside. You drive from here, and the cockpit view is from it.
-  const WX0 = -HB - 3.4, WX1 = -HB - 0.2, WY = top - DH + 0.6, WZ0 = T.front - 5.5, WZ1 = T.front + 0.6;
-  b.box(WX0, WY, WZ0, WX1, top + 0.2, WZ1, white, { top: shade(white, 0.92) });
-  b.box(WX0 - 0.2, top + 0.2, WZ0 - 0.2, WX1, top + 0.45, WZ1 + 0.2, white); // its roof's overhang
-  b.box(WX0 + 0.2, WY + 0.9, WZ1 - 0.02, WX1 - 0.2, top - 0.3, WZ1 + 0.03, glass); // ahead
-  b.box(WX0 - 0.03, WY + 0.9, WZ0 + 0.3, WX0 + 0.02, top - 0.3, WZ1 - 0.3, glass); // outboard
-  b.box(WX0 + 0.2, WY - 0.8, WZ0 + 0.5, WX0 + 1.2, WY + 0.02, WZ1 - 0.5, glass); // looking down
-  wins.push([WX0 + 0.2, WY + 0.9, WZ1 - 0.06, WX1 - 0.2, top - 0.3, WZ1 + 0.07], [WX0 - 0.07, WY + 0.9, WZ0 + 0.3, WX0 + 0.05, top - 0.3, WZ1 - 0.3]);
-  b.box(WX0 - 0.1, WY - 0.9, WZ0 - 0.1, WX1, WY, WZ1 + 0.1, shade(white, 0.85)); // its underside
+  // when docking. A real room: floor, roof and walls, open windows ahead and
+  // outboard (mullions, no glass to see through), the docking console with its
+  // screens and joystick, the captain's chair, a chart table, a lamp, a plant
+  // and a picture. You stand at the back of it (the cockpit view) behind the
+  // captain at the console.
+  const WX0 = -HB - 4.2, WX1 = -HB - 0.4, WY = top - DH + 0.6, WZ0 = T.front - 6, WZ1 = T.front + 0.6;
+  const WT = top + 0.2, sill = WY + 1.05, head = WT - 0.35, wood = col('#7a4f2e'), floor = col('#5d6670');
+  b.box(WX0, WY - 0.9, WZ0, WX1, WY, WZ1, shade(white, 0.85), { top: floor }); // the floor, and its underside
+  b.box(WX0 - 0.2, WT, WZ0 - 0.2, WX1, WT + 0.3, WZ1 + 0.2, white, { bottom: shade(white, 0.95) }); // the roof
+  b.box(WX0, WY, WZ0, WX1, WT, WZ0 + 0.15, white); // the aft wall
+  // ahead: a low wall to the sill, a header, and mullions between the panes
+  b.box(WX0, WY, WZ1 - 0.15, WX1, sill, WZ1, white);
+  b.box(WX0, head, WZ1 - 0.15, WX1, WT, WZ1, white);
+  for (let k = 0; k <= 3; k++) { const x = WX0 + ((WX1 - WX0) * k) / 3; b.box(x - 0.06, sill, WZ1 - 0.12, x + 0.06, head, WZ1, dark); }
+  // outboard: the same, along the side
+  b.box(WX0, WY, WZ0, WX0 + 0.15, sill, WZ1, white);
+  b.box(WX0, head, WZ0, WX0 + 0.15, WT, WZ1, white);
+  for (let k = 0; k <= 4; k++) { const z = WZ0 + ((WZ1 - WZ0) * k) / 4; b.box(WX0, sill, z - 0.06, WX0 + 0.12, head, z + 0.06, dark); }
   const capX = (WX0 + WX1) / 2;
-  b.box(capX - 1, WY, WZ1 - 1.3, capX + 1, WY + 1.1, WZ1 - 0.5, dark); // the docking console
-  b.box(capX - 0.9, WY + 1.1, WZ1 - 1.2, capX + 0.9, WY + 1.2, WZ1 - 0.6, col('#3f8fd0')); // its screens
-  b.box(capX - 0.35, WY, WZ1 - 2.6, capX + 0.35, WY + 0.55, WZ1 - 2.0, dark); // the chair
-  b.box(capX - 0.35, WY + 0.55, WZ1 - 2.75, capX + 0.35, WY + 1.3, WZ1 - 2.6, dark);
+  // the console along the front windows: dark, with lit screens and a joystick
+  b.box(WX0 + 0.3, WY, WZ1 - 1.0, WX1 - 0.3, WY + 1.0, WZ1 - 0.2, dark, { top: col('#2c3138') });
+  for (const x of [capX - 1.1, capX, capX + 1.1]) b.box(x - 0.42, WY + 1.0, WZ1 - 0.6, x + 0.42, WY + 1.45, WZ1 - 0.5, col('#3f8fd0'));
+  b.rod([capX - 0.5, WY + 1.0, WZ1 - 0.75], [capX - 0.5, WY + 1.25, WZ1 - 0.75], 0.05, col('#c9c9c9')); // the joystick
+  b.box(capX + 0.4, WY + 1.0, WZ1 - 0.85, capX + 0.7, WY + 1.08, WZ1 - 0.7, col('#d23a2e')); // a red button
+  // the captain's chair, set back from the console
+  b.box(capX - 0.35, WY, WZ1 - 2.3, capX + 0.35, WY + 0.6, WZ1 - 1.7, col('#2a2d33'));
+  b.box(capX - 0.35, WY + 0.6, WZ1 - 2.45, capX + 0.35, WY + 0.95, WZ1 - 2.3, col('#2a2d33')); // a low back: the captain shows over it
+  // a chart table against the inboard wall, a chart on it
+  b.box(WX1 - 1.1, WY, WZ0 + 1.2, WX1 - 0.15, WY + 0.95, WZ0 + 2.6, wood);
+  b.box(WX1 - 1.0, WY + 0.95, WZ0 + 1.3, WX1 - 0.25, WY + 0.97, WZ0 + 2.4, col('#e8dcb8'));
+  // a plant in the aft corner, a picture of the ship's first captain, a ceiling lamp
+  b.cyl(WX0 + 0.55, WZ0 + 0.55, WY, WY + 0.45, 0.25, 0.2, 8, col('#8a4a2a'));
+  b.cyl(WX0 + 0.55, WZ0 + 0.55, WY + 0.45, WY + 1.1, 0.35, 0.1, 7, col('#3f7d3a'));
+  b.box(capX - 0.4, WY + 1.4, WZ0 + 0.16, capX + 0.4, WY + 2.0, WZ0 + 0.2, col('#c9a24a'));
+  b.box(capX - 0.32, WY + 1.48, WZ0 + 0.2, capX + 0.32, WY + 1.92, WZ0 + 0.22, col('#4a5a6a'));
+  b.box(capX - 0.3, WT - 0.08, (WZ0 + WZ1) / 2 - 0.3, capX + 0.3, WT, (WZ0 + WZ1) / 2 + 0.3, col('#fff2c8'));
+  wins.push([capX - 0.3, WT - 0.09, (WZ0 + WZ1) / 2 - 0.3, capX + 0.3, WT - 0.01, (WZ0 + WZ1) / 2 + 0.3]); // the lamp's lit at night
   WINS = wins;
   // lifeboats along the promenade (deck 1), hung just outboard of it, all within its length
   const P = deck(0);
@@ -209,13 +233,23 @@ export function modelCruiseShip(b) {
     const e = [sg * (wAt(bw) - 1.3), bwY, bw - 2], m = [0, bwY, bw + 5];
     b.quad(e, m, [m[0], m[1] + 1.8, m[2]], [e[0], e[1] + 1.8, e[2]], white, [sg * 0.6, 0, 0.8]);
   }
-  // the helipad: a yellow ring and an H, between the breakwater and the bow
-  const hz = bw + 17, hy = yAt(hz) + 0.06, HR = Math.min(8, wAt(hz) - 2.5);
-  b.cyl(0, hz, hy - 0.02, hy, HR, HR, 28, yellow);
-  b.cyl(0, hz, hy, hy + 0.01, HR - 0.7, HR - 0.7, 28, col('#2f3f3a'));
-  b.box(-2.4, hy + 0.01, hz - 2.6, -1.5, hy + 0.03, hz + 2.6, white);
-  b.box(1.5, hy + 0.01, hz - 2.6, 2.4, hy + 0.03, hz + 2.6, white);
-  b.box(-1.5, hy + 0.01, hz - 0.45, 1.5, hy + 0.03, hz + 0.45, white);
+  // the helipad: a yellow ring and an H, between the breakwater and the bow.
+  // The deck rises toward the bow here, so everything on it is laid on the slope
+  const hz = bw + 17, HR = Math.min(8, wAt(hz) - 2.5);
+  const lay = (x0, z0, x1, z1, c, dy) => b.quad([x0, yAt(z0) + dy, z0], [x1, yAt(z0) + dy, z0], [x1, yAt(z1) + dy, z1], [x0, yAt(z1) + dy, z1], c, [0, 1, 0]);
+  const disc = (r, c, dy) => {
+    for (let k = 0; k < 28; k++) {
+      const a0 = (k / 28) * Math.PI * 2, a1 = ((k + 1) / 28) * Math.PI * 2;
+      const P = (a) => { const x = Math.cos(a) * r, z = hz + Math.sin(a) * r; return [x, yAt(z) + dy, z]; };
+      b.quad([0, yAt(hz) + dy, hz], [0, yAt(hz) + dy, hz], P(a1), P(a0), c, [0, 1, 0]);
+    }
+  };
+  disc(HR, yellow, 0.08);
+  disc(HR - 0.7, col('#2f3f3a'), 0.1);
+  lay(-2.4, hz - 2.6, -1.5, hz + 2.6, white, 0.12);
+  lay(1.5, hz - 2.6, 2.4, hz + 2.6, white, 0.12);
+  lay(-1.5, hz - 0.45, 1.5, hz + 0.45, white, 0.12);
+  HELI.z = hz; HELI.y = yAt(hz) + 0.1;
   // the mooring deck at the bow: two windlasses, their chains to the hawse pipes, bollards
   const wz = L / 2 - 20, wy = yAt(wz) + 0.04;
   for (const sg of [-1, 1]) {
@@ -239,8 +273,9 @@ export function modelCruiseShip(b) {
   b.rod([0, yAt(F1 - 1) + 1.2, F1 - 1], [0, yAt(F1 - 1) + 6, F1 - 1.2], 0.1, white);
   b.cyl(0, wz - 7, yAt(wz - 7), yAt(wz - 7) + 0.9, 0.6, 0.5, 10, steel);
   return {
-    sternZ: -L / 2, gunwale: 9, deckY: 9, noOutboard: true, standing: true, driver: [capX, WY, WZ1 - 1.8], hideDriver: true,
-    eye: [capX, WY + 1.75, WZ1 + 0.4], // the captain's post on the starboard wing, looking ahead along the flank
+    sternZ: -L / 2, gunwale: 9, deckY: 9, noOutboard: true, standing: true, driver: [capX, WY + 0.15, WZ1 - 2.0], // the captain, in the chair at the console
+    eye: [capX + 1.2, WY + 1.85, WZ0 + 1.6], eyeBehind: true, // you: at the back of the captain's post, looking out past the captain
+    helipad: [0, HELI.y, HELI.z], // where the helicopter sits (boats/cruiseHeli.js)
     funnels: [[0, Y + 13.6, fz - 3]], // its smoke (boats/funnelSmoke.js)
   };
 }

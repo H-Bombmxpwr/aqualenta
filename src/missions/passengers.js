@@ -14,33 +14,33 @@ const FIRST = ['Giulia', 'Marco', 'Chiara', 'Luca', 'Francesca', 'Matteo', 'Elen
 
 const KINDS = {
   rush: {
-    w: 3, time: 0.72, sub: 'In a hurry: on time pays big',
+    w: 3, time: 0.72, sub: 'Late for something: get there on time for a big tip',
     hello: ['My train leaves soon! Please, fast as you can!', 'I am so late, the meeting started already! Hurry!', 'The last vaporetto left without me. Please hurry!'],
     good: ['You are a hero! Grazie mille!', 'Made it! Keep the change, and then some.'],
     bad: ['Too late... the train has gone.', 'Well. I missed it.'],
   },
   seasick: {
-    w: 2, time: 1.25, sub: 'Feels seasick: keep it gentle',
+    w: 2, time: 1.25, sub: 'Gets seasick: go easy on the turns and the speed',
     hello: ['Slowly, please. I get seasick.', 'Gently, gently. My stomach...', 'Please, no racing today. I am not good on boats.'],
     warn: ['Please! Slower!', 'Oh no... slower, please...', 'I think I will be ill...'],
     good: ['What a smooth ride. Thank you, truly.', 'I hardly felt the water. Grazie.'],
     bad: ['Never again. Never.', 'I need to sit on dry land for a while.'],
   },
   fragile: {
-    w: 2, time: 1.15, sub: 'Carrying something breakable: no knocks',
-    hello: ['Careful, this is my grandmother\'s vase!', 'I have a wedding cake in this box. Please, no bumps!', 'These are Murano glasses. Mind the walls!'],
+    w: 2, time: 1.15, sub: 'Carrying something fragile: don’t hit anything',
+    hello: ['Careful, this is my grandmother\'s vase!', 'I have a wedding cake in this box. Please, no bumps!', 'These are hand-blown glasses. Mind the walls!'],
     warn: ['Careful!!', 'The cake!', 'Mamma mia, the glass!'],
     good: ['Not a scratch! Perfect.', 'Arrived in one piece. Bravo!'],
     bad: ['Look at it. Look what you did.', 'Well... it was a nice vase.'],
   },
   sightseer: {
-    w: 2, time: null, sub: 'Sightseeing: no rush, take the long way',
+    w: 2, time: null, sub: 'Sightseeing: no rush, take the long way round',
     hello: ['No hurry at all. Show me your city!', 'Take the scenic way, I have all afternoon.', 'I want to see the canals. The long way, please.'],
     good: ['What a tour! That was worth every euro.', 'I will tell everyone at home about this.'],
     bad: ['That was quick. I hardly saw anything.', 'Over already? Ah well.'],
   },
   thrill: {
-    w: 2, time: 1.1, sub: 'Wants speed: open her up',
+    w: 2, time: 1.1, sub: 'Loves speed: the faster you go, the bigger the tip',
     hello: ['My first time on a fast boat! Go, go!', 'Show me what this boat can do!', 'Faster than the vaporetto, please!'],
     cheer: ['Wheee!', 'Faster!', 'Ha! Incredible!'],
     good: ['That was amazing! Again tomorrow?', 'Best ride of my life!'],

@@ -43,10 +43,15 @@ export function modelHydrofoil(b) {
   b.rod([0.9, 1.0, 1.2], [0.9, 1.44, 1.05], 0.03, brass);
   b.rod([-0.9, 1.44, 1.05], [0.9, 1.44, 1.05], 0.03, brass);
   // the open cockpit: cream leather seats, a bench aft
+  // a flat sole across the cockpit, over the hull's V, and the seats on pedestals down to it
+  b.box(-0.95, 0.05, -2.6, 0.95, 0.12, 0.25, wood);
+  for (let z = -2.5; z < 0.2; z += 0.35) b.box(-0.95, 0.121, z, 0.95, 0.125, z + 0.02, seam);
   for (const x of [-0.45, 0.45]) {
+    b.box(x - 0.12, 0.12, -0.12, x + 0.12, 0.5, 0.12, brass); // the pedestal
     b.box(x - 0.3, 0.5, -0.3, x + 0.3, 0.85, 0.3, leather);
     b.box(x - 0.3, 0.85, -0.38, x + 0.3, 1.25, -0.28, leather);
   }
+  b.box(-0.85, 0.12, -2.35, 0.85, 0.5, -1.85, wood); // the bench's locker base
   b.box(-0.85, 0.5, -2.4, 0.85, 0.85, -1.8, leather);
   b.box(-0.85, 0.85, -2.5, 0.85, 1.2, -2.4, leather);
   // the stern: a brass flagstaff with a red-and-gold pennant
@@ -69,7 +74,7 @@ export function modelHydrofoil(b) {
   return {
     sternZ: -L / 2, gunwale: sec(0).h, noOutboard: true,
     plate: [0, 0.5, -L / 2 - 0.03, 1.5], flag: [-0.75, 0.82, -3.85], // (the pennant's staff is on the centreline)
-    driver: [0.45, 0.5, 0], passenger: [-0.45, 0.5, 0], eye: [0.45, 1.5, 0.1],
+    driver: [0.45, 0.5, 0], passenger: [-0.45, 0.5, 0], eye: [0.45, 1.95, 0.25], // (over the windscreen, which is dark glass)
   };
 }
 

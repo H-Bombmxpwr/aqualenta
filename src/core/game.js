@@ -255,6 +255,25 @@ export class Game {
     this.quayLife = new QuayLife(this.scene, { spray: this.spray, audio: this.audio });
     // the river regions' lock gates and swing bridges (world/regions/riverWorks.js)
     this.riverWorks = new RiverWorks(this.scene, { ui: this.ui, audio: this.audio, spray: this.spray });
+    // Settings › Progress: start the lions, the trophies, or both over
+    const resetLions = () => {
+      this.lions.reset();
+      if (this._lionStart) this.lions.setup(...this._lionStart);
+      settings.figurehead = false; saveSettings(); this._repaint();
+      this._lionKey = null; this._updateLionBadge();
+    };
+    const resetTrophies = () => this.achievements.reset();
+    for (const [id, what, fn] of [
+      ['m-reset-lions', 'your lion collection (and golden lions and charts)', resetLions],
+      ['m-reset-trophies', 'every trophy you’ve won', resetTrophies],
+      ['m-reset-both', 'your lion collection and every trophy', () => { resetLions(); resetTrophies(); }],
+    ]) {
+      document.getElementById(id).addEventListener('click', () => {
+        if (!window.confirm(`Start over? This forgets ${what}. Your money, best times and postcards are kept.`)) return;
+        fn();
+        this.ui.toast('Progress reset: a fresh start', 2500);
+      });
+    }
     this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)
     this.lions = new Lions(this.scene, this.boatMat, {
       ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) },
@@ -389,7 +408,7 @@ export class Game {
   spawn() {
     const s = findStart();
     // each Venice hides its own lions, round where it starts
-    if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this.lions.setup(s.x, s.z); }
+    if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this._lionStart = [s.x, s.z]; this.lions.setup(s.x, s.z); }
     this.player.place(s.x, s.z, s.heading);
     this.player.updateVisual(0);
     this.player.root.updateMatrixWorld(true);
@@ -1617,7 +1636,7 @@ export class Game {
     const [ox, oy] = this.input.takeOrbit();
     if ((ox || oy) && !this.photo.active) this.rig.orbit(ox, oy);
     // in the cockpit you are the driver: hide their body so it never blocks the view
-    this.player.driver.visible = this.rig.mode !== 'cockpit';
+    this.player.driver.visible = !this.player.info?.hideDriver && (this.rig.mode !== 'cockpit' || !!this.player.info?.eyeBehind); // (the cruise ship: you stand behind the captain)
     this.player.root.updateMatrixWorld(true);
     // smoke from the cruise ship's and the liner's funnels: a plume when you
     // open the throttle and she's gathering way, a wisp at a steady speed

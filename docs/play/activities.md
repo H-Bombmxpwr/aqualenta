@@ -27,7 +27,8 @@ your city.
 ## Water-taxi fares
 
 With a passenger aboard (or a delivery to make), the minimap and big map draw the shortest way to the
-stand along the canals as a gold line, turn by turn, to use with the arrow at the top of the screen.
+stand as a gold line, to use with the arrow at the top of the screen: turn by turn along the canals in
+the city, and straight across wherever there's open water.
 
 Passengers wait at the yellow taxi stands. Not every stand has someone waiting, and a stand you've just served
 stays empty for a while. Pull up, stop, and they board. Each passenger has a name and a
@@ -84,14 +85,15 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
   Each pays €25. Hover a lion in the cabinet to see where it stands.
   - **Ten region lions,** one for each kind of region: the salt marsh, the glassworks, the fishing town,
     the painted village, the barrier beach, the walled shipyard, the abandoned islands, the fish farms,
-    the mainland port, and the river and locks. Each stands on a stone pier in the water just off the
-    nearest region of its kind, usually 4–8 km from the start, so you'll have to go exploring (or
-    teleport there). The pier is solid: steer past close by.
+    the mainland port, and the river and locks. Each rides aboard a little crimson-and-gilt boat of
+    its own, with a lantern and a pennant, moored just off the nearest region of its kind, usually
+    4–8 km from the start, so you'll have to go exploring (or teleport there). Steer close by.
   - **The hillside lion** is up the slope of the nearest big island. Only the duck boat, driving ashore,
     reaches it.
   - **The column lion** stands on a tall column above the city's rooftops. Fly the seaplane low past it.
   - **The canal lion** is up the narrowest canal near the start. It shows itself only to a gondolier.
 - **The golden lion:** every world hides one golden lion of its own on a quay near the start, worth €100.
+  Lions ashore stand on stepped stone pedestals.
   Golden lions from different worlds add up (there are trophies for one and for five).
 - **Seeing them:** lions glint in daylight as you pass. After dark each one glows warm gold, and the
   glow stays visible from far off, so you can spot them from the air. Collected lions go dark; the
@@ -100,6 +102,7 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
   money you earn from fares, deliveries and other work:
   - A *rough chart* (from €40) draws a dashed circle on the minimap and big map. The nearest
     uncharted lion is somewhere inside it.
+  - Once you're within 350 m of a charted lion, a column of golden light rises over it.
   - An *exact chart* (from €120) puts a gold pin right on the nearest lion.
   - Each chart you buy in a world raises the next one's price (+€10 rough, +€25 exact).
 - **Free clues:**

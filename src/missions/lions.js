@@ -2,7 +2,8 @@
 // (the same thirteen, each with its name); find one and it goes into your
 // collection for good, whichever world you found it in. Ten keep watch over the
 // ten kinds of region (the salt marsh, the glassworks, the port…), each on a
-// stone pier off the nearest region of its kind, so you have to go exploring.
+// little gilded boat of its own, moored off the nearest region of its kind,
+// so you have to go exploring. The ones ashore stand on stepped pedestals.
 // Three are in or near the city and need the right boat: one up on an island
 // (the duck boat, ashore), one atop a tall column over the rooftops (the
 // seaplane, flying low past it) and one up the narrowest canal near the start
@@ -26,6 +27,7 @@ import { islandAt, islandHeight, G as IG } from '../world/islandLayout.js';
 import { regionSpots, KINDS as REGIONS } from '../world/regions/index.js';
 import { sdfWorld } from '../world/layout.js';
 import { glowTexture } from '../environment/nightLights.js';
+import { TIDE } from '../environment/tide.js';
 
 
 const FIND_R = 16;
@@ -120,17 +122,44 @@ export function modelColumn(b, h) {
   b.box(-1.3, h - 1.0, -1.3, 1.3, h, 1.3, shade(stone, 1.05)); // its abacus
 }
 
-/** a region lion's pier: a square stone pier in the water with a pair of mooring posts, top at y = h */
-export function modelPier(b, h) {
-  const stone = col('#d9d0bd'), dark = col('#8d8576'), wood = col('#6b4a2c');
-  b.box(-PIER_R, -3, -PIER_R, PIER_R, h - 0.3, PIER_R, stone, { sideBottom: dark });
-  b.box(-PIER_R - 0.15, h - 0.3, -PIER_R - 0.15, PIER_R + 0.15, h, PIER_R + 0.15, shade(stone, 1.06)); // the coping
-  b.box(-PIER_R - 0.02, -3, -PIER_R - 0.02, PIER_R + 0.02, 0.35, PIER_R + 0.02, col('#4f6a4a')); // weed at the waterline
-  for (const sx of [-1, 1]) b.box(sx * (PIER_R + 0.7) - 0.14, -3, -0.14, sx * (PIER_R + 0.7) + 0.14, h + 0.9, 0.14, wood);
+/** a region lion's boat: a little crimson barge with gilt rails, moored with a
+ * lantern at the stern and a pennant at the bow; its deck at y = BOAT_DECK, waterline 0 */
+export function modelLionBoat(b) {
+  const red = col('#8e1c22'), gold = col('#d8ac3e'), deck = col('#b48a5a'), dark = col('#2a1c14'), white = col('#efe6d2');
+  const HL = 3.4, HW = 1.35, D = BOAT_DECK;
+  // the hull: a flat-bottomed box with raked ends
+  b.box(-HW, -0.5, -HL + 0.6, HW, D, HL - 0.6, red, { top: deck, sideBottom: dark });
+  for (const sg of [-1, 1]) {
+    const z0 = sg * (HL - 0.6), z1 = sg * HL;
+    b.quad([-HW, D, z0], [HW, D, z0], [HW * 0.6, D + 0.15, z1], [-HW * 0.6, D + 0.15, z1], deck, [0, 1, 0]);
+    b.quad([-HW, -0.5, z0], [HW, -0.5, z0], [HW * 0.6, D + 0.15, z1], [-HW * 0.6, D + 0.15, z1], red, [0, -0.3, sg]);
+    b.quad([sg * HW, -0.5, -HL + 0.6], [sg * HW, -0.5, HL - 0.6], [sg * HW, D, HL - 0.6], [sg * HW, D, -HL + 0.6], red, [sg, 0, 0]);
+  }
+  // gilt rails along the sides and a gold band at the waterline
+  for (const sg of [-1, 1]) {
+    b.box(sg * HW - 0.07, D, -HL + 0.7, sg * HW + 0.07, D + 0.45, HL - 0.7, gold);
+    b.box(sg * HW - 0.03, 0.05, -HL + 0.6, sg * HW + 0.03, 0.2, HL - 0.6, gold);
+  }
+  // a lantern on a pole at the stern
+  b.rod([0, D, -HL + 0.9], [0, D + 2.6, -HL + 0.9], 0.06, dark);
+  b.box(-0.22, D + 2.3, -HL + 0.68, 0.22, D + 2.85, -HL + 1.12, col('#ffd98a'));
+  b.box(-0.27, D + 2.85, -HL + 0.63, 0.27, D + 2.95, -HL + 1.17, dark);
+  // a pennant at the bow
+  b.rod([0, D + 0.1, HL - 0.5], [0, D + 2.2, HL - 0.5], 0.04, dark);
+  b.quad([0, D + 2.2, HL - 0.5], [0, D + 1.7, HL - 0.5], [0, D + 1.95, HL + 0.6], [0, D + 1.95, HL + 0.6], gold, [1, 0, 0]);
+  b.box(-0.6, D, -0.6, 0.6, D + 0.1, 0.6, white); // where the plinth stands
+}
+
+/** a stepped pedestal for the lions ashore: top at y = PED_H */
+export function modelPedestal(b) {
+  const stone = col('#e6dcc7'), dark = shade(stone, 0.82);
+  b.box(-1.25, 0, -1.25, 1.25, 0.3, 1.25, dark);
+  b.box(-1.05, 0.3, -1.05, 1.05, 0.6, 1.05, shade(stone, 0.92));
+  b.box(-0.9, 0.6, -0.9, 0.9, PED_H, 0.9, stone);
 }
 
 // The core lions, the same in every world: one for each kind of region (on a
-// pier off the nearest one), then three that need a particular boat
+// moored off the nearest one), then three that need a particular boat
 export const CORE = [
   { id: 'marsh', name: 'Salt-marsh lion', region: 'marsh' },
   { id: 'glassworks', name: 'Glassworks lion', region: 'glassworks' },
@@ -146,12 +175,14 @@ export const CORE = [
   { id: 'column', name: 'Column lion', need: 'seaplane', how: 'atop a tall column over the city’s rooftops: fly low past it' },
   { id: 'rio', name: 'Canal lion', need: 'gondola', how: 'up the narrowest canal near the start: it shows itself only to a gondolier' },
 ];
-for (const c of CORE) if (c.region) c.how = `on a stone pier off the nearest ${REGIONS[c.region].label.toLowerCase()}`;
+for (const c of CORE) if (c.region) c.how = `aboard a little gilded boat moored off the nearest ${REGIONS[c.region].label.toLowerCase()}`;
 export const N_LIONS = CORE.length;
-const PIER_H = 2.3; // a region lion's pier: its top over the water (clear of high tides)
-const PIER_R = 1.9; // its half width (and what you bump into)
+const BOAT_DECK = 0.6; // a region lion's boat: its deck over the water
+const BOAT_R = 3; // what you bump into round it
+const PED_H = 0.9; // the pedestal under a lion ashore
+const LION_S = 1.4; // lions are a little larger than life, to be seen
 const COLUMN_H = 44; // m: over the rooftops (canal fronts reach ~32 m)
-const CHART = { rough: 220 }; // a rough chart's circle, m
+const CHART = { rough: 160 }; // a rough chart's circle, m (and the light shows within 350 m)
 
 /** what charts cost: see docs/play/activities.md (the time they save against the time to earn them) */
 export function chartPrice(kind, bought) {
@@ -183,8 +214,15 @@ export class Lions {
     modelColumn(cb, COLUMN_H);
     this.columnGeo = cb.build();
     const pb = new MeshBuilder(false);
-    modelPier(pb, PIER_H);
-    this.pierGeo = pb.build();
+    modelLionBoat(pb);
+    this.boatGeo = pb.build();
+    const sb = new MeshBuilder(false);
+    modelPedestal(sb);
+    this.pedGeo = sb.build();
+    // a column of light over a charted lion, once you're near: the chart's promise kept
+    this.beamGeo = new THREE.CylinderGeometry(1.4, 2.2, 90, 12, 1, true);
+    this.beamGeo.translate(0, 45, 0);
+    this.beamMat = new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
     this.mat = material;
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -222,6 +260,13 @@ export class Lions {
     return d;
   }
 
+  /** forget the whole collection, golden lions and charts (Settings › Progress); then setup() again */
+  reset() {
+    try { for (const k of [STORE, ...OLD_STORES]) localStorage.removeItem(k); } catch { /* private mode */ }
+    this.data = { core: [], gold: {}, charts: {}, bought: {} };
+    this._save();
+  }
+
   _save() {
     try { localStorage.setItem(STORE, JSON.stringify(this.data)); } catch { /* private mode */ }
   }
@@ -235,11 +280,11 @@ export class Lions {
     const take = (pick) => { const s = pick(spots.filter((p) => !used.has(p.id))); if (s) used.add(s.id); return s; };
     const lions = [];
     const idx = (id) => CORE.findIndex((c) => c.id === id);
-    // the ten region lions: on a stone pier off the nearest region of each kind
+    // the ten region lions: aboard little boats moored off the nearest region of each kind
     for (const c of CORE) {
       if (!c.region) continue;
       const at = this._regionSpot(c.region, startX, startZ);
-      if (at) lions.push({ ...at, id: c.id, core: idx(c.id), pier: true });
+      if (at) lions.push({ ...at, id: c.id, core: idx(c.id), afloat: true });
     }
     // the gondola's lion: the narrowest canal among the fondamenta spots
     const rio = take((c) => c.slice().sort((a, b) => a.hw - b.hw)[0]);
@@ -258,16 +303,18 @@ export class Lions {
     this.list = lions.filter((l) => l && l.x != null).map((p) => {
       const root = new THREE.Group();
       const y = p.y ?? SLAB_TOP;
-      root.position.set(p.x, p.column ? SLAB_TOP : p.pier ? 0 : y, p.z);
+      root.position.set(p.x, p.column ? SLAB_TOP : p.afloat ? TIDE.h : y, p.z);
       root.rotation.y = p.yaw;
-      if (p.column || p.pier) {
-        const c = new THREE.Mesh(p.pier ? this.pierGeo : this.columnGeo, this.mat);
-        c.castShadow = true;
-        root.add(c);
-      }
+      // what it stands on: a column, its boat, or a pedestal
+      const under = p.column ? this.columnGeo : p.afloat ? this.boatGeo : this.pedGeo;
+      const c = new THREE.Mesh(under, this.mat);
+      c.castShadow = true;
+      root.add(c);
+      const base = p.column ? COLUMN_H : p.afloat ? BOAT_DECK : PED_H;
       const mesh = new THREE.Mesh(p.gold ? this.goldGeo : this.geo, this.mat);
       mesh.castShadow = true;
-      mesh.position.y = p.column ? COLUMN_H : p.pier ? PIER_H : 0;
+      mesh.position.y = base;
+      mesh.scale.setScalar(p.afloat ? 1.15 : LION_S); // (on its boat it's smaller: the boat's only so big)
       root.add(mesh);
       const glint = new THREE.Sprite(this.glintMat.clone());
       glint.position.set(0, 3.2, 0.3);
@@ -277,14 +324,17 @@ export class Lions {
       halo.position.set(0, 2.4, 0);
       halo.scale.setScalar(p.column ? 16 : 11);
       mesh.add(halo);
+      const beam = p.column ? null : new THREE.Mesh(this.beamGeo, this.beamMat);
+      if (beam) { beam.visible = false; root.add(beam); }
       this.group.add(root);
-      return { ...p, root, mesh, glint, halo, wy: (p.column ? SLAB_TOP + COLUMN_H : p.pier ? PIER_H : y) + 2, phase: hash(p.x | 0, p.z | 0, 9102) * 6 };
+      const wy = (p.column ? SLAB_TOP : p.afloat ? 0 : y) + base + 2.6;
+      return { ...p, root, mesh, glint, halo, beam, wy, phase: hash(p.x | 0, p.z | 0, 9102) * 6 };
     });
     this.warned.clear();
     this.charts = this.data.charts[this.seedKey] || (this.data.charts[this.seedKey] = {});
   }
 
-  /** a pier for a region's lion: in the water just off the nearest region of this kind, facing out */
+  /** a mooring for a region's lion boat: in the water just off the nearest region of this kind, broadside to it */
   _regionSpot(kind, sx, sz) {
     const [gx, gz] = toGrid(sx, sz);
     for (const reg of regionSpots(kind, gx, gz).slice(0, 3)) {
@@ -302,7 +352,7 @@ export class Lions {
         for (let t = 0; t < L; t += 2) {
           const d = sdfWorld(x + ux * t, z + uz * t);
           if (d < 7) {
-            if (d < 4) break; // straight onto land: no room for a pier
+            if (d < 4) break; // straight onto land: no room to moor
             return { x: x + ux * t, z: z + uz * t, yaw: Math.atan2(-ux, -uz), where: reg.name };
           }
         }
@@ -443,9 +493,19 @@ export class Lions {
     for (const l of this.list) {
       const d = Math.hypot(l.x - player.x, l.z - player.z);
       const got = this._got(l);
-      // a pier is solid: you're pushed out of it (afloat; the seaplane flies over)
-      if (l.pier && py < 3) {
-        const R = PIER_R * 1.3 + (player.beam || 2) * 0.5;
+      // the lion's boat rides the tide, and it's solid: you're pushed off it (the seaplane flies over)
+      if (l.afloat) {
+        l.root.position.y = TIDE.h + Math.sin(this.t * 1.1 + l.phase) * 0.06;
+        l.root.rotation.z = Math.sin(this.t * 0.9 + l.phase) * 0.03;
+      }
+      // the chart's light: a column over a charted lion still to find, once you're within 350 m
+      if (l.beam) {
+        const on = !got && !!(this.charts && this.charts[l.id]) && d < 350;
+        l.beam.visible = on;
+        if (on) this.beamMat.opacity = 0.14 + 0.06 * Math.sin(this.t * 2.4);
+      }
+      if (l.afloat && py < 3) {
+        const R = BOAT_R + (player.beam || 2) * 0.5;
         if (d < R && d > 0.01) {
           const nx = (player.x - l.x) / d, nz = (player.z - l.z) / d, vn = player.vx * nx + player.vz * nz;
           player.x = l.x + nx * R; player.z = l.z + nz * R;
@@ -462,7 +522,7 @@ export class Lions {
         const dc = Math.hypot(d, (player.lift || 0) + 2 - l.wy);
         l.halo.scale.setScalar(Math.max(l.column ? 16 : 11, dc * 0.09));
       }
-      if (got || d > (l.column ? 26 : l.pier ? 20 : 16)) continue;
+      if (got || d > (l.column ? 26 : l.afloat ? 20 : 16)) continue;
       // the ones that need the right boat
       if (l.column && Math.abs(py - (l.wy - 2)) > 22) continue; // fly past it, near the top
       if (l.island && !(player.type === 'duck' && py > 0.4)) { // ashore, beside it

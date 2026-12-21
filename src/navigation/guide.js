@@ -2,9 +2,38 @@
 // boat to a goal (a taxi fare's stand, a delivery, the next trial gate), as a
 // world-space polyline. A* over the canal graph's junctions with a city-block
 // (Manhattan) estimate, kept to a box round the two ends so it stays cheap.
-// No route (open water, or the goal off the canals) gives null: the minimap
-// then just draws its straight line.
-import { S, toWorld, toGrid, nodeNeighbors, nearestEdge } from '../world/layout.js';
+// Then any run with clear water all the way is pulled straight: across open
+// water the line goes direct, while in the city it keeps to the canals. With
+// no canal route at all (open water, a goal off the canals) it's one straight
+// line, if the water's clear, or nothing (the arrow up top still points).
+import { S, toWorld, toGrid, nodeNeighbors, nearestEdge, sdfWorld } from '../world/layout.js';
+
+const CLEAR = 6; // m of water either side for a straight run
+
+/** clear water all the way from a to b? */
+function open(a, b) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 5);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    if (Math.min(t, 1 - t) * L < 15) continue; // (the ends may be right by a quay)
+    if (sdfWorld(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) < CLEAR) return false;
+  }
+  return true;
+}
+
+/** pull a route straight wherever the water allows: from each point, on to the farthest one in clear sight */
+function straighten(pts) {
+  const out = [pts[0]];
+  let i = 0;
+  while (i < pts.length - 1) {
+    // on while the next point's still in clear sight (in the city that's soon: the canals are narrow)
+    let j = i + 1;
+    while (j + 1 < pts.length && open(pts[i], pts[j + 1])) j++;
+    out.push(pts[j]);
+    i = j;
+  }
+  return out;
+}
 
 const MARGIN = 10; // junctions of slack round the box the search may use
 const MAX_NODES = 6000; // give up past this many expansions
@@ -12,8 +41,14 @@ const SUB = 4; // points per canal (they bend with the city's warp)
 
 const key = (n) => `${n[0]},${n[1]}`;
 
-/** world polyline from (x0, z0) to (x1, z1) along the canals, or null */
+/** world polyline from (x0, z0) to (x1, z1): along the canals in the city, straight across open water; or null */
 export function canalPath(x0, z0, x1, z1) {
+  if (open([x0, z0], [x1, z1])) return [[x0, z0], [x1, z1]]; // in sight across the water: go direct
+  const r = gridPath(x0, z0, x1, z1);
+  return r ? straighten(r) : null;
+}
+
+function gridPath(x0, z0, x1, z1) {
   const [ga, gb] = [toGrid(x0, z0), toGrid(x1, z1)];
   const ea = nearestEdge(ga[0], ga[1]), eb = nearestEdge(gb[0], gb[1]);
   if (!ea || !eb || ea.dist > S * 0.6 || eb.dist > S * 0.6) return null;

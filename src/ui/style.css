@@ -823,15 +823,18 @@ svg.medal.locked { filter: grayscale(1) brightness(0.55); opacity: 0.55; }
 .chart-buy span { font-size: 0.8rem; opacity: 0.75; }
 .chart-buy:hover:not(:disabled) { background: rgba(214, 178, 106, 0.18); }
 .chart-buy:disabled { opacity: 0.4; cursor: default; }
-.lion-badge { position: fixed; z-index: 11; right: calc(max(1.2rem, env(safe-area-inset-right)) + 128px); bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 1.6rem + 158px); display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.55); background: rgba(30, 24, 18, 0.55); color: #f3e2b8; font: 600 0.75rem Georgia, serif; cursor: pointer; pointer-events: auto; }
+.lion-badge { position: fixed; z-index: 11; right: calc(max(1.2rem, env(safe-area-inset-right)) + 128px); bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 1.6rem + 168px); display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.55); background: rgba(30, 24, 18, 0.55); color: #f3e2b8; font: 600 0.75rem Georgia, serif; cursor: pointer; pointer-events: auto; }
 .lion-badge svg.ic { width: 14px; height: 14px; }
 .lion-badge .gold { color: #ffd84a; }
-.purse { position: fixed; z-index: 11; right: max(1.2rem, env(safe-area-inset-right)); bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 1.6rem + 158px); padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.55); background: rgba(30, 24, 18, 0.55); color: #ffe39a; font: 700 0.85rem Georgia, serif; pointer-events: none; }
+.purse { position: fixed; z-index: 11; right: max(1.2rem, env(safe-area-inset-right)); bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 1.6rem + 168px); padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.55); background: rgba(30, 24, 18, 0.55); color: #ffe39a; font: 700 0.85rem Georgia, serif; pointer-events: none; }
 .purse:empty { display: none; }
 body:not(.playing) #purse, body.no-minimap #purse { display: none !important; }
 body.touch #purse { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 40px); right: calc(max(1rem, env(safe-area-inset-right)) + 70px); }
-.purse-big { display: inline-block; margin: 0.3rem 0 0.2rem; padding: 0.3rem 0.9rem; border-radius: 8px; background: rgba(214, 178, 106, 0.16); border: 1px solid rgba(214, 178, 106, 0.6); font-size: 1.05rem; color: #f3e2b8; }
-.purse-big b { font-size: 1.5rem; color: #ffd76a; margin-left: 0.35rem; }
+.purse-big { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0.7rem 0 0.9rem; padding: 0.65rem 1rem; border-radius: 10px; background: linear-gradient(180deg, rgba(214, 178, 106, 0.14), rgba(214, 178, 106, 0.06)); border: 1px solid rgba(214, 178, 106, 0.45); }
+.purse-big .pl { display: flex; flex-direction: column; gap: 0.15rem; }
+.purse-big .pl small { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: #d6b26a; }
+.purse-big .pl span { font-size: 0.78rem; opacity: 0.65; }
+.purse-big b { font: 600 1.6rem Georgia, serif; color: #ffd76a; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 .lions-row .lion.got { background: radial-gradient(circle at 35% 30%, #fbe7a0, #b0802a); color: #4a2e0c; box-shadow: 0 0 8px rgba(230, 190, 90, 0.5); }
 
 #trophy-pop {
