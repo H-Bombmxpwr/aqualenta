@@ -6,6 +6,12 @@
 
 <p align="center">An endless boat ride through a procedurally generated Venice, in the browser.</p>
 
+<p align="center">
+  <a href="https://h-bombmxpwr.github.io/aqualenta/">
+    <img src="https://img.shields.io/badge/Read_the_docs-%E2%86%92-b8862b?style=for-the-badge&labelColor=1f3a4d" alt="Read the docs" height="56" />
+  </a>
+</p>
+
 Built with [three.js](https://threejs.org) and [Vite](https://vite.dev). Everything — buildings, boats,
 textures, sound — is generated in code from a seed in the URL (`/#715b8c74`).
 
