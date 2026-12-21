@@ -1,0 +1,118 @@
+# Architecture
+
+<p class="lede">A single-page three.js game, organised by feature, with no framework and two runtime
+dependencies.</p>
+
+## The stack
+
+| Piece | What for |
+| --- | --- |
+| [three.js](https://threejs.org) 0.187 | Rendering: scene, materials, the water reflector, shadows. |
+| [Vite](https://vite.dev) | Dev server with hot reload, and the production bundle in `dist/`. |
+| [nipplejs](https://github.com/yoannmoinet/nipplejs) | The touch joystick. |
+| `server.js` | A zero-dependency Node static server for `dist/`, plus the leaderboard API. |
+| Web Audio API | All sound effects and the adaptive score, synthesized live. |
+
+No TypeScript, no UI framework and no bundled assets beyond a water normal map, the favicon, the classical
+playlist and the teleport pictures. Every model, texture and sound is made in code.
+
+## Folders
+
+Code is grouped by **feature**, one folder per area of the game:
+
+```text
+src/
+  main.js            entry: creates the Game, wires dev helpers
+  core/              game.js (the loop and the glue), settings.js, rng.js (seeded hashing and noise)
+  world/             the city: layout, cells, islands, giant islands, landmarks, streaming,
+                     far LOD, lagoon channels, finder (teleport spots), showcase (teleport shots)
+  world/regions/     the ten region kinds, one file each, plus kit.js, index.js and riverWorks.js
+  boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint
+  navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot
+  physics/           capsule collisions and momentum, masses
+  missions/          trials, regatta, jobs (taxi, bottles, viewpoints), deliveries, parking, police,
+                     fishing, ghosts, lions, trophies, daily challenge, leaderboard client
+  environment/       sky and atmosphere, time of day, weather, wind, tides, water, night lights
+  life/              pedestrians, birds, wildlife, quay life, dock workers, festival, radio, schedule
+  audio/             synthesized sound, hull sounds, soundscape, music, the adaptive score
+  camera/            the camera rig (chase, cockpit, cinematic)
+  input/             keyboard, gamepad and touch, key bindings
+  ui/                HUD, menus, minimap, photo mode, album, hints, tutorial, styles
+  dev/               development-only tools (thumbnails.js)
+api.js               the daily leaderboard API (used by server.js and the Vite dev server)
+server.js            production static server
+index.html           the page: HUD, menus, and the brass SVG icon set (<symbol id="i-…">)
+public/              static files: favicon, credits page, music, teleport pictures (tp/)
+docs/                these docs (Sphinx)
+```
+
+## The game object
+
+`src/core/game.js` holds the single `Game` instance. Its constructor builds everything:
+- the renderer, scene and camera
+- the `World` streamer, water, atmosphere and weather
+- the player, traffic, the moored fleet and life on the quays
+- missions, audio and UI
+
+It wires them together with small hook objects, such as `{ ui, audio, spray }`.
+
+Each animation frame runs `frame()`, which runs these steps in order:
+
+1. **Input**: read the keyboard, gamepad and touch, and dispatch one-shot actions (`action(a)`).
+2. **Time and weather**: advance the clock (`_timeOfDay`), weather, wind and tide.
+3. **Physics**: fixed steps (`_physicsStep`). Player thrust and steering, wall collisions against the
+   distance field, boat-on-boat impulses and moored bodies.
+4. **The world**: `world.update(x, z, budget, vx, vz)` streams cells in and out ahead of the boat, then
+   culls cells lost in the fog.
+5. **Everything alive**: traffic, quay life, wildlife, the river works (locks and swing bridges), missions,
+   the police, and the festival.
+6. **Camera, audio and HUD**: the camera rig, engine and ambience, prompts and the minimap.
+7. **Render**: one `renderer.render(scene, camera)`, or photo mode's own pipeline.
+
+`_autoQuality` watches the frame rate and steps the graphics preset down (and back up) for the visit.
+
+## Determinism
+
+The world is a **pure function of the seed**. Nothing about the city is stored: every canal, house, island and
+region is recomputed from `hash(...)` and `vnoise(...)` in `core/rng.js` whenever it's needed. That's what
+lets the world be endless, what makes a seed in a link enough to share a city, and why the minimap can show
+places that haven't been built yet.
+
+The rules that keep it deterministic:
+
+- **No `Math.random()` for anything about the world.** Use `hash(a, b, salt)` for a single value, or
+  `rngFrom(a, b, c)` for a small seeded stream.
+- **Every random choice has its own salt.** The third argument, e.g. `hash(I, J, 9800)`, keeps unrelated
+  choices from moving together.
+- **Level of detail must not change the dice.** A cell is rebuilt with more detail as you get closer. If the
+  detail code draws from the same random stream as the layout, the houses would change when the cell is
+  rebuilt. So each building seeds its own streams from where it stands: one for its shape and colours, and
+  one only for the details a plainer build leaves out. See {doc}`world-generation`.
+- **Live things may be random.** Traffic, pedestrians, spray and fish bites use `Math.random()`. They're not
+  part of the city.
+
+## Coordinate spaces
+
+**Grid space** is the city's own plan: a square grid of 72 m cells (`S`), where canals run along grid lines.
+**World space** is where things are drawn. A smooth two-octave noise **warp** (`toWorld` / `toGrid` in
+`world/layout.js`) bends one into the other, so canals curve and nothing looks like a grid.
+
+Generation code works in grid space. The `MeshBuilder` applies the warp when it emits vertices. Physics,
+the camera and the boats live in world space. `toGrid` inverts the warp with six fixed-point iterations.
+
+## Talking between modules
+
+There is no event bus. Modules take what they need in their constructor, either a few hooks or the scene, and
+`Game` calls their `update(dt, …)` each frame. The UI calls back into the game through a hook object (`onTeleport`,
+`onSeed`, `onQuality`…), set up in the `UI` constructor.
+
+## Persistence
+
+Everything the player keeps lives in `localStorage`, under keys starting `acqua-lenta-`:
+- settings and key bindings
+- best times and ghosts
+- the postcard album and catch log
+- trophies, lions found and the daily streak
+- paint jobs
+
+The only server state is the daily leaderboard (see {doc}`../operate/leaderboard-api`).

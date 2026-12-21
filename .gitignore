@@ -1,3 +1,6 @@
 node_modules
 dist
 .DS_Store
+
+# Sphinx docs build output
+docs/_build

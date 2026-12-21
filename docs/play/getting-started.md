@@ -1,0 +1,73 @@
+# Getting started
+
+<p class="lede">Open it in a browser, press start, and you're on the water.</p>
+
+## Playing in the browser
+
+Acqua Lenta runs in any recent desktop or mobile browser with WebGL 2: Chrome, Edge, Firefox or Safari. There's
+nothing to install. On the title screen press **Start** (or any key). Your boat is waiting in a canal near the
+middle of the city.
+
+On the first visit a short **tour** offers five steps: driving, a taxi fare, a postcard and a fishing line.
+An arrow points to each target. You can skip it and replay it later from *Settings → Replay the tour*.
+
+:::{tip}
+The game saves your settings, best times, trophies, postcards and catch log in the browser
+(`localStorage`). Nothing about you is sent anywhere except the daily leaderboard, and you can opt out of
+that in the Daily panel.
+:::
+
+<figure class="shot"><img src="../_static/shots/hud.webp" alt="The first thing you see: the top bar, the speed (bottom left) and the minimap (bottom right)" loading="lazy" /><figcaption>The first thing you see: the top bar, the speed (bottom left) and the minimap (bottom right)</figcaption></figure>
+
+## Running it yourself
+
+You need [Node.js](https://nodejs.org) 20 or later.
+
+```bash
+git clone https://github.com/H-Bombmxpwr/aqualenta.git
+cd aqualenta
+npm install
+npm run dev        # development server with hot reload: http://localhost:5173
+```
+
+To try the production build exactly as it is deployed:
+
+```bash
+npm run preview    # builds into dist/ and serves it with server.js: http://localhost:3000
+```
+
+## Seeds: sharing a city
+
+Every city comes from a hexadecimal **seed** in the address bar, after the `#`:
+
+```text
+https://your-host/#715b8c74
+```
+
+The same seed always builds the same city, with the same canals, islands, regions and lions. Share the link to
+share the city. You can type a new seed, or roll a random one, under *Settings → World*.
+
+## Address options
+
+A few options can go in the address, before the `#`:
+
+| Option | What it does |
+| --- | --- |
+| `?time=night` | Start at a fixed time: `day`, `golden` (golden hour) or `night`. |
+| `?weather=rain` | Start with set weather: `clear`, `rain`, `fog` or `storm`. |
+| `?autostart` | Skip the title screen. |
+| `?ghost=…` | Race a friend's recorded run. Made by *Copy challenge link* after a Sprint, Grand Tour or Regatta. |
+| `?daily=2026-12-20&beat=sprint.41.3` | Open that day's daily challenge and race a friend's times. Made by the daily result's *Share* button. |
+| `?thumbs` | *Development only:* installs the tool that photographs the teleport destinations (see {doc}`../develop/testing`). |
+
+Options combine as usual: `?time=night&weather=fog#715b8c74`.
+
+## Phones and tablets
+
+On a touch screen the game shows on-screen controls:
+- **Left:** a joystick to steer.
+- **Right:** a throttle lever that stays where you leave it, plus buttons for boost, the autopilot, the
+  searchlight and rowing.
+- **Top right:** the gear opens the menus.
+
+Graphics start on the *Low* preset on phones. *Auto quality* also eases the detail down if the frame rate drops.

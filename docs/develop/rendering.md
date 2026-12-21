@@ -1,0 +1,107 @@
+# Rendering
+
+<p class="lede">A handful of merged meshes per cell, canvas textures, a mirrored water plane, and a fog line
+that hides where the world ends.</p>
+
+<div class="shots">
+  <figure><img src="../_static/shots/canal-day.webp" alt="" loading="lazy" /><figcaption>Facades, reflections, wakes</figcaption></figure>
+  <figure><img src="../_static/shots/night.webp" alt="" loading="lazy" /><figcaption>The glow builder after dark</figcaption></figure>
+  <figure><img src="../_static/shots/fog-lagoon.webp" alt="" loading="lazy" /><figcaption>The fog line is the world's edge</figcaption></figure>
+</div>
+
+## MeshBuilder
+
+`world/meshbuilder.js` collects triangles in **grid space** and maps every vertex through the warp
+(`toWorld`) when it's emitted. The builder does the rest:
+- **Winding:** faces are oriented automatically toward a given outward normal, so callers never think about
+  winding order.
+- **Colours:** come from a small palette cache (`col`, `shade`).
+- **Primitives:** boxes, prisms, cylinders, arches, roofs, strips and quads are built in.
+
+A cell builds into a few builders, one per material:
+
+| Builder | Material |
+| --- | --- |
+| `facade` | House fronts: the canvas facade texture, tinted by vertex colour. |
+| `plain` | Everything else that's lit: quays, roofs, boats, trees, props. Vertex coloured. |
+| `glow` | Unlit: lamps, lit windows, beacons. Brightens at night. |
+| `terrain` | Islands and regions: ground, sand, marsh. |
+| `cloth` | Washing, awnings and flags. Sways in a vertex shader driven by the wind. |
+
+Each becomes one `BufferGeometry` per cell, so a whole block of the city is a handful of draw calls.
+
+## Textures
+
+`world/textures.js` paints textures on canvases at start-up. There are no image files except the water normal
+map. The main ones:
+- **The facade sheet:** one window bay wide, with four rows of styles (water doors, arched windows with
+  shutters, Gothic windows, small square windows). Each floor of a building maps to one row, repeated along
+  the frontage.
+- **The rest:** roof tiles, stone, bricks, wood and sails.
+
+## Water
+
+`environment/water.js` uses three.js's
+[`Reflector`](https://github.com/mrdoob/three.js/blob/dev/examples/jsm/objects/Reflector.js) for the mirrored
+scene. Its material is swapped for a patched `MeshPhongMaterial` (`onBeforeCompile`), so the water also gets
+shadows, fog and sun glitter. Ripples come from `waternormals.jpg` sampled at two scales. The plane follows
+the boat, and its level follows the tide (`environment/tide.js`). The reflection's resolution is part of the
+quality preset.
+
+## Sky, light and fog
+
+`environment/atmosphere.js`
+: Builds the sky with three.js's
+  [`Sky`](https://github.com/mrdoob/three.js/blob/dev/examples/jsm/objects/Sky.js), plus sun, moon and stars.
+  It sets the sun light, the hemisphere light and the fog colour from the time of day
+  (`environment/timeOfDay.js`) and the weather (`environment/weather.js`).
+
+`environment/nightLights.js`, `navLights.js`
+: Light the lamps, windows, the boats' navigation lights and the lighthouses after dark.
+
+**The fog.** The fog is the world's edge. Its far distance is set by the quality preset (230 to 430 m) and
+pushed back round the giant islands, where the far LOD takes over. Cells beyond the fog aren't drawn.
+
+## Far LOD
+
+`world/farLod.js` draws low-detail distant scenery when the fog is pushed back:
+- **The city:** simple blocks with terracotta roofs.
+- **The giant islands:** coarse terrain with a raised forest canopy and town roofs.
+
+It's built in chunks of 8 × 8 cells, a chunk or two per frame. Where the full-detail cells are, the shader cuts
+a hole, so the two never overlap.
+
+## Instancing
+
+Things there are many of are drawn as `InstancedMesh` pools:
+- **Moored boats:** one pool per kind.
+- **People and birds:** pedestrians, pigeons and birds.
+- **Other:** spray points, and lamps where it pays.
+
+## Quality and performance
+
+`core/settings.js` has three presets:
+
+| Preset | View radius | Shadows | Reflections | Traffic | Walkers | Detail | Fog |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Low | 3 cells | off | off | 8 | 12 | plain | 230 m |
+| Medium | 4 cells | 1024² | ×0.35 | 12 | 26 | some | 300 m |
+| High | 6 cells | 2048² | ×0.5 | 22 | 45 | full | 430 m |
+
+Pixel ratio is capped per preset as well. **Auto quality** (`Game._autoQuality`) watches the frame time. If it
+stays under about 42 fps it steps down a preset for the visit, and steps back up when there's room. The saved
+preset isn't touched.
+
+Some habits keep it fast:
+- **No per-frame allocation in hot loops.** Reuse vectors (`_v`, `_q`) and arrays.
+- **Build within the budget.** Cells build within the world's time budget per frame. Heavy planning (a
+  region's layout, a giant island's rivers) is cached per region or island.
+- **Sample the distance field sparingly.** It's cheap but not free. The minimap caches its region outlines in
+  tiles, and the AI casts a few rays, not many.
+
+## Photo mode
+
+`ui/photoMode.js` renders through an
+[`EffectComposer`](https://github.com/mrdoob/three.js/tree/dev/examples/jsm/postprocessing) with a
+`RenderPass`, a `BokehPass` (depth of field) and a `ShaderPass` for exposure, the film looks and the vignette.
+Game markers are hidden for the shot.

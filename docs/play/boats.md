@@ -1,0 +1,67 @@
+# Boats
+
+<p class="lede">Thirteen boats, each with its own handling and one trick of its own: its quirk.</p>
+
+Change boat in the *Boats* panel (top bar, left), or cycle with {kbd}`V`. {kbd}`R` jumps to your saved
+favourite. Your boat's quirk is described in the panel. Where a quirk has an action, it's on {kbd}`E`.
+
+<div class="shots">
+  <figure><img src="../_static/shots/boat-gondola.webp" alt="" loading="lazy" /><figcaption>Gondola</figcaption></figure>
+  <figure><img src="../_static/shots/boat-taxi.webp" alt="" loading="lazy" /><figcaption>Water taxi</figcaption></figure>
+  <figure><img src="../_static/shots/boat-police.webp" alt="" loading="lazy" /><figcaption>Polizia</figcaption></figure>
+  <figure><img src="../_static/shots/boat-topo.webp" alt="" loading="lazy" /><figcaption>Topo</figcaption></figure>
+  <figure><img src="../_static/shots/boat-skiff.webp" alt="" loading="lazy" /><figcaption>Skiff</figcaption></figure>
+  <figure><img src="../_static/shots/boat-runabout.webp" alt="" loading="lazy" /><figcaption>Runabout</figcaption></figure>
+  <figure><img src="../_static/shots/boat-sailboat.webp" alt="" loading="lazy" /><figcaption>Sailboat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-fanboat.webp" alt="" loading="lazy" /><figcaption>Fan boat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-speedboat.webp" alt="" loading="lazy" /><figcaption>Speedboat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-vaporetto.webp" alt="" loading="lazy" /><figcaption>Vaporetto</figcaption></figure>
+  <figure><img src="../_static/shots/boat-barge.webp" alt="" loading="lazy" /><figcaption>Barge</figcaption></figure>
+</div>
+
+## The fleet
+
+| Boat | Character | Quirk |
+| --- | --- | --- |
+| **Skiff** | Tiny and yellow, the sharpest in the narrow canals (~27 kn). | *Snap turn:* tap boost while steering hard to flick round in a sliding 180°. |
+| **Dinghy** | Sky blue, quick and handy anywhere (~40 kn). | *Rubber fender:* bounces off walls without losing speed and hops off wakes. {kbd}`E` hops. |
+| **Runabout** | Racing red twin-engine, the fastest of the small boats (~62 kn), heavy in the turns. | *Rooster tail:* boost throws a plume of spray that rocks the boats around you. |
+| **Speedboat** | A long, low tow boat. | *Water-skier:* {kbd}`E` sends a skier out on the tow line. They swing wide in the turns. |
+| **Fan boat** | A flat-bottomed airboat in oxblood and gold leaf (~38 kn). | *Air rudder:* nothing grips the water, so it slides. Keep the throttle on to turn. Long drifts are scored. |
+| **Gondola** | Rowed by you, in rhythm (~4.5 kn). | *Serenade:* {kbd}`E` and your gondolier sings. Fares pay double. |
+| **Sailboat** | Wind-driven (~14 kn on a reach). | *Spinnaker:* boost hoists it. {kbd}`E` tacks. |
+| **Water taxi** | The classic varnished motor launch. | *Radio dispatch:* {kbd}`E` radios for a fare from anywhere. Fares pay 1.5×. |
+| **Topo** | The city's workhorse cargo boat. | *Cargo hold:* unload to run light. Stop by a quay and {kbd}`E` to load up. Loaded, nothing knocks you about. |
+| **Polizia** | A police launch. | *Siren:* {kbd}`E` for lights and siren. Boats ahead pull over. |
+| **Ambulanza** | A water ambulance. | *Emergency call:* {kbd}`E` takes a call. Race the patient to hospital. |
+| **Vaporetto** | A water bus. | *Water bus:* stop at a yellow stand and riders get on and off (€1.50 a ticket). |
+| **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
+
+There is also a boat that isn't on the list. Finding it is one of the trophies.
+
+:::{note}
+The barge can't go up a canal. Press {kbd}`B` on a big lake to take it. If you teleport to a city place
+while aboard, you're put back in your usual boat.
+:::
+
+## How the boats handle
+
+Every boat has its own mass, thrust, drag, turning rate and response. Small boats turn on a coin and get
+knocked about. The big ones carry their speed and shove other boats aside. Collisions follow momentum, so
+a runabout hitting a moored gondola moves it, and a barge hitting anything moves it a lot. See
+{doc}`../develop/boats-and-physics` for the details.
+
+Storms make the water choppy: the bow slams, small boats lose speed, and spray flies. Wakes, yours and
+everyone else's, travel outwards, fold back off the quay walls, and rock whatever they reach.
+
+## The paint shop
+
+<figure class="shot narrow"><img src="../_static/shots/panel-boats.webp" alt="The Boats panel: pick a boat, read its quirk, paint it" loading="lazy" /><figcaption>The Boats panel: pick a boat, read its quirk, paint it</figcaption></figure>
+
+In the *Boats* panel each boat can be repainted:
+- **Colours:** hull, trim and upholstery.
+- **Flag:** the Serenissima, the tricolore, a regatta flag or a pennant at the stern.
+- **Name:** painted across the transom.
+
+Your paint shows in photos. Gold leaf and the golden lion flag unlock once you've found every lion of
+St Mark (see {doc}`activities`).

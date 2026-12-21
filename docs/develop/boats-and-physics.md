@@ -1,0 +1,93 @@
+# Boats and physics
+
+<p class="lede">Every boat is a capsule with mass, thrust and drag, sliding over a distance field.</p>
+
+<div class="shots">
+  <figure><img src="../_static/shots/boat-skiff.webp" alt="" loading="lazy" /><figcaption>Skiff: 2.3 m, darts</figcaption></figure>
+  <figure><img src="../_static/shots/boat-runabout.webp" alt="" loading="lazy" /><figcaption>Runabout: twin wakes</figcaption></figure>
+  <figure><img src="../_static/shots/boat-barge.webp" alt="" loading="lazy" /><figcaption>Barge: 104 m, 8,000 t</figcaption></figure>
+</div>
+
+## Boat specs
+
+`boats/playerBoats.js` describes each boat the player can drive. The fields, by group:
+
+`name`, `blurb`, `model(b)`
+: The model builder (in `boats/models.js`, `cityBoats.js`, `workboats.js` or `fanboat.js`) and its `scale`.
+
+`thrust`, `quadDrag`, `linDrag`, `latDrag`
+: Forward push and drag. Top speed is where thrust balances drag. `latDrag` is how hard the hull resists
+  sliding sideways: high for a keel, nearly nothing for the fan boat.
+
+`turn`, `response`, `carve`, `speedDamp`
+: How fast it turns, how quickly the helm answers, how much a turn bleeds speed, and how speed damps turning.
+
+`hull`, `halfBeam`, `length`
+: The hull outline and the capsule's size for collisions.
+
+`pitchHz`, `rollHz`, `damp`, `trim`, `bank`
+: How it moves on the water: bow-up at speed, banking into turns.
+
+Flags
+: `openWaterOnly` (the barge), `bounce` / `bumpKeep` (the dinghy's fenders, the runabout's heavy knocks), and
+  so on.
+
+`boats/abilities.js` holds the quirks: the `QUIRKS` table (name, key and text) and the code behind each one.
+That covers the skier on the tow line, the rooster tail, the spinnaker, the cargo hold, the siren, the
+serenade, the fan boat's drift scoring and the rest. `boats/rowing.js` is the gondola's rhythm.
+
+## The player boat
+
+`boats/player.js` integrates the boat at a fixed step:
+
+1. **Thrust** along the heading, from the throttle, plus boost.
+2. **Drag:** quadratic and linear along the hull, and lateral across it. The lateral drag is what makes a
+   boat carve instead of skid.
+3. **Steering:** a yaw rate that follows the helm at the boat's `response`, scaled by speed.
+4. **Water effects:** chop from the weather, wakes from other boats (`environment/wakeWaves.js`), and the
+   shallows at low tide.
+5. **Collisions** (below).
+
+Then `updateVisual` sets the model's pitch, roll and bob from the motion.
+
+## Collisions
+
+`physics/collide.js` treats every boat as a **capsule**: a segment along its centreline swept by a circle of its
+half beam. That covers the hull's full length and beam.
+
+Walls
+: `collideWalls` samples the distance field (`sdfWorld`) at points along the capsule. Where the capsule
+  overlaps land, it pushes the boat out along the field's normal (`sdfNormal`), removes the velocity into the
+  wall, and calls `onImpact`. That drives the bump sound, spray, rumble and the police. The field is sampled
+  live, not cached, so moving things like lock gates work as walls.
+
+Boats
+: `capsuleGap` finds the closest points of two capsules. Overlapping boats exchange **momentum** through an
+  impulse at the contact point (`mass.js` gives masses and inertia). A light boat hit by a heavy one is thrown
+  aside while the heavy one barely slows, and off-centre hits set both spinning.
+
+Fixed things
+: Poles, piles, steps and lighthouses are listed per cell as obstacles `{g, r, a}`. `collideAnchored` treats
+  them as immovable circles.
+
+Moored boats
+: These are live bodies too (`MooredFleet` in `boats/moored.js`): drawn as instances, pushed by collisions, and
+  each kept near its mooring.
+
+## Wakes and spray
+
+- **Wakes** (`boats/wake.js`): ribbons trailing behind every boat, shaped per boat (`wake: { life, spread,
+  scale, churn }`). A runabout has twin wakes.
+- **Wake waves** (`environment/wakeWaves.js`): a boat's wake spreads out at about 3.5 m/s, so it arrives a moment
+  after the boat has passed. It's bigger from a fast, heavy boat. It rocks the moored boats, the traffic and
+  you. The drawn wakes fold back off the quay walls.
+- **Spray** (`boats/spray.js`): one shared pool of soft point sprites for bow spray, the rooster tail, sheets
+  thrown off hard turns, impact splashes and the lock sluices.
+
+## Moored boats
+
+`MOORED_KINDS` in `boats/moored.js` lists every kind of boat that can be tied up: covered gondolas, skiffs,
+topi, vaporetti, and bragozzi with three different painted sails. Each has a model, a length (`L`), a beam and a
+build (how heavy it is). Cells list their moorings as `{ g, dir, type }`. The fleet draws each kind as an
+instanced pool and turns the moorings into pushable bodies when a cell loads. Wakes rock them, and in a storm
+they snatch at their lines on their own.

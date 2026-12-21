@@ -1,0 +1,126 @@
+# Regions
+
+<p class="lede">The ten kinds of place beyond the city, and how to add an eleventh.</p>
+
+Each region kind is one file in `src/world/regions/`. A kind is a plain object that answers a handful of
+questions about itself. `regions/index.js` places the regions and asks those questions on behalf of the rest of
+the world: the layout, the cells, the minimap, the teleport and the traffic.
+
+```text
+src/world/regions/
+  index.js           placement (one block, a pair, or none), queries for the rest of the world
+  kit.js             shared helpers: shapes, frames, terrain, props, planning by cell
+  fishingTown.js     paintedVillage.js   glassworks.js        towns
+  marsh.js           fishFarms.js        ruins.js             lagoon places
+  lido.js            arsenale.js         port.js   riverLocks.js
+  riverWorks.js      the working lock gates and swing bridges
+```
+
+<div class="shots">
+  <figure><img src="../_static/tp/fishingTown.jpg" alt="" loading="lazy" /><figcaption>fishingTown</figcaption></figure>
+  <figure><img src="../_static/tp/paintedVillage.jpg" alt="" loading="lazy" /><figcaption>paintedVillage</figcaption></figure>
+  <figure><img src="../_static/tp/glassworks.jpg" alt="" loading="lazy" /><figcaption>glassworks</figcaption></figure>
+  <figure><img src="../_static/tp/marsh.jpg" alt="" loading="lazy" /><figcaption>marsh</figcaption></figure>
+  <figure><img src="../_static/tp/fishFarms.jpg" alt="" loading="lazy" /><figcaption>fishFarms</figcaption></figure>
+  <figure><img src="../_static/tp/ruins.jpg" alt="" loading="lazy" /><figcaption>ruins</figcaption></figure>
+  <figure><img src="../_static/tp/lido.jpg" alt="" loading="lazy" /><figcaption>lido</figcaption></figure>
+  <figure><img src="../_static/tp/arsenale.jpg" alt="" loading="lazy" /><figcaption>arsenale</figcaption></figure>
+  <figure><img src="../_static/tp/port.jpg" alt="" loading="lazy" /><figcaption>port</figcaption></figure>
+  <figure><img src="../_static/tp/riverLocks.jpg" alt="" loading="lazy" /><figcaption>riverLocks</figcaption></figure>
+</div>
+
+## The kind interface
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `kind` | ✓ | Its id, e.g. `'marsh'`. Also the teleport id. |
+| `type` | ✓ | `'town'` (part of the city grid) or `'lagoon'` (land of its own in its own water). |
+| `label` | ✓ | Shown on the teleport card and when you sail in. |
+| `group` | ✓ | Its section in the teleport menu: `Towns`, `Lagoon` or `Shores`. |
+| `names` | ✓ | A few place names, one chosen per region (internal; never shown on the map). |
+| `size(h)` | ✓ | `{ ext, town? }`: how far it may reach (m), and for towns the radius of the town's land. `h(k)` is the region's own hash. |
+| `make(r)` | ✓ | Fill in the region object `r` with whatever its layout needs. |
+| `sdf(r, gx, gz)` | lagoon | Signed distance to its land (negative on land), in grid space. |
+| `build(out, r, ci, cj, quality, building)` | ✓ | Add its geometry and gameplay data to one open cell. |
+| `spots(r)` | ✓ | Teleport spots: `[{ g: [gx, gz], look: [gx, gz] }]`, on the water. |
+| `water` | | How far its water reaches from its land (m). The default is 165. |
+| `blocksEdge(r, gx, gz)` | | `true` where the city's lagoon routes should not run (inside works, behind walls). |
+| `mapKind(r, gx, gz)` | | `2` for built works (quays, dikes) rather than natural land. |
+| `edge(r, axis, i, j)` | town | Its own canal plan: is this grid edge a canal? |
+| `major(r, axis, i, j)` | town | Its grand canal's half width on this edge (0 for none). |
+| `style(r, ci, cj)` | town | How its blocks look: `{ reg, color(rng), floors(rng, grand), noSpecial, moored?, mooredStep?, laundry?, heart }`. |
+| `buildBlock(out, r, ci, cj, slab, rng, quality, building)` | town | Extras on one of its blocks: the market hall, the leaning tower, the furnaces. |
+
+The region object `r` that `make` receives already has these fields:
+- `id`, `I`, `J`, `kind`, `K` (the kind object), `type`
+- `cx`, `cz` (its centre, in grid space), `ext`, `town`
+- `h` (its hash function), `yaw` (a random orientation), `name`
+
+## The kit
+
+`kit.js` has the pieces every region kind uses:
+
+`frame(cx, cz, yaw)`
+: A local coordinate frame: `local(gx, gz) → [u, v]`, `grid(u, v) → [gx, gz]` and `dir(u, v)`. Lay a region
+  out in its own `u, v` and rotate it anywhere.
+
+`boxSdf`, `segDist`, `fieldSdf`, `wobble`, `smooth`, `clamp`
+: Shapes for distance fields. `fieldSdf` turns any smooth function into an approximate distance.
+
+`planCells(r, make)` / `buildPlanned(out, r, make, ci, cj, quality, building)`
+: Plan a region's things once, as `{ x, z, build(out) }`, filed by the cell they stand in. Each cell then
+  builds only its own share. This is how a 2 km region builds a few things per cell.
+
+`terrainCell(out, ci, cj, quality, height, colour, n)`
+: A terrain mesh for one cell from a height function and a colour function. `n` sets the resolution. Shores
+  need it fine enough that the waterline lands where the distance field says.
+
+Props
+: `quaySlab`, `reeds`, `casone` (a thatched hut), `poplar`, `pile` (adds an obstacle), `ruinWall` (a broken
+  wall with window gaps, ivy and rubble).
+
+## How a region reaches the rest of the world
+
+- **Water and land.** `layout.rawOpen` asks `regionOpen`, and `islandLayout.islandSdf` includes `regionSdf`.
+  So collisions, the camera, the autopilot and the minimap all see a region's land.
+- **Building.** `cell.js` calls `buildRegions` for open cells, and asks `regionStyle` for town blocks.
+- **The lagoon network.** `edgeBlockedByIsland` asks `regionBlocksEdge`. Lighthouses, islets and bricole stay
+  out of a region's water (`inRegionLagoon`).
+- **The minimap.** `ui/minimap.js` contours each lagoon region's `sdf` with marching squares into smooth
+  outlines, coloured by kind (`KIND_COL`). Town blocks are tinted the same way.
+- **Teleports.** `finder.nearestRegion(kind, …)` walks `regionSpots` and takes the first spot clear of land.
+  The teleport menu has a card per kind.
+- **Traffic.** `traffic.js` thins the NPC boats inside regions, and only spawns them on clear water.
+
+## Moving parts: the river works
+
+`riverLocks.js` exports `MOVING`, a map from gate or bridge id to how open it is (0 shut, 1 open). Its
+distance field reads that map, so a shut gate is a wall across the river.
+
+`riverWorks.js` (`RiverWorks`, created by `Game`) does the moving:
+- **Meshes:** it builds the gate leaves and bridge decks near the boat.
+- **Locks:** it runs each lock as a small state machine: shut → opening → waiting → closing → filling →
+  opening the far gate → leaving → shutting.
+- **Bridges:** they swing aside as a boat comes up the river.
+- **State:** it writes the open fractions into `MOVING`.
+
+## Adding a region kind
+
+1. **Write the kind.** Create `src/world/regions/myPlace.js` exporting a kind object with the fields above.
+   Start from the closest existing kind: `ruins.js` is a small lagoon kind, `paintedVillage.js` a small town.
+2. **Register it.** In `regions/index.js`, import it, add it to `KINDS`, and give it partners in `PAIRS`.
+3. **Teleport card.** Add a card in `index.html` under the right section of `#teleport-menu`:
+   `<button data-tp="myPlace" class="tp-card"><img src="/tp/myPlace.jpg" alt="" loading="lazy" /><span>My place</span></button>`.
+4. **Map colour.** Add a colour for it in `KIND_COL` in `ui/minimap.js`.
+5. **Teleport shot.** Add a shot to `REGION` in `world/showcase.js`: where to stand, and what to look at,
+   worked out from its geometry.
+6. **Picture.** Render it with the thumbnails tool (see {doc}`testing`) and save it as `public/tp/myPlace.jpg`.
+7. **Check it.** Every region should build without errors, have a usable teleport spot, and keep its
+   waterline where the distance field puts it.
+
+:::{tip}
+Keep a region's terrain and its distance field in agreement. The visible waterline should be within a metre
+or two of `sdf = 0`. On a gentle beach the water drowns the sand while the collision line stays out at sea, and
+you hit an invisible wall. Shape the ground from the same distance you collide with: a short steep bank at the
+shore, then the land's own rise (see `ruins.js`).
+:::

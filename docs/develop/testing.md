@@ -1,0 +1,88 @@
+# Testing and dev tools
+
+<p class="lede">There's no test suite. The world is checked by driving it, in a browser or headless.</p>
+
+## Run and build
+
+```bash
+npm run dev       # Vite dev server with hot reload, http://localhost:5173
+npm run build     # production bundle into dist/
+npm run preview   # build, then serve dist/ with server.js (as on Railway), http://localhost:3000
+```
+
+The Vite dev server also answers `/api/...` through `api.js`, so the daily leaderboard works locally.
+
+## In the browser
+
+A few things help while working on the world:
+
+- **A seed in the hash** (`#715b8c74`) gives the same city every time, so a bug can be found again.
+- **The Teleport panel** jumps straight to any kind of place. Press a place again to go to the next one.
+- **Address options:** `?time=night`, `?weather=fog` and `?autostart` set up a scene without clicking through.
+- **`window.__game`:** the `Game` instance is reachable from the console. For example,
+  `__game.teleport('marsh')` or `__game.world.cells.size`.
+
+## Headless checks
+
+Headless Chrome can drive the game from a script, with no window, for checks that are hard to judge by eye.
+The pattern used during development:
+
+1. Start Vite on a spare port: `npx vite --port 5179 --strictPort`.
+2. Start Chrome or Chromium headless with software WebGL and a debugging port:
+
+   ```bash
+   chrome --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader \
+          --remote-debugging-port=9333 --user-data-dir=/tmp/prof
+   ```
+
+3. Drive it over the DevTools protocol (a small Node script with a WebSocket). Load
+   `http://localhost:5179/?autostart#SEED`, `Runtime.evaluate` expressions against `window.game`, and
+   `Page.captureScreenshot` for pictures.
+4. **Kill both** when you're done.
+
+Some checks this has been used for:
+- **Streaming at speed:** drive the speedboat flat out in a straight line and count cells missing ahead of
+  the boat.
+- **Level-of-detail stability:** build a cell at detail 0 and at detail 2, and compare the buildings'
+  positions and colours. They must match.
+- **Region health:** build every region kind across a block of seeds and check for errors. Every kind should
+  have a teleport spot on water.
+- **Open water:** sample a large area and measure how much water is more than 200 m from any land.
+
+## The teleport thumbnails
+
+The pictures on the teleport cards (and in these docs) are made with a dev-only tool, `src/dev/thumbnails.js`.
+It's loaded only by the dev server, and only when the address has `?thumbs`:
+
+```text
+http://localhost:5173/?thumbs&autostart#715b8c74
+```
+
+Then, in the console:
+
+```js
+await __thumbs('fishingTown')   // frame one place and return a JPEG data URL
+await __thumbs.all()            // every place, as { kind: dataURL }
+```
+
+<div class="shots">
+  <figure><img src="../_static/tp/fishingTown.jpg" alt="" loading="lazy" /><figcaption>fishingTown</figcaption></figure>
+  <figure><img src="../_static/tp/arsenale.jpg" alt="" loading="lazy" /><figcaption>arsenale</figcaption></figure>
+  <figure><img src="../_static/tp/riverLocks.jpg" alt="" loading="lazy" /><figcaption>riverLocks</figcaption></figure>
+</div>
+
+For each place the tool:
+
+1. finds the nearest one (`finder.js`) and moves the hidden boat there, so that's where the world builds
+2. waits for the cells to finish
+3. hides the boat, markers and gates, and pushes back the fog
+4. places the camera with the shot from `world/showcase.js`
+5. renders at 480 × 300
+
+The shots in `showcase.js` are worked out from each place's own geometry:
+- the fishing town's market square, from across its spine canal
+- the shipyard's water gate, from outside
+- a lock, from the river below
+- and so on
+
+Save the results as `public/tp/KIND.jpg`. Keep them small: they're about 30 KB each at JPEG quality 0.85.

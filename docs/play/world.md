@@ -1,0 +1,169 @@
+# The world
+
+<p class="lede">A Venice without edges. Canals give way to lagoons, lagoons hold islands, and further out there
+are whole other places.</p>
+
+## The city
+
+The heart of every world is the canal city: blocks of houses four to six floors high, packed between canals
+and cut by narrow calli.
+- **Grand canals:** wide, palace-lined canals run straight through it every so often.
+- **Squares:** campi open up beside the water, and now and then a great piazza holds a cathedral with its
+  domes and campanile.
+- **Boatyards and bridges:** squeri (boatyards) have boats on the slip, and covered bridges span the wider
+  canals.
+- **Moorings:** there are vaporetto stops, taxi stands, loading docks and blue parking berths, and gondolas and
+  skiffs are moored along the quays.
+
+**People.** Pedestrians walk the fondamenta and pigeons gather in the squares. Washing lines sway in the wind.
+Fishermen cast from the quay and go home after dark or when it rains. Cats sit on moored boats and watch you
+pass, and on warm dry afternoons kids jump off the quay and swim.
+
+**Traffic** follows the time of day:
+- **Dawn:** rubbish boats.
+- **Morning:** market boats and the rush-hour vaporetti.
+- **Afternoon and evening:** a quieter afternoon, then an evening rush.
+- **Night:** empty water.
+
+## The lagoon
+
+<div class="shots">
+  <figure><img src="../_static/shots/lighthouse.webp" alt="" loading="lazy" /><figcaption>A lighthouse out in the basin</figcaption></figure>
+  <figure><img src="../_static/shots/giant-island.webp" alt="" loading="lazy" /><figcaption>A hill town on a giant island</figcaption></figure>
+  <figure><img src="../_static/shots/lido-golden.webp" alt="" loading="lazy" /><figcaption>A barrier beach at golden hour</figcaption></figure>
+</div>
+
+Here and there the city opens onto **lagoons**: open water with small wooded islands, some with a villa or
+a chapel and a little jetty. Lines of **bricole**, wooden posts lashed in threes, mark channels across the
+open water, and their lamps blink after dark and in fog. Lighthouses stand well out in the bigger basins, never
+close to one another. Herons, cormorants and jumping fish live out there.
+
+**Giant islands**, some over a kilometre across, rise out of their own lagoons. They have:
+- mountains and forests
+- hill towns
+- rivers you can drive up into the interior
+
+## Regions
+
+Further out, the world grows ten kinds of **region**: places with a character of their own. Each one sits in
+water of its own that hugs its land and blends into the city around it. Now and then two regions sit side by
+side in shared water: a marsh beside the fish farms, or the port beside a shipyard.
+
+<div class="places">
+  <figure><img src="../_static/tp/fishingTown.jpg" alt="" /><figcaption>Fishing town</figcaption></figure>
+  <figure><img src="../_static/tp/paintedVillage.jpg" alt="" /><figcaption>Painted village</figcaption></figure>
+  <figure><img src="../_static/tp/glassworks.jpg" alt="" /><figcaption>Glassworks</figcaption></figure>
+  <figure><img src="../_static/tp/marsh.jpg" alt="" /><figcaption>Salt marsh</figcaption></figure>
+  <figure><img src="../_static/tp/fishFarms.jpg" alt="" /><figcaption>Fish farms</figcaption></figure>
+  <figure><img src="../_static/tp/ruins.jpg" alt="" /><figcaption>Abandoned islands</figcaption></figure>
+  <figure><img src="../_static/tp/lido.jpg" alt="" /><figcaption>Barrier beach</figcaption></figure>
+  <figure><img src="../_static/tp/arsenale.jpg" alt="" /><figcaption>Walled shipyard</figcaption></figure>
+  <figure><img src="../_static/tp/port.jpg" alt="" /><figcaption>Mainland port</figcaption></figure>
+  <figure><img src="../_static/tp/riverLocks.jpg" alt="" /><figcaption>River &amp; locks</figcaption></figure>
+</div>
+
+### Towns
+
+Fishing town (after Chioggia)
+: A fishbone of canals off one wide straight spine. Low pastel houses line the canals, and bragozzi with
+  painted sails are moored nose to tail. A fish market and clock tower stand at its heart, and nets hang
+  drying on poles.
+
+Painted village (after Burano)
+: Little rii between houses painted every bright colour there is, washing at every window, and a leaning
+  campanile.
+
+Glassworks (after Murano)
+: A brick town on a grand canal of its own. Furnace halls glow through their doors, glass shops light the
+  quays and tall chimneys stand over the roofs. A lighthouse marks the canal's mouth.
+
+### Lagoon places
+
+Salt marsh
+: Mud flats of lavender, samphire and salt grass, cut by winding creeks. A main channel is marked with red
+  and green posts, and fishermen's huts stand on the solid ground.
+
+Fish farms (valli da pesca)
+: Ponds walled in by grassy dikes with plank walks and sluice gates, in blocks of four with channels between
+  them. Thatched huts stand at the corners and square lift nets hang out over the channels.
+
+Abandoned islands
+: A scatter of small islands left to the brambles. On them stand a roofless monastery round its cloister,
+  an octagonal fort, a long quarantine hospital and a lone chapel. Rotten piles mark the old landing stages.
+
+### Shores
+
+Barrier beach (after the Lido)
+: A long thin island:
+  - **Sea side:** rows of striped bathing huts, umbrellas and pine woods.
+  - **Lagoon side:** a promenade of Liberty villas and a grand hotel with domes.
+  - **Harbour mouth:** it cuts the island in two, between breakwaters with red and green lights.
+
+Walled shipyard (after the Arsenale)
+: A rectangle of brick walls and long sheds round an inner basin. You enter through a water gate between two
+  crenellated towers. Inside, big three-masted ships are fitting out at the quay, hulls stand in their ribs
+  on the slipways, and there's a dry dock and a crane.
+
+Mainland port
+: A long industrial waterfront with deep docks. Gantry cranes stand over stacks of containers, with oil
+  tanks, warehouses and a striped chimney behind, and container ships tied up. A long arched causeway runs
+  out across the water to a terminal island, and you can drive under its arches.
+
+River & locks (after the Brenta)
+: Farmland crossed by a slow river between grassy levees, with poplars and Palladian villas.
+  - **Locks:** come up slowly and the keeper swings the gates open. Go in and stop, and the gates shut
+    behind you. The chamber fills, then the far gates open.
+  - **Swing bridges:** they turn aside as you come.
+
+## Teleporting
+
+<figure class="shot narrow"><img src="../_static/shots/panel-teleport.webp" alt="The Teleport panel, sorted into sections" loading="lazy" /><figcaption>The Teleport panel, sorted into sections</figcaption></figure>
+
+The *Teleport* panel (top bar, left) jumps to the nearest place of any kind. It's sorted into four sections:
+- **City:** grand canal, campo, cathedral, covered bridge, boatyard.
+- **Towns:** fishing town, painted village, glassworks.
+- **Lagoon:** open water, lighthouse, salt marsh, fish farms, abandoned islands.
+- **Shores:** big island, barrier beach, walled shipyard, mainland port, river & locks.
+
+Each place has a picture. Pressing the same place again goes to the next one along.
+
+## Time, weather and tides
+
+<div class="shots">
+  <figure><img src="../_static/shots/canal-day.webp" alt="" loading="lazy" /><figcaption>Midday</figcaption></figure>
+  <figure><img src="../_static/shots/golden-hour.webp" alt="" loading="lazy" /><figcaption>Golden hour</figcaption></figure>
+  <figure><img src="../_static/shots/night.webp" alt="" loading="lazy" /><figcaption>Night</figcaption></figure>
+  <figure><img src="../_static/shots/storm-canal.webp" alt="" loading="lazy" /><figcaption>Rain in the canals</figcaption></figure>
+  <figure><img src="../_static/shots/storm-lagoon.webp" alt="" loading="lazy" /><figcaption>A storm on the lagoon</figcaption></figure>
+  <figure><img src="../_static/shots/fog-lagoon.webp" alt="" loading="lazy" /><figcaption>Fog</figcaption></figure>
+</div>
+
+**Day and night.** The day runs on a cycle, half an hour of real time by default, with sun, moon and stars.
+After dark the lamps, the lit windows, the boats' navigation lights and the lighthouses come on. You can also
+fix the time at midday, golden hour or night.
+
+**Weather.** The weather changes between clear skies, rain, fog and thunderstorms. Storms bring choppy water,
+lightning and thunder.
+
+**Tides.** The tide rises and falls with the moon and the weather:
+- **Low water:** deep boats scrape the bottom in the narrow rii.
+- **Acqua alta:** storms bring it. The city's siren sounds, the fondamenta flood, and the low bridges get
+  too low for tall boats.
+
+<figure class="shot narrow"><img src="../_static/shots/panel-tides.webp" alt="The Tide planner: the next 24 hours of water" loading="lazy" /><figcaption>The Tide planner: the next 24 hours of water</figcaption></figure>
+
+The **Tide planner** (top bar) shows the next 24 hours of water and the weather forecast. It also shows the
+level at which your boat stops fitting under the low bridges.
+
+## The map
+
+<figure class="shot narrow"><img src="../_static/shots/map-region.webp" alt="The big map round a salt marsh: smooth outlines in the region's own colour" loading="lazy" /><figcaption>The big map round a salt marsh: smooth outlines in the region's own colour</figcaption></figure>
+
+The minimap (bottom right) turns with your heading. The big map ({kbd}`M`) faces north and zooms.
+
+- **Places:** land, islands, bridges and lighthouses appear even before they're built near you. Each kind of
+  region has its own colour.
+- **Markers:** fares, deliveries, parking berths, bottles, viewpoints, trial gates, stranded people and the
+  police.
+
+The map has no text labels.

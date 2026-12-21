@@ -1,0 +1,62 @@
+# Controls
+
+<p class="lede">Keyboard, gamepad or touch. Every key can be changed.</p>
+
+## Driving
+
+| Action | Keyboard | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Throttle ahead / astern (held) | {kbd}`W` / {kbd}`S` or arrow keys | RT / LT | throttle lever (stays put) |
+| Steer | {kbd}`A` / {kbd}`D` or arrow keys | left stick | left joystick |
+| Cut the throttle | {kbd}`Space` | | |
+| Boost | {kbd}`Shift` | A | Boost button |
+| Autopilot | {kbd}`P` | X | ship's wheel |
+| Your boat's quirk | {kbd}`E` | | quirk button |
+| Searchlight (after dark) | {kbd}`Q` | LB | Light button |
+| Next boat | {kbd}`V` | | Boats panel |
+| Your saved boat | {kbd}`R` | | |
+| Take the barge (on a big lake) | {kbd}`B` | | tap the prompt |
+
+### Rowing the gondola
+
+The gondola is rowed, not driven. Tap {kbd}`W` each time the oar comes forward, when the marker is in the green
+zone on the rhythm bar. In rhythm it glides at full speed. Early or mashed strokes are weak and swing it off line.
+{kbd}`S` backs water. The autopilot rows by itself.
+
+### Sailing
+
+The sailboat goes with the wind. Change the wind with {kbd}`[` {kbd}`]` (direction) and {kbd}`-` {kbd}`=`
+(strength), or from the wind panel. Boost hoists a spinnaker, and {kbd}`E` tacks.
+
+## Doing things
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Fish: cast, strike, reel (stopped on open water) | {kbd}`J` | tap the prompt |
+| Speed trial / cancel a trial or fare | {kbd}`T` | *Trials* panel |
+| Photo mode | {kbd}`O` | gear → Photo |
+
+## Screen
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Change camera (chase, cockpit, cinematic) | {kbd}`C` | Y |
+| Map | {kbd}`M` | |
+| Minimap on / off | {kbd}`N` | |
+| Hide the HUD | {kbd}`H` | |
+| Mute | {kbd}`K` | |
+| Fullscreen | {kbd}`F` | |
+| Menu | {kbd}`Esc` | Start |
+
+## Remapping keys
+
+<figure class="shot narrow"><img src="../_static/shots/panel-controls.webp" alt="Log → Controls: click an action, press a key" loading="lazy" /><figcaption>Log → Controls: click an action, press a key</figcaption></figure>
+
+
+Open *Log → Controls*, click the action you want to change, and press the new key. The arrow keys always work as
+a second set for driving. Remapped keys are saved in the browser. *Reset* puts the defaults back.
+
+## Gamepads
+
+Any standard gamepad works: plug it in, or switch it on, and press a button. It rumbles on knocks, slams and
+boost. You can turn that off under *Settings → Accessibility*.

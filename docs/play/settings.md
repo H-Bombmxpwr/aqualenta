@@ -1,0 +1,84 @@
+# Settings and menus
+
+<p class="lede">One bar across the top, icons only. Hover over an icon for its name.</p>
+
+## The top bar
+
+<div class="shots panels">
+  <figure><img src="../_static/shots/topbar-voyage.webp" alt="" /><figcaption>Voyage</figcaption></figure>
+  <figure><img src="../_static/shots/topbar-helm-log.webp" alt="" /><figcaption>Helm and Log</figcaption></figure>
+</div>
+
+**Voyage** (left)
+: Boats · Teleport · Trials · Daily · Time & weather · Tide planner · Photo
+
+**Helm** (right)
+: Autopilot · your boat's quirk · camera view
+
+**Log** (right)
+: Postcard album · Trophy cabinet · Controls · Settings
+
+The middle of the screen stays clear for the trial and job panels. On phones, the gear opens the same menus.
+
+## Settings
+
+<figure class="shot narrow"><img src="../_static/shots/panel-settings.webp" alt="Settings" loading="lazy" /><figcaption>Settings</figcaption></figure>
+
+World
+: The **seed** of the city. Type one, or generate a new one.
+
+Graphics
+: - **Quality presets:** Low, Medium or High. These set the view distance, shadows, reflections, traffic and how many people are about.
+  - **Water reflections** and **spray**.
+  - **Auto quality** (on by default): eases the graphics down a level while the frame rate stays under
+    about 42, for that visit only, and back up when there's room again. Your own preset is kept.
+
+Sound
+: - **Volumes:** master, engine, ambience and music.
+  - **Music style:**
+    - *Adaptive:* a synthesized score. Accordion and strings when idling, a pulse at speed, drums in a chase,
+      a tarantella on festa nights.
+    - *Playlist:* a classical playlist of Venetian pieces.
+  - **Radio & hails:** Radio Venezia and the gondoliers' and taxis' calls.
+
+Units
+: Knots, km/h or mph.
+
+Accessibility
+: - captions for sounds and the radio
+  - a colour-blind minimap palette (blues, oranges, yellow and white)
+  - larger text
+  - rumble on or off
+
+Logbook
+: Your totals: distance, fares, deliveries, catches.
+
+## Time & weather
+
+<figure class="shot narrow"><img src="../_static/shots/panel-time.webp" alt="Time & weather" loading="lazy" /><figcaption>Time & weather</figcaption></figure>
+
+- **Time of day:** the day cycle, or a fixed time (midday, golden hour, night, or your own hour), and how
+  long a full day takes.
+- **Weather:** automatic, or fixed (clear, rain, fog, storm).
+- **Tide:** automatic, or fixed (low, high, acqua alta).
+- **Festa:** start a festa night now.
+
+## Photo mode
+
+Press {kbd}`O`.
+- **Camera:** a free camera with depth of field (tap to focus), exposure and vignette.
+- **Looks:** a handful of film looks.
+- **Saving:** a full-size image, plus a copy in the postcard album.
+
+Game markers (viewpoint rings, gates, beams) are left out of the picture.
+
+## Radio Venezia
+
+The radio (top left) brings:
+- weather alerts
+- acqua alta warnings, with the city's siren
+- festa nights
+- police calls during a chase
+- the odd time check
+
+Gondoliers call "Oé!" round corners, and water taxis toot if you sit in their way.
