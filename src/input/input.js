@@ -102,6 +102,8 @@ export class Input {
     }, true);
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
+    // tab hidden: let go of everything (keys, the touch lever, the stick, boost)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAll(); });
 
     // pointer drag to orbit the camera
     let drag = null;
@@ -149,6 +151,21 @@ export class Input {
     });
   }
 
+  /** let go of every control: nothing held, the lever back to stop */
+  releaseAll() {
+    this.keys.clear();
+    this.throttle = 0;
+    this.steer = 0;
+    this.lever = 0;
+    this.boost = false;
+    this.touchBoost = false;
+    this.touch.active = false;
+    this.pad.throttle = 0;
+    this.pad.steer = 0;
+    this.pad.active = false;
+    this._drawLever?.();
+  }
+
   // The throttle lever: drag up for ahead, down for astern; it stays where you
   // leave it, with a soft detent at neutral. While it's in use the joystick only steers.
   _initLever() {
@@ -163,6 +180,7 @@ export class Input {
       knob.textContent = Math.abs(this.lever) < 0.04 ? 'N' : this.lever > 0 ? `${Math.round(this.lever * 100)}` : 'R';
       notch.style.top = `${(1 - N) * (h - kh) + kh / 2}px`;
     };
+    this._drawLever = draw;
     const set = (e) => {
       const r = el.getBoundingClientRect();
       const f = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 17) / (r.height - 34)));

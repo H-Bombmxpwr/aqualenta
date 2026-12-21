@@ -137,6 +137,10 @@ export class Game {
     // the background playlist; a quiet note names each track as it starts
     this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`♪ ${t.by} · ${t.title}`, 3200); });
     this.score = new Score(this.audio); // the adaptive score (Settings: Music style)
+    // Leaving the tab: the throttle comes off and the boat stops where it is, and
+    // every sound goes quiet (the engine drone would otherwise hang on), so the
+    // tab can sleep. Coming back picks the sound up again.
+    document.addEventListener('visibilitychange', () => this._onTabHidden(document.hidden));
     this.rowing = new Rowing();
 
     this.ui = new UI({
@@ -978,6 +982,26 @@ export class Game {
         else document.documentElement.requestFullscreen?.();
         break;
 
+    }
+  }
+
+  _onTabHidden(hidden) {
+    const els = [this.music.el, this.partyMusic.el].filter(Boolean);
+    if (hidden) {
+      const p = this.player;
+      if (p && !(p.lift > 2)) { // (a seaplane in the air keeps flying: stopping dead would drop it)
+        p.throttle = 0;
+        p.vx = p.vz = 0;
+        p.yawRate = 0;
+        p.boosting = false;
+      }
+      this._wasPlaying = els.filter((el) => !el.paused);
+      this._wasPlaying.forEach((el) => el.pause());
+      this.audio.ctx?.suspend();
+    } else {
+      if (this.started && !this.audio.muted) this.audio.ctx?.resume();
+      (this._wasPlaying || []).forEach((el) => el.play().catch(() => {}));
+      this._wasPlaying = null;
     }
   }
 
