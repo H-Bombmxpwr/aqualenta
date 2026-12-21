@@ -32,7 +32,7 @@ export const QUIRKS = {
   speedboat: { name: 'Water-skier', key: 'skier', text: 'E: send a water-skier out on the tow line. They swing wide in the turns, so mind the walls.' },
   taxi: { name: 'Radio dispatch', key: 'radio', text: 'E: radio for a fare from wherever you are. Fares pay 1.5×.' },
   topo: { name: 'Cargo hold', key: 'cargo', text: 'E: unload the hold to run light and quick. Stop by a quay and press E to load up: loaded, nothing knocks you about.' },
-  market: { name: 'Market stall', key: 'sell', text: 'Stop alongside a quay and press E: the passers-by buy a crate (€4–9 each, and more at the morning market). Twelve crates aboard; the stall restocks one every 30 s.' },
+  market: { name: 'Market run', key: 'sell', text: 'E: the arrow and a gold route line take you to the nearest fruit stand (striped awnings on the quays). Stop beside it and E sells a crate (€5–11, and half as much again at the morning market). Twelve crates aboard; one more is packed every 30 s.' },
   police: { name: 'Siren', key: 'siren', text: 'E: blue lights and siren. Boats ahead pull over and wait.' },
   ambulance: { name: 'Emergency call', key: 'call', text: 'E: take an emergency call and race the patient to hospital; the siren clears the way.' },
   gondola: { name: 'Serenade', key: 'sing', text: 'E: your gondolier sings and people on the quays stop to listen. Fares pay double; boost rows hard.' },
@@ -132,18 +132,28 @@ export class Abilities {
         return;
       case 'sell': {
         const st = this.stall || (this.stall = { crates: 12, t: 0 });
-        if (st.crates <= 0) return ui.toast(`Sold out! One more crate is packed every 30 s (next in ${Math.ceil(30 - st.t)} s)`, 2600);
-        if (p.speed > 1 || sdfWorld(p.x, p.z) > p.beam * 0.5 + 3) return ui.toast(`${q.name}: stop alongside a quay to sell (${st.crates} crates aboard)`, 2600);
-        if (g._sellT && performance.now() - g._sellT < 1500) return; // (one sale at a time)
-        g._sellT = performance.now();
-        const goods = ['blood oranges', 'artichokes', 'peaches', 'lemons', 'figs', 'radicchio', 'melons', 'cherries', 'tomatoes', 'grapes', 'courgette flowers', 'apricots'];
-        const what = goods[Math.floor(Math.random() * goods.length)];
-        const morning = cityPhase(g.clock).id === 'market';
-        const eur = Math.round((4 + Math.random() * 5) * (morning ? 1.5 : 1));
-        st.crates--;
-        g.jobs.earn(eur);
-        g.audio.chime(1);
-        ui.toast(`🍑 A crate of ${what}, sold! +€${eur}${morning ? ' (market morning)' : ''} · ${st.crates} left`, 2400);
+        const near = g.jobs.nearFruit(p.x, p.z);
+        // at a fruit stand (stopped beside it): sell a crate to the stallholder's customers
+        if (near && near.d < 14) {
+          if (p.speed > 1.5) return ui.toast(`${near.name}: stop alongside the stand to sell`, 2200);
+          if (st.crates <= 0) return ui.toast(`Sold out! One more crate is packed every 30 s (next in ${Math.ceil(30 - st.t)} s)`, 2600);
+          if (g._sellT && performance.now() - g._sellT < 1200) return; // (one sale at a time)
+          g._sellT = performance.now();
+          const goods = ['blood oranges', 'artichokes', 'peaches', 'lemons', 'figs', 'radicchio', 'melons', 'cherries', 'tomatoes', 'grapes', 'courgette flowers', 'apricots'];
+          const what = goods[Math.floor(Math.random() * goods.length)];
+          const morning = cityPhase(g.clock).id === 'market';
+          const eur = Math.round((5 + Math.random() * 6) * (morning ? 1.5 : 1));
+          st.crates--;
+          g.jobs.earn(eur);
+          g.audio.chime(1);
+          g.marketLead = null;
+          ui.toast(`🍑 A crate of ${what} for the stand at ${near.name}! +€${eur}${morning ? ' (market morning)' : ''} · ${st.crates} left`, 2600);
+          return;
+        }
+        // anywhere else: off to the nearest stand, with the arrow and the route line
+        if (!near) return ui.toast('No fruit stands anywhere near: try the city canals', 2600);
+        g.marketLead = { x: near.water[0], z: near.water[1], label: `Fruit stand · ${near.name}` };
+        ui.toast(`🍑 The nearest fruit stand is ${Math.round(near.d)} m away: follow the arrow and the gold line, then E to sell`, 3600);
         return;
       }
       case 'siren':

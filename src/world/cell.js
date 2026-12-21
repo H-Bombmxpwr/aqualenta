@@ -11,7 +11,7 @@ import * as LM from './landmarks.js';
 import * as CD from './cityDetail.js';
 import { flatRoof, merlons, balustradeRoof, pyramidRoof } from './roofs.js';
 import { facadeRelief } from './facadeDetail.js';
-import { taxiStands } from '../missions/places.js';
+import { taxiStands, fruitStands } from '../missions/places.js';
 import { buildIslands, islandSdf } from './islands.js';
 import { buildGiants } from './giantIslands.js';
 import { buildRegions, regionStyle, inRegionLagoon } from './regions/index.js';
@@ -403,6 +403,29 @@ export function buildCell(ci, cj, quality) {
     const ax = Math.abs(st.nrm[0]) > 0 ? 0.08 : 0.45, az = Math.abs(st.nrm[0]) > 0 ? 0.45 : 0.08;
     plain.box(x - ax, SLAB_TOP + 1.95, z - az, x + ax, SLAB_TOP + 2.55, z + az, col('#f2c230'));
     plain.box(x - ax * 1.05, SLAB_TOP + 2.13, z - az * 0.85, x + ax * 1.05, SLAB_TOP + 2.35, z + az * 0.85, col('#1c1c1c'));
+  }
+
+  // fruit stands: a trestle of produce crates under a striped awning, facing the water
+  for (const st of fruitStands(ci, cj)) {
+    const [x, z] = st.gQuay, along = Math.abs(st.nrm[0]) > 0 ? [0, 1] : [1, 0];
+    const half = 1.4, deep = Math.min(0.7, st.dF * 0.25), Y = SLAB_TOP;
+    const at = (a, d) => [x + along[0] * a - st.nrm[0] * d, z + along[1] * a - st.nrm[1] * d];
+    const bx = (a0, a1, d0, d1, y0, y1, c) => { const p = at(a0, d0), q = at(a1, d1); plain.box(Math.min(p[0], q[0]), y0, Math.min(p[1], q[1]), Math.max(p[0], q[0]), y1, Math.max(p[1], q[1]), c); };
+    const wood = col('#8a5a32');
+    bx(-half, half, -deep, deep, Y + 0.75, Y + 0.85, wood); // the trestle top
+    for (const a of [-half + 0.1, half - 0.2]) for (const d of [-deep + 0.05, deep - 0.15]) bx(a, a + 0.1, d, d + 0.1, Y, Y + 0.75, wood);
+    const PRODUCE = ['#e8742a', '#c8282e', '#4f8a2e', '#f2d23c', '#5a2f5a', '#8fbf4a'];
+    for (let i = 0; i < 4; i++) {
+      const a = -half + 0.1 + i * 0.68, c = col(PRODUCE[(i + Math.floor(hash(ci, cj, 9142 + i) * 6)) % 6]);
+      bx(a, a + 0.6, -deep + 0.1, deep - 0.1, Y + 0.85, Y + 1.0, col('#b88a52'));
+      bx(a + 0.05, a + 0.55, -deep + 0.15, deep - 0.15, Y + 1.0, Y + 1.12, c);
+    }
+    // the awning on four poles, red and white
+    for (const a of [-half, half]) for (const d of [-deep - 0.2, deep + 0.2]) bx(a - 0.03, a + 0.03, d - 0.03, d + 0.03, Y, Y + 2.3, col('#4a3828'));
+    for (let i = 0; i < 6; i++) {
+      const a0 = -half - 0.1 + i * ((2 * half + 0.2) / 6);
+      bx(a0, a0 + (2 * half + 0.2) / 6, -deep - 0.35, deep + 0.35, Y + 2.3, Y + 2.36, col(i % 2 ? '#f4f1ea' : '#c8282e'));
+    }
   }
 
   // laundry lines across narrow canals on our left/bottom edges

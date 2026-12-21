@@ -406,6 +406,11 @@ export class Minimap {
         g.strokeStyle = PAL.view; g.lineWidth = 2;
         g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.stroke();
         g.fillStyle = PAL.view; g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill();
+      } else if (m.kind === 'fruit') {
+        // a fruit stand: a little striped awning
+        g.fillStyle = '#f4f1ea'; g.strokeStyle = '#3a1a14'; g.lineWidth = 1.2;
+        g.fillRect(x - 4, y - 3, 8, 6); g.strokeRect(x - 4, y - 3, 8, 6);
+        g.fillStyle = '#c8282e'; g.fillRect(x - 4, y - 3, 2.6, 6); g.fillRect(x + 1.4, y - 3, 2.6, 6);
       } else if (m.kind === 'dock') {
         // a crate: cargo to pick up for delivery
         g.fillStyle = '#b07a3e'; g.strokeStyle = '#3a2412'; g.lineWidth = 1.2;

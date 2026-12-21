@@ -64,6 +64,36 @@ export function taxiStands(ci, cj) {
   return out;
 }
 
+// Fruit stands: a market stall on the quay of some canal sides (the fruit boat sells
+// here; see abilities.js). Never on a side the taxis, parking or the docks use.
+export function fruitStands(ci, cj) {
+  const sl = slab(ci, cj);
+  if (!sl) return [];
+  const out = [];
+  for (let s = 0; s < 4; s++) {
+    const side = sl.sides[s];
+    if (!side.canal) continue;
+    const dF = fondamenta(ci, cj, s);
+    if (dF < 2.5) continue;
+    if (hash(ci * 4 + s, cj, 9100) < 0.17) continue; // a taxi stand's side
+    if (hash(ci * 7 + s, cj, 8800) < 0.3 || hash(ci * 3 + s, cj, 8900) < 0.28) continue; // parking / dock sides
+    if (hash(ci * 5 + s, cj, 9140) >= 0.16) continue;
+    const lo = (s < 2 ? sl.z0 : sl.x0) + 8, hi = (s < 2 ? sl.z1 : sl.x1) - 8;
+    if (hi <= lo) continue;
+    let u = lo + (hi - lo) * hash(ci, cj * 4 + s, 9141);
+    const b = bridgeOnEdge(side.axis, side.i, side.j);
+    if (b && Math.abs(u - b.along) < b.bw / 2 + 6) u = b.along + (u < b.along ? -1 : 1) * (b.bw / 2 + 7);
+    if (u < lo - 3 || u > hi + 3) continue;
+    const id = `f${ci},${cj},${s}`;
+    out.push({
+      id, name: placeName(id), s, dF,
+      gQuay: sideP(sl, s, u, dF * 0.55), nrm: [[-1, 0], [1, 0], [0, -1], [0, 1]][s],
+      quay: W(sideP(sl, s, u, dF * 0.5)), water: W(sideP(sl, s, u, -Math.min(side.hw * 0.55, 2.6))),
+    });
+  }
+  return out;
+}
+
 // Floating message bottles: mid-canal on some of this cell's left/bottom edges, and out in the lakes.
 export function bottles(ci, cj) {
   const out = [];

@@ -243,6 +243,7 @@ export class PlayerBoat {
     // nobody hovers: whoever sits gets a seat down to the deck under them, and
     // whoever stands is lowered onto it (the models' own seats don't always line up)
     if (!info.gondolier && !info.hideDriver) this._settle(this.driver, hull.geometry, !!info.standing, people);
+    this.passengerSeat = null;
     this._settle(this.passenger, hull.geometry, false, people);
     // cockpit eye point (model space; tilt's scale is applied by headWorld)
     this.headLocal = info.eye
@@ -259,6 +260,7 @@ export class PlayerBoat {
   setPassenger(on) {
     this.hasPassenger = on;
     if (this.passenger) this.passenger.visible = on;
+    if (this.passengerSeat) this.passengerSeat.visible = on;
   }
 
   /** rebuild your skipper after a change of look (Boats › Skipper) */
@@ -302,7 +304,7 @@ export class PlayerBoat {
     seat.position.copy(P);
     // (an empty seat stays: it's part of the boat)
     this.tilt.add(seat);
-    if (who === this.passenger) this.passengerSeat = seat;
+    if (who === this.passenger) { this.passengerSeat = seat; seat.visible = !!this.hasPassenger; } // (only with someone in it)
   }
 
   place(x, z, heading) {

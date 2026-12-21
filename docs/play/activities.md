@@ -90,10 +90,13 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
     4–8 km from the start, so you'll have to go exploring (or teleport there). Steer close by.
   - **The hillside lion** is up the slope of the nearest big island. Only the duck boat, driving ashore,
     reaches it.
-  - **The column lion** stands on a tall column above the city's rooftops. Fly the seaplane low past it.
-  - **The canal lion** is up the narrowest canal near the start. It shows itself only to a gondolier.
-- **The golden lion:** every world hides one golden lion of its own on a quay near the start, worth €100.
-  Lions ashore stand on stepped stone pedestals.
+  - **The column lion** stands on top of a 44 m column above the city's rooftops. Fly the seaplane low
+    past the top. Drive by the foot of the column in a boat and you're told so.
+  - **The canal lion** rides a small raft up the narrowest canal near the start. It shows itself only to
+    a gondolier.
+- **The golden lion:** every world hides one golden lion of its own on a small raft against a quay near
+  the start, worth €100. The rafts hug the wall, so the canal stays passable, and no moored boat is
+  ever tied up over a lion's boat or raft. Only the hillside lion stands on a stone pedestal.
   Golden lions from different worlds add up (there are trophies for one and for five).
 - **Seeing them:** lions glint in daylight as you pass. After dark each one glows warm gold, and the
   glow stays visible from far off, so you can spot them from the air. Collected lions go dark; the

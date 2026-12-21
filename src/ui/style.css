@@ -326,7 +326,8 @@ body.touch #flight { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top))
 /* sailboat wind panel */
 #wind {
   position: fixed;
-  top: max(1rem, env(safe-area-inset-top));
+  /* just above the speedometer, like the seaplane's flight panel */
+  bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 7.6rem);
   left: max(1rem, env(safe-area-inset-left));
   z-index: 12;
   width: 132px;
@@ -948,3 +949,5 @@ body.photo-mode #lead { visibility: hidden !important; }
 /* the boat card's two buttons, and boats left out of the V rotation */
 .boat-card .card-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 #m-boat button.no-rot { opacity: 0.55; text-decoration: line-through; text-decoration-color: rgba(214, 178, 106, 0.7); }
+
+body.touch #wind { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 3.6rem); }

@@ -150,6 +150,23 @@ export function modelLionBoat(b) {
   b.box(-0.6, D, -0.6, 0.6, D + 0.1, 0.6, white); // where the plinth stands
 }
 
+/** a canal lion's raft: small enough to leave the canal passable, planked, with a gilt
+ * edge, a lantern on a post and a little plinth; its deck at y = RAFT_DECK, waterline 0 */
+export function modelLionRaft(b) {
+  const plank = col('#a07a4e'), gold = col('#d8ac3e'), dark = col('#2a1c14'), red = col('#8e1c22'), white = col('#efe6d2');
+  const HL = 1.3, HW = 0.95, D = RAFT_DECK;
+  b.box(-HW, -0.25, -HL, HW, D, HL, shade(plank, 0.8), { top: plank, sideBottom: dark });
+  for (let z = -HL + 0.32; z < HL; z += 0.32) b.box(-HW, D, z, HW, D + 0.01, z + 0.03, shade(plank, 0.7));
+  for (const sg of [-1, 1]) {
+    b.box(sg * HW - 0.06, D, -HL, sg * HW + 0.06, D + 0.12, HL, gold);
+    b.box(-HW, D, sg * HL - 0.06, HW, D + 0.12, sg * HL + 0.06, gold);
+    b.box(sg * HW - 0.04, -0.15, -HL, sg * HW + 0.04, 0.05, HL, red); // a red band at the waterline
+  }
+  b.rod([HW - 0.2, D, -HL + 0.2], [HW - 0.2, D + 1.7, -HL + 0.2], 0.04, dark);
+  b.box(HW - 0.36, D + 1.45, -HL + 0.04, HW - 0.04, D + 1.8, -HL + 0.36, col('#ffd98a'));
+  b.box(-0.55, D, -0.55, 0.55, D + 0.1, 0.55, white); // where the plinth stands
+}
+
 /** a stepped pedestal for the lions ashore: top at y = PED_H */
 export function modelPedestal(b) {
   const stone = col('#e6dcc7'), dark = shade(stone, 0.82);
@@ -172,7 +189,7 @@ export const CORE = [
   { id: 'port', name: 'Harbour lion', region: 'port' },
   { id: 'riverLocks', name: 'River-lock lion', region: 'riverLocks' },
   { id: 'island', name: 'Hillside lion', need: 'duck', how: 'up on an island’s slope near the city: only a boat that can drive ashore reaches it' },
-  { id: 'column', name: 'Column lion', need: 'seaplane', how: 'atop a tall column over the city’s rooftops: fly low past it' },
+  { id: 'column', name: 'Column lion', need: 'seaplane', how: 'atop a tall column over the city’s rooftops: fly low past it in the seaplane' },
   { id: 'rio', name: 'Canal lion', need: 'gondola', how: 'up the narrowest canal near the start: it shows itself only to a gondolier' },
 ];
 for (const c of CORE) if (c.region) c.how = `aboard a little gilded boat moored off the nearest ${REGIONS[c.region].label.toLowerCase()}`;
@@ -180,6 +197,8 @@ export const N_LIONS = CORE.length;
 const BOAT_DECK = 0.6; // a region lion's boat: its deck over the water
 const BOAT_R = 3; // what you bump into round it
 const PED_H = 0.9; // the pedestal under a lion ashore
+const RAFT_DECK = 0.35; // a canal lion's raft: its deck over the water
+const RAFT_R = 1.6; // what you bump into round it
 const LION_S = 1.4; // lions are a little larger than life, to be seen
 const COLUMN_H = 44; // m: over the rooftops (canal fronts reach ~32 m)
 const LEAD_R = 260; // a rumour's circle, m
@@ -217,6 +236,9 @@ export class Lions {
     const pb = new MeshBuilder(false);
     modelLionBoat(pb);
     this.boatGeo = pb.build();
+    const rb = new MeshBuilder(false);
+    modelLionRaft(rb);
+    this.raftGeo = rb.build();
     const sb = new MeshBuilder(false);
     modelPedestal(sb);
     this.pedGeo = sb.build();
@@ -306,6 +328,29 @@ export class Lions {
     try { localStorage.setItem(STORE, JSON.stringify(this.data)); } catch { /* private mode */ }
   }
 
+  /** a quay spot's lion put afloat: on a raft in the water just off it, hugging the wall so the canal stays passable */
+  _afloat(sp) {
+    const fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw);
+    // which way the water is: along the lion's gaze, or (failing that) the other way
+    let best = null;
+    for (const sg of [1, -1]) {
+      let peak = -Infinity, at = null;
+      for (let t = 0.5; t <= 30; t += 0.25) {
+        const x = sp.x + fx * t * sg, z = sp.z + fz * t * sg, d = sdfWorld(x, z);
+        if (d > peak) { peak = d; at = [x, z, t]; }
+        if (d >= RAFT_R + 0.4) { at = [x, z, t]; peak = d; break; }
+      }
+      if (peak > 0.6 && (!best || at[2] < best[2])) best = at;
+    }
+    if (!best) return { raft: true, afloat: true };
+    return { x: best[0], z: best[1], raft: true, afloat: true };
+  }
+
+  /** spots moored boats must keep off: each lion's boat or raft, with room round it */
+  get clearZones() {
+    return this.list.filter((l) => l.afloat).map((l) => ({ x: l.x, z: l.z, r: (l.raft ? RAFT_R : BOAT_R) + 2.5 }));
+  }
+
   /** hide this world's lions (call after the world is set up, with the start position) */
   setup(startX, startZ) {
     for (const l of this.list) this.group.remove(l.root);
@@ -328,28 +373,28 @@ export class Lions {
     // the island lion: up the slope of the nearest island big enough
     const isl = this._island(startX, startZ);
     if (isl) lions.push({ id: 'island', core: idx('island'), x: isl.x, z: isl.z, y: isl.y, yaw: isl.yaw, island: true });
-    else { const sp = take((c) => c[0]); if (sp) lions.push({ ...sp, core: idx('island') }); } // (no island near: on the fondamenta instead)
+    else { const sp = take((c) => c[0]); if (sp) lions.push({ ...sp, ...this._afloat(sp), core: idx('island') }); } // (no island near: on a raft in a canal instead)
     if (colSpot) lions.push({ ...colSpot, core: idx('column'), column: true, y: SLAB_TOP + COLUMN_H });
-    if (rio) lions.push({ ...rio, core: idx('rio'), rio: true });
+    if (rio) lions.push({ ...rio, ...this._afloat(rio), core: idx('rio'), rio: true });
     // this world's golden lion: one of the remaining fondamenta spots, picked by the seed
     const rest = spots.filter((p) => !used.has(p.id));
     const gold = rest.length ? rest[Math.floor(hash(rest.length, 7, 9140) * rest.length) % rest.length] : null;
-    if (gold) lions.push({ ...gold, id: `gold:${gold.id}`, gold: true });
+    if (gold) lions.push({ ...gold, ...this._afloat(gold), id: `gold:${gold.id}`, gold: true });
     this.list = lions.filter((l) => l && l.x != null).map((p) => {
       const root = new THREE.Group();
       const y = p.y ?? SLAB_TOP;
       root.position.set(p.x, p.column ? SLAB_TOP : p.afloat ? TIDE.h : y, p.z);
       root.rotation.y = p.yaw;
-      // what it stands on: a column, its boat, or a pedestal
-      const under = p.column ? this.columnGeo : p.afloat ? this.boatGeo : this.pedGeo;
+      // what it stands on: its boat, its raft, or (the island's) a pedestal
+      const under = p.column ? this.columnGeo : p.raft ? this.raftGeo : p.afloat ? this.boatGeo : this.pedGeo;
       const c = new THREE.Mesh(under, this.mat);
       c.castShadow = true;
       root.add(c);
-      const base = p.column ? COLUMN_H : p.afloat ? BOAT_DECK : PED_H;
+      const base = p.column ? COLUMN_H : p.raft ? RAFT_DECK : p.afloat ? BOAT_DECK : PED_H;
       const mesh = new THREE.Mesh(p.gold ? this.goldGeo : this.geo, this.mat);
       mesh.castShadow = true;
       mesh.position.y = base;
-      mesh.scale.setScalar(p.afloat ? 1.15 : LION_S); // (on its boat it's smaller: the boat's only so big)
+      mesh.scale.setScalar(p.raft ? 0.85 : p.afloat ? 1.15 : LION_S); // (afloat it's smaller: the boat's only so big)
       root.add(mesh);
       const glint = new THREE.Sprite(this.glintMat.clone());
       glint.position.set(0, 3.2, 0.3);
@@ -580,7 +625,7 @@ export class Lions {
         if (on) this.beamMat.opacity = 0.14 + 0.06 * Math.sin(this.t * 2.4);
       }
       if (l.afloat && py < 3) {
-        const R = BOAT_R + (player.beam || 2) * 0.5;
+        const R = (l.raft ? RAFT_R : BOAT_R) + (player.beam || 2) * 0.5;
         if (d < R && d > 0.01) {
           const nx = (player.x - l.x) / d, nz = (player.z - l.z) / d, vn = player.vx * nx + player.vz * nz;
           player.x = l.x + nx * R; player.z = l.z + nz * R;
@@ -597,9 +642,17 @@ export class Lions {
         const dc = Math.hypot(d, (player.lift || 0) + 2 - l.wy);
         l.halo.scale.setScalar(Math.max(l.column ? 16 : 11, dc * 0.09));
       }
-      if (got || d > (l.column ? 26 : l.afloat ? 20 : 16)) continue;
-      // the ones that need the right boat
+      // driving by the foot of the column: say how it's reached (once each visit)
+      if (l.column && !got && py < 20) {
+        if (d < 45 && !this.warned.has(l.id)) {
+          this.warned.add(l.id);
+          this.h.ui.toast(`🦁 There’s a lion up on top of this column, ${COLUMN_H} m up! Only the seaplane gets to it: take off and fly low past the top`, 5500);
+        } else if (d > 120) this.warned.delete(l.id);
+        continue;
+      }
+      if (got || d > (l.column ? 26 : l.raft ? 12 : l.afloat ? 20 : 16)) continue;
       if (l.column && Math.abs(py - (l.wy - 2)) > 22) continue; // fly past it, near the top
+      if (l.afloat && py > 12) continue; // (fly down to it)
       if (l.island && !(player.type === 'duck' && py > 0.4)) { // ashore, beside it
         if (d < 60 && !this.warned.has(l.id)) { this.warned.add(l.id); this.h.ui.toast('🦁 A lion up on the island! You’ll need wheels to reach it: the duck boat drives ashore', 4200); }
         continue;

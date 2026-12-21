@@ -259,7 +259,7 @@ export class Game {
     // Settings › Progress: start the lions, the trophies, or both over
     const resetLions = () => {
       this.lions.reset();
-      if (this._lionStart) this.lions.setup(...this._lionStart);
+      if (this._lionStart) { this.lions.setup(...this._lionStart); this._lionsKeepClear(); }
       settings.figurehead = false; saveSettings(); this._repaint();
       this._lionKey = null; this._updateLionBadge();
     };
@@ -300,7 +300,7 @@ export class Game {
     document.getElementById('m-cheat-go').addEventListener('click', go);
     box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
     box.addEventListener('keyup', (e) => e.stopPropagation());
-    document.getElementById('lead-x').addEventListener('click', () => { this.lions.stopFollowing(); this.ui.toast('Stopped following'); });
+    document.getElementById('lead-x').addEventListener('click', () => { if (this.marketLead) this.marketLead = null; else this.lions.stopFollowing(); this.ui.toast('Stopped following'); });
     this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)
     this.lions = new Lions(this.scene, this.boatMat, {
       ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) },
@@ -436,7 +436,7 @@ export class Game {
   spawn() {
     const s = findStart();
     // each Venice hides its own lions, round where it starts
-    if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this._lionStart = [s.x, s.z]; this.lions.setup(s.x, s.z); }
+    if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this._lionStart = [s.x, s.z]; this.lions.setup(s.x, s.z); this._lionsKeepClear(); }
     this.player.place(s.x, s.z, s.heading);
     this.player.updateVisual(0);
     this.player.root.updateMatrixWorld(true);
@@ -579,7 +579,10 @@ export class Game {
   /** everything the maps should show: jobs, plus fires and floating junk */
   _markers() {
     const a = this.jobs.markers, f = this.fires.markers, j = this.salvage.markers, l = this.lions.markers;
-    return f.length || j.length || l.length ? a.concat(f, j, l) : a;
+    // in the fruit boat: the fruit stands round about
+    const fr = [];
+    if (this.player.type === 'market') this.jobs._around(this.player.x, this.player.z, 5, (c) => { for (const st of c.fruit) fr.push({ x: st.water[0], z: st.water[1], kind: 'fruit' }); });
+    return f.length || j.length || l.length || fr.length ? a.concat(f, j, l, fr) : a;
   }
 
   // the kind of place the boat is in, under the minimap and on the big map
@@ -1082,11 +1085,16 @@ export class Game {
       if (!this.jobs.spend(price)) return this.ui.toast(`Not enough money: a chart costs €${price} (you have €${Math.floor(this.jobs.earned)})`);
       const l = L.chart(kind, p.x, p.z);
       this.audio.chime(2);
-      const need = l.island ? 'the duck boat' : l.column ? 'the seaplane' : l.rio ? 'a gondola' : null;
+      const need = l.island ? 'the duck boat' : l.column ? 'the seaplane' : l.rio ? 'a gondola' : null; // (the column lion: fly past the top)
       this.ui.toast(`🗺 ${kind === 'rough' ? 'A rough chart: the lion is in the circle on your map, and the arrow up top points to it' : 'An exact chart: the lion is pinned on your map, with the arrow up top and a gold route line to it'}${need ? `. You’ll need ${need}` : ''} (−€${price})`, 5000);
       this._renderCabinet();
       this._updateLionBadge();
     });
+  }
+
+  /** no moored boat sits on a lion's boat or raft */
+  _lionsKeepClear() {
+    this.world.fleet.setKeepClear(this.lions.clearZones, [...this.world.cells.values()].map((c) => c.data && c.data.mooredBodies));
   }
 
   /** a "Follow" button for a lion lead (on a message, a radio line, or in Recent) */
@@ -1103,6 +1111,12 @@ export class Game {
 
   /** the arrow up top to the lion lead you're following (and its route, for an exact chart) */
   _updateLead() {
+    const M = this.marketLead, p = this.player;
+    if (M && p.type !== 'market') this.marketLead = null;
+    else if (M) {
+      const dx = M.x - p.x, dz = M.z - p.z, d = Math.hypot(dx, dz);
+      return this.ui.leadUpdate({ title: M.label, dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: d < 14 ? 'You’re here: stop and press E to sell' : 'Follow the gold line, then E to sell' });
+    }
     const n = this.lions.nav(this.player.x, this.player.z, this.player.heading);
     this.ui.leadUpdate(n && {
       title: n.label,
@@ -1619,7 +1633,7 @@ export class Game {
         {
           // the minimap's route: to the fare's stand or the delivery, else the next trial gate
           const dest = this.jobs.markers.find((m) => m.kind === 'dest'), gate = this.trials.upcoming[0];
-          const lead = this.lions.lead && this.lions.lead.kind === 'exact' ? this.lions.lead : null;
+          const lead = this.marketLead || (this.lions.lead && this.lions.lead.kind === 'exact' ? this.lions.lead : null);
           const goal = dest || (gate ? { x: gate.x, z: gate.z } : null) || lead;
           this.guide.update(dt, this.player, settings.guideRoute === false ? null : goal);
         }

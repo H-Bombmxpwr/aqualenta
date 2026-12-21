@@ -188,7 +188,14 @@ export function modelVaporetto(b) {
     },
   });
   const white = col('#eeece6'), glass = col('#1b2126'), roof = col('#c9c6bd');
-  // long passenger cabin
+  // the deck, level with the cabin floor, fore and aft of the cabin (following the hull's plan)
+  const deck = col('#8a857a'), seam2 = col('#6e6a62');
+  for (let i = 0; i < 60; i++) {
+    const A = sec(i / 60), B = sec((i + 1) / 60);
+    if (A.z >= -8.5 && B.z <= 5.5) continue;
+    const y = 0.95;
+    b.quad([-A.w * 0.97, y, A.z], [A.w * 0.97, y, A.z], [B.w * 0.97, y, B.z], [-B.w * 0.97, y, B.z], i % 3 ? deck : seam2, [0, 1, 0]);
+  }
   b.box(-1.8, 0.9, -8.5, 1.8, 1.7, 5.5, white);
   b.box(-1.81, 1.7, -8.3, 1.81, 2.55, 5.3, glass);
   b.box(-1.85, 2.55, -8.7, 1.85, 2.7, 5.7, roof);

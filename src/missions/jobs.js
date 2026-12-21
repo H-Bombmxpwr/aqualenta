@@ -9,7 +9,7 @@ import { S, toGrid, toWorld, sdfWorld } from '../world/layout.js';
 import { getSeed, seedToHex } from '../core/rng.js';
 import { col } from '../world/meshbuilder.js';
 import { figureGeo } from '../life/dockWorkers.js';
-import { taxiStands, bottles, viewpoints } from './places.js';
+import { taxiStands, bottles, viewpoints, fruitStands } from './places.js';
 import { Passenger } from './passengers.js';
 import { TIDE } from '../environment/tide.js';
 
@@ -137,7 +137,7 @@ export class Jobs {
     const k = `${ci},${cj}`;
     let c = this.cache.get(k);
     if (!c) {
-      c = { stands: taxiStands(ci, cj), bottles: bottles(ci, cj), views: viewpoints(ci, cj) };
+      c = { stands: taxiStands(ci, cj), bottles: bottles(ci, cj), views: viewpoints(ci, cj), fruit: fruitStands(ci, cj) };
       if (this.cache.size > 3000) this.cache.clear();
       this.cache.set(k, c);
     }
@@ -399,6 +399,20 @@ export class Jobs {
   }
 
   /** nearest taxi stand whose water spot is within r m, or null */
+  /** the nearest fruit stand to (x, z), out to about 1 km: { ...stand, d } or null */
+  nearFruit(x, z) {
+    let best = null, bd = Infinity;
+    for (let R = 2; R <= 14 && !best; R += 4) {
+      this._around(x, z, R, (c) => {
+        for (const st of c.fruit) {
+          const d = Math.hypot(st.water[0] - x, st.water[1] - z);
+          if (d < bd) { bd = d; best = st; }
+        }
+      });
+    }
+    return best && { ...best, d: bd };
+  }
+
   nearStand(x, z, r) {
     let best = null, bd = r;
     this._around(x, z, 1, (c) => {

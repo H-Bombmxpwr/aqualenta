@@ -101,6 +101,12 @@ export class MooredFleet {
 
   /** world-space bodies for one cell's moored boats (cell data.moored is in grid space) */
   addCell(moored) {
+    // never moored over a lion's boat or raft (see Lions.clearZones)
+    const Z = this.keepClear || [];
+    if (Z.length) moored = moored.filter((mb) => {
+      const [x, z] = toWorld(mb.g[0], mb.g[1]), L = (MOORED_KINDS[mb.type] || MOORED_KINDS.skiff).L;
+      return !Z.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + L / 2);
+    });
     const bodies = moored.map((mb) => {
       const kind = MOORED_KINDS[mb.type] || MOORED_KINDS.skiff;
       const [x, z] = toWorld(mb.g[0], mb.g[1]);
@@ -136,6 +142,23 @@ export class MooredFleet {
           (bodies[j].ignore ||= new Set()).add(bodies[i]);
         }
     return bodies;
+  }
+
+  /** set the spots to keep clear, and take away any boat already moored in one */
+  setKeepClear(zones, cells) {
+    this.keepClear = zones;
+    for (const bodies of cells) {
+      if (!bodies) continue;
+      for (let i = bodies.length - 1; i >= 0; i--) {
+        const b = bodies[i];
+        if (!zones.some((q) => Math.hypot(b.x - q.x, b.z - q.z) < q.r + b.L / 2)) continue;
+        this.awake.delete(b);
+        const pool = this.pools[b.type] || this.pools.skiff;
+        if (pool && b.slot >= 0) pool.release(b.slot);
+        b.slot = -1;
+        bodies.splice(i, 1);
+      }
+    }
   }
 
   removeCell(bodies) {
