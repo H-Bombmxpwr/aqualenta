@@ -7,7 +7,8 @@
 // it early.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { modelCruiseShip, CRUISE } from '../boats/cruiseShip.js';
+import { modelCruiseShip, CRUISE, linerGlow } from '../boats/cruiseShip.js';
+import { WINDOW_GLOW } from '../environment/nightLights.js';
 import { sdfWorld } from '../world/layout.js';
 import { vnoise } from '../core/rng.js';
 import { settings, saveSettings } from '../core/settings.js';
@@ -45,6 +46,13 @@ function splitShip() {
   const b = new MeshBuilder(false);
   modelCruiseShip(b);
   const g = b.build();
+  const hull = splitGeo(g);
+  g.dispose();
+  // the lit windows too (built from the model just made; that geometry is shared, so it's kept)
+  return { hull, glow: splitGeo(linerGlow().geometry) };
+}
+
+function splitGeo(g) {
   const names = ['position', 'color', 'uv', 'normal'].filter((n) => g.attributes[n]);
   const sizes = names.map((n) => g.attributes[n].itemSize);
   const out = [names.map(() => []), names.map(() => [])];
@@ -74,7 +82,6 @@ function splitShip() {
       if (poly.length >= 3) emit(out[side], poly);
     }
   }
-  g.dispose();
   return out.map((o) => {
     const h = new THREE.BufferGeometry();
     names.forEach((n, k) => h.setAttribute(n, new THREE.Float32BufferAttribute(o[k], sizes[k])));
@@ -160,13 +167,23 @@ export class MaidenVoyage {
     const fx = Math.sin(bh), fz = Math.cos(bh), rx = fz * bs, rz = -fx * bs; // r: toward the berg's side
     this.f = [fx, fz]; this.r = [rx, rz]; this.side = bs;
     // the ship, in two halves that start as one
-    const [bowG, sternG] = splitShip();
+    const { hull, glow } = splitShip();
     this.root = new THREE.Group();
     this.bow = new THREE.Group(); this.stern = new THREE.Group();
     this.mats = [p.material.clone(), p.material.clone()];
-    this.bow.add(new THREE.Mesh(bowG, this.mats[0]));
-    this.stern.add(new THREE.Mesh(sternG, this.mats[1]));
-    for (const h of [this.bow, this.stern]) { h.position.z = SPLIT; h.children[0].castShadow = true; this.root.add(h); }
+    // every light aboard burning, until she breaks
+    this.lights = WINDOW_GLOW.clone();
+    this.lights.opacity = 1; this.lights.visible = true;
+    this.mats.push(this.lights);
+    [this.bow, this.stern].forEach((h, i) => {
+      const m = new THREE.Mesh(hull[i], this.mats[i]);
+      m.castShadow = true;
+      const w = new THREE.Mesh(glow[i], this.lights);
+      w.renderOrder = 2;
+      h.add(m, w);
+      h.position.z = SPLIT;
+      this.root.add(h);
+    });
     this.berg = iceberg();
     const bx = p.x + fx * BERG_AHEAD + rx * BERG_SIDE, bz = p.z + fz * BERG_AHEAD + rz * BERG_SIDE;
     this.berg.position.set(bx, 0, bz);
@@ -214,8 +231,11 @@ export class MaidenVoyage {
     const [, by, bp] = key(BOW, t), [, sy, sp] = key(STERN, t);
     this.bow.position.y = by; this.bow.rotation.x = bp;
     this.stern.position.y = sy; this.stern.rotation.x = sp;
+    // the lights flicker as she strains, and go out as she breaks
+    if (!this.split) this.lights.opacity = t > 15 && Math.sin(t * 9) + Math.sin(t * 23) > 0.9 ? 0.15 : 1;
     if (t > 17 && !this.split) {
       this.split = true;
+      this.lights.visible = false;
       g.rig.addShake(0.45);
       g.audio.bump(4);
       g.spray.burst(x + fx * SPLIT, z + fz * SPLIT, 0, 0, 6);
@@ -280,7 +300,7 @@ export class MaidenVoyage {
     const g = this.g, p = g.player;
     this.active = false;
     g.scene.remove(this.root, this.berg);
-    for (const h of [this.bow, this.stern]) h.children[0].geometry.dispose();
+    for (const h of [this.bow, this.stern]) h.children.forEach((m) => m.geometry.dispose());
     this.mats.forEach((m) => m.dispose());
     this.berg.geometry.dispose(); this.berg.material.dispose();
     p.root.visible = true;
