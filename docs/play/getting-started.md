@@ -19,6 +19,10 @@ that in the Daily panel.
 
 <figure class="shot"><img src="../_static/shots/hud.webp" alt="The first thing you see: the top bar, the speed (bottom left) and the minimap (bottom right)" loading="lazy" /><figcaption>The first thing you see: the top bar, the speed (bottom left) and the minimap (bottom right)</figcaption></figure>
 
+Under the minimap is the kind of place you're in: the city canals, a grand canal, the open lagoon, a lighthouse,
+an island's coast, or a region by name (a painted village, the fish farms, the abandoned islands and so on). The big
+map ({kbd}`M`) shows it too, in its bottom-left corner.
+
 ## Running it yourself
 
 You need [Node.js](https://nodejs.org) 20 or later.

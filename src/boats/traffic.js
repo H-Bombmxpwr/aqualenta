@@ -136,7 +136,15 @@ export class Traffic {
       const t = 0.2 + Math.random() * 0.6;
       const [x, z] = toWorld((na[0] + (nb[0] - na[0]) * t) * S, (na[1] + (nb[1] - na[1]) * t) * S);
       const dp = Math.hypot(x - player.x, z - player.z);
-      if (dp < 70 || dp > 330) continue;
+      // at speed, boats appear further off (not popping in just ahead of the bow)
+      const fast = Math.max(0, player.speed || 0);
+      const minD = Math.min(200, 70 + fast * 6);
+      if (dp < minD || dp > 330) continue;
+      // and not right ahead in plain view when going fast: ahead, only far off
+      if (fast > 8) {
+        const ahead = ((x - player.x) * Math.sin(player.heading) + (z - player.z) * Math.cos(player.heading)) / dp;
+        if (ahead > 0.5 && dp < 260) continue;
+      }
       // not in the reeds, on a dike or against a quay: clear water all along
       // the edge (the regions' lagoons are full of land the canal graph can't see)
       let clear = true;
@@ -163,6 +171,8 @@ export class Traffic {
           if (TRAFFIC_SPECS[type].canalOnly || TRAFFIC_SPECS[type].lakeOnly) continue;
         }
       }
+      // vaporettos: at most two about, and only well out of the way
+      if (type === 'vaporetto' && (dp < 150 || this.boats.filter((o) => o.type === 'vaporetto').length >= 2)) continue;
       // keep clear of every existing boat (their length plus ours, with room to spare)
       const L = TRAFFIC_SPECS[type].L;
       if (this.boats.some((o) => Math.hypot(o.x - x, o.z - z) < (o.spec.L + L) / 2 + 8)) continue;
@@ -238,11 +248,29 @@ export class Traffic {
     };
     boat.self = boat;
     boat.onImpact = (nx, nz, dv) => { boat.rock = Math.min(1, boat.rock + dv * 0.4); };
+    let laneDir = null;
     if (spec.lakeOnly) pilot.start(boat);
-    else pilot.startEdge(a, b, boat);
+    else {
+      pilot.startEdge(a, b, boat);
+      // Spawn already in the lane, pointing along the canal. (Spawned on the
+      // centreline, the first leg of the route cuts sideways to the lane, and a
+      // long, slow-turning boat like the vaporetto starts out across the canal.)
+      const ed = pilot.route._edge(a, b); // (route.edge is already the last edge it planned)
+      if (ed) {
+        const [gx, gz] = toGrid(x, z);
+        const al = Math.max(0, Math.min(S, (gx - ed.ax) * ed.dx + (gz - ed.az) * ed.dz));
+        const [lx, lz] = toWorld(ed.ax + ed.dx * al, ed.az + ed.dz * al);
+        const [fx, fz] = toWorld(ed.ax + ed.dx * (al + 4), ed.az + ed.dz * (al + 4));
+        if (sdfWorld(lx, lz) > spec.beam / 2 + 0.5) {
+          boat.x = x = lx; boat.z = z = lz;
+          pilot.startEdge(a, b, boat);
+        }
+        laneDir = Math.atan2(fx - lx, fz - lz);
+      }
+    }
     // face along the route, moving at a sensible pace already
     const p = pilot.mode === 'canal' ? pilot.route.at(pilot.route.sProj + 8) : pilot.course.pointAhead(boat, 10);
-    boat.heading = Math.atan2(p.x - x, p.z - z);
+    boat.heading = laneDir ?? Math.atan2(p.x - x, p.z - z);
     boat.vf = boat.speed = spec.speed * 0.6;
     boat.vx = Math.sin(boat.heading) * boat.vf;
     boat.vz = Math.cos(boat.heading) * boat.vf;

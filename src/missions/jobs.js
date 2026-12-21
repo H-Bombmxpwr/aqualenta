@@ -21,6 +21,7 @@ const FERRY_LINES = [
 ];
 
 const STORE = 'acqua-lenta-collect-v1';
+const OCCUPIED = 0.4; // share of taxi stands with someone waiting at any time
 const NEAR_CELLS = 3; // activity range around the player (cells)
 const MESSAGES = [
   'Meet me under the clock at dusk.', 'The best cicchetti are behind the fish market.', 'I left my heart on the third bridge.',
@@ -46,6 +47,7 @@ export class Jobs {
     this.t = 0;
     this.taxi = null; // active fare
     this.cooldown = new Map(); // stand id -> time until a new passenger appears
+    this.occ = new Map(); // stand id -> { on, until }: is anyone waiting there at all
 
     const bottleB = new THREE.Group();
     const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.55, 8), new THREE.MeshLambertMaterial({ color: 0x3f8f5a, transparent: true, opacity: 0.85 }));
@@ -127,6 +129,7 @@ export class Jobs {
     this.meshes.clear();
     this.cache.clear();
     this.cooldown.clear();
+    this.occ.clear();
     this._loadProgress();
   }
 
@@ -226,10 +229,10 @@ export class Jobs {
       // taxi stands with waiting passengers (in acqua alta: people stranded on the flooded quays)
       const flood = TIDE.h > FLOOD;
       for (const st of c.stands) {
-        const waiting = !this.taxi && !this.cooldown.has(st.id);
+        const d = Math.hypot(st.quay[0] - px, st.quay[1] - pz);
+        const waiting = !this.taxi && !this.cooldown.has(st.id) && this._occupied(st.id, d);
         const isDest = this.taxi && this.taxi.dest.id === st.id;
         if (waiting) this.markers.push({ x: st.water[0], z: st.water[1], kind: flood ? 'ferry' : 'taxi' });
-        const d = Math.hypot(st.quay[0] - px, st.quay[1] - pz);
         if (waiting && d < 180) {
           const m = this._show(`p${st.id}`, () => {
             const g = new THREE.Group();
@@ -316,9 +319,28 @@ export class Jobs {
     else this.ui.toast(`📷 Postcard: ${v.name}`, 3200);
   }
 
+  /**
+   * Is somebody waiting at this stand? Most stands are empty most of the time:
+   * each one flips between empty and occupied every minute or few, and only
+   * while the player is out of sight of it (nobody vanishes or appears in view).
+   */
+  _occupied(id, d) {
+    let o = this.occ.get(id);
+    if (!o) {
+      if (this.occ.size > 600) this.occ.clear();
+      o = { on: Math.random() < OCCUPIED, until: this.t + 30 + Math.random() * 150 };
+      this.occ.set(id, o);
+    }
+    if (this.t > o.until && d > 140) {
+      o.on = Math.random() < OCCUPIED;
+      o.until = this.t + (o.on ? 120 + Math.random() * 120 : 90 + Math.random() * 150);
+    }
+    return o.on;
+  }
+
   _pickup(st, player) {
     if (!this._book(st, player, 'taxi')) return;
-    this.cooldown.set(st.id, 60);
+    this.cooldown.set(st.id, 120);
     // who it is and what they want
     const P = new Passenger();
     const f = this.taxi;
@@ -333,7 +355,7 @@ export class Jobs {
   // walkway (the passerelle) at another stand; no hurry, but it pays well
   _pickupFerry(st, player) {
     if (!this._book(st, player, 'ferry')) return;
-    this.cooldown.set(st.id, 60);
+    this.cooldown.set(st.id, 120);
     const f = this.taxi;
     f.time = f.total = Math.round(f.dist * 2.2 / 10 + 45);
     const who = FERRY_LINES[Math.floor(Math.random() * FERRY_LINES.length)];
@@ -416,7 +438,7 @@ export class Jobs {
     this.fares++;
     this._save();
     this.taxi = null;
-    this.cooldown.set(f.dest.id, 45); // no instant re-pickup at the drop-off stand
+    this.cooldown.set(f.dest.id, 90); // no instant re-pickup at the drop-off stand
     player.setPassenger(false);
     this.ui.jobHide();
     this.audio.fanfare(tip > 0);

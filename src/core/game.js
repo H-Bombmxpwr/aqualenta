@@ -24,6 +24,7 @@ import { Input, KEYMAP_ACTIONS, keyFor, keyName } from '../input/input.js';
 import { AudioEngine } from '../audio/audio.js';
 import { UI, fmtTime } from '../ui/ui.js';
 import { Minimap } from '../ui/minimap.js';
+import { whereAmI } from '../world/whereAmI.js';
 import { Spray } from '../boats/spray.js';
 import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
 import { Abilities, QUIRKS } from '../boats/abilities.js';
@@ -209,6 +210,7 @@ export class Game {
     document.getElementById('bigmap-canvas').addEventListener('wheel', (e) => { e.preventDefault(); this._zoomMap(Math.exp(e.deltaY * 0.0015)); }, { passive: false });
     this.minimap.setVisible(settings.minimap);
     this.ui.setMinimap(settings.minimap);
+    document.body.classList.toggle('no-minimap', !settings.minimap);
     this.regatta = new Regatta(this.scene, this.boatMat);
     this.ghosts = new Ghosts(this.scene, this.boatMat);
     this.fishing = new Fishing(this.scene, { ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) } });
@@ -474,6 +476,18 @@ export class Game {
     this.mapRange = this.mapRange || 600;
     this._mapT = 1;
     if (open) this.hints.done('map');
+  }
+
+  // the kind of place the boat is in, under the minimap and on the big map
+  _updateWhere() {
+    const w = whereAmI(this.player.x, this.player.z);
+    const key = `${w.label}|${w.name || ''}`;
+    if (key === this._whereKey) return;
+    this._whereKey = key;
+    const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const html = esc(w.label) + (w.name ? `<small>${esc(w.name)}</small>` : '');
+    document.getElementById('where').innerHTML = html;
+    document.getElementById('bigmap-where').innerHTML = html;
   }
 
   _zoomMap(f) {
@@ -863,6 +877,7 @@ export class Game {
         saveSettings();
         this.minimap.setVisible(settings.minimap);
         this.ui.setMinimap(settings.minimap);
+        document.body.classList.toggle('no-minimap', !settings.minimap);
         break;
       case 'autopilot':
         if (this.trials.active) {
@@ -1476,6 +1491,8 @@ export class Game {
       this.input.idleSeconds > 4 && !this.trials.active,
     );
     if (this.started) {
+      const now = performance.now(); // wall clock: a slow frame rate shouldn't make the label lag
+      if (!(now < this._whereT)) { this._whereT = now + 400; this._updateWhere(); }
       this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this.jobs.markers });
     }
     // photos show the place, not the game's markers (the viewpoint ring and its camera, beams, gates)

@@ -119,7 +119,7 @@ function plan(r) {
           b.quad([x - ux * 4 - vx * 4, 0.4, z - uz * 4 - vz * 4], [x + ux * 4 - vx * 4, 0.4, z + uz * 4 - vz * 4], [x + ux * 4 + vx * 4, 0.4, z + uz * 4 + vz * 4], [x - ux * 4 + vx * 4, 0.4, z - uz * 4 + vz * 4], net, [0, 1, 0]);
           b.rod([hx, 1.2, hz], [x, 5, z], 0.12, WOOD);
           b.cyl(hx, hz, 0.5, 3, 0.18, 0.18, 5, WOOD_DARK);
-          out.obstacles.push({ g: [x, z], r: 3 });
+          // no obstacle: the net hangs over the water and boats pass under/through it
         } });
       }
     }

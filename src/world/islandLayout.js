@@ -246,6 +246,8 @@ export function islandsNear(gx, gz, rad = 1) {
 }
 
 /** terrain height of an island at a grid point (below 0 = under water) */
+const GIANT_PLAIN = 1.3; // a giant island's lowest land behind the beach (m): above high tide (0.42) and acqua alta (1.0)
+
 export function islandHeight(isl, gx, gz) {
   let h = landHeight(isl, gx, gz);
   if (isl.rivers && isl.rivers.length) {
@@ -270,9 +272,15 @@ function landHeight(isl, gx, gz) {
   if (isl.kind === 'huge') {
     // giants: the waterline sits exactly on the shore the collisions use
     // (a 1.5 km island's beach is tens of metres wide, so work in metres)
+    // The beach climbs steadily to the coastal plain (GIANT_PLAIN, above the
+    // usual high tide), never dipping behind its crest: a low strip there
+    // flooded at high water and looked like a sliver of land offshore.
     const out = (rho - 1) * isl.R;
     if (out >= 0) return -0.08 - Math.min(3, out * 0.12);
-    if (rho > isl.beach) return Math.min(0.55, -out * 0.03) - 0.02;
+    if (rho > isl.beach) {
+      const k = Math.min(1, -out / ((1 - isl.beach) * isl.R));
+      return -0.02 + (GIANT_PLAIN + 0.02) * k * (2 - k);
+    }
   }
   if (rho >= 1) return -0.25 - (rho - 1) * 4;
   const beach = isl.beach || 0.86;
@@ -295,7 +303,7 @@ function landHeight(isl, gx, gz) {
     h += vnoise(gx / 110, gz / 110, 9523) * 6 * t;
     h += vnoise(gx / 28, gz / 28, 9521) * 1.6 * Math.min(1, t * 4);
   } else h += vnoise(gx / 18, gz / 18, 9521) * isl.peak * 0.12 * t;
-  h = Math.max(0.3, h);
+  h = Math.max(isl.kind === 'huge' ? GIANT_PLAIN : 0.3, h);
   for (const T of isl.towns || []) {
     // level the town site, blending back into the hills at its edge
     const e = Math.hypot(gx - T.x, gz - T.z) / T.r;

@@ -185,6 +185,28 @@ body:not(.playing) #touch-buttons, body:not(.playing) #touch-joystick { display:
 }
 body:not(.playing) #minimap { display: none !important; }
 body.touch #minimap { width: 120px; height: 120px; bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 60px); }
+/* what kind of place you're in: under the minimap, and on the big map */
+.where {
+  pointer-events: none; text-align: center; white-space: nowrap;
+  font-size: 0.78rem; letter-spacing: 0.02em; color: #fbf3e6;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+.where:empty { display: none; }
+.where small { display: block; font-size: 0.68rem; opacity: 0.75; }
+#where {
+  position: fixed; z-index: 10;
+  right: max(1.2rem, env(safe-area-inset-right)); width: 170px;
+  bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+body:not(.touch) #minimap { bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 1.6rem); }
+body.touch #where { width: 120px; bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 60px + 124px); white-space: normal; }
+body:not(.playing) #where, body.no-minimap #where { display: none !important; }
+#bigmap-where {
+  position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); left: max(1rem, env(safe-area-inset-left));
+  padding: 0.45rem 0.9rem; border-radius: 14px; font-size: 0.95rem; text-align: left;
+  background: rgba(30, 22, 16, 0.6);
+}
+#bigmap-where small { font-size: 0.78rem; }
 
 #trial, #job {
   position: fixed;
@@ -267,6 +289,7 @@ body.touch #minimap { width: 120px; height: 120px; bottom: auto; top: calc(max(1
 }
 body.touch.playing #touch-boost { display: block; }
 body.menu-open #minimap,
+body.menu-open #where,
 body.menu-open #touch-buttons,
 body.menu-open #touch-boost,
 body.menu-open #trial,
@@ -616,7 +639,7 @@ body.menu-open #chase { visibility: hidden; }
 .ph-grid input { width: 100%; }
 #ph-filter { display: flex; flex-wrap: wrap; justify-content: center; margin-bottom: 0.5rem; }
 .ph-btns { display: flex; justify-content: center; gap: 0.6rem; }
-body.photo-mode #hud, body.photo-mode #minimap, body.photo-mode #topbar, body.photo-mode #touch-buttons,
+body.photo-mode #hud, body.photo-mode #minimap, body.photo-mode #where, body.photo-mode #topbar, body.photo-mode #touch-buttons,
 body.photo-mode #touch-boost, body.photo-mode #touch-lever, body.photo-mode #touch-joystick, body.photo-mode #prompt,
 body.photo-mode #chase, body.photo-mode #trial, body.photo-mode #job, body.photo-mode #wind, body.photo-mode #rescue,
 body.photo-mode #toast:empty { visibility: hidden !important; }
