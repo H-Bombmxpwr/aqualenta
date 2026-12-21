@@ -302,6 +302,10 @@ export class Game {
     document.getElementById('m-cheat-go').addEventListener('click', go);
     box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
     box.addEventListener('keyup', (e) => e.stopPropagation());
+    document.getElementById('lead-tp').addEventListener('click', () => {
+      const t = this.marketLead || this.lions.lead;
+      if (t) this.teleportNear(t.x, t.z);
+    });
     document.getElementById('lead-x').addEventListener('click', () => { if (this.marketLead) this.marketLead = null; else this.lions.stopFollowing(); this.ui.toast('Stopped following'); });
     this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)
     this.lions = new Lions(this.scene, this.boatMat, {
@@ -660,8 +664,8 @@ export class Game {
     this.lastTeleport = spot;
     if (spot) { hist.push(spot.center ? { x: spot.center[0], z: spot.center[1] } : { x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
     if (!spot) {
-      if (REGION_KINDS[kind]) return this.ui.toast(`No ${REGION_KINDS[kind].label.toLowerCase()} within reach of this Venice`);
-      const none = { lake: 'No big lake anywhere near this Venice', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby', grand: 'No grand canal nearby' };
+      if (REGION_KINDS[kind]) return this.ui.toast(`No ${REGION_KINDS[kind].label.toLowerCase()} within reach of this world`);
+      const none = { lake: 'No big lake anywhere near this world', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby', grand: 'No grand canal nearby' };
       return this.ui.toast(none[kind] || 'Nowhere to go');
     }
     this.trials.cancel(null);
@@ -679,6 +683,53 @@ export class Game {
     this.rig.snap(p);
     if (spot.name) { this._regionHere = spot.region && spot.region.id; return this.ui.toast(REGION_KINDS[kind].label, 2600); }
     this.ui.toast({ lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
+  }
+
+  /** a long way from what you're following: jump to open water about 1.5 km short of it, facing it */
+  teleportNear(tx, tz) {
+    if (!this.started) return;
+    const p = this.player;
+    // room the boat needs (a big ship wants proper open water)
+    const need = p.spec.openWaterOnly ? Math.max(30, p.spec.halfBeam * 2.5) : Math.max(3, (p.spec.halfBeam || 1) * 2 + 1.5);
+    const d0 = Math.hypot(p.x - tx, p.z - tz) || 1;
+    const bx = (p.x - tx) / d0, bz = (p.z - tz) / d0; // from the target back toward you
+    let spot = null;
+    // around the circle 1.5 km out, the side you're coming from first, and in a little if need be
+    for (const R of [1500, 1300, 1100, 900, 1700]) {
+      for (let k = 0; k <= 24 && !spot; k++) {
+        const a = Math.atan2(bx, bz) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+        const cx = tx + Math.sin(a) * R, cz = tz + Math.cos(a) * R;
+        // a short spiral round that point for water with room
+        for (let r = 0; r <= 120 && !spot; r += 12)
+          for (let b = 0; b < (r ? 8 : 1) && !spot; b++) {
+            const x = cx + Math.cos(b * 0.785) * r, z = cz + Math.sin(b * 0.785) * r;
+            if (sdfWorld(x, z) > need) spot = [x, z];
+          }
+      }
+      if (spot) break;
+    }
+    if (!spot) return this.ui.toast('No open water near it to set you down: try another boat', 3000);
+    this._fpsGrace = 5;
+    this.input.resetLever();
+    this.pursuit.end(null);
+    this.fishing.cancel(null);
+    this.trials.cancel(null);
+    if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
+    const S = this.abilities.special;
+    if (S && S.flying) { // (the seaplane: set down on the water, not left hanging in the sky)
+      S.flying = S.landing = false; S.alt = S.climb = 0;
+      p.lift = 0; p.noWalls = false; p.fixedAttitude = false; p.camExtra = 0; p.pitch = p.roll = 0;
+    }
+    p.place(spot[0], spot[1], Math.atan2(tx - spot[0], tz - spot[1]));
+    this.abilities._skierOff();
+    p.throttle = 0;
+    p.updateVisual(0);
+    this.wakes.forEach((w) => w.clear());
+    this.spray.clear();
+    this.world.buildAllNow(spot[0], spot[1]);
+    this.rig.snap(p);
+    this.guide.goal = null; // (route afresh from here)
+    this.ui.toast(`Teleported: about ${(Math.hypot(tx - spot[0], tz - spot[1]) / 1000).toFixed(1)} km to go. Follow the arrow`, 3000);
   }
 
   /** ghost: a recorded run to race (its course replaces a new one) */

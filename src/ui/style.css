@@ -968,3 +968,7 @@ body.touch #wind { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) +
 .gold-tally { font-size: 0.82rem; opacity: 0.85; }
 .gold-tally b { color: #ffd76a; font-size: 1rem; }
 .gold-tally code { font-size: 0.75rem; padding: 0.05rem 0.35rem; border-radius: 6px; background: rgba(255, 245, 230, 0.08); }
+
+#lead-tp { margin-top: 0.35rem; padding: 0.2rem 0.8rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.8); background: rgba(214, 178, 106, 0.22); color: #ffe39a; font: 600 0.8rem Georgia, serif; cursor: pointer; }
+#lead-tp:hover { background: rgba(214, 178, 106, 0.4); }
+#lead-tp.hidden { display: none; }

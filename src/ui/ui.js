@@ -730,6 +730,7 @@ export class UI {
     $('lead-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
     $('lead-dist').textContent = n.dist >= 1500 ? `${(n.dist / 1000).toFixed(1)} km` : `${Math.round(n.dist)} m`;
     $('lead-sub').textContent = n.sub;
+    $('lead-tp').classList.toggle('hidden', !(n.dist > 10000));
   }
   jobUpdate(j) {
     $('job-title').textContent = j.title;

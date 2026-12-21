@@ -108,7 +108,8 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
   - Once you're within 350 m of a charted lion, a column of golden light rises over it.
   - An *exact chart* (from €120) puts a gold pin right on the nearest lion.
   - Either way you're guided straight there: a panel at the top of the screen shows an arrow and the
-    distance, and an exact chart also draws the gold route line on the minimap (by the canals, across
+    distance (more than 10 km off, it offers **Teleport within 1.5 km**: open water about 1.5 km short
+    of it, facing it), and an exact chart also draws the gold route line on the minimap (by the canals, across
     the open water, round headlands, out to the farthest lions; a far one takes a second or two to work out). The ✕ on the panel
     stops it.
   - Each chart you buy in a world raises the next one's price (+€10 rough, +€25 exact).
