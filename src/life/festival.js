@@ -1,14 +1,14 @@
 // Festival nights (a festa). Some nights, from nine o'clock, fireworks go up
 // from a fireworks barge moored out on the nearest open water (or on a wide
-// canal if there's no open water near), and a
-// procession of gondolas strung with lanterns rows slowly along a canal near
-// you. Fall in with it, slowly, and keep with it for a minute: the crowd on
-// the quays cheers you along, and there's a little something for it.
+// canal if there's no open water near), and a procession of gondolas strung
+// with lanterns rows slowly round and round it in a wide circle (an oval along
+// the canal, if it's moored in one). Join the circle, going its way at its
+// pace, and keep with it: the crowd cheers you along, and there's a little
+// something for it.
 //
 // Also on demand: "Festival tonight" in the Time menu.
 import * as THREE from 'three';
 import { glowTexture } from '../environment/nightLights.js';
-import { PathFollower } from '../navigation/pathFollower.js';
 import { sdfWorld, sdfNormal } from '../world/layout.js';
 import { TIDE } from '../environment/tide.js';
 import { MeshBuilder } from '../world/meshbuilder.js';
@@ -16,8 +16,9 @@ import { modelFireworksBarge, bargeTubes, BARGE } from './fireworksBarge.js';
 
 const MAXP = 2400; // firework sparks
 const COLORS = [0xff4a3a, 0xffd23b, 0x4fd07a, 0x4aa8ff, 0xd26bff, 0xffffff, 0xff8ad8];
-const N_BOATS = 7, GAP = 15, SPEED = 1.5; // the procession
-const JOIN_R = 22, JOIN_T = 60; // m from the line, s to stay with it
+const N_BOATS = 9, SPEED = 1.6; // the procession
+const RING_R = 44; // m: the circle round the barge, room for all the gondolas with gaps to slip in
+const JOIN_R = 9, JOIN_T = 45; // m off the circle, s to keep with it
 
 export class Festival {
   /** hooks: { ui, audio, jobs, traffic } */
@@ -55,7 +56,7 @@ export class Festival {
     this.pts.visible = true;
     this.site = this._moor(player);
     this._showBarge();
-    this._procession(player);
+    this._procession();
     if (this.h.onStart) this.h.onStart();
     this.h.ui.toast(why || '🎆 Festa tonight! Fireworks from the barge out on the water, and a lantern procession nearby: fall in behind it', 5000);
   }
@@ -64,20 +65,24 @@ export class Festival {
   // hundred metres off, a good distance to watch from); failing that, the
   // middle of a wide canal, lying along it; failing that, the widest water found.
   _moor(player) {
-    let open = null, canal = null, any = null;
-    for (const r of [180, 240, 300, 380, 470, 580, 700]) {
+    let roomy = null, open = null, canal = null, any = null;
+    for (const r of [180, 240, 300, 380, 470, 580, 700, 850]) {
       for (let k = 0; k < 32; k++) {
         const a = (k / 32) * Math.PI * 2;
         const x = player.x + Math.sin(a) * r, z = player.z + Math.cos(a) * r;
         const d = sdfWorld(x, z);
         if (!any || d > any.d) any = { x, z, d };
         const score = Math.abs(r - 260);
-        if (d >= 15 && (!open || score < open.score)) open = { x, z, d, score };
+        // best: room all round for the procession's circle
+        if (d >= RING_R + 10 && (!roomy || score < roomy.score)) roomy = { x, z, d, score };
+        else if (d >= 15 && (!open || score < open.score)) open = { x, z, d, score };
         else if (d >= 5 && d < 15 && (!canal || score < canal.score)) canal = { x, z, d, score };
       }
-      if (open) break;
+      if (roomy) break;
     }
+    if (roomy) open = roomy;
     const s = open || canal || any;
+    s.inCanal = !open && !!canal;
     if (open || !canal) {
       // broadside on to you, so you see the whole deck
       s.h = Math.atan2(player.x - s.x, player.z - s.z) + Math.PI / 2;
@@ -129,23 +134,46 @@ export class Festival {
     this.boats = [];
   }
 
-  // a line of lantern-strung gondolas along a canal close by
-  _procession(player) {
-    this.boats = [];
-    const P = new PathFollower({ lane: () => 0, straightBias: 2.5 });
-    if (!P.startNear(player.x + Math.sin(player.heading) * 40, player.z + Math.cos(player.heading) * 40, player.heading)) return;
-    // the path it rows along (with the start set back so the line enters from behind its leader)
-    const path = [];
-    let s = 0, last = null;
-    for (let k = 0; k < 400 && s < 900; k++) {
-      const w = P.shift();
-      if (last) s += Math.hypot(w.x - last.x, w.z - last.z);
-      path.push({ x: w.x, z: w.z, s });
-      last = w;
+  // The loop the procession rows round, counter-clockwise, as points with
+  // distance along it: a circle round the barge on open water (shrunk if the
+  // water's tighter than hoped), or an oval up and down the canal past it.
+  _loop() {
+    const S = this.site, pts = [];
+    const clear = (x, z, m) => sdfWorld(x, z) > m;
+    let shape = null;
+    if (!S.inCanal) {
+      for (let R = Math.min(RING_R, S.d - 6); R >= 18; R -= 4) {
+        let ok = true;
+        for (let k = 0; k < 48 && ok; k++) { const a = (k / 48) * Math.PI * 2; ok = clear(S.x + Math.sin(a) * R, S.z + Math.cos(a) * R, 3); }
+        if (ok) { shape = { R }; break; }
+      }
     }
-    this.path = path;
-    this.lead = (N_BOATS - 1) * GAP; // the leader starts this far along; the rest behind
-    const T = this.h.traffic;
+    if (shape) {
+      const n = 96;
+      for (let k = 0; k <= n; k++) { const a = (k / n) * Math.PI * 2; pts.push([S.x + Math.sin(a) * shape.R, S.z + Math.cos(a) * shape.R]); }
+    } else {
+      // a racetrack along the barge's length: straights each side, half-circles round the ends
+      const fx = Math.sin(S.h), fz = Math.cos(S.h), rx = fz, rz = -fx;
+      let w = Math.max(BARGE.W / 2 + 2.2, Math.min(9, S.d - 2.2));
+      const half = BARGE.L / 2 + 26;
+      const P = (u, v) => [S.x + fx * u + rx * v, S.z + fz * u + rz * v];
+      const n = 24;
+      for (let k = 0; k <= n; k++) pts.push(P(-half + (2 * half * k) / n, -w));
+      for (let k = 1; k <= n; k++) { const a = -Math.PI / 2 + (k / n) * Math.PI; pts.push(P(half + Math.cos(a) * w, Math.sin(a) * w)); }
+      for (let k = 1; k <= n; k++) pts.push(P(half - (2 * half * k) / n, w));
+      for (let k = 1; k <= n; k++) { const a = Math.PI / 2 + (k / n) * Math.PI; pts.push(P(-half + Math.cos(a) * w, Math.sin(a) * w)); }
+    }
+    let s = 0;
+    const path = pts.map((p, i) => { if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); return { x: p[0], z: p[1], s }; });
+    this.loopLen = s;
+    return path;
+  }
+
+  // the lantern-strung gondolas, spaced evenly round the loop
+  _procession() {
+    this.boats = [];
+    this.path = this._loop();
+    const T = this.h.traffic, gap = this.loopLen / N_BOATS;
     for (let i = 0; i < N_BOATS; i++) {
       const root = new THREE.Group();
       const hull = new THREE.Mesh(T.geo.gondola, T.material);
@@ -163,16 +191,31 @@ export class Festival {
         root.add(sp);
       }
       this.scene.add(root);
-      this.boats.push({ root, s: this.lead - i * GAP, phase: Math.random() * 6, man });
+      this.boats.push({ root, s: i * gap, phase: Math.random() * 6, man });
     }
   }
 
+  /** a point on the loop (s wraps round), with its heading */
   _at(s) {
-    const P = this.path;
+    const P = this.path, L = this.loopLen;
+    s = ((s % L) + L) % L;
     let lo = 0, hi = P.length - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s < s) lo = m; else hi = m; }
     const a = P[lo], b = P[hi], t = b.s > a.s ? Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s))) : 0;
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, h: Math.atan2(b.x - a.x, b.z - a.z) };
+  }
+
+  /** how far (x, z) is from the loop, and the loop's direction there */
+  _nearLoop(x, z) {
+    let best = Infinity, h = 0;
+    const P = this.path;
+    for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2));
+      const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+      if (d < best) { best = d; h = Math.atan2(dx, dz); }
+    }
+    return { d: best, h };
   }
 
   // a shell goes up from one of the barge's tubes, fanning out a little so the bursts spread over the sky
@@ -273,11 +316,10 @@ export class Festival {
 
     // ---- the procession ----
     if (!this.boats.length) return null;
-    this.lead += SPEED * dt;
     let nearest = Infinity;
     for (const b of this.boats) {
       b.s += SPEED * dt;
-      const q = this._at(Math.max(0, b.s));
+      const q = this._at(b.s);
       b.phase += dt;
       b.root.position.set(q.x, TIDE.h + Math.sin(b.phase * 1.3) * 0.03, q.z);
       b.root.rotation.y = q.h;
@@ -294,13 +336,14 @@ export class Festival {
         if (vn < 0) { player.vx -= vn * nx * 1.3; player.vz -= vn * nz * 1.3; }
       }
     }
-    if (this.lead > this.path[this.path.length - 1].s - 20) { for (const b of this.boats) this.scene.remove(b.root); this.boats = []; return null; }
-    // falling in with it: close to the line, going its pace
-    const with_ = nearest < JOIN_R && player.speed < 4;
+    // joining the circle: on it, going its way, at about its pace
+    const on = this._nearLoop(player.x, player.z);
+    const along = player.vx * Math.sin(on.h) + player.vz * Math.cos(on.h);
+    const with_ = on.d < JOIN_R && along > 0.5 && player.speed < 4.5;
     if (with_) {
       this.joinT += dt;
-      if (!this.joined) { this.joined = true; this.h.ui.toast('🏮 You\'ve joined the procession: keep with it, nice and slow', 3000); }
-    } else if (this.joined && nearest > JOIN_R * 2) {
+      if (!this.joined) { this.joined = true; this.h.ui.toast('🏮 You\'ve joined the circle: round the barge with the lanterns, nice and slow', 3000); }
+    } else if (this.joined && (on.d > JOIN_R * 2 || along < -0.5)) {
       this.joined = false;
       this.joinT = Math.max(0, this.joinT - 10);
     }
@@ -308,10 +351,11 @@ export class Festival {
       this.rewarded = true;
       this.h.jobs.earn(15);
       this.h.audio.fanfare(true);
-      this.h.ui.toast('🏮 The quays cheer the procession, and you with it! +€15', 4000);
+      this.h.ui.toast('🏮 The crowd cheers the procession round the barge, and you with it! +€15', 4000);
+      if (this.h.onJoined) this.h.onJoined();
     }
-    if (this.joined && !this.rewarded) return `🏮 In the procession ${Math.min(JOIN_T, Math.round(this.joinT))}/${JOIN_T} s: keep with the lanterns`;
-    if (!this.joined && !this.rewarded && nearest < 120) return '🏮 A lantern procession: fall in with it, slowly';
+    if (this.joined && !this.rewarded) return `🏮 In the circle ${Math.min(JOIN_T, Math.round(this.joinT))}/${JOIN_T} s: keep with the lanterns`;
+    if (!this.joined && !this.rewarded && nearest < 150) return '🏮 The lantern procession circles the barge: join the circle, going its way, slowly';
     return null;
   }
 }

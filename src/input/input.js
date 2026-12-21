@@ -1,13 +1,65 @@
 // Unified input: keyboard, gamepad, touch joystick (nipplejs) and pointer drag
 // for camera orbit. Exposes analog throttle/steer plus discrete actions.
 import nipplejs from 'nipplejs';
-import { IS_TOUCH } from '../core/settings.js';
+import { IS_TOUCH, settings, saveSettings } from '../core/settings.js';
 
-export const KEYMAP = {
-  KeyC: 'camera', KeyP: 'autopilot', KeyH: 'hud', KeyM: 'map', KeyK: 'mute', Escape: 'menu', KeyF: 'fullscreen',
-  KeyT: 'trial', KeyN: 'minimap', KeyB: 'barge', KeyV: 'cycleBoat', KeyL: 'party', KeyE: 'ability', KeyR: 'favBoat', KeyO: 'photo', KeyJ: 'fish',
-  BracketLeft: 'windLeft', BracketRight: 'windRight', Minus: 'windSlower', Equal: 'windFaster',
-};
+// Every key can be rebound (Controls panel → click a key). Each action has its
+// main key, which you can change, and for driving a fixed second one (the arrows).
+// Held: the driving controls, read every frame. The rest fire once when pressed.
+export const BINDINGS = [
+  // [action, default key, fixed second key, label, group]
+  ['throttleUp', 'KeyW', 'ArrowUp', 'Throttle ahead', 'drive'],
+  ['throttleDown', 'KeyS', 'ArrowDown', 'Throttle astern', 'drive'],
+  ['steerLeft', 'KeyA', 'ArrowLeft', 'Steer left', 'drive'],
+  ['steerRight', 'KeyD', 'ArrowRight', 'Steer right', 'drive'],
+  ['cut', 'Space', null, 'Cut the throttle', 'drive'],
+  ['boost', 'ShiftLeft', 'ShiftRight', 'Boost', 'drive'],
+  ['autopilot', 'KeyP', null, 'Autopilot', 'drive'],
+  ['ability', 'KeyE', null, 'Your boat’s quirk', 'drive'],
+  ['searchlight', 'KeyQ', null, 'Searchlight', 'drive'],
+  ['cycleBoat', 'KeyV', null, 'Next boat', 'drive'],
+  ['favBoat', 'KeyR', null, 'Your saved boat', 'drive'],
+  ['barge', 'KeyB', null, 'Barge (on a big lake)', 'drive'],
+  ['fish', 'KeyJ', null, 'Fish: cast, strike, reel', 'do'],
+  ['trial', 'KeyT', null, 'Speed trial / cancel a job', 'do'],
+  ['photo', 'KeyO', null, 'Photo mode', 'do'],
+  ['camera', 'KeyC', null, 'Change camera', 'screen'],
+  ['map', 'KeyM', null, 'Map', 'screen'],
+  ['minimap', 'KeyN', null, 'Minimap on/off', 'screen'],
+  ['hud', 'KeyH', null, 'Hide the HUD', 'screen'],
+  ['mute', 'KeyK', null, 'Mute', 'screen'],
+  ['fullscreen', 'KeyF', null, 'Fullscreen', 'screen'],
+  ['menu', 'Escape', null, 'Menu', 'screen'],
+  ['windLeft', 'BracketLeft', null, 'Sailboat: wind round left', 'sail'],
+  ['windRight', 'BracketRight', null, 'Sailboat: wind round right', 'sail'],
+  ['windSlower', 'Minus', null, 'Sailboat: less wind', 'sail'],
+  ['windFaster', 'Equal', null, 'Sailboat: more wind', 'sail'],
+  ['party', 'KeyL', null, null, 'hidden'], // the easter egg: not listed
+];
+const HELD = new Set(['throttleUp', 'throttleDown', 'steerLeft', 'steerRight', 'cut', 'boost']);
+// actions that fire once (for game.js to listen to)
+export const KEYMAP_ACTIONS = BINDINGS.map((b) => b[0]).filter((a) => !HELD.has(a));
+// kept for anything that wants the old code -> action table (defaults)
+export const KEYMAP = Object.fromEntries(BINDINGS.filter((b) => !HELD.has(b[0])).map((b) => [b[1], b[0]]));
+
+/** the key an action is on now (your rebinding, or the default) */
+export function keyFor(action) {
+  const b = BINDINGS.find((x) => x[0] === action);
+  const mine = settings.keys || {};
+  return action in mine ? mine[action] : b && b[1];
+}
+
+/** a key code as shown on a key cap */
+export function keyName(code) {
+  if (!code) return '';
+  const named = { Space: 'Space', Escape: 'Esc', ShiftLeft: 'Shift', ShiftRight: 'R Shift', ControlLeft: 'Ctrl', ControlRight: 'R Ctrl', AltLeft: 'Alt', AltRight: 'R Alt',
+    ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', Tab: 'Tab', Enter: 'Enter', Backspace: '⌫' };
+  if (named[code]) return named[code];
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code.startsWith('Numpad')) return 'Num ' + code.slice(6);
+  return code;
+}
 
 export class Input {
   constructor(canvas) {
@@ -25,18 +77,28 @@ export class Input {
     this.boost = false;
     this.touchBoost = false;
 
+    this.rebind();
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (e.target instanceof HTMLInputElement) return;
+      // the Controls panel is waiting for a key to bind
+      if (this.capture) {
+        e.preventDefault();
+        e.stopPropagation();
+        const fn = this.capture;
+        this.capture = null;
+        fn(e.code);
+        return;
+      }
       this.keys.add(e.code);
       this.activity();
-      const act = KEYMAP[e.code];
-      if (act) {
+      const act = this.codeToAction.get(e.code);
+      if (act && !HELD.has(act)) {
         e.preventDefault();
         this.emit(act);
       }
-      if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
-    });
+      if (act || e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    }, true);
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
 
@@ -126,6 +188,50 @@ export class Input {
     if (this._drawLever) this._drawLever();
   }
 
+  /** rebuild the key tables from the defaults and your rebindings ('' = left unbound) */
+  rebind() {
+    this.codeToAction = new Map();
+    this.actionCodes = {};
+    const mine = settings.keys || {};
+    const taken = new Set(Object.values(mine).filter(Boolean));
+    for (const [act, def, second] of BINDINGS) {
+      const main = act in mine ? mine[act] : taken.has(def) ? null : def;
+      const codes = [main, second && !taken.has(second) ? second : null].filter(Boolean);
+      this.actionCodes[act] = codes;
+      for (const c of codes) this.codeToAction.set(c, act);
+    }
+  }
+
+  /** put action on key code (null: back to its default). Whatever had that key loses it. */
+  bind(action, code) {
+    const mine = { ...(settings.keys || {}) };
+    if (code == null) delete mine[action];
+    else {
+      for (const [a, def] of BINDINGS) {
+        if (a === action) continue;
+        const cur = a in mine ? mine[a] : def;
+        if (cur === code) mine[a] = '';
+      }
+      mine[action] = code;
+    }
+    settings.keys = mine;
+    saveSettings();
+    this.rebind();
+  }
+
+  resetBindings() {
+    settings.keys = {};
+    saveSettings();
+    this.rebind();
+  }
+
+  /** is a held control down? */
+  held(action) {
+    const cs = this.actionCodes[action];
+    for (const c of cs) if (this.keys.has(c)) return true;
+    return false;
+  }
+
   on(name, fn) {
     (this.listeners[name] ||= []).push(fn);
   }
@@ -165,26 +271,52 @@ export class Input {
       this.pad.prev[i] = p;
     };
     this.pad.boost = !!(gp.buttons[0] && gp.buttons[0].pressed); // A
+    press(1, 'ability'); // B
     press(3, 'camera'); // Y
     press(2, 'autopilot'); // X
+    press(4, 'searchlight'); // LB
+    press(5, 'fish'); // RB
     press(9, 'menu'); // Start
-    press(8, 'hud'); // Back/Select
+    press(8, 'map'); // Back/Select
+    press(10, 'hud'); // left stick click
+    press(11, 'photo'); // right stick click
+    press(12, 'trial'); // d-pad up
+    press(13, 'minimap'); // d-pad down
+    press(14, 'cycleBoat'); // d-pad left
+    press(15, 'favBoat'); // d-pad right
+    this.gp = gp;
     if (this.pad.active || rx || ry) this.activity();
+  }
+
+  /**
+   * shake the controller: strong (low motor) and weak (high motor) 0..1, for ms.
+   * Settings → Controller rumble turns it off.
+   */
+  rumble(strong, weak, ms = 120) {
+    if (settings.rumble === false) return;
+    const a = this.gp && this.gp.vibrationActuator;
+    if (!a || !a.playEffect) return;
+    const now = performance.now();
+    // a stronger shake can cut in; a weaker one waits for the last to finish
+    if (now < (this._rumbleUntil || 0) && strong + weak <= (this._rumbleK || 0)) return;
+    this._rumbleUntil = now + ms;
+    this._rumbleK = strong + weak;
+    a.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) }).catch(() => {});
   }
 
   update(dt) {
     this._pollGamepad();
-    const k = this.keys;
-    const kUp = k.has('KeyW') || k.has('ArrowUp');
-    const kDown = k.has('KeyS') || k.has('ArrowDown');
-    const kLeft = k.has('KeyA') || k.has('ArrowLeft');
-    const kRight = k.has('KeyD') || k.has('ArrowRight');
+    const kUp = this.held('throttleUp');
+    const kDown = this.held('throttleDown');
+    const kLeft = this.held('steerLeft');
+    const kRight = this.held('steerRight');
+    const kCut = this.held('cut');
     const kThrottle = (kUp ? 1 : 0) - (kDown ? 1 : 0);
     const kSteer = (kRight ? 1 : 0) - (kLeft ? 1 : 0);
-    const keyActive = kUp || kDown || kLeft || kRight || k.has('Space');
+    const keyActive = kUp || kDown || kLeft || kRight || kCut;
 
     // throttle only while held: W forward, S reverse, release = idle
-    let throttle = k.has('Space') ? 0 : kThrottle, steer = 0;
+    let throttle = kCut ? 0 : kThrottle, steer = 0;
     if (keyActive) {
       // keyboard steering ramps in for finer control
       const target = kSteer;
@@ -198,7 +330,7 @@ export class Input {
     if (this.touch.active) { if (!this.leverUsed) throttle = this.touch.y; steer = this.touch.x; }
     this.throttle = throttle;
     this.steer = steer;
-    this.boost = k.has('ShiftLeft') || k.has('ShiftRight') || !!this.pad.boost || this.touchBoost;
+    this.boost = this.held('boost') || !!this.pad.boost || this.touchBoost;
     this.manual = keyActive || this.pad.active || this.touch.active || (this.leverUsed && Math.abs(this.lever) > 0.05);
   }
 }

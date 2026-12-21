@@ -35,6 +35,10 @@ npm run preview    # production build + server.js, http://localhost:3000
 | Barge (on a big lake) | `B` | | tap prompt |
 | Map, minimap, HUD, mute, fullscreen | `M`, `N`, `H`, `K`, `F` | tap the minimap | |
 | Menu | `Esc` | Start | gear |
+| Searchlight (after dark) | `Q` | LB | Light button |
+
+Every key can be changed in the Controls panel (click a key, press the new one). Gamepads rumble on knocks,
+slams and boost (Settings → Accessibility).
 
 ## What's in it
 
@@ -94,10 +98,26 @@ npm run preview    # production build + server.js, http://localhost:3000
   drawn, and Auto quality (on by default) eases the graphics down a level while the frame rate stays under
   ~42, for that visit only (your own pick in Settings is kept), and back up when there's room again.
 - **Menus:** one bar across the top, icons only (hover for the name). Left, *Voyage*: Boats, Teleport, Trials,
-  Daily, Time, Photo. Right, *Helm*: autopilot, boat quirk, camera view; *Log*: postcard album, trophy cabinet, controls,
+  Daily, Time, Tide planner, Photo. Right, *Helm*: autopilot, boat quirk, camera view; *Log*: postcard album, trophy cabinet, controls,
   Settings. The middle stays free for the trial and job panels. On phones: the gear, then the links at the top.
   Settings has the seed, graphics (incl. water reflections), sound and the logbook. Icons are brass line drawings
   (`index.html`, `<symbol id="i-…">`) shared by the bar, the touch buttons and the menus.
+- **Life on the quays:** washing lines that sway with the wind, fishermen casting from the fondamenta (home
+  after dark or in the rain), cats on moored boats that watch you pass, and on warm dry afternoons kids
+  jumping off the quay, swimming back and climbing out to go again.
+- **Sound of the hull:** water slapping the bow, ropes creaking when you sit by a quay, rain drumming on the
+  deck or the cabin roof, echoes off nearby walls and a hollow ring under bridges.
+- **Night navigation:** a searchlight (`Q`), red and green posts at canal mouths and amber lights on the
+  lagoon's bricole that blink after dark and in fog, and vaporetti sounding their fog horns.
+- **Tide planner** (top bar): the next 24 hours of water from the moon and the weather forecast, acqua alta
+  windows and the level at which your boat stops fitting under the low bridges. In acqua alta, people
+  stranded on the flooded quays (pink on the map) pay to be ferried to the raised walkways.
+- **Daily leaderboard:** finish a daily event and your best goes up on the day's shared board (opt out in the
+  Daily panel); race anyone's time trial ghost from it.
+- **Accessibility:** captions for sounds and the radio, a colour-blind minimap palette, larger text,
+  remappable keys, rumble on or off.
+- **Lantern procession** on festa nights: gondolas row a wide circle round the fireworks barge; join the
+  circle, going its way, to win the Festa trophy.
 - **Seeds:** the city comes from the hex seed in the URL (`/#715b8c74`). Share the link to share the city.
 
 ## Code layout
@@ -106,7 +126,8 @@ npm run preview    # production build + server.js, http://localhost:3000
 src/core/        game loop, settings, seeded RNG
 src/world/       layout (canal graph + distance field), cells, landmarks, islands, textures, streaming
 src/boats/       models, player physics, traffic, wake, spray
-src/missions/    trials, regatta, parking, taxi / bottles / viewpoints, deliveries, police, fishing, ghosts, daily
+src/missions/    trials, regatta, parking, taxi / bottles / viewpoints, deliveries, police, fishing, ghosts, daily + leaderboard client
+api.js           the daily leaderboard API (server.js and the Vite dev server)
 src/navigation/  route + pilot (shared by autopilot and traffic), open water
 src/environment/ sky, time of day, weather, night lights, water
 src/physics/     masses and momentum collisions
@@ -118,6 +139,11 @@ src/camera/ src/input/ src/audio/ src/life/ src/ui/
 `railway.json` builds with `npm run build` and serves `dist/` with the zero-dependency `server.js`. Idle cost is
 kept near zero: `sleepApplication` is on, the service is capped at 0.5 vCPU / 256 MB, and restarts are limited.
 Also set a usage limit in the Railway dashboard.
+
+The daily leaderboard (`api.js`, also served by the Vite dev server) is the only state on the server. It is
+kept in memory (yesterday to tomorrow, 50 per event, one entry per player, rate-limited, 64 KB bodies), so it
+is cleared when the service sleeps. To keep it across restarts, attach a Railway volume and set `DATA_DIR`
+to its mount path: the boards are saved there as `leaderboard.json`, a few seconds after each change.
 
 ```bash
 npm i -g @railway/cli && railway login

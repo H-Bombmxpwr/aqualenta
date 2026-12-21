@@ -4,7 +4,7 @@
 // moored boats and static obstacles for collisions.
 import { hash, rngFrom } from '../core/rng.js';
 import {
-  S, SLAB_TOP, slab, cellOpen, edgeOn, edgeHW, edgeMajor, edgeAdjCells, toWorld, lighthouseCell } from './layout.js';
+  S, SLAB_TOP, slab, cellOpen, edgeOn, edgeHW, edgeMajor, edgeAdjCells, toWorld, lighthouseCell, sdfGrid } from './layout.js';
 import { MeshBuilder, col, shade, mix } from './meshbuilder.js';
 import { rowV } from './textures.js';
 import * as LM from './landmarks.js';
@@ -123,9 +123,12 @@ export function buildCell(ci, cj, quality) {
   const out = {
     facade, plain, glow, terrain,
     walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], lamps: [], cafes: [], parking: [], loaders: [], piers: [],
+    navLights: [], // channel markers that light up after dark and in fog: { g, y, kind: 'red'|'green'|'amber' }
+    cloth: new MeshBuilder(), // washing hung out to dry: sways in the wind (uv.y = how far below the line)
   };
   const rng = rngFrom(ci, cj, 9001);
   const sl = slab(ci, cj);
+  canalMouth(out, ci, cj);
 
   // Bridges on our left (axis 0, line ci) and bottom (axis 1, line cj) edges.
   for (const [axis, i, j] of [[0, ci, cj], [1, ci, cj]]) {
@@ -415,7 +418,7 @@ export function buildCell(ci, cj, quality) {
       const y = 6.5 + rng() * 3;
       const a = s === 0 ? [x0, along] : [along, z0];
       const b = s === 0 ? [nsl.x1, along] : [along, nsl.z1];
-      laundry(plain, rng, a, b, y);
+      laundry(plain, rng, a, b, y, out.cloth);
     }
   }
 
@@ -776,7 +779,7 @@ function building(out, rng, c, nf, o) {
       }
       if (rng() < 0.5) for (let k = 0; k < 3; k++) {
         const x = p[0] - 1.2 + k * 0.9;
-        plain.quad([x, py + 1.05, p[1] - 1.55], [x + 0.6, py + 1.05, p[1] - 1.55], [x + 0.6, py + 0.5, p[1] - 1.55], [x, py + 0.5, p[1] - 1.55], CLOTH[Math.floor(rng() * CLOTH.length)], [0, 0, -1]);
+        (out.cloth || plain).quad([x, py + 1.05, p[1] - 1.55], [x + 0.6, py + 1.05, p[1] - 1.55], [x + 0.6, py + 0.5, p[1] - 1.55], [x, py + 0.5, p[1] - 1.55], CLOTH[Math.floor(rng() * CLOTH.length)], [0, 0, -1], [[k, 0], [k, 0], [k, 0.55], [k, 0.55]]);
       }
     }
   }
@@ -793,6 +796,35 @@ function roofFaces(plain, ex, _ab, R1, R2, y0, y1, rc, cx, cz) {
   plain.tri(P(ex[3], y0), P(ex[0], y0), P(R1, y1), shade(rc, 0.93), out(ex[3], ex[0]));
   // soffit so you can't see into the building from below the eaves
   plain.quad(P(ex[0], y0), P(ex[1], y0), P(ex[2], y0), P(ex[3], y0), shade(rc, 0.5), [0, -1, 0]);
+}
+
+// Where a canal comes out of the city onto open water, a post each side of its
+// mouth: red on one hand, green on the other, lit after dark. Each node of the
+// grid is looked at once, by the cell whose corner it is; no rng used.
+const RED_POST = [col('#b8322a'), col('#f2ede4')], GREEN_POST = [col('#2f7d46'), col('#f2ede4')];
+function canalMouth(out, ci, cj) {
+  const i = ci, j = cj;
+  // edges at node (i, j): [axis, ei, ej, outward direction (grid), across direction]
+  const edges = [[0, i, j, [0, -1], [1, 0]], [0, i, j - 1, [0, 1], [1, 0]], [1, i, j, [-1, 0], [0, 1]], [1, i - 1, j, [1, 0], [0, 1]]];
+  for (const [axis, ei, ej, o, a] of edges) {
+    if (!edgeOn(axis, ei, ej)) continue;
+    const [ca, cb] = edgeAdjCells(axis, ei, ej);
+    if (cellOpen(ca[0], ca[1]) || cellOpen(cb[0], cb[1])) continue; // a city canal: land both sides
+    const nx = i * S, nz = j * S;
+    // it must open onto water: the cell beyond the node, the way out
+    const fx = nx + o[0] * 14, fz = nz + o[1] * 14;
+    if (!cellOpen(Math.floor(fx / S), Math.floor(fz / S))) continue;
+    const hw = edgeHW(axis, ei, ej);
+    for (const sgn of [-1, 1]) {
+      const x = nx + o[0] * 7 + a[0] * sgn * (hw + 1.6), z = nz + o[1] * 7 + a[1] * sgn * (hw + 1.6);
+      if (sdfGrid(x, z) < 1) continue;
+      const red = sgn < 0;
+      pole(out.plain, x, z, 0.2, -1, 3.4, red ? RED_POST : GREEN_POST);
+      out.glow.box(x - 0.15, 3.75, z - 0.15, x + 0.15, 4.05, z + 0.15, col(red ? '#ff6a5a' : '#6aff8a'));
+      out.obstacles.push({ g: [x, z], r: 0.4, a: 'pile' });
+      out.navLights.push({ g: [x, z], y: 4.2, kind: red ? 'red' : 'green' });
+    }
+  }
 }
 
 function pole(b, x, z, r, y0, y1, pal) {
@@ -814,7 +846,7 @@ function lamp(plain, glow, p, n, y) {
   plain.cyl(bx, bz, y + 0.45, y + 0.62, 0.24, 0.04, 4, IRON);
 }
 
-function laundry(plain, rng, a, b, y) {
+function laundry(plain, rng, a, b, y, cloth = plain) {
   const n = 10;
   const sag = 0.6;
   const pt = (t) => [a[0] + (b[0] - a[0]) * t, y - sag * 4 * t * (1 - t), a[1] + (b[1] - a[1]) * t];
@@ -830,7 +862,9 @@ function laundry(plain, rng, a, b, y) {
     const p = pt(t), q = pt(Math.min(0.95, t + w));
     const h = 0.5 + rng() * 0.7;
     const c = CLOTH[Math.floor(rng() * CLOTH.length)];
-    plain.quad([p[0], p[1], p[2]], [q[0], q[1], q[2]], [q[0], q[1] - h, q[2]], [p[0], p[1] - h, p[2]], c, [-uz, 0, ux]);
+    // uv: x a phase for this piece, y how far below the line (the hem swings most)
+    const ph = rng() * 6.28;
+    cloth.quad([p[0], p[1], p[2]], [q[0], q[1], q[2]], [q[0], q[1] - h, q[2]], [p[0], p[1] - h, p[2]], c, [-uz, 0, ux], [[ph, 0], [ph, 0], [ph, h], [ph, h]]);
     t += w + 0.04 + rng() * 0.12;
   }
 }
@@ -909,11 +943,16 @@ function buildOpenWater(out, ci, cj, rng) {
     out.obstacles.push({ g: [x, z], r, a: 'stone' });
     out.lights.push({ g: [x, z], y: lamp });
   }
-  // a few clusters of bricole (mooring piles) marking channels
-  const n = rng() < 0.88 ? 0 : 1;
+  // bricole (pile clusters) marking a channel across the lagoon: a short line
+  // of them, each with a lamp that blinks after dark and in fog
+  const n = rng() < 0.72 ? 0 : 2 + Math.floor(rng() * 3);
+  const bx0 = (ci + 0.2 + rng() * 0.6) * S, bz0 = (cj + 0.2 + rng() * 0.6) * S, ba = rng() * Math.PI;
   for (let k = 0; k < n; k++) {
-    const x = (ci + 0.15 + rng() * 0.7) * S, z = (cj + 0.15 + rng() * 0.7) * S;
-    if (islandSdf(x, z) < 8) continue;
+    const t = (k - (n - 1) / 2) * 22;
+    const x = bx0 + Math.cos(ba) * t, z = bz0 + Math.sin(ba) * t;
+    if (islandSdf(x, z) < 8 || x < ci * S + 3 || x > (ci + 1) * S - 3 || z < cj * S + 3 || z > (cj + 1) * S - 3) continue;
+    out.navLights.push({ g: [x, z], y: 3.95, kind: 'amber' });
+    out.glow.box(x - 0.13, 3.55, z - 0.13, x + 0.13, 3.8, z + 0.13, col('#ffcf7a'));
     const lean = 0.35;
     const wood = shade(WOOD, 0.8 + rng() * 0.3);
     const parts = 3;

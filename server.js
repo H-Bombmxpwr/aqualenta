@@ -1,11 +1,13 @@
 // Minimal zero-dependency static file server for the built game (dist/).
-// The game runs entirely in the browser, so this only hands out files.
+// The game runs in the browser; besides the files, the only thing served is the
+// small daily leaderboard (api.js).
 // Responses are gzip-compressed once and cached in memory to keep CPU near zero.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { handleApi } from './api.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist');
 const PORT = Number(process.env.PORT) || 3000;
@@ -49,6 +51,7 @@ function load(filePath) {
 }
 
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/api/')) return handleApi(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' });
     return res.end();

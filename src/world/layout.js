@@ -281,8 +281,25 @@ export function findStart() {
   return { x: 0, z: 0, heading: 0, a: [0, 0], b: [0, 1] };
 }
 
-/** a lighthouse stands in this cell: rare, and only well out in a basin (all four neighbours open) */
+// a cell that could take a lighthouse: rare, and only well out in a basin (all four neighbours open)
+function lighthouseSpot(ci, cj) {
+  return memoGet(`lhs${ci},${cj}`, () => hash(ci, cj, 7100) < 0.01
+    && cellOpen(ci, cj) && cellOpen(ci - 1, cj) && cellOpen(ci + 1, cj) && cellOpen(ci, cj - 1) && cellOpen(ci, cj + 1)
+    && giantShoreDist((ci + 0.5) * S, (cj + 0.5) * S) > 70);
+}
+const LIGHTHOUSE_GAP = 9; // cells (~650 m): no two lighthouses are ever closer than this
+
+/** a lighthouse stands in this cell: of the possible spots within LIGHTHOUSE_GAP, only the one that hashes lowest */
 export function lighthouseCell(ci, cj) {
-  return cellOpen(ci, cj) && cellOpen(ci - 1, cj) && cellOpen(ci + 1, cj) && cellOpen(ci, cj - 1) && cellOpen(ci, cj + 1)
-    && hash(ci, cj, 7100) < 0.01 && giantShoreDist((ci + 0.5) * S, (cj + 0.5) * S) > 70;
+  return memoGet(`lh${ci},${cj}`, () => {
+    if (!lighthouseSpot(ci, cj)) return false;
+    const mine = hash(ci, cj, 7100);
+    for (let a = -LIGHTHOUSE_GAP; a <= LIGHTHOUSE_GAP; a++)
+      for (let b = -LIGHTHOUSE_GAP; b <= LIGHTHOUSE_GAP; b++) {
+        if ((!a && !b) || a * a + b * b > LIGHTHOUSE_GAP * LIGHTHOUSE_GAP) continue;
+        const h = hash(ci + a, cj + b, 7100);
+        if (h < mine && lighthouseSpot(ci + a, cj + b)) return false;
+      }
+    return true;
+  });
 }

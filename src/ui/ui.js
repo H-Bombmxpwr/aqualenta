@@ -6,6 +6,22 @@ import { QUIRKS } from '../boats/abilities.js';
 import { boatStats } from '../boats/boatStats.js';
 import { fmtClock } from '../environment/timeOfDay.js';
 import { PAINTS, FLAGS, paintFor, paintable } from '../boats/paint.js';
+import { BINDINGS, keyFor, keyName } from '../input/input.js';
+
+// the Controls table: [action or null, label, gamepad, touch] by group; keyboard keys come from the bindings
+const PAD = { throttleUp: 'RT', throttleDown: 'LT', steerLeft: 'left stick', steerRight: 'left stick', boost: 'A', autopilot: 'X', ability: 'B', searchlight: 'LB',
+  fish: 'RB', camera: 'Y', map: 'Back', hud: 'L3', photo: 'R3', trial: 'D-pad ↑', minimap: 'D-pad ↓', cycleBoat: 'D-pad ←', favBoat: 'D-pad →', menu: 'Start' };
+const TOUCH = { throttleUp: 'lever on the right', throttleDown: 'lever on the right', cut: 'double-tap the lever', steerLeft: 'joystick (left side)', steerRight: 'joystick (left side)',
+  boost: 'Boost button', autopilot: '<svg class="ic"><use href="#i-wheel"/></svg>', ability: '<svg class="ic"><use href="#i-spark"/></svg>', searchlight: 'Light button (after dark)', cycleBoat: 'Boats menu', favBoat: 'Boats menu',
+  barge: 'tap the prompt', fish: 'tap the prompt / panel', trial: 'Trials', photo: 'Photo', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: 'tap the minimap', menu: '<svg class="ic"><use href="#i-gear"/></svg>', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
+const GROUPS = { drive: 'Driving', do: 'Things to do', screen: 'Camera & screen', sail: 'Sailing' };
+const NOTES = {
+  drive: ['Gondola: row a stroke in time with the oar with throttle ahead (tap), a back stroke with astern'],
+  do: ['Taxi: stop by a yellow passenger, take them to the yellow beam', 'Deliveries: stop at a crate dock, take the load to the beam',
+    'Bottles: drive through them. Postcards: stop in the orange ring. Lions of St Mark: pass close by one', 'Parking: stop inside a berth with blue poles and a P',
+    'Acqua alta: people stranded on flooded campi wave from the edge; stop by them to ferry them to a dry quay'],
+  screen: ['Look around: drag the mouse / right stick / drag on the right side'],
+};
 
 /** a medal: a ribbon in the Venetian colours and a disc of brass, silver or gold with its emblem */
 export function medalSVG(a, won = true) {
@@ -117,11 +133,38 @@ export class UI {
       b.addEventListener('click', () => { settings[key] = settings[key] === false; saveSettings(); show(); this.h[fn](settings[key]); });
     }
     this._seg('m-mstyle', settings.musicStyle || 'adaptive', (v) => this.h.onMusicStyle(v));
+    for (const [id, key, def, fn] of [['m-captions', 'captions', false, 'onCaptions'], ['m-cvd', 'cvd', false, 'onCvd'], ['m-rumble', 'rumble', true, null], ['m-bigtext', 'bigText', false, null]]) {
+      const b = $(id);
+      const val = () => (settings[key] === undefined ? def : !!settings[key]);
+      const show = () => { const on = val(); b.textContent = on ? 'On' : 'Off'; b.classList.toggle('on', on); };
+      show();
+      b.addEventListener('click', () => { settings[key] = !val(); saveSettings(); show(); this._applyA11y(); if (fn && this.h[fn]) this.h[fn](settings[key]); });
+    }
+    this._applyA11y();
+    $('ctl-table').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-bind]');
+      if (!b) return;
+      const act = b.dataset.bind;
+      b.textContent = 'press a key…';
+      b.classList.add('wait');
+      this.h.onCaptureKey((code) => {
+        if (code && code !== 'Escape') this.h.onBind(act, code);
+        this.renderControls();
+      });
+    });
+    $('ctl-reset').addEventListener('click', () => { this.h.onResetKeys(); this.renderControls(); });
+    this.renderControls();
     $('m-tutorial').addEventListener('click', () => { this.closeMenu(); this.h.onTutorial(); });
     // the daily challenge
     document.querySelectorAll('[data-daily]').forEach((b) => b.addEventListener('click', () => this.h.onDaily(b.dataset.daily)));
     $('dl-link').addEventListener('click', () => this.h.onDailyLink());
     $('dl-today').addEventListener('click', () => this.h.onDailyToday());
+    $('dl-boards').addEventListener('click', (e) => { const b = e.target.closest('[data-race]'); if (b) this.h.onDailyRace(b.dataset.race); });
+    $('dl-nick').value = settings.nick || '';
+    $('dl-nick').addEventListener('input', () => { settings.nick = $('dl-nick').value.slice(0, 16); saveSettings(); });
+    $('dl-nick').addEventListener('keydown', (e) => e.stopPropagation()); // typing a name doesn't drive the boat
+    $('dl-share').checked = settings.shareDaily !== false;
+    $('dl-share').addEventListener('change', () => { settings.shareDaily = $('dl-share').checked; saveSettings(); });
     const row = $('touch-row');
     row.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.h.onAction('row'); });
     $('fishing').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('fish'); });
@@ -351,6 +394,81 @@ export class UI {
     $('paint-name').value = settings.boatName || '';
   }
 
+  _applyA11y() {
+    document.documentElement.classList.toggle('big-text', !!settings.bigText);
+  }
+
+  /** the Controls table, with the keys as they're bound now */
+  renderControls() {
+    const rows = [];
+    rows.push('<tr class="hd"><th></th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr>');
+    for (const [g, title] of Object.entries(GROUPS)) {
+      rows.push(`<tr class="grp"><th colspan="4">${title}</th></tr>`);
+      for (const [act, , second, label, grp] of BINDINGS) {
+        if (grp !== g) continue;
+        const k = keyFor(act);
+        const keyBtn = `<button class="kbind${k ? '' : ' none'}" data-bind="${act}" title="Click, then press a key">${k ? keyName(k) : 'none'}</button>${second ? ` <kbd>${keyName(second)}</kbd>` : ''}`;
+        rows.push(`<tr><td>${label}</td><td>${keyBtn}</td><td>${PAD[act] || ''}</td><td>${TOUCH[act] || ''}</td></tr>`);
+      }
+      for (const n of NOTES[g] || []) rows.push(`<tr><td colspan="4" class="note">${n}</td></tr>`);
+    }
+    $('ctl-table').innerHTML = rows.join('');
+  }
+
+  /** a caption for a sound: text, and where it is (-1 left .. 1 right, null: all round) */
+  caption(text, pan = null) {
+    if (!settings.captions) return;
+    const el = $('captions');
+    const line = document.createElement('div');
+    const side = pan == null ? '' : pan < -0.35 ? '◀ ' : pan > 0.35 ? '' : '▲ ';
+    line.textContent = `${side}${text}${pan != null && pan > 0.35 ? ' ▶' : ''}`;
+    el.appendChild(line);
+    while (el.children.length > 4) el.firstChild.remove();
+    setTimeout(() => { line.classList.add('out'); setTimeout(() => line.remove(), 600); }, 3200);
+  }
+
+  /**
+   * the tide planner: pts [{t (h ahead), clock, h (m), kind}], marks (high/low/alta lines),
+   * alta (m), block (m: the level at which your boat is stopped by the low bridges, or null)
+   */
+  renderTides({ pts, now, items, alta, block, stopped }) {
+    const cv = $('td-chart'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+    const L = 46, R = 12, T = 14, B = 40;
+    const lo = -0.7, hi = 1.4;
+    const X = (t) => L + (t / 24) * (W - L - R), Y = (h) => T + (1 - (h - lo) / (hi - lo)) * (H - T - B);
+    g.clearRect(0, 0, W, H);
+    g.font = '11px system-ui, sans-serif';
+    // the weather forecast along the bottom
+    const WX = { clear: '#8fb7c9', rain: '#5d6f7a', fog: '#a9a39a', storm: '#3d4650' };
+    for (let i = 0; i < pts.length - 1; i++) { g.fillStyle = WX[pts[i].kind] || '#888'; g.fillRect(X(pts[i].t), H - B + 4, X(pts[i + 1].t) - X(pts[i].t) + 0.5, 8); }
+    // levels
+    g.strokeStyle = 'rgba(255,245,230,0.12)'; g.lineWidth = 1; g.fillStyle = 'rgba(255,245,230,0.55)'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let h = -0.5; h <= 1.25; h += 0.25) { g.beginPath(); g.moveTo(L, Y(h)); g.lineTo(W - R, Y(h)); g.stroke(); if (Math.abs(h * 4 - Math.round(h * 4)) < 1e-6 && Math.round(h * 4) % 2 === 0) g.fillText(`${h >= 0 ? '+' : '−'}${Math.abs(h).toFixed(1)}`, L - 6, Y(h)); }
+    // acqua alta band
+    g.fillStyle = 'rgba(255,111,181,0.14)'; g.fillRect(L, T, W - L - R, Y(alta) - T);
+    g.strokeStyle = 'rgba(255,111,181,0.7)'; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(L, Y(alta)); g.lineTo(W - R, Y(alta)); g.stroke();
+    if (block != null && block < hi) { g.strokeStyle = '#e6c35c'; g.beginPath(); g.moveTo(L, Y(block)); g.lineTo(W - R, Y(block)); g.stroke(); }
+    g.setLineDash([]);
+    // the water
+    g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(X(p.t), Y(p.h)) : g.moveTo(X(p.t), Y(p.h))));
+    g.lineTo(X(24), Y(lo)); g.lineTo(X(0), Y(lo)); g.closePath();
+    g.fillStyle = 'rgba(80,160,190,0.35)'; g.fill();
+    g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(X(p.t), Y(p.h)) : g.moveTo(X(p.t), Y(p.h))));
+    g.strokeStyle = '#9fd6e8'; g.lineWidth = 2.2; g.stroke();
+    // flooded stretches drawn pink on the line
+    g.strokeStyle = '#ff6fb5'; g.lineWidth = 3;
+    for (let i = 0; i < pts.length - 1; i++) if (pts[i].h > alta && pts[i + 1].h > alta) { g.beginPath(); g.moveTo(X(pts[i].t), Y(pts[i].h)); g.lineTo(X(pts[i + 1].t), Y(pts[i + 1].h)); g.stroke(); }
+    // hours along the bottom
+    g.fillStyle = 'rgba(255,245,230,0.7)'; g.textAlign = 'center'; g.textBaseline = 'top';
+    for (let t = 0; t <= 24; t += 3) g.fillText(t === 0 ? 'now' : fmtClock(pts[Math.min(pts.length - 1, Math.round(t * 4))].clock), X(t), H - B + 16);
+    // now
+    g.fillStyle = '#fbf3e6'; g.beginPath(); g.arc(X(0), Y(pts[0].h), 4, 0, Math.PI * 2); g.fill();
+    $('td-now').textContent = now + (stopped ? ' · the clock is stopped (Time menu): this is how the next day would go' : '');
+    $('td-list').innerHTML = items.map((x) => `<li>${x}</li>`).join('');
+  }
+
   /** a trophy won: the medal and its name, for a few seconds */
   trophy(a) {
     const el = $('trophy-pop');
@@ -465,6 +583,18 @@ export class UI {
     $('dl-friend').textContent = fr ? '🔗 A friend sent you their times for this day: beat them!' : '';
     $('dl-today').classList.toggle('hidden', d.today);
     $('dl-link').disabled = !d.best.sprint && !d.best.delivery;
+  }
+
+  /** the day's shared boards: { sprint: [...], delivery: [...] }, or { error }, or null while loading */
+  renderDailyBoards(b, myName) {
+    const el = $('dl-boards');
+    if (!b) { el.innerHTML = '<div class="none">Loading the day’s board…</div>'; return; }
+    if (b.error) { el.innerHTML = `<div class="none">${b.error === 'offline' || b.error === 404 ? 'No shared board here (offline, or a server without one): your times stay on this device.' : 'The board isn’t answering just now.'}</div>`; return; }
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    el.innerHTML = [['sprint', '⏱ Time trial'], ['delivery', '📦 Delivery run']].map(([ev, title]) => {
+      const rows = (b[ev] || []).map((e) => `<li class="${myName && e.name === myName ? 'me' : ''}">${esc(e.name)}${e.ghost ? `<button class="race" data-race="${esc(e.id)}" title="Race their ghost" aria-label="Race ${esc(e.name)}'s ghost"><svg class="ic"><use href="#i-watch"/></svg></button>` : ''}<span class="t">${fmtTime(e.time)}</span></li>`).join('');
+      return `<div><h4>${title}</h4>${rows ? `<ol>${rows}</ol>` : '<div class="none">Nobody yet: be the first</div>'}</div>`;
+    }).join('');
   }
 
   // ---- free-roam jobs ----

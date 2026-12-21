@@ -29,7 +29,9 @@ export class World {
       plain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 1.8, 1.3) }),
       terrain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide }),
+      cloth: this._clothMat(),
     };
+    this.wind = 0.3; // 0 still .. 1 a gale (set by the game from the weather)
     this.center = [Infinity, Infinity];
     this.queue = [];
     this._initBeams();
@@ -126,6 +128,25 @@ export class World {
     this.glowMat.opacity = 0.5 + 0.5 * n;
   }
 
+  // washing on the lines: each piece swings from the line, the hem most, and
+  // harder in the wind (aHang: m below the line, aPh: its own phase)
+  _clothMat() {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.clothU = { uTime: { value: 0 }, uWind: { value: 0.3 } };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.clothU);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aHang;\nattribute float aPh;\nuniform float uTime;\nuniform float uWind;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          float sw = sin(uTime * (1.3 + uWind * 1.6) + aPh + position.x * 0.15) * (0.25 + uWind)
+                   + sin(uTime * 3.1 + aPh * 2.0) * 0.12 * uWind;
+          transformed.x += sw * aHang * 0.35;
+          transformed.z += sw * aHang * 0.35 * 0.6;
+          transformed.y += abs(sw) * aHang * 0.08;`);
+    };
+    return m;
+  }
+
   _makeBeam(x, y, z, phase) {
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
@@ -160,6 +181,8 @@ export class World {
       g.children[2].scale.setScalar(5 + 38 * flash);
     }
     this.workers.update(dt);
+    this.clothU.uTime.value += dt;
+    this.clothU.uWind.value += (this.wind - this.clothU.uWind.value) * Math.min(1, dt * 0.5);
   }
 
   setQuality(q, radius, shadows) {
@@ -212,9 +235,16 @@ export class World {
   _build(ci, cj, detail = this.quality) {
     const data = buildCell(ci, cj, detail);
     const meshes = [];
-    for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow], ['terrain', data.terrain]]) {
-      if (b.empty) continue;
-      const m = new THREE.Mesh(b.build(), this.mats[key]);
+    for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow], ['terrain', data.terrain], ['cloth', data.cloth]]) {
+      if (!b || b.empty) continue;
+      const geo = b.build();
+      if (key === 'cloth') {
+        const uv = geo.attributes.uv.array, n = uv.length / 2, hang = new Float32Array(n), ph = new Float32Array(n);
+        for (let i = 0; i < n; i++) { ph[i] = uv[i * 2]; hang[i] = uv[i * 2 + 1]; }
+        geo.setAttribute('aHang', new THREE.BufferAttribute(hang, 1));
+        geo.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
+      }
+      const m = new THREE.Mesh(geo, this.mats[key]);
       m.castShadow = this.shadows && key !== 'glow';
       m.receiveShadow = this.shadows && key !== 'glow';
       m.matrixAutoUpdate = false;
@@ -224,6 +254,10 @@ export class World {
     // world-space helpers for gameplay
     // obstacles with their masses, and the moored boats as live bodies
     cellGameplay(data, this.fleet);
+    data.navLightsW = data.navLights.map((l, k) => {
+      const w = toWorld(l.g[0], l.g[1]);
+      return { x: w[0], z: w[1], y: l.y, kind: l.kind, ph: (ci * 0.37 + cj * 0.71 + k * 0.53) % 1 };
+    });
     data.pigeonSpotsW = data.pigeonSpots.map((p) => {
       const w = toWorld(p.g[0], p.g[1]);
       return { x: w[0], z: w[1], y: p.y };

@@ -21,6 +21,24 @@ export const AIR_DRAFT = {
 // boats that draw enough water to scrape in a narrow rio at low tide
 const DEEP = { topo: 1, vaporetto: 1, police: 1, ambulance: 1, taxi: 1 };
 
+/** the bridge whose deck is over (x, z), or null (for echoes and shelter from the rain) */
+export function bridgeOver(x, z) {
+  const [gx, gz] = toGrid(x, z);
+  const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++)
+      for (const axis of [0, 1]) {
+        const i = ci + a, j = cj + b;
+        if (!edgeOn(axis, i, j)) continue;
+        const br = bridgeOnEdge(axis, i, j);
+        if (!br) continue;
+        const across = axis === 0 ? gx - br.line : gz - br.line;
+        const along = axis === 0 ? gz - br.along : gx - br.along;
+        if (Math.abs(across) <= br.hw + 1 && Math.abs(along) <= br.bw / 2) return br;
+      }
+  return null;
+}
+
 export class Tide {
   constructor() {
     this.mode = 'auto';

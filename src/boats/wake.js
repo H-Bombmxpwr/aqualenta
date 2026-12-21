@@ -9,7 +9,7 @@ const FAR = 45; // beyond this a wall is too far off to send the wake back
 
 // how far the water reaches from (x, z) along (dx, dz) before a quay wall
 // (sphere-traced through the distance field: a handful of steps)
-function reach(x, z, dx, dz) {
+export function reach(x, z, dx, dz) {
   let t = 0;
   for (let k = 0; k < 14 && t < FAR; k++) {
     const d = sdfWorld(x + dx * t, z + dz * t);

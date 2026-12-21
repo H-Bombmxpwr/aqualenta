@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 export const WEATHER_MODES = ['auto', 'clear', 'rain', 'fog', 'storm'];
-const LOOKS = {
+export const LOOKS = {
   clear: { cloud: 0, rain: 0, fog: 0, storm: 0 },
   rain: { cloud: 0.88, rain: 0.7, fog: 0.3, storm: 0 },
   fog: { cloud: 0.45, rain: 0, fog: 1, storm: 0 },
@@ -53,6 +53,34 @@ export class Weather {
     this.mode = m;
     if (m !== 'auto') this.kind = m;
     else this.nextChange = 240 + Math.random() * 300;
+    this.plan = [];
+  }
+
+  // What's coming (auto weather): the next few changes are decided ahead, so
+  // the tide planner can forecast the storm surges. rate: game hours per real
+  // second, to guess the hour each change falls in (fog by night, storms in the afternoon).
+  _fillPlan(hour, rate) {
+    if (rate == null) rate = 0.0133;
+    this.plan ||= [];
+    let ahead = this.nextChange;
+    for (const p of this.plan) ahead += p.dur;
+    while (this.plan.length < 6) {
+      const h = (hour + ahead * rate) % 24;
+      const kind = this._pick(h);
+      const dur = (kind === 'clear' ? 420 : 240) + Math.random() * 360;
+      this.plan.push({ kind, dur });
+      ahead += dur;
+    }
+  }
+
+  /** the forecast: [{ kind, from, to }] in real seconds from now (fixed weather: one long spell) */
+  forecast(hour, rate) {
+    if (this.mode !== 'auto') return [{ kind: this.kind, from: 0, to: Infinity }];
+    this._fillPlan(hour, rate);
+    const out = [{ kind: this.kind, from: 0, to: this.nextChange }];
+    let t = this.nextChange;
+    for (const p of this.plan) { out.push({ kind: p.kind, from: t, to: t + p.dur }); t += p.dur; }
+    return out;
   }
 
   /** jump straight to the current kind (at start) */
@@ -130,9 +158,11 @@ export class Weather {
     if (this.mode === 'auto') {
       this.nextChange -= dt;
       if (this.nextChange <= 0) {
-        const k = this._pick(hour);
-        if (k !== this.kind) { this.kind = k; changed = NAMES[k]; }
-        this.nextChange = (k === 'clear' ? 420 : 240) + Math.random() * 360;
+        // the change the forecast said was coming
+        this._fillPlan(hour, this.rate);
+        const nx = this.plan.shift();
+        if (nx.kind !== this.kind) { this.kind = nx.kind; changed = NAMES[nx.kind]; }
+        this.nextChange = nx.dur;
       }
     }
     const T = LOOKS[this.kind], k = Math.min(1, dt / 25);

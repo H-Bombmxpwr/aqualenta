@@ -36,6 +36,17 @@ export class AudioEngine {
     this.nextBell = 25;
     this.nextGull = 12;
     this.t = 0;
+    this.onCaption = null; // (text, pan) for the sound captions (Settings → Accessibility)
+    this._capAt = {};
+  }
+
+  /** a caption for a sound, no more than once every gap s for the same kind */
+  _cap(key, text, pan = null, gap = 2.5) {
+    if (!this.onCaption) return;
+    const now = performance.now() / 1000;
+    if (now - (this._capAt[key] || -99) < gap) return;
+    this._capAt[key] = now;
+    this.onCaption(text, pan);
   }
 
   // Must be called from a user gesture.
@@ -222,6 +233,7 @@ export class AudioEngine {
   bells(strikes = 3 + Math.floor(Math.random() * 6), loud = 1) {
     const ctx = this.ctx;
     if (!ctx) return;
+    this._cap('bells', loud > 0.6 ? `church bells: ${strikes} strokes` : 'church bells, far off', null, 8);
     const base = 180 + Math.random() * 200;
     const pan = this._panner(Math.random() * 1.6 - 0.8);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
@@ -361,6 +373,7 @@ export class AudioEngine {
   // horn: deep = the barge's foghorn, else the vaporetto's toot
   horn(deep) {
     if (!this.ctx) return;
+    this._cap('myhorn', deep ? 'your horn: a long blast' : 'your horn', null, 1);
     const ctx = this.ctx, t0 = ctx.currentTime, dur = deep ? 2.6 : 0.9;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = deep ? 420 : 1100;
@@ -377,9 +390,35 @@ export class AudioEngine {
     }
   }
 
+  /** a vaporetto's fog horn: a long low two-note blast, far off in the murk */
+  fogHorn(dist, pan = 0) {
+    if (!this.ctx) return;
+    this._cap('foghorn', `fog horn${dist > 200 ? ', far off' : ''}: a vaporetto`, pan, 6);
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    const k = Math.max(0.12, Math.min(1, 60 / Math.max(30, dist)));
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380 + 400 * k;
+    const e = ctx.createGain(), P = this._panner(pan);
+    e.gain.setValueAtTime(0, t0);
+    e.gain.linearRampToValueAtTime(0.42 * k, t0 + 0.35);
+    e.gain.setValueAtTime(0.42 * k, t0 + 2.4);
+    e.gain.linearRampToValueAtTime(0, t0 + 3.1);
+    lp.connect(e).connect(P);
+    P.connect(this.ambBus); P.connect(this.reverb);
+    // the diaphone's "beee-oh": a held note that drops at the end
+    for (const f of [98, 147, 196.5]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t0);
+      o.frequency.setValueAtTime(f, t0 + 2.2);
+      o.frequency.linearRampToValueAtTime(f * 0.84, t0 + 2.6);
+      o.connect(lp); o.start(t0); o.stop(t0 + 3.2);
+    }
+  }
+
   /** a horn heard from another boat: quieter with distance (m), panned -1..1 */
   hornAt(dist, pan = 0) {
     if (!this.ctx) return;
+    this._cap('toot', dist < 25 ? 'a water taxi toots at you' : 'a horn toots', pan, 3);
     const ctx = this.ctx, t0 = ctx.currentTime;
     const k = Math.max(0.05, Math.min(1, 14 / Math.max(6, dist)));
     const lp = ctx.createBiquadFilter();
@@ -404,6 +443,7 @@ export class AudioEngine {
   /** a gondolier's call round a blind corner: "Oé!" (two vowels, o sliding to e), or the longer "Oé, premé!" */
   hail(dist, pan = 0, long = false) {
     if (!this.ctx) return;
+    this._cap('hail', `gondolier${dist > 40 ? ', round the corner' : ''}: “${long ? 'Oé, premé!' : 'Oé!'}”`, pan, 2);
     const ctx = this.ctx, t0 = ctx.currentTime + 0.02;
     const k = Math.max(0.06, Math.min(1, 16 / Math.max(6, dist)));
     const out = ctx.createGain(), P = this._panner(pan);
@@ -449,6 +489,7 @@ export class AudioEngine {
   /** Venice's acqua alta warning: rising tones, one per 10 cm expected (here 2-4) */
   altaSiren(steps = 3) {
     if (!this.ctx) return;
+    this._cap('alta', `acqua alta siren: ${steps} rising tones`, null, 5);
     const t0 = this.ctx.currentTime;
     for (let k = 0; k < steps; k++) this._tone(440 * Math.pow(2, k * 2 / 12), t0 + k * 0.9, 0.85, 'triangle', 0.08);
   }
@@ -456,6 +497,7 @@ export class AudioEngine {
   // looping siren; wail = police sweep, hilo = two-tone ambulance. Returns { stop }
   siren(kind) {
     if (!this.ctx) return { stop() {} };
+    this._cap('siren' + kind, kind === 'wail' ? 'police siren' : 'ambulance siren', null, 6);
     const ctx = this.ctx, t0 = ctx.currentTime;
     const o = ctx.createOscillator();
     o.type = 'square';
@@ -548,6 +590,7 @@ export class AudioEngine {
   /** a roll of thunder, `delay` s after the flash */
   thunder(delay = 1) {
     if (!this.ctx) return;
+    setTimeout(() => this._cap('thunder', delay < 1.5 ? 'thunder, close' : 'thunder rumbling', null, 4), delay * 1000);
     const ctx = this.ctx, t0 = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.brown;
@@ -567,6 +610,7 @@ export class AudioEngine {
 
   /** a firework bursting `delay` s away (sound lags the flash): a thump and a crackle */
   firework(delay = 1, size = 1) {
+    this._cap('firework', 'fireworks bursting', null, 10);
     if (!this.ctx) return;
     const ctx = this.ctx, t0 = ctx.currentTime + delay;
     const loud = 0.5 * size * Math.max(0.25, 1 - delay / 3);
@@ -598,6 +642,29 @@ export class AudioEngine {
       n.start(t0, Math.random());
       n.stop(t0 + 1.4);
     }
+  }
+
+  /** someone jumping in off the quay, d metres away */
+  splash(d = 20) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    const v = Math.min(0.35, 4 / Math.max(6, d));
+    const n = ctx.createBufferSource();
+    n.buffer = this.white;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+    bp.frequency.setValueAtTime(1800, t0); bp.frequency.exponentialRampToValueAtTime(500, t0 + 0.5);
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, t0); e.gain.exponentialRampToValueAtTime(v, t0 + 0.02); e.gain.exponentialRampToValueAtTime(0.001, t0 + 0.7);
+    n.connect(bp).connect(e).connect(this.ambBus);
+    n.start(t0, Math.random()); n.stop(t0 + 0.75);
+    // the plunge: a quick falling bloop
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(320, t0 + 0.03); o.frequency.exponentialRampToValueAtTime(90, t0 + 0.2);
+    const oe = ctx.createGain();
+    oe.gain.setValueAtTime(v * 0.5, t0 + 0.03); oe.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+    o.connect(oe).connect(this.ambBus);
+    o.start(t0 + 0.03); o.stop(t0 + 0.3);
+    this._cap('splash', 'Splash! Kids jumping in', 0, 6);
   }
 
   bump(strength) {

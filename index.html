@@ -154,6 +154,7 @@
     </div>
 
     <div id="toast"></div>
+    <div id="captions" aria-live="polite"></div>
     <div id="trophy-pop" class="hidden"></div>
 
     <div id="touch-joystick"></div>
@@ -161,6 +162,7 @@
       <button data-action="autopilot" aria-label="Autopilot"><svg class="ic"><use href="#i-wheel"/></svg></button>
       <button data-action="ability" aria-label="Quirk"><svg class="ic"><use href="#i-spark"/></svg></button>
       <button data-action="camera" aria-label="Camera"><svg class="ic"><use href="#i-spyglass"/></svg></button>
+      <button data-action="searchlight" aria-label="Searchlight"><svg class="ic"><use href="#i-lamp"/></svg></button>
       <button data-action="menu" aria-label="Menu"><svg class="ic"><use href="#i-gear"/></svg></button>
     </div>
     <button id="touch-boost" class="touch-only" aria-label="Boost">Boost</button>
@@ -186,6 +188,8 @@
         <symbol id="i-spyglass" viewBox="0 0 24 24"><g transform="rotate(-32 12 12)"><rect x="1.8" y="10.4" width="5" height="3.2" rx=".5"/><rect x="6.8" y="9.6" width="6.6" height="4.8" rx=".5"/><rect x="13.4" y="8.6" width="8.4" height="6.8" rx=".7"/></g><path d="M9 17.6l-2.4 4M12.4 16.4l2.4 5.2"/></symbol>
         <symbol id="i-postcard" viewBox="0 0 24 24"><rect x="2.4" y="5.2" width="19.2" height="13.6" rx="1.2"/><path d="M11.4 7.8v8.4M13.6 13.4h5.6M13.6 15.8h4"/><rect x="15.6" y="7.6" width="3.6" height="3.8" stroke-dasharray="1 .8"/><path d="M4.4 15.4c1.4-3.6 3.6-3.6 5 0M5.4 15.4V13M8.4 15.4V13"/></symbol>
         <symbol id="i-radio" viewBox="0 0 24 24"><rect x="2.6" y="7.6" width="18.8" height="12.4" rx="2"/><path d="M6 7.6l11-4.4"/><circle cx="15.6" cy="13.8" r="3.2"/><path d="M5.6 11.4h5.2M5.6 14h5.2M5.6 16.6h5.2"/></symbol>
+        <symbol id="i-lamp" viewBox="0 0 24 24"><path d="M3.4 9.2h6l4.4-3.6v12.8l-4.4-3.6h-6z"/><path d="M16.6 8.4l3.6-2M16.8 12h4M16.6 15.6l3.6 2"/></symbol>
+        <symbol id="i-tide" viewBox="0 0 24 24"><path d="M2.4 16c2.4 0 2.4-1.8 4.8-1.8s2.4 1.8 4.8 1.8 2.4-1.8 4.8-1.8 2.4 1.8 4.8 1.8"/><path d="M2.4 20.2c2.4 0 2.4-1.8 4.8-1.8s2.4 1.8 4.8 1.8 2.4-1.8 4.8-1.8 2.4 1.8 4.8 1.8"/><path d="M12 2.6v9M8.8 8.4 12 11.6l3.2-3.2"/></symbol>
         <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3.6h10v4.6a5 5 0 0 1-10 0z"/><path d="M7 5.2H4.4a2.6 2.6 0 0 0 3 3.8M17 5.2h2.6a2.6 2.6 0 0 1-3 3.8"/><path d="M12 13.2v3.6M9.4 16.8h5.2v3.4H9.4zM7.8 20.4h8.4"/></symbol>
         <symbol id="i-lion" viewBox="0 0 24 24"><path d="M12 2.8l1.9 2.5 2.9-1.2.4 3.1 3.1.4-1.2 2.9 2.5 1.9-2.5 1.9 1.2 2.9-3.1.4-.4 3.1-2.9-1.2L12 22l-1.9-2.5-2.9 1.2-.4-3.1-3.1-.4 1.2-2.9-2.5-1.9 2.5-1.9-1.2-2.9 3.1-.4.4-3.1 2.9 1.2z"/><circle cx="12" cy="12.6" r="4.6"/><circle cx="10.3" cy="11.6" r=".6" fill="currentColor"/><circle cx="13.7" cy="11.6" r=".6" fill="currentColor"/><path d="M11 14.4l1 .9 1-.9"/></symbol>
         <symbol id="i-fish" viewBox="0 0 24 24"><path d="M2.6 12c3-4.6 9.2-5.6 14.2-1.4l3.6-3v8.8l-3.6-3C11.8 17.6 5.6 16.6 2.6 12z"/><circle cx="7" cy="11.2" r=".9" fill="currentColor"/></symbol>
@@ -213,6 +217,7 @@
         <button data-panel="trials-menu" data-tip="Trials · T"><svg class="ic"><use href="#i-watch"/></svg></button>
         <button data-panel="daily-menu" data-tip="Daily challenge"><svg class="ic"><use href="#i-calendar"/></svg></button>
         <button data-panel="time-menu" data-tip="Time &amp; weather"><svg class="ic"><use id="tb-time-ic" href="#i-sun"/></svg></button>
+        <button data-panel="tides-menu" data-tip="Tide planner"><svg class="ic"><use href="#i-tide"/></svg></button>
         <button data-action="photo" data-tip="Photo mode · O"><svg class="ic"><use href="#i-camera"/></svg></button>
       </div>
       <div class="tb-right">
@@ -243,6 +248,18 @@
           <button class="trial-btn" data-trial="regatta"><svg class="ic"><use href="#i-gondola"/></svg><b>Regatta</b><small>race 3 crews</small><em id="tr-regatta"></em></button>
         </div>
         <div class="row hint">Best times are kept for each Venice (world seed).</div>
+        <div class="row center"><button class="primary close-panel">Done</button></div>
+      </div>
+    </div>
+
+    <div id="tides-menu" class="overlay menu-panel hidden">
+      <div class="panel wide">
+        <h2>Tide planner</h2>
+        <div class="row hint center" id="td-now"></div>
+        <canvas id="td-chart" width="700" height="250" aria-label="The water level over the next day"></canvas>
+        <div class="td-legend"><span class="k alta"></span> acqua alta: the quays flood <span class="k br"></span> too high for your boat under the low bridges <span class="k wx"></span> the weather forecast along the bottom</div>
+        <ul id="td-list"></ul>
+        <p class="hint td-note">The lagoon rises and falls twice a day; a storm piles a surge on top, and a storm at high water is acqua alta. Then people get stranded on the flooded quays (<span class="lg ferry">◉</span> pink on the map): stop by them and ferry them to the raised walkways. It pays well. Low water is when the deep boats scrape in the narrow rii.</p>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>
     </div>
@@ -311,7 +328,12 @@
           <button class="trial-btn" data-daily="delivery">📦 Delivery run<small id="dl-delivery"></small></button>
         </div>
         <div class="row hint center hidden" id="dl-friend"></div>
-        <div class="row hint">Everyone gets the same Venice, the same boat and the same two courses today, and a new one tomorrow. Your best times stay on this device. Each knock adds 5 s to the delivery run.</div>
+        <div class="dl-boards" id="dl-boards"></div>
+        <div class="row center dl-me">
+          <label>Your name on the board <input id="dl-nick" maxlength="16" placeholder="Gondolier" autocomplete="off" spellcheck="false"></label>
+          <label class="check"><input type="checkbox" id="dl-share"> Share my times</label>
+        </div>
+        <div class="row hint">Everyone gets the same Venice, the same boat and the same two courses today, and a new one tomorrow. Finish an event and your best time goes up on the day's board (untick Share to keep it to yourself); race anyone's time trial ghost with the stopwatch by their name. Each knock adds 5 s to the delivery run.</div>
         <div class="row center">
           <button id="dl-link">🔗 Copy result link</button>
           <button id="dl-today" class="hidden">Today's challenge</button>
@@ -323,35 +345,9 @@
     <div id="controls-menu" class="overlay menu-panel hidden">
       <div class="panel wide">
         <h2>Controls</h2>
-        <table class="ctl">
-          <tr class="hd"><th></th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr>
-          <tr class="grp"><th colspan="4">Driving</th></tr>
-          <tr><td>Throttle (the lever stays put)</td><td><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd></td><td>RT / LT</td><td>lever on the right</td></tr>
-          <tr><td>Cut the throttle</td><td><kbd>Space</kbd></td><td></td><td>double-tap the lever</td></tr>
-          <tr><td>Steer</td><td><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></td><td>left stick</td><td>joystick (left side)</td></tr>
-          <tr><td>Boost</td><td><kbd>Shift</kbd></td><td>A</td><td>Boost button</td></tr>
-          <tr><td>Autopilot</td><td><kbd>P</kbd></td><td>X</td><td><svg class="ic"><use href="#i-wheel"/></svg></td></tr>
-          <tr><td>Your boat's quirk</td><td><kbd>E</kbd></td><td></td><td><svg class="ic"><use href="#i-spark"/></svg></td></tr>
-          <tr><td>Cycle boats / your saved boat</td><td><kbd>V</kbd> / <kbd>R</kbd></td><td></td><td>Boats menu</td></tr>
-          <tr><td>Gondola: row a stroke (in time with the oar) / back stroke</td><td>tap <kbd>W</kbd> / <kbd>S</kbd></td><td>RT / LT</td><td>Row button</td></tr>
-          <tr><td>Barge (on a big lake) / back</td><td><kbd>B</kbd></td><td></td><td>tap the prompt</td></tr>
-          <tr class="grp"><th colspan="4">Things to do</th></tr>
-          <tr><td>Fish: cast, strike, reel (stopped on open water)</td><td><kbd>J</kbd></td><td></td><td>tap the prompt / panel</td></tr>
-          <tr><td>Speed trial / cancel a trial, fare or delivery</td><td><kbd>T</kbd> · <svg class="ic"><use href="#i-watch"/></svg></td><td></td><td><svg class="ic"><use href="#i-gear"/></svg> → Trials</td></tr>
-          <tr><td>Photo mode</td><td><kbd>O</kbd> · <svg class="ic"><use href="#i-camera"/></svg></td><td></td><td><svg class="ic"><use href="#i-gear"/></svg> → Photo</td></tr>
-          <tr><td>Daily challenge</td><td><svg class="ic"><use href="#i-calendar"/></svg></td><td></td><td><svg class="ic"><use href="#i-gear"/></svg> → Daily</td></tr>
-          <tr><td colspan="4" class="note">Taxi: stop by a yellow passenger, take them to the yellow beam</td></tr>
-          <tr><td colspan="4" class="note">Deliveries: stop at a crate dock, take the load to the beam</td></tr>
-          <tr><td colspan="4" class="note">Bottles: drive through them. Postcards: stop in the orange ring</td></tr>
-          <tr><td colspan="4" class="note">Parking: stop inside a berth with blue poles and a P</td></tr>
-          <tr class="grp"><th colspan="4">Camera & screen</th></tr>
-          <tr><td>Camera: chase, cockpit, cinematic</td><td><kbd>C</kbd></td><td>Y</td><td><svg class="ic"><use href="#i-spyglass"/></svg></td></tr>
-          <tr><td>Look around</td><td>drag the mouse</td><td>right stick</td><td>drag (right side)</td></tr>
-          <tr><td>Map / minimap</td><td><kbd>M</kbd> / <kbd>N</kbd></td><td></td><td>tap the minimap</td></tr>
-          <tr><td>Hide the HUD / mute / fullscreen</td><td><kbd>H</kbd> / <kbd>K</kbd> / <kbd>F</kbd></td><td></td><td></td></tr>
-          <tr><td>Menu / leave photo mode</td><td><kbd>Esc</kbd></td><td>Start</td><td><svg class="ic"><use href="#i-gear"/></svg></td></tr>
-          <tr><td>Sailboat: wind direction / strength</td><td><kbd>[</kbd><kbd>]</kbd> / <kbd>-</kbd><kbd>=</kbd></td><td></td><td>wind panel</td></tr>
-        </table>
+        <div class="row hint center">Click a key to change it, then press the new key (Esc to keep the old one).</div>
+        <table class="ctl" id="ctl-table"></table>
+        <div class="row center"><button id="ctl-reset">Reset keys to defaults</button></div>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>
     </div>
@@ -405,7 +401,7 @@
       <div class="panel">
         <h2>Settings</h2>
         <div class="panel-nav">
-          <button data-goto="boats-menu"><svg class="ic"><use href="#i-gondola"/></svg> Boats</button><button data-goto="teleport-menu"><svg class="ic"><use href="#i-map"/></svg> Teleport</button><button data-goto="trials-menu"><svg class="ic"><use href="#i-watch"/></svg> Trials</button><button data-goto="daily-menu"><svg class="ic"><use href="#i-calendar"/></svg> Daily</button><button data-goto="time-menu"><svg class="ic"><use href="#i-sun"/></svg> Time</button><button data-action="photo"><svg class="ic"><use href="#i-camera"/></svg> Photo</button><button data-goto="album-menu"><svg class="ic"><use href="#i-postcard"/></svg> Album</button><button data-goto="cabinet-menu"><svg class="ic"><use href="#i-trophy"/></svg> Trophies</button><button data-goto="controls-menu"><svg class="ic"><use href="#i-key"/></svg> Controls</button>
+          <button data-goto="boats-menu"><svg class="ic"><use href="#i-gondola"/></svg> Boats</button><button data-goto="teleport-menu"><svg class="ic"><use href="#i-map"/></svg> Teleport</button><button data-goto="trials-menu"><svg class="ic"><use href="#i-watch"/></svg> Trials</button><button data-goto="daily-menu"><svg class="ic"><use href="#i-calendar"/></svg> Daily</button><button data-goto="time-menu"><svg class="ic"><use href="#i-sun"/></svg> Time</button><button data-goto="tides-menu"><svg class="ic"><use href="#i-tide"/></svg> Tides</button><button data-action="photo"><svg class="ic"><use href="#i-camera"/></svg> Photo</button><button data-goto="album-menu"><svg class="ic"><use href="#i-postcard"/></svg> Album</button><button data-goto="cabinet-menu"><svg class="ic"><use href="#i-trophy"/></svg> Trophies</button><button data-goto="controls-menu"><svg class="ic"><use href="#i-key"/></svg> Controls</button>
         </div>
         <div class="row center">
           <button id="m-resume" class="primary">Resume</button>
@@ -452,7 +448,7 @@
           <label>Auto quality</label>
           <button id="m-autoq" class="toggle">On</button>
         </div>
-        <div class="row hint">Steps the graphics down a level if the frame rate stays under 45.</div>
+        <div class="row hint">Eases the graphics down a level while the frame rate stays low, for this visit only, and back up when there's room.</div>
         <div class="row">
           <label>Water spray</label>
           <div class="seg" id="m-spray">
@@ -485,6 +481,16 @@
           <button id="m-radio" class="toggle">On</button>
         </div>
         <div class="row hint">Gondoliers calling at corners, taxis tooting, and Radio Venezia: weather, acqua alta warnings, festas, police calls.</div>
+
+        <h3>Accessibility</h3>
+        <div class="row"><label>Sound captions</label><button id="m-captions" class="toggle">Off</button></div>
+        <div class="row hint">Small captions for what you hear: a gondolier's call round a corner, horns, sirens, bells, thunder, the fog horns, with the side it comes from.</div>
+        <div class="row"><label>Colour-blind map</label><button id="m-cvd" class="toggle">Off</button></div>
+        <div class="row hint">Minimap and map in colours that stay apart for red–green colour blindness, with the police chasing you as flashing white rings.</div>
+        <div class="row"><label>Controller rumble</label><button id="m-rumble" class="toggle">On</button></div>
+        <div class="row"><label>Larger text</label><button id="m-bigtext" class="toggle">Off</button></div>
+        <div class="row hint">Keys can be changed in Controls (Log → the key).</div>
+
         <div class="row hint">Classical playlist: Mendelssohn, Chopin and Vivaldi from Wikimedia Commons. Recordings by Musopen (CC BY 3.0), FAE Piano cafe (CC BY 3.0), Paul De Bra (CC BY 4.0), Membeth (CC0) and The Modena Chamber Orchestra (public domain).</div>
         <div class="row"><a class="btn" href="/credits.html" target="_blank" rel="noopener">Credits ↗</a></div>
 

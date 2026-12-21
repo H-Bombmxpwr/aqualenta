@@ -5,10 +5,16 @@ import { S, slab, toGrid, toWorld } from '../world/layout.js';
 import { islandsNear, shoreRadius } from '../world/islandLayout.js';
 import { lighthouseCell } from '../world/layout.js';
 import { bridgeOnEdge } from '../world/cell.js';
+import { settings } from '../core/settings.js';
 
 const RANGE = 180; // metres from centre to edge
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
-const WATER = '#3d6f78';
+// two palettes: the usual one, and one that keeps its colours apart for
+// red-green colour blindness (blues, oranges, yellow, white; Okabe-Ito based)
+const STD = { water: '#3d6f78', land: '#e3c79f', isle: '#b8c47f', park: '#2f6fb3', parkDone: 'rgba(125,255,154,0.9)', bottle: '#7fe3a0', view: '#ff9a55', taxi: '#ffd24a', route: 'rgba(255,170,80,0.9)', ferry: '#ff6fb5' };
+const CVD = { water: '#2b5c8a', land: '#e6dcc4', isle: '#cfc8a8', park: '#1d3f8f', parkDone: '#ffffff', bottle: '#56b4e9', view: '#e69f00', taxi: '#f0e442', route: 'rgba(230,159,0,0.95)', ferry: '#cc79a7' };
+let PAL = STD;
+let WATER = STD.water;
 
 export class Minimap {
   constructor(canvas) {
@@ -136,6 +142,8 @@ export class Minimap {
     g.beginPath();
     if (o.round) g.arc(R, R, R - 1, 0, Math.PI * 2); else g.rect(0, 0, W, W);
     g.clip();
+    PAL = settings.cvd ? CVD : STD;
+    WATER = PAL.water;
     g.fillStyle = WATER;
     g.fillRect(0, 0, W, W);
 
@@ -143,7 +151,7 @@ export class Minimap {
     const [gx, gz] = toGrid(player.x, player.z);
     const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
     const rc = Math.ceil((o.range * (o.round ? 1 : 1.42)) / S) + 1;
-    g.fillStyle = '#e3c79f';
+    g.fillStyle = PAL.land;
     g.strokeStyle = 'rgba(120,80,50,0.45)';
     g.lineWidth = 1;
     for (let a = -rc; a <= rc; a++)
@@ -170,7 +178,7 @@ export class Minimap {
         }
         this.cache.set(key, poly);
       }
-      g.fillStyle = '#b8c47f';
+      g.fillStyle = PAL.isle;
       g.strokeStyle = 'rgba(90,100,50,0.6)';
       g.lineWidth = 1;
       path(poly);
@@ -252,9 +260,9 @@ export class Minimap {
       for (const p of d.parkingW) {
         const [x, y] = tx(p.x, p.z);
         if (!onMap(x, y, 6)) continue;
-        g.fillStyle = parkingDone && parkingDone.has(p.id) ? 'rgba(125,255,154,0.9)' : '#2f6fb3';
+        g.fillStyle = parkingDone && parkingDone.has(p.id) ? PAL.parkDone : PAL.park;
         g.fillRect(x - ps / 2, y - ps / 2, ps, ps);
-        g.fillStyle = '#fff';
+        g.fillStyle = PAL === CVD && parkingDone && parkingDone.has(p.id) ? '#1d3f8f' : '#fff';
         g.font = `bold ${ps - 1}px sans-serif`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
@@ -266,19 +274,24 @@ export class Minimap {
       const [x, y] = tx(m.x, m.z);
       if (!onMap(x, y, 6)) continue;
       if (m.kind === 'bottle') {
-        g.fillStyle = '#7fe3a0';
+        g.fillStyle = PAL.bottle;
         g.beginPath(); g.arc(x, y, 2.6, 0, Math.PI * 2); g.fill();
       } else if (m.kind === 'view') {
-        g.strokeStyle = '#ff9a55'; g.lineWidth = 2;
+        g.strokeStyle = PAL.view; g.lineWidth = 2;
         g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.stroke();
-        g.fillStyle = '#ff9a55'; g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill();
+        g.fillStyle = PAL.view; g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill();
       } else if (m.kind === 'dock') {
         // a crate: cargo to pick up for delivery
         g.fillStyle = '#b07a3e'; g.strokeStyle = '#3a2412'; g.lineWidth = 1.2;
         g.fillRect(x - 3.5, y - 3.5, 7, 7); g.strokeRect(x - 3.5, y - 3.5, 7, 7);
         g.beginPath(); g.moveTo(x - 3.5, y); g.lineTo(x + 3.5, y); g.stroke();
+      } else if (m.kind === 'ferry') {
+        // someone stranded on a flooded campo: a ring and a dot
+        g.strokeStyle = PAL.ferry; g.lineWidth = 2;
+        g.beginPath(); g.arc(x, y, 4.6, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = PAL.ferry; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
       } else if (m.kind === 'taxi') {
-        g.fillStyle = '#ffd24a'; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.2;
+        g.fillStyle = PAL.taxi; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.2;
         g.beginPath(); g.arc(x, y, 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
       }
     }
@@ -289,14 +302,14 @@ export class Minimap {
       const dx = x - R, dy = y - R, l = Math.hypot(dx, dy);
       const lim = o.round ? R - 8 : (R - 8) / Math.max(Math.abs(dx), Math.abs(dy), 1e-6) * l;
       if (l > lim) { x = R + (dx / l) * lim; y = R + (dy / l) * lim; }
-      g.fillStyle = '#ffd24a'; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.5;
+      g.fillStyle = PAL.taxi; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.closePath(); g.fill(); g.stroke();
     }
 
     // trial route + gates
     if (gates && gates.length) {
       g.setLineDash([4, 4]);
-      g.strokeStyle = 'rgba(255,170,80,0.9)';
+      g.strokeStyle = PAL.route;
       g.lineWidth = 2;
       g.beginPath();
       let [px, py] = [R, R];
@@ -334,6 +347,14 @@ export class Minimap {
       }
       const ph = (now * 3 + (b.x * 0.013 % 1)) % 1, red = ph < 0.5;
       const pulse = 1 + 0.6 * Math.sin(now * Math.PI * 6);
+      if (PAL === CVD) {
+        // colour-blind: a flashing white ring round a black dot (shape and flash, not hue)
+        g.strokeStyle = red ? '#ffffff' : 'rgba(255,255,255,0.35)'; g.lineWidth = 2.2;
+        g.beginPath(); g.arc(x, y, 5.5 * pulse, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#111'; g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
+        continue;
+      }
       g.fillStyle = red ? 'rgba(255,60,60,0.35)' : 'rgba(70,140,255,0.35)';
       g.beginPath(); g.arc(x, y, 6.5 * pulse, 0, Math.PI * 2); g.fill();
       g.fillStyle = red ? '#ff3b3b' : '#3d8bff';

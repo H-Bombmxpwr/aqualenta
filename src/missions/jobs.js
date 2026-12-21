@@ -13,6 +13,13 @@ import { taxiStands, bottles, viewpoints } from './places.js';
 import { Passenger } from './passengers.js';
 import { TIDE } from '../environment/tide.js';
 
+const FLOOD = 0.85; // acqua alta: the water’s over the quays
+const FERRY_LINES = [
+  'Madonna, the water’s up to my knees!', 'My shoes are ruined. Can you take me across?', 'I was only going for bread…',
+  'The passerelle is just over there, but I can’t reach it!', 'Grazie, grazie: I’ve a train to catch, flood or no flood.',
+  'My grandmother says this one’s worse than ’79.',
+];
+
 const STORE = 'acqua-lenta-collect-v1';
 const NEAR_CELLS = 3; // activity range around the player (cells)
 const MESSAGES = [
@@ -73,6 +80,7 @@ export class Jobs {
     this.paxMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.markGeo = new THREE.OctahedronGeometry(0.35);
     this.markMat = new THREE.MeshBasicMaterial({ color: 0xffd24a });
+    this.ferryMat = new THREE.MeshBasicMaterial({ color: 0xff6fb5 });
 
     // destination beam
     this.beam = new THREE.Mesh(
@@ -215,11 +223,12 @@ export class Jobs {
           if (d < 30 && !prompt) prompt = 'Postcard viewpoint: stop inside the ring';
         }
       }
-      // taxi stands with waiting passengers
+      // taxi stands with waiting passengers (in acqua alta: people stranded on the flooded quays)
+      const flood = TIDE.h > FLOOD;
       for (const st of c.stands) {
         const waiting = !this.taxi && !this.cooldown.has(st.id);
         const isDest = this.taxi && this.taxi.dest.id === st.id;
-        if (waiting) this.markers.push({ x: st.water[0], z: st.water[1], kind: 'taxi' });
+        if (waiting) this.markers.push({ x: st.water[0], z: st.water[1], kind: flood ? 'ferry' : 'taxi' });
         const d = Math.hypot(st.quay[0] - px, st.quay[1] - pz);
         if (waiting && d < 180) {
           const m = this._show(`p${st.id}`, () => {
@@ -235,10 +244,14 @@ export class Jobs {
           });
           m.children[1].rotation.y = this.t * 2;
           m.children[1].position.y = 2.4 + Math.sin(this.t * 3) * 0.12;
+          m.children[1].material = flood ? this.ferryMat : this.markMat;
+          // ankle-deep in the flood, waving
+          m.position.y = flood ? Math.max(0.8, TIDE.h - 0.25) : 0.8;
+          m.children[0].rotation.z = flood ? Math.sin(this.t * 6) * 0.12 : 0;
           const dw = Math.hypot(st.water[0] - px, st.water[1] - pz);
           if (enabled) {
-            if (dw < 6 + player.beam * 0.5 && player.speed < 1.3) this._pickup(st, player);
-            else if (dw < 30 && !prompt) prompt = 'Taxi! Pull up next to the passenger and stop';
+            if (dw < 6 + player.beam * 0.5 && player.speed < 1.3) (flood ? this._pickupFerry(st, player) : this._pickup(st, player));
+            else if (dw < 30 && !prompt) prompt = flood ? 'Stranded in the acqua alta! Pull up by them and stop' : 'Taxi! Pull up next to the passenger and stop';
           }
         }
         if (isDest) this.taxi.destNear = true;
@@ -270,7 +283,7 @@ export class Jobs {
       this.beam.position.set(f.dest.water[0], 35, f.dest.water[1]);
       this.beam.material.opacity = 0.16 + 0.07 * Math.sin(this.t * 3);
       this.ui.jobUpdate({
-        title: f.kind === 'emergency' ? `🚑 Emergency: ${f.dest.name}` : `Taxi to ${f.dest.name}`,
+        title: f.kind === 'emergency' ? `🚑 Emergency: ${f.dest.name}` : f.kind === 'ferry' ? `🌊 Ferry to the passerelle, ${f.dest.name}` : `Taxi to ${f.dest.name}`,
         time: f.time, dist: d, bearing: Math.atan2(dx, dz) - player.heading,
         sub: f.kind === 'emergency' ? (f.time > 0 ? 'Hurry: the bonus runs out with the clock' : 'Late! Get there anyway')
           : P ? P.sub(f.time == null || f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : 'Late: no tip')
@@ -316,6 +329,18 @@ export class Jobs {
     this.ui.toast(`💬 ${P.name}: “${f.dest.name}, please. ${P.hello}”`, 4200);
   }
 
+  // acqua alta: someone stranded on a flooded quay, ferried to the raised
+  // walkway (the passerelle) at another stand; no hurry, but it pays well
+  _pickupFerry(st, player) {
+    if (!this._book(st, player, 'ferry')) return;
+    this.cooldown.set(st.id, 60);
+    const f = this.taxi;
+    f.time = f.total = Math.round(f.dist * 2.2 / 10 + 45);
+    const who = FERRY_LINES[Math.floor(Math.random() * FERRY_LINES.length)];
+    this.ui.toast(`🌊 “${who}” To the passerelle at ${f.dest.name}`, 4200);
+    this.ferries = (this.ferries || 0) + 1;
+  }
+
   // a fare from `from` to a stand 250-900 m away (computed from the seed, built or not).
   // kind: taxi, or emergency (the ambulance: a tighter clock and a bigger fee)
   _book(from, player, kind) {
@@ -324,14 +349,15 @@ export class Jobs {
       for (const s of c.stands) {
         if (s.id === from.id) continue;
         const d = Math.hypot(s.quay[0] - from.quay[0], s.quay[1] - from.quay[1]);
-        if (d > (kind === 'emergency' ? 350 : 250) && d < 900) cands.push([d, s]);
+        const [lo, hi] = kind === 'emergency' ? [350, 900] : kind === 'ferry' ? [150, 600] : [250, 900];
+        if (d > lo && d < hi) cands.push([d, s]);
       }
     });
     if (!cands.length) return false;
     const [dist, dest] = cands[Math.floor(Math.abs(Math.sin(from.quay[0] * 3.1 + this.t)) * cands.length) % cands.length];
     const emergency = kind === 'emergency';
     const time = emergency ? Math.round(dist * 1.05 / 10 + 12) : Math.round(dist * 1.4 / 10 + 20);
-    this.taxi = { kind, from, dest, dist, time, total: time, fare: emergency ? Math.round(18 + dist / 22) : Math.round(6 + dist / 40) };
+    this.taxi = { kind, from, dest, dist, time, total: time, fare: emergency ? Math.round(18 + dist / 22) : kind === 'ferry' ? Math.round(12 + dist / 22) : Math.round(6 + dist / 40) };
     player.setPassenger(true);
     this.audio.chime(1);
     this.ui.jobShow();
@@ -394,7 +420,8 @@ export class Jobs {
     player.setPassenger(false);
     this.ui.jobHide();
     this.audio.fanfare(tip > 0);
-    if (f.kind === 'emergency') this.ui.toast(tip ? `Patient delivered in time! €${fare} + €${tip} bonus (€${this.earned} earned)` : `Patient delivered, but late. €${fare} (€${this.earned} earned)`, 3500);
+    if (f.kind === 'ferry') this.ui.toast(`🌊 Dry feet at last! “Grazie mille!” €${fare}${tip ? ` + €${tip}` : ''} (€${this.earned} earned)`, 3800);
+    else if (f.kind === 'emergency') this.ui.toast(tip ? `Patient delivered in time! €${fare} + €${tip} bonus (€${this.earned} earned)` : `Patient delivered, but late. €${fare} (€${this.earned} earned)`, 3500);
     else if (f.pax) this.ui.toast(`💬 ${f.pax.name}: “${line}” · Fare €${fare}${tip ? ` + €${tip} tip` : ', no tip'} (€${this.earned} earned)`, 4500);
     else this.ui.toast(tip ? `Fare €${fare} + €${tip} tip! (€${this.earned} earned)` : `Fare €${fare}. A bit late, no tip. (€${this.earned} earned)`, 3500);
   }
