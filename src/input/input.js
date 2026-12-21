@@ -20,6 +20,7 @@ export const BINDINGS = [
   ['cycleBoat', 'KeyV', null, 'Next boat', 'drive'],
   ['favBoat', 'KeyR', null, 'Your saved boat', 'drive'],
   ['barge', 'KeyB', null, 'Barge (on a big lake)', 'drive'],
+  ['garbage', 'KeyG', null, 'In the barge: the garbage barge and back', 'drive'],
   ['fish', 'KeyJ', null, 'Fish: cast, strike, reel', 'do'],
   ['trial', 'KeyT', null, 'Speed trial / cancel a job', 'do'],
   ['photo', 'KeyO', null, 'Photo mode', 'do'],

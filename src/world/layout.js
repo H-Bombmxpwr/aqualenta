@@ -218,8 +218,8 @@ function boxSdf(px, pz, s) {
   return Math.hypot(ox, oz) + Math.min(Math.max(dx, dz), 0);
 }
 
-// Distance from a grid-space point to the nearest land (negative = on land).
-export function sdfGrid(gx, gz) {
+/** distance to the city's blocks alone (no islands or regions); at most 60 */
+export function slabSdfGrid(gx, gz) {
   const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
   let d = 60;
   for (let a = -1; a <= 1; a++)
@@ -227,6 +227,12 @@ export function sdfGrid(gx, gz) {
       const s = slab(ci + a, cj + b);
       if (s) d = Math.min(d, boxSdf(gx, gz, s));
     }
+  return d;
+}
+
+// Distance from a grid-space point to the nearest land (negative = on land).
+export function sdfGrid(gx, gz) {
+  let d = slabSdfGrid(gx, gz);
   if (d > 20) d = Math.min(d, islandSdf(gx, gz)); // islands sit >= 24 m from the city
   return d;
 }

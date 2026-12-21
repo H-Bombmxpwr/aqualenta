@@ -3,9 +3,11 @@
 // behind them the furnace halls: long brick sheds with tall chimneys whose
 // mouths glow at night, furnace doors burning orange, and shop windows full of
 // coloured glass along the grand canal. A lighthouse marks the canal's mouth.
+// At the heart, on the grand canal, a great blue glass comet on a plinth;
+// heaps of broken coloured glass (cullet) wait by the furnace doors.
 import { hash, rngFrom } from '../../core/rng.js';
 import * as LM from '../landmarks.js';
-import { CELL, col, shade } from './kit.js';
+import { CELL, col, shade, mix, STONE } from './kit.js';
 
 const BRICKY = ['#b5523b', '#a8442f', '#c8603f', '#d9a55b', '#bf6a4a', '#e9c97a', '#c97b63', '#9c4a34', '#d98c5f'].map(col);
 const GLASS = ['#3fb0e8', '#e8445a', '#5fd07a', '#f2c230', '#b06ae0', '#ff8c3a'].map(col);
@@ -30,17 +32,21 @@ export default {
       noSpecial: true,
     };
   },
-  buildBlock(out, r, ci, cj, sl, rng) {
+  buildBlock(out, r, ci, cj, sl, rng, quality, _building, fond) {
     const { plain, glow } = out;
-    // shop windows full of glass on the grand canal fronts
+    if (r.heartCell === undefined) r.heartCell = heartOf(r);
+    if (ci === r.heartCell[0] && cj === r.heartCell[1]) comet(out, r, sl);
+    // shop windows full of glass on the grand canal fronts, and here and
+    // there down the side canals too
     for (let s = 0; s < 4; s++) {
       const side = sl.sides[s];
-      if (!side.major) continue;
+      const w = fond ? fond[s] : 3.4;
+      if (!side.canal || (!side.major && w < 2)) continue;
       const vertical = s < 2, n = s === 0 ? -1 : s === 1 ? 1 : s === 2 ? -1 : 1;
-      const d = (s === 0 ? sl.x0 : s === 1 ? sl.x1 : s === 2 ? sl.z0 : sl.z1) + (s === 0 || s === 2 ? 3.4 : -3.4) + n * 0.08;
+      const d = (s === 0 ? sl.x0 : s === 1 ? sl.x1 : s === 2 ? sl.z0 : sl.z1) + (s === 0 || s === 2 ? w : -w) + n * 0.08;
       const lo = (vertical ? sl.z0 : sl.x0) + 4, hi = (vertical ? sl.z1 : sl.x1) - 4;
       for (let u = lo; u < hi - 2; u += 4.2) {
-        if (hash(ci * 7 + s, Math.round(u), 9920) < 0.35) continue;
+        if (hash(ci * 7 + s, Math.round(u), 9920) < (side.major ? 0.35 : 0.8)) continue;
         const c = GLASS[Math.floor(hash(ci, Math.round(u), 9921) * GLASS.length)];
         const P = (uu, y) => (vertical ? [d, y, uu] : [uu, y, d]);
         glow.quad(P(u, 1.3), P(u + 2.4, 1.3), P(u + 2.4, 3.3), P(u, 3.3), shade(c, 0.85), vertical ? [n, 0, 0] : [0, 0, n]);
@@ -63,6 +69,15 @@ export default {
       for (let u = -L + 4; u < L - 2; u += 7) {
         const p = along ? [cx + u, cz + sg * (W + 0.05)] : [cx + sg * (W + 0.05), cz + u];
         glow.box(p[0] - (along ? 0.9 : 0.04), 0.9, p[1] - (along ? 0.04 : 0.9), p[0] + (along ? 0.9 : 0.04), 2.6, p[1] + (along ? 0.04 : 0.9), FIRE);
+      }
+    }
+    // heaps of cullet by the hall's ends, waiting to be melted down
+    if (quality > 0) for (const e of [-1, 1]) {
+      const u = e * (L + 3), p = along ? [cx + u, cz + W * 0.4] : [cx + W * 0.4, cz + u];
+      for (let q = 0; q < 5; q++) {
+        const c = GLASS[Math.floor(hash(ci * 3 + q, cj + e, 9925) * GLASS.length)];
+        const a = q * 1.26 + e, rr2 = 1.4 - q * 0.15;
+        plain.cyl(p[0] + Math.cos(a) * 1.2, p[1] + Math.sin(a) * 1.2, 0.8, 1.6 + rr2 * 0.6, rr2, 0.15, 5, mix(c, col('#ffffff'), 0.15));
       }
     }
     // the chimneys: tall brick stacks with a glowing mouth
@@ -93,3 +108,35 @@ export default {
     return out;
   },
 };
+
+// the block at the town's heart, on the grand canal
+function heartOf(r) {
+  const c = Math.floor((r.axis === 0 ? r.cz : r.cx) / CELL);
+  return r.axis === 0 ? [r.l0, c] : [c, r.l0];
+}
+
+// The glass comet: a burst of long blue and clear glass rays on a stone
+// plinth, standing on the grand canal's quay.
+function comet(out, r, sl) {
+  const { plain, glow } = out;
+  // on the quay of the side facing the grand canal
+  const s = sl.sides.findIndex((d) => d.major);
+  const mid = [(sl.x0 + sl.x1) / 2, (sl.z0 + sl.z1) / 2];
+  const g = s === 0 ? [sl.x0 + 9, mid[1]] : s === 1 ? [sl.x1 - 9, mid[1]] : s === 2 ? [mid[0], sl.z0 + 9] : s === 3 ? [mid[0], sl.z1 - 9] : mid;
+  const [x, z] = g, y = 6.5;
+  plain.box(x - 2.2, 0.8, z - 2.2, x + 2.2, 2.2, z + 2.2, STONE);
+  plain.cyl(x, z, 2.2, y - 1.2, 0.45, 0.3, 8, col('#2b2b2b'));
+  const BLUE = [col('#2f7fe0'), col('#5fb7f2'), col('#bfe6ff'), col('#1f4fb0')];
+  const rr = rngFrom(r.I, r.J, 9926);
+  for (let k = 0; k < 26; k++) {
+    // rays all round, the long ones streaming back as the comet's tail
+    const th = rr() * Math.PI * 2, ph = (rr() - 0.5) * 1.8;
+    const tail = k < 8, len = tail ? 5 + rr() * 3 : 1.6 + rr() * 1.8;
+    const dx = Math.cos(th) * Math.cos(ph), dy = Math.sin(ph), dz = Math.sin(th) * Math.cos(ph);
+    const tdx = tail ? -0.9 + dx * 0.3 : dx, tdy = tail ? 0.35 + dy * 0.3 : dy, tdz = tail ? dz * 0.3 : dz;
+    plain.rod([x, y, z], [x + tdx * len, y + tdy * len, z + tdz * len], tail ? 0.16 : 0.12, BLUE[k % 4]);
+  }
+  glow.cyl(x, z, y - 0.6, y + 0.6, 0.6, 0.6, 8, col('#9fd8ff'));
+  out.obstacles.push({ g, r: 2.6, a: 'stone' });
+  out.landmark = 'glass comet';
+}

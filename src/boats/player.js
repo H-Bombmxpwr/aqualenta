@@ -41,6 +41,13 @@ export function swell(x, z, t) {
   return h;
 }
 
+/** the gradient of any distance field (for a boat with its own walls) */
+function normalOf(f, x, z, e = 0.25) {
+  const dx = f(x + e, z) - f(x - e, z), dz = f(x, z + e) - f(x, z - e);
+  const l = Math.hypot(dx, dz) || 1;
+  return [dx / l, dz / l];
+}
+
 // a carried-over speed fades fast while far over this hull's top speed, then
 // eases in: excess/CARRY_TAU m/s², at least CARRY_DECEL
 const CARRY_DECEL = 2.2, CARRY_TAU = 2.2;
@@ -98,6 +105,11 @@ export class PlayerBoat {
     this.carry = keepMomentum;
     this.mods = NO_MODS;
     this.air = this.airVel = 0;
+    // the special boats (see hydrofoil.js, duckboat.js, seaplane.js): height above
+    // the water (foils, dry land, flight), their own walls, or none at all
+    this.lift = 0;
+    this.wallSdf = null;
+    this.noWalls = false;
     const { thrust: T, quadDrag: q, linDrag: l } = this.spec;
     this.vTop = (-l + Math.sqrt(l * l + 4 * q * T)) / (2 * q);
     this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
@@ -496,6 +508,8 @@ export class PlayerBoat {
 
   // quay walls and island shores (boats and poles: physics/collide.js)
   _collide() {
+    if (this.noWalls) { this.wallPen = 0; return; }
+    const sdf = this.wallSdf || sdfWorld;
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const rx = fz, rz = -fx;
     const margin = 0.05;
@@ -503,9 +517,9 @@ export class PlayerBoat {
     for (let iter = 0; iter < 2; iter++) {
       for (const [lx, lz] of this.spec.hull) {
         const px = this.x + rx * lx + fx * lz, pz = this.z + rz * lx + fz * lz;
-        const d = sdfWorld(px, pz);
+        const d = sdf(px, pz);
         if (d < margin) {
-          const [nx, nz] = sdfNormal(px, pz);
+          const [nx, nz] = this.wallSdf ? normalOf(sdf, px, pz) : sdfNormal(px, pz);
           if (iter === 0) this.wallPen = Math.max(this.wallPen, margin - d);
           this._resolve(nx, nz, margin - d, lz);
         }
@@ -540,7 +554,7 @@ export class PlayerBoat {
   }
 
   updateVisual(dt) {
-    this.root.position.set(this.x, TIDE.h, this.z);
+    this.root.position.set(this.x, TIDE.h + this.lift, this.z);
     this.root.rotation.y = this.heading;
     this.tilt.position.y = this.heave + 0.02 + this.air;
     this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll, 'YXZ');

@@ -179,6 +179,7 @@ export class Jobs {
     let prompt = null;
     const px = player.x, pz = player.z;
     const reach = player.beam * 0.5 + 1.6;
+    const afloat = !((player.lift || 0) > 2); // flying (or ashore): nothing to pick up off the water
 
     this._around(px, pz, NEAR_CELLS, (c) => {
       // bottles
@@ -200,7 +201,7 @@ export class Jobs {
         m.position.y = TIDE.h + 0.06 + Math.sin(this.t * 2 + b.x) * 0.06;
         m.rotation.y = this.t * 0.4 + b.z;
         m.children[1].material.opacity = 0.4 + 0.4 * Math.sin(this.t * 5 + b.x);
-        if (enabled && d < reach) this._collectBottle(b);
+        if (enabled && afloat && d < reach) this._collectBottle(b);
       }
       // viewpoints
       for (const v of c.views) {

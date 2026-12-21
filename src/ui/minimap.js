@@ -14,7 +14,7 @@ const TILE = 192, STEP = 4; // region land: contoured in world-space tiles (m), 
 const KIND_COL = {
   fishingTown: '#ecb98a', paintedVillage: '#eaa6bd', glassworks: '#cf8f74',
   marsh: '#a9b47c', fishFarms: '#8fae73', ruins: '#bfb08c', lido: '#eadca8',
-  arsenale: '#c47c64', port: '#b8b5ad', riverLocks: '#b3c47a',
+  arsenale: '#c47c64', port: '#c9c4b8', riverLocks: '#b3c47a',
 };
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
 // two palettes: the usual one, and one that keeps its colours apart for
@@ -71,7 +71,7 @@ export class Minimap {
       for (let b = 0; b <= N; b++)
         for (let a = 0; a <= N; a++) {
           const [gx, gz] = toGrid(x0 + a * STEP, z0 + b * STEP);
-          const d = r.K.sdf(r, gx, gz);
+          const d = (r.K.mapSdf || r.K.sdf)(r, gx, gz); // (a region may draw a simpler outline than it collides with)
           v[b * (N + 1) + a] = d;
           if (d < 0) any = true;
         }
@@ -262,6 +262,18 @@ export class Minimap {
             g.strokeStyle = 'rgba(90,100,50,0.6)'; g.lineWidth = 1 / k; g.stroke();
           }
         }
+      // what some regions draw over their land (the port's ships, causeway and containers)
+      for (const r of regionsNear(gx, gz, span)) {
+        if (!r.K.mapShapes) continue;
+        const shapes = (r._mapShapes ||= r.K.mapShapes(r).map((sh) => ({ ...sh, poly: sh.poly.map(([a, b]) => toWorld(a, b)) })));
+        for (const sh of shapes) {
+          g.beginPath();
+          sh.poly.forEach(([x, z], q) => (q ? g.lineTo(x - player.x, z - player.z) : g.moveTo(x - player.x, z - player.z)));
+          g.closePath();
+          g.fillStyle = sh.fill; g.fill();
+          if (sh.stroke) { g.strokeStyle = sh.stroke; g.lineWidth = 1 / k; g.stroke(); }
+        }
+      }
       g.setTransform(m0);
     }
 
@@ -392,6 +404,10 @@ export class Minimap {
         g.strokeStyle = PAL.ferry; g.lineWidth = 2;
         g.beginPath(); g.arc(x, y, 4.6, 0, Math.PI * 2); g.stroke();
         g.fillStyle = PAL.ferry; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
+      } else if (m.kind === 'debris') {
+        // floating junk for the garbage barge's crane
+        g.fillStyle = '#8a6a44'; g.strokeStyle = '#2a1c10'; g.lineWidth = 1;
+        g.fillRect(x - 2.6, y - 2.6, 5.2, 5.2); g.strokeRect(x - 2.6, y - 2.6, 5.2, 5.2);
       } else if (m.kind === 'taxi') {
         g.fillStyle = PAL.taxi; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.2;
         g.beginPath(); g.arc(x, y, 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -399,11 +415,19 @@ export class Minimap {
     }
     // taxi destination: diamond, pinned to the rim when off the map
     for (const m of markers || []) {
-      if (m.kind !== 'dest') continue;
+      if (m.kind !== 'dest' && m.kind !== 'fire') continue;
       let [x, y] = tx(m.x, m.z);
       const dx = x - R, dy = y - R, l = Math.hypot(dx, dy);
       const lim = o.round ? R - 8 : (R - 8) / Math.max(Math.abs(dx), Math.abs(dy), 1e-6) * l;
       if (l > lim) { x = R + (dx / l) * lim; y = R + (dy / l) * lim; }
+      if (m.kind === 'fire') {
+        // a fire for the fireboat: a pulsing red flame, pinned to the rim when far
+        const pulse = 1 + 0.15 * Math.sin(performance.now() / 160);
+        g.fillStyle = '#ff5a1f'; g.strokeStyle = '#3a0c04'; g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(x, y - 8 * pulse); g.quadraticCurveTo(x + 6 * pulse, y, x, y + 5); g.quadraticCurveTo(x - 6 * pulse, y, x, y - 8 * pulse); g.fill(); g.stroke();
+        g.fillStyle = '#ffd04a'; g.beginPath(); g.arc(x, y + 1, 2, 0, Math.PI * 2); g.fill();
+        continue;
+      }
       g.fillStyle = PAL.taxi; g.strokeStyle = '#1c1c1c'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.closePath(); g.fill(); g.stroke();
     }

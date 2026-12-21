@@ -8,6 +8,11 @@ import { modelDinghy, modelSmallSkiff, modelRunabout, modelBarge, modelGondola, 
 import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } from './workboats.js';
 import { buildYacht } from '../easter/yachtModel.js';
 import { modelFanboat } from './fanboat.js';
+import { modelHydrofoil } from './hydrofoil.js';
+import { modelFireboat } from './fireboat.js';
+import { modelDuckboat } from './duckboat.js';
+import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
+import { modelGarbageBarge } from './garbageBarge.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
@@ -190,6 +195,62 @@ export const PLAYER_BOATS = {
     engineSound: { pitch: 0.55, tone: 0.45, gain: 1.4, rumble: 0.5 },
     build: 1.6, // steel
   },
+  hydrofoil: {
+    name: 'Hydrofoil',
+    blurb: 'heavy and slow until 20 kn on open water, then it lifts onto its foils and flies',
+    model: (b) => modelHydrofoil(b),
+    // ~23 kn in the water; up on the foils (hydrofoil.js) the drag falls away: ~65 kn
+    thrust: 8, linDrag: 0.05, quadDrag: dragFor(11.8, 8, 0.05), latDrag: 2.2, turn: 0.95, response: 3, speedDamp: 0.3,
+    hull: hullPts(4.2, 1.13), halfBeam: 1.13, length: 8.4, camDist: 12.5, camHeight: 4,
+    pitchHz: 0.85, rollHz: 0.95, damp: 0.42, trim: 0.9, bank: 0.8,
+    engineSound: { pitch: 1.15, tone: 1.1, gain: 1.1 },
+    statTop: 33.4, // on the foils (the picker's speed bar)
+  },
+  fireboat: {
+    name: 'Fireboat',
+    blurb: 'the city’s fire launch: answer the fire calls and put them out with the water cannons',
+    model: (b) => modelFireboat(b),
+    // ~31 kn; heavy with pumps and water, steady
+    thrust: 6, linDrag: 0.04, quadDrag: dragFor(16, 6, 0.04), latDrag: 2.6, turn: 0.8, response: 2.4,
+    hull: hullPts(5.5, 1.43), halfBeam: 1.43, length: 11, camDist: 15, camHeight: 5.2, build: 1.4,
+    pitchHz: 0.8, rollHz: 0.85, damp: 0.45, trim: 0.6, bank: 0.6,
+    engineSound: { pitch: 0.75, tone: 0.7, gain: 1.3, rumble: 0.3 },
+  },
+  duck: {
+    name: 'Duck boat',
+    blurb: 'an amphibious tour bus: drive straight up an island’s beach and across the fields',
+    model: (b) => modelDuckboat(b),
+    // ~12 kn afloat, rolling about (low damping); on land see duckboat.js
+    thrust: 3, linDrag: 0.06, quadDrag: dragFor(6.2, 3, 0.06), latDrag: 1.6, turn: 0.75, response: 1.8,
+    hull: boxPts(4.6, 1.4), halfBeam: 1.4, length: 9.4, camDist: 13.5, camHeight: 5.2, build: 1.5,
+    pitchHz: 0.55, rollHz: 0.5, damp: 0.14, trim: 0.25, bank: -0.3,
+    engineSound: { pitch: 0.6, tone: 0.55, gain: 1.3, rumble: 0.4 },
+  },
+  seaplane: {
+    name: 'Seaplane',
+    blurb: 'taxi it about the lagoon, then take off (E) and fly anywhere: lands on open water only',
+    model: (b) => modelSeaplane(b),
+    // ~41 kn on the water; ~72 kn in the air (seaplane.js)
+    thrust: 9, linDrag: 0.04, quadDrag: dragFor(21, 9, 0.04), latDrag: 1.6, turn: 0.9, response: 2.2,
+    hull: SEAPLANE_HULL, halfBeam: 1.6, length: 9.6, camDist: 17, camHeight: 5.5, build: 0.7,
+    pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
+    engineSound: { pitch: 1.3, tone: 1.5, gain: 1.3, prop: 1 },
+  },
+};
+
+// from the barge (G): the garbage barge and its crane. Not in BOAT_ORDER.
+PLAYER_BOATS.garbage = {
+  name: 'Garbage barge',
+  blurb: 'a lagoon scow with a crane: haul floating junk into the hold for pay',
+  model: (b) => modelGarbageBarge(b),
+  // ~18 kn, heavy and slow in the turns
+  thrust: 0.9, linDrag: 0.01, quadDrag: dragFor(9.5, 0.9, 0.01), latDrag: 0.5, turn: 0.22, response: 0.45,
+  spool: 0.3, coastDrag: 0.04, reverse: 0.8,
+  hull: boxPts(23, 5.6), halfBeam: 5.6, length: 46, camDist: 62, camHeight: 26, build: 1.6,
+  heavy: true, openWaterOnly: true,
+  pitchHz: 0.3, rollHz: 0.35, damp: 0.6, trim: 0.15, bank: 0.2,
+  wake: { life: 20, spread: 0.32, scale: 3.5, churn: 0.8 },
+  engineSound: { pitch: 0.42, tone: 0.35, gain: 2, rumble: 0.9 },
 };
 
 
@@ -214,4 +275,4 @@ for (const s of Object.values(PLAYER_BOATS)) {
   s.inertia = yawInertia(s.mass, s.length, s.halfBeam * 2);
 }
 
-export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'fanboat', 'taxi', 'topo', 'police', 'ambulance', 'gondola', 'sailboat', 'vaporetto'];
+export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'hydrofoil', 'fanboat', 'taxi', 'topo', 'police', 'ambulance', 'fireboat', 'duck', 'gondola', 'sailboat', 'seaplane', 'vaporetto'];

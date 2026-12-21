@@ -196,6 +196,8 @@ function buildIsland(out, isl, quality, building) {
       });
     });
     occupied.push([x, z, Math.max(w, d) * 0.75 + 2]);
+    // solid for the amphibious duck boat (boats never get this far ashore)
+    out.obstacles.push({ g: [x, z], r: Math.max(w, d) * 0.62 + 0.6, a: 'stone' });
   };
 
   // --- villa with a cypress avenue down to a stone landing (medium + large) ---
@@ -469,6 +471,7 @@ export function chapel(out, place, H, x, z, yaw, occupied) {
   const stone = col('#e6dcc7'), roof = col('#b4573a'), dark = col('#2b2b2b');
   const lo = Math.min(H(x - 4, z - 6), H(x + 4, z + 6), H(x + 4, z - 6), H(x - 4, z + 6));
   const y0 = Math.max(H(x, z), lo) + 0.1;
+  out.obstacles.push({ g: [x, z], r: 6, a: 'stone' }); // (for the duck boat ashore)
   place(x, y0, z, yaw, () => {
     b.box(-3.6, lo - y0 - 0.6, -5.5, 3.6, 0, 5.5, PLINTH);
     b.box(-3, 0, -5, 3, 5, 5, stone);

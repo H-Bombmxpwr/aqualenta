@@ -13,7 +13,7 @@ const PAD = { throttleUp: 'RT', throttleDown: 'LT', steerLeft: 'left stick', ste
   fish: 'RB', camera: 'Y', map: 'Back', hud: 'L3', photo: 'R3', trial: 'D-pad ↑', minimap: 'D-pad ↓', cycleBoat: 'D-pad ←', favBoat: 'D-pad →', menu: 'Start' };
 const TOUCH = { throttleUp: 'lever on the right', throttleDown: 'lever on the right', cut: 'double-tap the lever', steerLeft: 'joystick (left side)', steerRight: 'joystick (left side)',
   boost: 'Boost button', autopilot: '<svg class="ic"><use href="#i-wheel"/></svg>', ability: '<svg class="ic"><use href="#i-spark"/></svg>', searchlight: 'Light button (after dark)', cycleBoat: 'Boats menu', favBoat: 'Boats menu',
-  barge: 'tap the prompt', fish: 'tap the prompt / panel', trial: 'Trials', photo: 'Photo', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: 'tap the minimap', menu: '<svg class="ic"><use href="#i-gear"/></svg>', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
+  barge: 'tap the prompt', garbage: 'tap the prompt (in the barge)', fish: 'tap the prompt / panel', trial: 'Trials', photo: 'Photo', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: 'tap the minimap', menu: '<svg class="ic"><use href="#i-gear"/></svg>', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
 const GROUPS = { drive: 'Driving', do: 'Things to do', screen: 'Camera & screen', sail: 'Sailing' };
 const NOTES = {
   drive: ['Gondola: row a stroke in time with the oar with throttle ahead (tap), a back stroke with astern'],

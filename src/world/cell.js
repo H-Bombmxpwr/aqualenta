@@ -486,7 +486,7 @@ export function buildCell(ci, cj, quality) {
     for (let k = 0; k < 14; k++) out.pigeonSpots.push({ g: [sx0 + rng() * (sx1 - sx0) * 0.6, sz0 + rng() * (sz1 - sz0)], y: SLAB_TOP });
     out.landmark = 'cathedral';
   }
-  if (town) town.reg.K.buildBlock(out, town.reg, ci, cj, sl, rng, quality, building);
+  if (town) town.reg.K.buildBlock(out, town.reg, ci, cj, sl, rng, quality, building, f);
   if (isMajorBlock) out.grand = true;
   return out;
 }

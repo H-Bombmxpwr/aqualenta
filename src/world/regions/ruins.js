@@ -92,10 +92,27 @@ function plan(r) {
     const P = (u, v) => [isl.cx + u * c - v * s, isl.cz + u * s + v * c];
     const seed = r.I * 131 + r.J * 17 + n * 7;
     const add = (u, v, fn) => { const [x, z] = P(u, v); T.push({ x, z, build: (out) => fn(out, x, z) }); };
+    // the island falls away from its centre (where y0 was measured): footings
+    // carry everything down to the lowest ground beneath it, so nothing floats
+    const low = (pts) => Math.min(...pts.map(([x, z]) => H(x, z)));
+    const footing = (b, A, B, th, color) => {
+      const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      const n = Math.max(1, Math.ceil(len / 3));
+      const dx = (B[0] - A[0]) / (len || 1), dz = (B[1] - A[1]) / (len || 1);
+      for (let k = 0; k < n; k++) {
+        const t0 = (k / n) * len, t1 = ((k + 1) / n) * len, tm = (t0 + t1) / 2;
+        const g = low([[A[0] + dx * t0, A[1] + dz * t0], [A[0] + dx * tm, A[1] + dz * tm], [A[0] + dx * t1, A[1] + dz * t1]]);
+        if (g < y0 - 0.35) b.obox(A[0] + dx * tm, A[1] + dz * tm, dx, dz, (t1 - t0) / 2 + 0.02, th / 2 + 0.05, g - 0.6, y0 - 0.3, color);
+      }
+    };
     const wall = (a, b, lo, hi, color, th = 0.9) => {
       const A = P(...a), B = P(...b), m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
-      T.push({ x: m[0], z: m[1], build: (out) => ruinWall(out.plain, A, B, y0, lo, hi, th, color, seed + a[0] * 3 + b[1]) });
+      T.push({ x: m[0], z: m[1], build: (out) => {
+        footing(out.plain, A, B, th, shade(color, 0.72));
+        ruinWall(out.plain, A, B, y0, lo, hi, th, color, seed + a[0] * 3 + b[1]);
+      } });
     };
+    const ring = (x, z, R) => low([[x, z], ...Array.from({ length: 8 }, (_, k) => [x + Math.cos(k * 0.785) * R, z + Math.sin(k * 0.785) * R])]);
     const sz = Math.min(isl.R * 0.4, 26);
     if (isl.ruin === 'monastery') {
       // the cloister: four ranges round a square, the church along one side
@@ -109,7 +126,7 @@ function plan(r) {
       add(sz + 5, sz + 6, (out, x, z) => {
         // the broken campanile: a stump with a jagged top, a belfry opening, ivy up one side
         const B = out.plain;
-        B.box(x - 3.2, y0 - 0.5, z - 3.2, x + 3.2, y0 + 1.2, z + 3.2, shade(RUIN, 0.8));
+        B.box(x - 3.2, Math.min(y0, ring(x, z, 3.2)) - 0.6, z - 3.2, x + 3.2, y0 + 1.2, z + 3.2, shade(RUIN, 0.8));
         B.box(x - 2.8, y0 + 1.2, z - 2.8, x + 2.8, y0 + 11, z + 2.8, RUIN_BRICK);
         B.box(x - 2.8, y0 + 11, z - 2.8, x - 0.6, y0 + 13.5, z + 2.8, RUIN_BRICK);
         B.box(x - 0.6, y0 + 11, z - 2.8, x + 2.8, y0 + 12.2, z - 1.4, RUIN_BRICK);
@@ -122,6 +139,8 @@ function plan(r) {
       add(0, 0, (out, x, z) => {
         const R = Math.min(isl.R * 0.55, 24), b = out.plain;
         // octagonal walls, battered, with embrasures on top; a gun platform within
+        const g = Math.min(y0, ring(x, z, R + 1.6));
+        if (g < y0 - 0.35) b.cyl(x, z, g - 0.6, y0 - 0.5, R + 1.6, R + 1.6, 8, shade(RUIN, 0.8), { noTop: true });
         b.cyl(x, z, y0 - 0.6, y0 + 4.2, R + 1.6, R, 8, shade(RUIN, 0.92), { noTop: true });
         b.cyl(x, z, y0 + 4.2, y0 + 4.4, R, R - 3, 8, mix(BRAMBLE, GRASS, 0.5), { noTop: true });
         b.cyl(x, z, y0 - 0.3, y0 + 2.2, R - 3, R - 3.5, 8, shade(RUIN, 0.75), { top: mix(BRAMBLE, RUBBLE, 0.4) });
@@ -150,13 +169,13 @@ function plan(r) {
         const q = [P(-L * 0.9, -W), P(-L * 0.25, -W), P(-L * 0.25, 0), P(-L * 0.9, 0)];
         b.quad([q[0][0], y0 + 5.2, q[0][1]], [q[1][0], y0 + 4.6, q[1][1]], [q[2][0], y0 + 6.4, q[2][1]], [q[3][0], y0 + 7, q[3][1]], col('#9c4a34'), [0, 1, 0]);
       });
-      add(L * 0.4, 0, (out, x, z) => umbrellaPine(out.plain, x, z, y0, 0.9, [0.3, 0.2]));
+      add(L * 0.4, 0, (out, x, z) => umbrellaPine(out.plain, x, z, H(x, z) - 0.1, 0.9, [0.3, 0.2]));
     } else {
       // a lone chapel, walls and the gable end standing
       wall([-6, -10], [6, -10], 4.5, 7.5, RUIN, 1);
       wall([-6, -10], [-6, 10], 1.5, 5, RUIN, 1);
       wall([6, -10], [6, 10], 1, 4, RUIN, 1);
-      add(0, 12, (out, x, z) => cypress(out.plain, x, z, y0, 0.8));
+      add(0, 12, (out, x, z) => cypress(out.plain, x, z, H(x, z) - 0.1, 0.8));
     }
     // brambles and trees gone wild round the ruin
     for (let k = 0; k < 22; k++) {

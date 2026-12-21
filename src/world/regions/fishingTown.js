@@ -3,9 +3,11 @@
 // through it, long parallel canals every third block either side, and a cross
 // canal every fourth: long narrow blocks cut by calli. Pastel houses, low and
 // close; bragozzi with painted sails moored nose to tail along the spine; a
-// fish market and a clock tower at the heart; nets drying on poles.
+// fish market and a clock tower at the heart; nets drying on poles. The quays
+// are a working waterfront: stacked fish crates, heaps of net, orange buoys,
+// lobster pots and bollards.
 import { hash } from '../../core/rng.js';
-import { CELL, col, shade, WOOD_DARK, GLOW } from './kit.js';
+import { CELL, col, shade, mix, WOOD, WOOD_DARK, IRON, GLOW, canalFronts } from './kit.js';
 
 const PASTEL = ['#e9c98f', '#e3a6a0', '#efdcb5', '#d9a55b', '#f0c9a0', '#c8d6c3', '#e6b8a2', '#f2e2c4', '#d98c5f', '#b9cbd9'].map(col);
 const BRAGOZZI = ['bragozzo', 'bragozzo2', 'bragozzo3'];
@@ -39,8 +41,9 @@ export default {
     };
   },
   /** extras on a town block: the market and clock tower at the heart, nets on the spine */
-  buildBlock(out, r, ci, cj, sl, rng) {
+  buildBlock(out, r, ci, cj, sl, rng, quality, _building, fond) {
     const st = this.style(r, ci, cj);
+    if (quality > 0) workingQuay(out.plain, sl, fond, ci, cj);
     const { plain, glow } = out;
     const cx = (sl.x0 + sl.x1) / 2, cz = (sl.z0 + sl.z1) / 2;
     if (st.heart) {
@@ -109,4 +112,47 @@ export default {
 function centreCell(r, ci, cj) {
   const c = r.axis === 0 ? [r.l0, Math.floor(r.cz / CELL)] : [Math.floor(r.cx / CELL), r.l0];
   return ci === c[0] && cj === c[1];
+}
+
+const CRATES = ['#2f6fb5', '#e0762a', '#f2f2ee', '#3f9a5a'].map(col);
+const BUOY = col('#f0602a'), NET = col('#5b6b4a'), NET2 = col('#8a6a3a');
+
+// The working waterfront: crates of the catch stacked by the water, nets
+// piled up for mending, orange buoys, lobster pots, iron bollards.
+function workingQuay(b, sl, fond, ci, cj) {
+  canalFronts(sl, fond, ({ s, side, fond: w, n, P, lo, hi }) => {
+    if (w < 2) return;
+    const along = (p, q) => { const dx = q[0] - p[0], dz = q[2] - p[2], m = Math.hypot(dx, dz) || 1; return [dx / m, dz / m]; };
+    const [ux, uz] = along(P(lo, 0, 0), P(hi, 0, 0));
+    const rate = side.major ? 0.75 : 0.4;
+    for (let u = lo + 4, k = 0; u < hi - 4; u += 4.5, k++) {
+      const h = hash(ci * 4 + s, cj * 31 + k, 9940);
+      const p = P(u + 1.5, 0, 1.1); // the water's side of the quay
+      if (h < 0.5 * rate) {
+        // crates of fish: a stack or two, three high at most
+        for (let c = 0; c < 2; c++) {
+          const hh = 1 + Math.floor(hash(k, c, 9941 + s) * 3);
+          for (let y = 0; y < hh; y++) {
+            const cc = CRATES[Math.floor(hash(k + y, c, 9942) * 4)];
+            b.obox(p[0] + ux * c * 1.0, p[2] + uz * c * 1.0, ux, uz, 0.45, 0.32, 0.8 + y * 0.36, 1.13 + y * 0.36, cc, { top: y === hh - 1 ? col('#c8d4dc') : cc });
+          }
+        }
+      } else if (h < 0.75 * rate) {
+        // a heap of net, a couple of buoys on it
+        b.cyl(p[0], p[2], 0.8, 1.45, 1.3, 0.35, 7, h * 100 % 2 < 1 ? NET : NET2);
+        for (let q = 0; q < 2; q++) b.cyl(p[0] + ux * (q - 0.5) * 1.1, p[2] + uz * (q - 0.5) * 1.1, 1.15, 1.55, 0.22, 0.22, 6, BUOY);
+      } else if (h < 0.9 * rate) {
+        // lobster pots: little cages of wood and net
+        for (let q = 0; q < 3; q++) {
+          const x = p[0] + ux * q * 0.85, z = p[2] + uz * q * 0.85;
+          b.cyl(x, z, 0.8, 1.25, 0.38, 0.38, 6, mix(WOOD, NET, 0.4), { noTop: false });
+        }
+      } else if (h < rate) {
+        // an iron bollard with a coil of rope
+        const q = P(u + 1, 0, 0.45);
+        b.cyl(q[0], q[2], 0.8, 1.35, 0.2, 0.24, 8, IRON);
+        b.cyl(q[0], q[2], 0.8, 0.95, 0.5, 0.45, 8, col('#c9b88a'));
+      }
+    }
+  });
 }

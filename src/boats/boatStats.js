@@ -7,6 +7,7 @@ const KN = 1.944;
 
 function topSpeed(s) {
   if (s.sail) return 14 / KN; // on a beam reach in a fresh breeze (see wind.js)
+  if (s.statTop) return s.statTop; // its real top speed comes from its quirk (the hydrofoil's foils)
   const { thrust: T, quadDrag: q, linDrag: l } = s;
   return (-l + Math.sqrt(l * l + 4 * q * T)) / (2 * q);
 }

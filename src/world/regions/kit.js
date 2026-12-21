@@ -27,6 +27,23 @@ export function frame(cx, cz, yaw) {
   };
 }
 
+/**
+ * Walk a town block's canal fronts (for the towns' street furniture): fn gets
+ * the side s, its layout info, fond (the quay's width there: 0 = houses
+ * straight out of the water), the outward normal n, the span lo..hi along
+ * it, and P(u, y, inset), a grid point inset metres in from the canal edge.
+ */
+export function canalFronts(sl, fond, fn) {
+  for (let s = 0; s < 4; s++) {
+    const side = sl.sides[s];
+    if (!side.canal) continue;
+    const vertical = s < 2, sg = s === 0 || s === 2 ? 1 : -1;
+    const edge = s === 0 ? sl.x0 : s === 1 ? sl.x1 : s === 2 ? sl.z0 : sl.z1;
+    const P = (u, y, inset) => { const d = edge + sg * inset; return vertical ? [d, y, u] : [u, y, d]; };
+    fn({ s, side, fond: fond ? fond[s] : 0, n: vertical ? [-sg, 0, 0] : [0, 0, -sg], vertical, P, lo: vertical ? sl.z0 : sl.x0, hi: vertical ? sl.z1 : sl.x1 });
+  }
+}
+
 /** signed distance to an axis-aligned box of half sizes (hx, hz) centred at the origin */
 export function boxSdf(x, z, hx, hz) {
   const dx = Math.abs(x) - hx, dz = Math.abs(z) - hz;

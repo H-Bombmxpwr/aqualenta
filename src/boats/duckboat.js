@@ -1,0 +1,130 @@
+// The duck boat: an amphibious tour bus, canary yellow under a striped canopy,
+// on six fat tyres. Afloat it's slow and rolls about; at any island's beach it
+// just drives up out of the water and carries on across the fields (round the
+// houses, and not up the steep mountainsides), then splashes back in. The city's
+// quays are too high to climb, and the regions keep their walls.
+import { hull } from './models.js';
+import { col } from '../world/meshbuilder.js';
+import { toGrid, slabSdfGrid } from '../world/layout.js';
+import { islandsNear, islandHeight } from '../world/islandLayout.js';
+import { regionSdf } from '../world/regions/index.js';
+import { TIDE } from '../environment/tide.js';
+
+const L = 9.4;
+const CLIMB = 9; // m: higher ground than this is a wall
+export const DUCK_WHEELS = [-2.9, -1.4, 2.6]; // axle positions (model z)
+
+// a tyre: a short cylinder lying across the boat (along x), capped both ends
+function wheel(b, x0, x1, y, z, r, color, seg = 14) {
+  for (let k = 0; k < seg; k++) {
+    const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2, am = (a0 + a1) / 2;
+    const p = (x, a) => [x, y + Math.cos(a) * r, z + Math.sin(a) * r];
+    b.quad(p(x0, a0), p(x0, a1), p(x1, a1), p(x1, a0), color, [0, Math.cos(am), Math.sin(am)]);
+    b.tri([x1, y, z], p(x1, a0), p(x1, a1), color, [1, 0, 0]);
+    b.tri([x0, y, z], p(x0, a1), p(x0, a0), color, [-1, 0, 0]);
+  }
+}
+
+export function modelDuckboat(b) {
+  const yellow = col('#f2c230'), dark = col('#1b1b1d'), cream = col('#f1ead8'), red = col('#c8402e'), steel = col('#5b6064'), glass = col('#2a3238');
+  const sec = hull(b, {
+    L, stations: 14,
+    // a boxy hull with a raked, spoon bow (it has to climb out of the water)
+    w: (t) => (t < 0.74 ? 1.25 : 1.25 - 0.45 * ((t - 0.74) / 0.26) ** 1.6),
+    h: (t) => 1.25 + 0.15 * Math.max(0, (t - 0.74) / 0.26),
+    k: (t) => -0.35 + 1.05 * Math.max(0, (t - 0.72) / 0.28) ** 1.4,
+    stripeH: 0.22,
+    colors: {
+      bottom: col('#3a3a2e'), side: yellow, stripe: dark,
+      rim: dark, inner: col('#d9d2c2'), floor: col('#7a6e5c'), transom: yellow,
+    },
+  });
+  // six tyres in the wheel arches, hubs out
+  for (const z of DUCK_WHEELS) for (const sg of [-1, 1]) {
+    const x = sg * 1.18;
+    wheel(b, x - 0.2, x + 0.2, -0.2, z, 0.62, dark);
+    b.box(x + sg * 0.21 - 0.03, -0.4, z - 0.2, x + sg * 0.21 + 0.03, 0.0, z + 0.2, steel);
+  }
+  // benches for the tour, a windscreen up front and a striped canopy on poles
+  for (let z = -3.4; z < 1.6; z += 1.0) b.box(-1.0, 0.6, z, 1.0, 0.95, z + 0.35, red);
+  b.box(-1.15, 1.25, 2.1, 1.15, 1.95, 2.18, glass);
+  for (const [x, z] of [[-1.1, -3.9], [1.1, -3.9], [-1.1, 2.1], [1.1, 2.1], [-1.1, -0.9], [1.1, -0.9]]) b.rod([x, 1.25, z], [x, 2.65, z], 0.04, cream);
+  for (let i = 0; i < 8; i++) {
+    const z0 = -4.05 + i * 0.78;
+    b.box(-1.25, 2.65, z0, 1.25, 2.75, z0 + 0.78, i % 2 ? cream : red);
+  }
+  // headlamps on the bow, and a little tour sign
+  const bow = sec(0.86);
+  for (const sg of [-1, 1]) b.cyl(sg * 0.5, bow.z + 0.1, bow.h - 0.05, bow.h + 0.12, 0.15, 0.15, 8, cream);
+  b.box(-0.6, 2.75, 1.8, 0.6, 3.1, 1.86, cream);
+  return {
+    sternZ: -L / 2, gunwale: sec(0).h, noOutboard: true,
+    driver: [0.5, 0.75, 1.5], passenger: [-0.5, 0.65, -1.2], eye: [0.5, 2.0, 1.7],
+  };
+}
+
+/** ground height (m above the datum) under a world point: islands only; -9 off them */
+export function groundAt(x, z) {
+  const [gx, gz] = toGrid(x, z);
+  let h = -9;
+  for (const isl of islandsNear(gx, gz, 1)) h = Math.max(h, islandHeight(isl, gx, gz));
+  return h;
+}
+
+/** the duck boat's walls: the city's quays, the regions, and ground too high or steep to climb */
+export function duckSdf(x, z) {
+  const [gx, gz] = toGrid(x, z);
+  let d = Math.min(slabSdfGrid(gx, gz), regionSdf(gx, gz));
+  if (d < -2) return d;
+  for (const isl of islandsNear(gx, gz, 1)) d = Math.min(d, (CLIMB - islandHeight(isl, gx, gz)) * 1.4);
+  return d;
+}
+
+/** the duck boat's own behaviour (see abilities.js) */
+export class Duck {
+  constructor(g, p) {
+    this.g = g;
+    p.wallSdf = duckSdf;
+    this.ashore = false;
+    this.told = false;
+  }
+
+  pre(dt, p, m) {
+    if (!this.ashore) return;
+    // wheels on grass: slow, but they grip
+    m.drag *= 3.4;
+    m.thrust *= 0.9;
+    m.latDrag *= 3;
+    m.response *= 1.5;
+  }
+
+  update(dt, p) {
+    const g = this.g;
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
+    const hl = L * 0.4, hb = 1.2;
+    const w = TIDE.h;
+    const h0 = groundAt(p.x, p.z);
+    const ashore = h0 > w + 0.25;
+    // ashore it stands on its tyres (their bottoms are 0.82 m below the waterline)
+    const lift = ashore ? Math.max(0, h0 - w + 0.8) : Math.max(0, h0 - w + 0.25);
+    p.lift += (lift - p.lift) * Math.min(1, dt * 10);
+    if (ashore !== this.ashore) {
+      if (ashore && !this.told) { g.ui.toast('🦆 Wheels down: you’re ashore. Drive on, round the houses', 2600); this.told = true; }
+      if (!ashore && p.speed > 2) { g.spray.burst(p.x + fx * hl, p.z + fz * hl, fx, fz, Math.min(3, 1 + p.speed * 0.3)); g.audio.splash(8); }
+      this.ashore = ashore;
+    }
+    if (this.ashore) {
+      // follow the slope: bow up the hill, lean with the camber
+      const hf = Math.max(w, groundAt(p.x + fx * hl, p.z + fz * hl)), hs = Math.max(w, groundAt(p.x - fx * hl, p.z - fz * hl));
+      const hL = Math.max(w, groundAt(p.x + rx * hb, p.z + rz * hb)), hR = Math.max(w, groundAt(p.x - rx * hb, p.z - rz * hb));
+      p.pitch = -Math.atan2(hf - hs, hl * 2) + Math.sin(p.time * 13) * 0.004 * Math.min(1, p.speed / 3);
+      p.roll = Math.atan2(hL - hR, hb * 2) * 0.8;
+      p.pitchVel = p.rollVel = 0;
+      p.heave = 0;
+    }
+  }
+
+  dispose(p) {
+    p.wallSdf = null;
+  }
+}

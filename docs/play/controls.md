@@ -16,6 +16,7 @@
 | Next boat | {kbd}`V` | | Boats panel |
 | Your saved boat | {kbd}`R` | | |
 | Take the barge (on a big lake) | {kbd}`B` | | tap the prompt |
+| In the barge: the garbage barge and back | {kbd}`G` | | tap the prompt |
 
 ### Rowing the gondola
 

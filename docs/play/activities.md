@@ -46,6 +46,18 @@ goods. The topo is built for this.
 Blue **P** berths are marked out along the quays. Stop between the blue poles to park. A clean, centred stop
 earns three stars.
 
+## Fires
+
+Take the fireboat and, now and then, a building somewhere in the city catches fire. A flame on the map shows
+where. Get within range, turn on the cannons with {kbd}`E` and keep the water on it until the smoke turns to
+steam. The quicker you put it out, the more it pays. A fire left too long burns out and pays nothing.
+
+## Salvage
+
+Out on open water, junk floats about: crates, barrels, tyres, logs, even the odd fridge. Brown squares on the
+map show where. In the garbage barge, slow right down next to a piece and {kbd}`E` to lift it into the hold
+with the crane. Heavier pieces pay more.
+
 ## Fishing
 
 Stop on open water and press {kbd}`J` to cast. Wait for a bite, strike, then reel the fish in. The catch is

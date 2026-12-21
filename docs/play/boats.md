@@ -34,13 +34,21 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Topo** | The city's workhorse cargo boat. | *Cargo hold:* unload to run light. Stop by a quay and {kbd}`E` to load up. Loaded, nothing knocks you about. |
 | **Polizia** | A police launch. | *Siren:* {kbd}`E` for lights and siren. Boats ahead pull over. |
 | **Ambulanza** | A water ambulance. | *Emergency call:* {kbd}`E` takes a call. Race the patient to hospital. |
+| **Hydrofoil** | A white-and-teal foiling launch. | *Foils:* past about 20 kn it rises onto its foils and runs fast and smooth (~45 kn). A big wake or chop knocks it back down. |
+| **Fireboat** | The fire brigade's red launch with roof cannons. | *Water cannons:* {kbd}`E` turns them on. They aim at a burning building nearby. Fires break out around the city while you're aboard; put them out for pay. |
+| **Duck boat** | A yellow amphibious tour bus. | *Amphibious:* drive up a gentle beach and keep going on land. It's slow ashore, and walls and houses still stop it. |
+| **Seaplane** | A high-wing floatplane. Too wide for narrow canals. | *Fly:* on open water at 15 kn or more, {kbd}`E` takes off. In the air, {kbd}`E` lands, but only where there's a long stretch of open water. |
 | **Vaporetto** | A water bus. | *Water bus:* stop at a yellow stand and riders get on and off (€1.50 a ticket). |
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
+| **Garbage barge** | 46 m, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
+
+Out on the biggest lakes you may meet a 190 m cruise ship. It isn't one you can drive.
 
 There is also a boat that isn't on the list. Finding it is one of the trophies.
 
 :::{note}
-The barge can't go up a canal. Press {kbd}`B` on a big lake to take it. If you teleport to a city place
+The barge can't go up a canal. Press {kbd}`B` on a big lake to take it, then {kbd}`G` to switch between the
+barge and the garbage barge. If you teleport to a city place
 while aboard, you're put back in your usual boat.
 :::
 

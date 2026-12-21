@@ -9,7 +9,7 @@ import { bridgeOver } from '../environment/tide.js';
 import { sdfWorld } from '../world/layout.js';
 
 // boats with a roof over your head: rain drums on it
-const CABIN = { taxi: 1, topo: 0.6, police: 1, ambulance: 1, vaporetto: 1, fanboat: 0.2 };
+const CABIN = { taxi: 1, topo: 0.6, police: 1, ambulance: 1, vaporetto: 1, fanboat: 0.2, fireboat: 1, hydrofoil: 0.7, seaplane: 1 };
 
 export class HullSounds {
   constructor(audio) {

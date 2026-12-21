@@ -216,6 +216,7 @@ function buildPart(out, isl, ci, cj, quality, building) {
     const { x, z, yaw, w, d, o } = h;
     const [lo, hi] = footprintY(x, z, w / 2 + 1, d / 2 + 1, yaw);
     const rng = rngFrom(h.seed);
+    out.obstacles.push({ g: [x, z], r: Math.max(w, d) * 0.62 + 0.6, a: 'stone' }); // (for the duck boat ashore)
     place(x, hi + 0.15 - SLAB, z, yaw, () => {
       out.plain.box(-w / 2 - 0.6, lo - (hi + 0.15 - SLAB) - 0.8, -d / 2 - 0.6, w / 2 + 0.6, SLAB, d / 2 + 0.6, PLINTH);
       building(out, rng, [[-w / 2, d / 2], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2]], [0, 1], { base: SLAB, frontDetails: true, quality, ...o });

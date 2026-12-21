@@ -39,6 +39,16 @@ function lakeEdge(axis, i, j) {
   return true;
 }
 
+// a lake edge with room for a 190 m, 30 m-wide ship to turn
+function roomyEdge(axis, i, j) {
+  const [na, nb] = edgeNodes(axis, i, j);
+  for (const t of [-0.5, 0, 0.5, 1, 1.5]) {
+    const [x, z] = toWorld((na[0] + (nb[0] - na[0]) * t) * S, (na[1] + (nb[1] - na[1]) * t) * S);
+    if (sdfWorld(x, z) < 55) return false; // (the distance field tops out at 60 m)
+  }
+  return true;
+}
+
 // open water: both cells beside the edge are lake
 function openEdge(axis, i, j) {
   const [ca, cb] = edgeAdjCells(axis, i, j);
@@ -56,6 +66,36 @@ function pickType(wide, mix = {}) {
     if (r <= 0) return k;
   }
   return 'gondola';
+}
+
+// steer round a closed loop of world points: aim 60 m ahead along it, and hold
+// back (or stop) for anything in the way
+function loopSteer(b, ctx, pts) {
+  const N = pts.length;
+  let i = b.loopI;
+  for (let k = 0; k < 3; k++) { // move on to the next point once we're past this one
+    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % N];
+    const t = ((b.x - ax) * (bx - ax) + (b.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1);
+    if (t < 1) break;
+    i = (i + 1) % N;
+  }
+  b.loopI = i;
+  let [tx, tz] = pts[(i + 1) % N], left = 60 - Math.hypot(tx - b.x, tz - b.z);
+  for (let k = 2; left > 0 && k < N; k++) {
+    const [px, pz] = pts[(i + k - 1) % N], [qx, qz] = pts[(i + k) % N], l = Math.hypot(qx - px, qz - pz);
+    const u = Math.min(1, left / (l || 1));
+    tx = px + (qx - px) * u; tz = pz + (qz - pz) * u; left -= l;
+  }
+  let speed = b.spec.speed * 0.6;
+  const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
+  for (const o of ctx.bodies) {
+    const dx = o.x - b.x, dz = o.z - b.z, ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+    if (ahead > 0 && side < b.spec.beam / 2 + (o.radius || 2) + 6) {
+      const gap = ahead - b.spec.L / 2 - (o.radius || 2);
+      speed = Math.min(speed, Math.max(0, (gap - 15) * 0.15));
+    }
+  }
+  return { speed, heading: Math.atan2(tx - b.x, tz - b.z) };
 }
 
 export class Traffic {
@@ -87,6 +127,7 @@ export class Traffic {
     this.launched = new Map(); // boatshed side -> time of its last launch
     this.time = 0;
     this.bargeChance = 0.05; // per spawn on a suitable lake edge, and at most one about
+    this.cruiseChance = 0.025; // the cruise ship: rarer, and needs a lot of room
     this.sailChance = 0.2; // lake sailboats, up to three at a time
   }
 
@@ -157,7 +198,10 @@ export class Traffic {
       let type = pickType(wide, this.mix);
       if (TRAFFIC_SPECS[type].wideOnly && !wide) type = 'gondola';
       const lake = lakeEdge(axis, ci, cj);
-      if (lake && Math.random() < this.bargeChance && !this.boats.some((o) => o.type === 'barge')) {
+      if (lake && Math.random() < this.cruiseChance && !this.boats.some((o) => o.type === 'cruise') && roomyEdge(axis, ci, cj)) {
+        if (dp < 230) continue; // appears far off
+        type = 'cruise';
+      } else if (lake && Math.random() < this.bargeChance && !this.boats.some((o) => o.type === 'barge')) {
         if (dp < 200) continue; // big ships appear far off
         type = 'barge';
       } else if (lake && Math.random() < this.sailChance && this.boats.filter((o) => o.type === 'sailboat').length < 4) {
@@ -226,7 +270,7 @@ export class Traffic {
     };
     const pilot = new Pilot(caps, {
       // keep right, but leave room for the boats moored along the quays
-      lane: (hw, major, open) => (type === 'barge' ? 0 : open ? 3 + spec.beam : type === 'gondola' ? Math.min(hw * 0.25, Math.max(0, hw - 2.8)) : Math.min(hw * 0.35, Math.max(0, hw - spec.beam / 2 - 2.1))),
+      lane: (hw, major, open) => (type === 'barge' || type === 'cruise' ? 0 : open ? 3 + spec.beam : type === 'gondola' ? Math.min(hw * 0.25, Math.max(0, hw - 2.8)) : Math.min(hw * 0.35, Math.max(0, hw - spec.beam / 2 - 2.1))),
       straightBias: type === 'vaporetto' ? 3 : 1.4,
       allow: spec.lakeOnly ? (p, q) => lakeEdge(...edgeBetween(p, q))
         : spec.wideOnly ? (p, q) => isWide(...edgeBetween(p, q))
@@ -349,6 +393,7 @@ export class Traffic {
     const reg = regionAtPoint(pgx, pgz);
     const lim = reg ? Math.max(1, Math.ceil(max * (reg.type === 'town' ? 0.45 : 0.25)))
       : cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(max * 0.6) : max;
+    if (reg && reg.K.trafficLoop) this._loopBarges(player, reg);
     if (this.boats.length < lim && this.spawnTimer <= 0) {
       this._spawn(player);
       this.spawnTimer = 0.4;
@@ -382,13 +427,39 @@ export class Traffic {
     }
   }
 
+  /**
+   * The port's working barges: two of them going round the basin on a fixed
+   * loop (the region's trafficLoop), spawned out of sight at points on it.
+   */
+  _loopBarges(player, reg) {
+    const n = this.boats.filter((b) => b.loop).length;
+    if (n >= 2 || (this.loopT = (this.loopT ?? 0) - 1) > 0) return;
+    this.loopT = 30; // (a frame count: try again in half a second)
+    const pts = reg.K.trafficLoop(reg).map(([gx, gz]) => toWorld(gx, gz));
+    const taken = this.boats.filter((b) => b.loop).map((b) => b.loopI);
+    const order = pts.map((_, i) => i).sort(() => Math.random() - 0.5);
+    for (const i of order) {
+      const [x, z] = pts[i];
+      const d = Math.hypot(x - player.x, z - player.z);
+      if (d < 150 || d > 340) continue; // out of sight, but not so far it's culled at once
+      if (taken.some((j) => Math.min(Math.abs(j - i), pts.length - Math.abs(j - i)) < pts.length / 6)) continue;
+      const b = this._create('barge', null, null, 0, x, z);
+      b.loop = pts; b.loopI = i;
+      const [nx, nz] = pts[(i + 1) % pts.length];
+      b.heading = Math.atan2(nx - x, nz - z);
+      b.vx = Math.sin(b.heading) * b.vf; b.vz = Math.cos(b.heading) * b.vf;
+      b.pilot.update = (body, ctx) => loopSteer(body, ctx, pts);
+      return;
+    }
+  }
+
   /** Boats near the player pull over: radius m, cone = only ahead, hold s, shift m to the side. */
   clearWay(p, { radius, cone = false, hold = 2, shift = 2 }) {
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
     for (const b of this.boats) {
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
       if (d > radius || (cone && dx * fx + dz * fz < Math.abs(dx * fz - dz * fx) * 0.3 - 10)) continue;
-      if (b.type === 'barge') continue;
+      if (b.type === 'barge' || b.type === 'cruise') continue;
       b.yieldT = Math.max(b.yieldT, hold);
       b.shiftMax = Math.max(b.shiftMax, Math.min(shift, b.spec.L < 12 ? shift : shift * 0.5));
     }

@@ -667,6 +667,24 @@ export class AudioEngine {
     this._cap('splash', 'Splash! Kids jumping in', 0, 6);
   }
 
+  /** the fireboat's cannons: a steady roaring hiss (level 0 = off) */
+  waterJet(level) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    if (!this._jet) {
+      const n = ctx.createBufferSource();
+      n.buffer = this.white;
+      n.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.6;
+      const g = ctx.createGain(); g.gain.value = 0;
+      n.connect(bp).connect(g).connect(this.engineBus);
+      n.start();
+      this._jet = g;
+    }
+    this._jet.gain.cancelScheduledValues(t0);
+    this._jet.gain.setTargetAtTime(level * 0.16, t0, 0.15);
+  }
+
   bump(strength) {
     if (!this.ctx) return;
     const ctx = this.ctx;

@@ -46,6 +46,13 @@ function bridgeSdf(r, u, v) {
 function terminalSdf(r, u, v) {
   return boxSdf(u - r.bu, v + r.B, 90, 60);
 }
+/** the land alone (no ships, no causeway piers): the outline the map draws */
+function landSdf(r, gx, gz) {
+  const [u, v] = r.f.local(gx, gz);
+  let d = terminalSdf(r, u, v);
+  for (const q of rects(r)) d = Math.min(d, rectSdf(u, v, q));
+  return d;
+}
 function sdf(r, gx, gz) {
   const [u, v] = r.f.local(gx, gz);
   let d = Math.min(bridgeSdf(r, u, v), terminalSdf(r, u, v));
@@ -70,6 +77,24 @@ export default {
     return v > Q - 25 || Math.abs(u - r.bu) < 40 || boxSdf(u - r.bu, v + r.B, 110, 80) < 0;
   },
   mapKind: () => 2,
+  /**
+   * The working barges' beat (grid space): a long loop in the basin off the
+   * quay, clear of the ships tied up and east of the causeway. traffic.js
+   * keeps a couple of barges going round it while you're in the port.
+   */
+  trafficLoop(r) {
+    if (r._loop) return r._loop;
+    const u0 = Math.max(-260, r.bu + 150), u1 = 520, v0 = Q - 75, v1 = Q - 245, pts = [];
+    // a rounded rectangle, walked one way round
+    const R = 80, corner = (cu, cv, a0) => { for (let k = 0; k <= 4; k++) { const a = a0 - (k / 4) * (Math.PI / 2); pts.push(r.f.grid(cu + Math.cos(a) * R, cv + Math.sin(a) * R)); } };
+    corner(u1 - R, v0 - R, Math.PI / 2); // top to right
+    corner(u1 - R, v1 + R, 0); // right to bottom
+    corner(u0 + R, v1 + R, -Math.PI / 2); // bottom to left
+    corner(u0 + R, v0 - R, Math.PI); // left to top
+    return (r._loop = pts);
+  },
+  mapSdf: landSdf,
+  mapShapes,
   build(out, r, ci, cj, quality, building) {
     buildPlanned(out, r, () => plan(r), ci, cj, quality, building);
   },
@@ -235,3 +260,39 @@ function plan(r) {
 }
 
 export { Q as PORT_QUAY, DOCKS as PORT_DOCKS };
+
+/**
+ * What the map draws over the port's land (grid-space polygons and lines): the
+ * causeway as a deck, the ships tied up as hulls, the container stacks in
+ * their rows, and the gantry cranes along the quay.
+ */
+function mapShapes(r) {
+  const f = r.f, P = (u, v) => f.grid(u, v), out = [];
+  const rect = (u0, u1, v0, v1) => [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)];
+  // the causeway and the terminal's apron
+  out.push({ poly: rect(r.bu - BW, r.bu + BW, -r.B + 60, Q), fill: '#9d988d', stroke: '#5f5b53' });
+  // container stacks, from the same rows the 3D port uses
+  for (let u = -600; u < 600; u += 40)
+    for (let v = Q + 60; v < Q + r.D - 120; v += 34) {
+      if (DOCKS.some((dc) => Math.abs(u - dc) < DOCK_W + 30) && v < Q + DOCK_L + 20) continue;
+      if (hash(Math.round(u), Math.round(v), r.I * 7 + 9900) < 0.3) continue;
+      // muted on the map: a yard of colour, not a barcode
+      const c = ['#b98a7c', '#8b9bab', '#c9b07c', '#8fa48f', '#a3909f', '#bf9a7c'][Math.floor(hash(Math.round(u), Math.round(v), 9905) * 6)];
+      out.push({ poly: rect(u - 18.5, u + 18.5, v - 4, v + 4), fill: c });
+    }
+  // the ships at the quays: dark hulls with a pointed bow and a white bridge aft
+  for (const [su, sv, hl, hb, au] of ships(r)) {
+    const pts = au
+      ? [[su - hl, sv - hb], [su + hl - hb * 1.6, sv - hb], [su + hl, sv], [su + hl - hb * 1.6, sv + hb], [su - hl, sv + hb]]
+      : [[su - hb, sv - hl], [su - hb, sv + hl - hb * 1.6], [su, sv + hl], [su + hb, sv + hl - hb * 1.6], [su + hb, sv - hl]];
+    out.push({ poly: pts.map(([u, v]) => P(u, v)), fill: '#3b4652', stroke: '#1d242b' });
+    const b0 = au ? rect(su - hl + 3, su - hl + 12, sv - hb + 1.5, sv + hb - 1.5) : rect(su - hb + 1.5, su + hb - 1.5, sv - hl + 3, sv - hl + 12);
+    out.push({ poly: b0, fill: '#e8e2d4' });
+  }
+  // the gantry cranes: orange bars along the quay edge
+  for (let u = -560; u < 560; u += 70) {
+    if (DOCKS.some((dc) => Math.abs(u - dc) < DOCK_W + 14) || Math.abs(u - r.bu) < 30) continue;
+    out.push({ poly: rect(u - 7, u + 7, Q + 4, Q + 24), fill: '#d7782a' });
+  }
+  return out;
+}

@@ -17,9 +17,10 @@ const ALTA = 0.85; // over the fondamenta from here up
 export const AIR_DRAFT = {
   skiff: 1.0, dinghy: 1.1, runabout: 1.3, speedboat: 1.5, gondola: 1.6, taxi: 2.45, topo: 2.7,
   police: 2.95, ambulance: 2.95, vaporetto: 3.6, sailboat: 9, fanboat: 2.6,
+  hydrofoil: 1.9, fireboat: 5.4, duck: 3.2, seaplane: 3.7,
 };
 // boats that draw enough water to scrape in a narrow rio at low tide
-const DEEP = { topo: 1, vaporetto: 1, police: 1, ambulance: 1, taxi: 1 };
+const DEEP = { topo: 1, vaporetto: 1, police: 1, ambulance: 1, taxi: 1, fireboat: 1 };
 
 /** the bridge whose deck is over (x, z), or null (for echoes and shelter from the rain) */
 export function bridgeOver(x, z) {
@@ -89,7 +90,7 @@ export class Tide {
    * alone as before. Returns true when it was stopped.
    */
   bridges(p) {
-    if (this.h < 0.1) return false;
+    if (this.h < 0.1 || p.lift > 1.5) return false; // (flying, or up on land)
     const air = AIR_DRAFT[p.type];
     if (!air) return false;
     const [gx, gz] = toGrid(p.x, p.z);
@@ -123,6 +124,6 @@ export class Tide {
 
   /** scraping bottom: a deep boat in a narrow rio at low water */
   shallow(p, hw) {
-    return this.h < -0.2 && DEEP[p.type] && hw < 4.5;
+    return this.h < -0.2 && DEEP[p.type] && hw < 4.5 && !(p.lift > 0.5);
   }
 }

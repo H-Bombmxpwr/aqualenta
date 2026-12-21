@@ -8,6 +8,15 @@ import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelWaterSkier } from './workboats.js';
 import { windRel } from '../environment/wind.js';
 import { sdfWorld } from '../world/layout.js';
+import { Hydrofoil } from './hydrofoil.js';
+import { Fireboat } from './fireboat.js';
+import { Duck } from './duckboat.js';
+import { Seaplane } from './seaplane.js';
+import { Garbage } from './garbageBarge.js';
+
+// boats whose quirk lives in its own module: each a class with any of
+// pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, garbage: Garbage };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -26,6 +35,11 @@ export const QUIRKS = {
   gondola: { name: 'Serenade', key: 'sing', text: 'E: your gondolier sings and people on the quays stop to listen. Fares pay double; boost rows hard.' },
   sailboat: { name: 'Spinnaker', key: 'tack', text: 'Boost hoists a spinnaker that pulls hard with the wind behind you. E: quick tack.' },
   vaporetto: { name: 'Water bus', key: 'horn', text: 'Stop at a yellow taxi stand and riders get on and off (€1.50 a ticket). E: horn.' },
+  hydrofoil: { name: 'Foils', text: 'Over 20 kn on open water it rises onto its foils and flies: the drag all but vanishes (about 65 kn). Another boat’s wake across the foils, or a knock, drops it back in.' },
+  fireboat: { name: 'Water cannons', key: 'cannons', text: 'Fires break out about the city while you’re aboard: follow the smoke. E: cannons on and off; they swing onto a fire within 45 m (and soak anyone else in the way).' },
+  duck: { name: 'Amphibious', text: 'Drives straight up any island’s beach and on across the fields, round the houses (not up the mountains, or the city’s quays). Slow on land, wobbly afloat.' },
+  seaplane: { name: 'Take off', key: 'fly', text: 'E at 30 kn with clear water ahead: take off and fly anywhere, over the city and the mountains. E again to come down: it only lands on open water. Needs wide water to taxi (the wings).' },
+  garbage: { name: 'Crane', key: 'crane', text: 'Stop beside floating junk (on the minimap) and press E: the crane grabs it and drops it in the hold. Paid by weight. G: back to the barge.' },
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
   yacht: { name: 'Party', text: '' },
 };
@@ -65,6 +79,11 @@ export class Abilities {
   /** a new boat: drop the old boat's quirk state */
   onBoat(p) {
     this.reset();
+    const prev = this.special;
+    if (prev && prev.dispose) prev.dispose(p);
+    const K = SPECIAL[p.type];
+    // (the same boat rebuilt, say in new paint: it carries on where it was)
+    this.special = K ? new K(this.g, p, prev instanceof K ? prev : null) : null;
     this.g.jobs.cancelCargo(null);
     this.g.jobs.onCargoLoaded = () => this._load(this.g.player);
     if (p.cargo) { p.loaded = true; p.cargo.visible = true; }
@@ -75,8 +94,15 @@ export class Abilities {
   }
 
   // ---- E ----
+  /** what the special boat wants to say on the prompt pill, if anything */
+  get prompt() {
+    const s = this.special;
+    return s && s.msg ? { text: s.msg, key: !!s.msgKey } : null;
+  }
+
   trigger(p) {
     const g = this.g, ui = g.ui, q = QUIRKS[p.type];
+    if (this.special && this.special.trigger) return this.special.trigger(p);
     switch (q && q.key) {
       case 'hop':
         if (p.speed > 3 && p.hop(2.4 + Math.min(1.5, p.speed * 0.08))) g.audio.whoosh();
@@ -182,6 +208,7 @@ export class Abilities {
         break;
       }
     }
+    if (this.special && this.special.pre) ctrl = this.special.pre(dt, p, m, ctrl) || ctrl;
     p.mods = m;
     return ctrl;
   }
@@ -218,6 +245,7 @@ export class Abilities {
       case 'vaporetto': this._busStop(p); break;
       case 'fanboat': this._fan(dt, p); break;
     }
+    if (this.special && this.special.update) this.special.update(dt, p);
     if (this.siren) {
       // alternate the two light pods; boats ahead keep pulling over
       const on = Math.floor(this.t * 6) % 2;

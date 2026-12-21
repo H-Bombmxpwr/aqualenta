@@ -25,6 +25,8 @@ import { AudioEngine } from '../audio/audio.js';
 import { UI, fmtTime } from '../ui/ui.js';
 import { Minimap } from '../ui/minimap.js';
 import { whereAmI } from '../world/whereAmI.js';
+import { Fires } from '../missions/fires.js';
+import { Salvage } from '../missions/salvage.js';
 import { Spray } from '../boats/spray.js';
 import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
 import { Abilities, QUIRKS } from '../boats/abilities.js';
@@ -279,6 +281,12 @@ export class Game {
       snap: (cb) => { this._snapCb = cb; },
       onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (settings.boatName || '').trim(), seed: seedToHex(getSeed()) }),
     });
+    // the fireboat's calls and the garbage barge's junk
+    this.fires = new Fires(this.scene, {
+      ui: this.ui, audio: this.audio, jobs: this.jobs,
+      busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || (this.deliveries && this.deliveries.job)),
+    });
+    this.salvage = new Salvage(this.scene);
     this.pursuit = new Pursuit(this.scene, this.traffic, { ui: this.ui, audio: this.audio, jobs: this.jobs, onEscape: (stars) => this.achievements.note('escape', { stars }) });
     this.traffic.pursuit = this.pursuit;
     this.deliveries = new Deliveries(this.jobs, { ui: this.ui, audio: this.audio });
@@ -378,6 +386,7 @@ export class Game {
     this.minimap.reset();
     this.parking.reset();
     this.jobs.reset();
+    this.fires.reset();
     this.player.setPassenger(false);
     if (this.player.spec.openWaterOnly) this.setBoat(this.homeBoat);
   }
@@ -434,6 +443,11 @@ export class Game {
   /** a player-chosen switch (menu, V, R): only if there's room */
   switchBoat(type) {
     if (type === this.player.type) return true;
+    if (this.player.lift > 2) {
+      this.ui.toast('Land first');
+      this.ui.setSeg('m-boat', this.player.type);
+      return false;
+    }
     if (!this.boatFits(type)) {
       this.ui.toast(`No room for the ${PLAYER_BOATS[type].name.toLowerCase()} here`);
       this.ui.setSeg('m-boat', this.player.type);
@@ -478,6 +492,12 @@ export class Game {
     if (open) this.hints.done('map');
   }
 
+  /** everything the maps should show: jobs, plus fires and floating junk */
+  _markers() {
+    const a = this.jobs.markers, f = this.fires.markers, j = this.salvage.markers;
+    return f.length || j.length ? a.concat(f, j) : a;
+  }
+
   // the kind of place the boat is in, under the minimap and on the big map
   _updateWhere() {
     const w = whereAmI(this.player.x, this.player.z);
@@ -500,7 +520,7 @@ export class Game {
     if (this._mapT < 1 / 20) return; // a map needs only a few fps
     this._mapT = 0;
     this.minimap.drawBig(document.getElementById('bigmap-canvas'), {
-      player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this.jobs.markers,
+      player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers(),
     }, this.mapRange);
   }
 
@@ -838,6 +858,7 @@ export class Game {
         else if (this._openWater && sdfWorld(this.player.x, this.player.z) > 45) this.setBoat('yacht');
         break;
       case 'cycleBoat': {
+        if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
         // the next boat that fits here (skipping any that don't)
         const cur = BOAT_ORDER.indexOf(this.player.spec.openWaterOnly ? this.homeBoat : this.player.type);
         let next = null;
@@ -851,6 +872,7 @@ export class Game {
         break;
       }
       case 'favBoat': {
+        if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
         // R: straight to your saved boat (saved from the boat picker in the menu)
         const fav = PLAYER_BOATS[settings.favBoat] ? settings.favBoat : 'dinghy';
         if (this.player.type === fav) { this.ui.toast(`Already in your ${PLAYER_BOATS[fav].name.toLowerCase()}`); break; }
@@ -861,8 +883,15 @@ export class Game {
       case 'ability':
         if (this.started) this.abilities.trigger(this.player);
         break;
+      case 'garbage':
+        // in the barge: G swaps to the garbage barge and back
+        if (this.player.type === 'barge') { this.setBoat('garbage'); this.ui.toast('The garbage barge: stop by floating junk and press E to work the crane', 3200); }
+        else if (this.player.type === 'garbage') { this.setBoat('barge'); this.ui.toast('Back in the barge'); }
+        else this.ui.toast(this._inLake ? 'Take the barge first (B), then G' : 'The garbage barge is out on the big lakes: B for the barge, then G');
+        break;
       case 'barge':
-        if (this.player.type === 'barge') {
+        if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
+        if (this.player.type === 'barge' || this.player.type === 'garbage') {
           this.setBoat(this.homeBoat);
           this.ui.toast(`Back in the ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`);
         } else if (this._inLake) {
@@ -1158,8 +1187,8 @@ export class Game {
       if (B.moored && (B.x !== bx || B.z !== bz)) fleet.wake(B);
       if (A.moored && (A.x !== ax || A.z !== az)) fleet.wake(A);
     };
-    const airborne = p.air > 0.6; // a dinghy hop clears the other boats
-    for (const o of obs) collideAnchored(p, o);
+    const airborne = p.air > 0.6 || p.lift > 2; // a dinghy hop clears the other boats (and the seaplane flies over them)
+    if (!p.noWalls) for (const o of obs) collideAnchored(p, o);
     if (!airborne) {
       // hit a boat with the police watching (or hit the police) and they come after you
       const hit = (b) => {
@@ -1220,13 +1249,18 @@ export class Game {
     if (this.fishing.active) return this.ui.setPrompt(null);
     if (this._festMsg) return this.ui.setPrompt(this._festMsg);
     if (this._canFish) return this.ui.setPrompt(`${key('J')}Cast a line`, 'fish');
+    const ap = this.abilities.prompt;
+    if (ap) return this.ui.setPrompt(`${ap.key ? key('E') : ''}${ap.text}`, ap.key ? 'ability' : null);
     if (this.player.type === 'barge') {
-      return this.ui.setPrompt(`${key('B')}Back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
+      return this.ui.setPrompt(`${key('G')}Garbage barge · ${key('B')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, IS_TOUCH ? 'garbage' : 'barge');
+    }
+    if (this.player.type === 'garbage') {
+      return this.ui.setPrompt(`${key('G')}Back to the barge · ${key('B')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, IS_TOUCH ? 'garbage' : 'barge');
     }
     if (this.player.spec.sail && this.player.throttle > 0.4 && this.player.sailEff < 0.3) {
       return this.ui.setPrompt('In irons: turn across the wind to fill the sails');
     }
-    if (this._inLake) return this.ui.setPrompt(`${key('B')}Take the barge`, 'barge');
+    if (this._inLake && !(this.player.lift > 2)) return this.ui.setPrompt(`${key('B')}Take the barge`, 'barge');
     this.ui.setPrompt(null);
   }
 
@@ -1331,14 +1365,16 @@ export class Game {
       // a low hum in the hands while boosting
       if (pl.boosting) this.input.rumble(0.05, 0.12 + Math.min(0.2, pl.speed * 0.006), 120);
       this._wasBoosting = pl.boosting;
-      this.spray.emitBoat('player', dt, {
+      // out of the water (flying, or the duck boat ashore): no spray, no wake
+      const dry = pl.noWalls || (pl.wallSdf && pl.lift > 0.3);
+      if (!dry) this.spray.emitBoat('player', dt, {
         x: pl.x, z: pl.z, heading: pl.heading, speed: pl.forwardSpeed, yawRate: pl.yawRate,
         throttle: pl.throttle, boosting: pl.boosting, L: pl.L, beam: pl.beam,
-      }, 1);
+      }, pl.type === 'hydrofoil' ? 1 - Math.min(0.8, pl.lift) : 1);
       this.player.bump = 0;
       this.player.updateVisual(dt);
       this.regatta.updateVisual(dt, !!this._navOn);
-      for (const w of this.wakes) if (w.mesh.visible) w.update(dt, this.player);
+      for (const w of this.wakes) if (w.mesh.visible) w.update(dt, dry ? { x: pl.x, z: pl.z, heading: pl.heading, speed: 0 } : this.player);
       this.traffic.update(dt, this.player);
       {
         // wakes reaching the moored boats, the traffic and you
@@ -1352,7 +1388,11 @@ export class Game {
       this.fishing.update(dt, this.player);
       this.wildlife.update(dt, this.player, !!this._openWater, (this.atmosphere.night || 0) > 0.6);
       if (this.started) this._festMsg = this.festival.update(dt, this.clock, this.atmosphere.night || 0, this.player, this.camera);
-      if (this.started) this.abilities.update(dt, this.player);
+      if (this.started) {
+        this.abilities.update(dt, this.player);
+        this.fires.update(dt, this.player);
+        this.salvage.update(dt, this.player);
+      }
       if (this.started) {
         this.lions.update(dt, this.player);
         this.quayLife.update(dt, { world: this.world, player: this.player, hour: this.clock, lv: this.weather.lv, night: this.atmosphere.night || 0 });
@@ -1382,7 +1422,7 @@ export class Game {
           if (this._fogHornT <= 0) {
             this._fogHornT = 14 + Math.random() * 18;
             const P = this.player;
-            const v = this.traffic.boats.filter((b) => b.type === 'vaporetto' || b.type === 'barge').map((b) => [Math.hypot(b.x - P.x, b.z - P.z), b]).sort((a, b) => a[0] - b[0])[0];
+            const v = this.traffic.boats.filter((b) => b.type === 'vaporetto' || b.type === 'barge' || b.type === 'cruise').map((b) => [Math.hypot(b.x - P.x, b.z - P.z), b]).sort((a, b) => a[0] - b[0])[0];
             const [d, b] = v || [180 + Math.random() * 250, null];
             const bx = b ? b.x : P.x + Math.cos(Math.random() * 6.3) * d, bz = b ? b.z : P.z + Math.sin(Math.random() * 6.3) * d;
             const rel = Math.atan2(bx - P.x, bz - P.z) - P.heading;
@@ -1493,7 +1533,7 @@ export class Game {
     if (this.started) {
       const now = performance.now(); // wall clock: a slow frame rate shouldn't make the label lag
       if (!(now < this._whereT)) { this._whereT = now + 400; this._updateWhere(); }
-      this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this.jobs.markers });
+      this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers() });
     }
     // photos show the place, not the game's markers (the viewpoint ring and its camera, beams, gates)
     const clean = this.photo.active || !!this._snapCb;

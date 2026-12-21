@@ -67,15 +67,18 @@ side in shared water: a marsh beside the fish farms, or the port beside a shipya
 Fishing town (after Chioggia)
 : A fishbone of canals off one wide straight spine. Low pastel houses line the canals, and bragozzi with
   painted sails are moored nose to tail. A fish market and clock tower stand at its heart, and nets hang
-  drying on poles.
+  drying on poles. The quays are a working waterfront, stacked with fish crates, heaps of net, orange buoys
+  and lobster pots.
 
 Painted village (after Burano)
 : Little rii between houses painted every bright colour there is, washing at every window, and a leaning
-  campanile.
+  campanile. Striped awnings and door curtains, pots of geraniums and benches line the fondamenta.
 
 Glassworks (after Murano)
 : A brick town on a grand canal of its own. Furnace halls glow through their doors, glass shops light the
-  quays and tall chimneys stand over the roofs. A lighthouse marks the canal's mouth.
+  quays and side canals, and tall chimneys stand over the roofs. Heaps of coloured broken glass wait by
+  the furnaces, and a great blue glass comet stands on the grand canal. A lighthouse marks the canal's
+  mouth.
 
 ### Lagoon places
 
@@ -107,7 +110,8 @@ Walled shipyard (after the Arsenale)
 Mainland port
 : A long industrial waterfront with deep docks. Gantry cranes stand over stacks of containers, with oil
   tanks, warehouses and a striped chimney behind, and container ships tied up. A long arched causeway runs
-  out across the water to a terminal island, and you can drive under its arches.
+  out across the water to a terminal island, and you can drive under its arches. A couple of working
+  barges ply the basin.
 
 River & locks (after the Brenta)
 : Farmland crossed by a slow river between grassy levees, with poplars and Palladian villas.

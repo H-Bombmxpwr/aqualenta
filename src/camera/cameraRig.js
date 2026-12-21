@@ -84,12 +84,14 @@ export class CameraRig {
     const speed = boat.speed;
     const spec = boat.spec || { camDist: 7, camHeight: 2.4 };
     let want = spec.camDist + Math.min(3, speed * 0.2) + (boat.boosting ? 1.2 : 0) + (boat.camExtra || 0);
-    const h = spec.camHeight + this.orbitPitch * 4 + Math.min(0.9, speed * 0.05) + (boat.camExtra || 0) * 0.25;
-    // pull in if a building is between boat and camera
+    const lift = boat.lift || 0; // up on its foils, ashore, or flying
+    const h = spec.camHeight + this.orbitPitch * 4 + Math.min(0.9, speed * 0.05) + (boat.camExtra || 0) * 0.25 + lift;
+    // pull in if a building is between boat and camera (not when flying over them)
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
-    for (let k = 1; k <= 8; k++) {
+    const sdf = boat.wallSdf || sdfWorld;
+    for (let k = 1; k <= 8 && !boat.noWalls; k++) {
       const t = (k / 8) * want;
-      if (sdfWorld(boat.x + dx * t, boat.z + dz * t) < 0.6) {
+      if (sdf(boat.x + dx * t, boat.z + dz * t) < 0.6) {
         want = Math.max(2.8, t - 0.8);
         break;
       }
@@ -105,7 +107,7 @@ export class CameraRig {
     const kl = snap ? 1 : Math.min(1, dt * 6);
     this.look.x += (lx - this.look.x) * kl;
     this.look.z += (lz - this.look.z) * kl;
-    this.look.y += (1.0 - this.look.y) * kl;
+    this.look.y += (1.0 + lift - this.look.y) * kl;
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.look);
   }
