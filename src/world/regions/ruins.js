@@ -23,11 +23,26 @@ function sdf(r, gx, gz) {
   }
   return d;
 }
+// The ground, worked out from the same shore the collisions use (sdf): the
+// water's edge sits right on it, then a short steep shingle bank up past
+// the reach of the ordinary tides, then the island's own rise inland. (A
+// gentle beach put the waterline metres inside the collision line, and
+// further still at high tide: you'd stop out in what looked like open water.)
 function height(r, gx, gz) {
   let h = -3;
-  for (const isl of r.isles) if (Math.abs(gx - isl.cx) < isl.R * 1.5 && Math.abs(gz - isl.cz) < isl.R * 1.5) h = Math.max(h, islandHeight(isl, gx, gz));
+  for (const isl of r.isles) {
+    const dx = gx - isl.cx, dz = gz - isl.cz, q = Math.hypot(dx, dz);
+    if (q > isl.R * 1.5) continue;
+    const e = shoreRadius(isl, Math.atan2(dz, dx)) - q; // m inland of the shore
+    let v;
+    if (e < 0) v = Math.max(-3, -0.2 + e * 0.18);
+    else if (e < 3.5) v = 0.1 + e * 0.3;
+    else v = Math.max(1.15, islandHeight(isl, gx, gz) + 0.6);
+    h = Math.max(h, v);
+  }
   return h;
 }
+const shoreDist = (r, gx, gz) => sdf(r, gx, gz) / 0.9; // m from the shore (- inland)
 
 export default {
   kind: 'ruins', type: 'lagoon', label: 'Abandoned islands', group: 'Lagoon',
@@ -51,11 +66,12 @@ export default {
   sdf,
   build(out, r, ci, cj, quality) {
     terrainCell(out, ci, cj, quality, (x, z) => height(r, x, z), (x, y, z, slope) => {
-      if (y < 0.05) return SAND_WET;
-      if (y < 0.5) return SAND;
+      const e = -shoreDist(r, x, z);
+      if (e < 0.6) return SAND_WET;
+      if (e < 5) return SAND;
       const n = vnoise(x / 12, z / 12, 9881);
       return shade(n > 0.35 ? RUBBLE : mix(BRAMBLE, GRASS, (n + 1) / 2), 0.92 + 0.12 * ((vnoise(x / 3, z / 3, 9882) + 1) / 2));
-    }, 12);
+    }, 20); // 3.6 m: fine enough to keep the bank (and so the shore) where the collisions put it
     buildPlanned(out, r, () => plan(r), ci, cj, quality);
   },
   spots(r) {
@@ -69,7 +85,7 @@ export default {
 function plan(r) {
   const T = [];
   r.isles.forEach((isl, n) => {
-    const H = (x, z) => islandHeight(isl, x, z);
+    const H = (x, z) => height(r, x, z);
     const y0 = Math.max(0.5, H(isl.cx, isl.cz)) - 0.1;
     const c = Math.cos(isl.yaw), s = Math.sin(isl.yaw);
     const P = (u, v) => [isl.cx + u * c - v * s, isl.cz + u * s + v * c];

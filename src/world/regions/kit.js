@@ -175,7 +175,7 @@ export function ruinWall(b, a, bb, y, lo, hi, th, color, seed) {
     const gap = hash(seed, Math.floor(t / 5), 7704) < 0.14 ? 0.25 : 1;
     return Math.round((lo + (hi - lo) * f * gap) / 0.5) * 0.5;
   };
-  const damp = shade(mix(color, col('#5f6150'), 0.35), 0.9), ivy = col('#3d5a2a'), ivy2 = col('#4f6e34');
+  const damp = shade(mix(color, col('#5f6150'), 0.35), 0.9), ivy = mix(color, col('#4f7a34'), 0.7), ivy2 = mix(color, col('#62853e'), 0.6);
   const winEvery = 4.8, sill = 1.8, lintel = 3.8;
   const seg = (t0, t1, y0, y1, c) => {
     if (y1 - y0 < 0.05) return;
@@ -202,9 +202,9 @@ export function ruinWall(b, a, bb, y, lo, hi, th, color, seed) {
   // ivy: hanging sheets on both faces, here and there
   for (let k = 0; k < len / 6; k++) {
     if (hash(seed, k, 7705) < 0.45) continue;
-    const hw = Math.min(0.9 + hash(seed, k, 7707) * 1.4, len / 2 - 0.3);
+    const hw = Math.min(0.35 + hash(seed, k, 7707) * 0.55, len / 2 - 0.3);
     const t = Math.min(len - hw - 0.2, Math.max(hw + 0.2, (k + 0.2 + hash(seed, k, 7706) * 0.6) * 6)), h = top(t);
-    if (h < 1.5 || hw < 0.4) continue;
+    if (h < 1.5 || hw < 0.3) continue;
     const side = hash(seed, k, 7708) < 0.5 ? -1 : 1;
     const cx = a[0] + dx * t + px * side * (th / 2 + 0.06), cz = a[1] + dz * t + pz * side * (th / 2 + 0.06);
     b.obox(cx, cz, dx, dz, hw, 0.08, y + h * (0.15 + hash(seed, k, 7709) * 0.3), y + h + 0.15, hash(seed, k, 7710) < 0.5 ? ivy : ivy2);
