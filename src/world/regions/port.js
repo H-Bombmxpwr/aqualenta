@@ -233,3 +233,5 @@ function plan(r) {
   }
   return T;
 }
+
+export { Q as PORT_QUAY, DOCKS as PORT_DOCKS };

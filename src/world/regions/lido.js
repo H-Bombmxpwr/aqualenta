@@ -178,3 +178,5 @@ function plan(r) {
   } });
   return T;
 }
+
+export { halfWidth as lidoHalfWidth, GAP as LIDO_GAP };

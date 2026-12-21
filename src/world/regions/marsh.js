@@ -103,6 +103,14 @@ function plan(r) {
     }
   }
   // fishermen's huts on solid ground near the channel
+  for (const { x, z, yaw } of huts(r)) {
+    things.push({ x, z, build(out) { casone(out.plain, x, z, height(r, x, z) - 0.1, yaw); out.obstacles.push({ g: [x, z], r: 3, a: 'stone' }); } });
+  }
+  return things;
+}
+/** the fishermen's huts: [{ x, z, yaw, t, side }] in grid space (t: along the channel) */
+export function huts(r) {
+  const out = [];
   for (let i = 0; i < 7; i++) {
     const rng = rngFor(r, i);
     const t = (rng() - 0.5) * r.ext * 1.2, side = rng() < 0.5 ? -1 : 1;
@@ -110,8 +118,13 @@ function plan(r) {
     const x = r.cx + r.dx * t - r.dz * v, z = r.cz + r.dz * t + r.dx * v;
     if (sdf(r, x, z) > -6) continue;
     const yaw = Math.atan2(-side * r.dz, side * r.dx) + Math.PI; // facing the channel
-    things.push({ x, z, build(out) { casone(out.plain, x, z, height(r, x, z) - 0.1, yaw); out.obstacles.push({ g: [x, z], r: 3, a: 'stone' }); } });
+    out.push({ x, z, yaw, t, side });
   }
-  return things;
+  return out;
+}
+/** the main channel's centre at t along it (grid space) */
+export function channelAt(r, t) {
+  const v = 60 * Math.sin(t / 260 + r.ph);
+  return [r.cx + r.dx * t - r.dz * v, r.cz + r.dz * t + r.dx * v];
 }
 export { height as marshHeight };

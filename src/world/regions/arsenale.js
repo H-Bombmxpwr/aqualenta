@@ -237,3 +237,5 @@ function plan(r) {
   });
   return S;
 }
+
+export { T as ARSENALE_WALL, GATE as ARSENALE_GATE };
