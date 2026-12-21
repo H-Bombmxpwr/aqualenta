@@ -8,6 +8,8 @@
 
 import { hash, fbm, vnoise } from '../core/rng.js';
 import { islandSdf, resetIslands, lagoonOpen, giantShoreDist } from './islandLayout.js';
+import { regionOpen, regionEdge, regionNoForce, regionMajor, regionBlocksEdge, inRegionLagoon, resetRegions } from './regions/index.js';
+import { resetChannels } from './channels.js';
 
 export const S = 72; // cell size (m, grid space)
 export const SLAB_TOP = 0.8; // land height above water
@@ -49,6 +51,8 @@ function memoGet(key, fn) {
 export function resetLayoutCache() {
   memo = new Map();
   resetIslands();
+  resetRegions();
+  resetChannels();
 }
 
 // ---------- lines / cells / edges ----------
@@ -66,6 +70,9 @@ export function majorLine(axis, k) {
 function rawOpen(ci, cj) {
   return memoGet(`r${ci},${cj}`, () => {
     if (Math.abs(ci) <= 2 && Math.abs(cj) <= 2) return false;
+    // the regions (regions/): a lagoon of their own, and the towns' land within it
+    const reg = regionOpen(ci, cj);
+    if (reg !== null) return reg;
     const x = ((ci + 0.5) * S) / 1500, z = ((cj + 0.5) * S) / 1500;
     const n = vnoise(x, z, 77) * 0.8 + vnoise(x * 2.7, z * 2.7, 78) * 0.2;
     return n > 0.41 || lagoonOpen(ci, cj); // giant islands bring their own lagoon
@@ -95,6 +102,7 @@ const edgeHash = (axis, i, j) => hash(i, j, axis + 1000);
 // stays connected.
 function nodeForced(i, j) {
   return memoGet(`n${i},${j}`, () => {
+    if (regionNoForce(i, j)) return []; // a town that lays out its own canals
     const es = [
       [0, i, j], [0, i, j - 1], [1, i, j], [1, i - 1, j],
     ].map((e) => ({ e, h: edgeHash(e[0], e[1], e[2]), on: edgeBase(e[0], e[1], e[2]) }));
@@ -112,7 +120,9 @@ function nodeForced(i, j) {
 function edgeBase(axis, i, j) {
   const [ca, cb] = edgeAdjCells(axis, i, j);
   if (cellOpen(ca[0], ca[1]) || cellOpen(cb[0], cb[1])) return true;
-  if (majorLine(axis, axis === 0 ? i : j)) return true;
+  const own = regionEdge(axis, i, j); // a town's own canal plan
+  if (own !== undefined) return own || edgeMajor(axis, i, j);
+  if (edgeMajor(axis, i, j)) return true;
   return edgeHash(axis, i, j) < P_EDGE;
 }
 
@@ -145,10 +155,13 @@ function edgeBlockedByIsland(axis, i, j) {
     const gx = axis === 0 ? i * S : (i + t) * S, gz = axis === 0 ? (j + t) * S : j * S;
     if (islandSdf(gx, gz) < 8) return true;
   }
-  return false;
+  // inside a region's works (the shipyard's basin, the fish farm's channels, the port's docks)
+  return regionBlocksEdge(axis === 0 ? i * S : (i + 0.5) * S, axis === 0 ? (j + 0.5) * S : j * S);
 }
 
 export function edgeMajor(axis, i, j) {
+  const own = regionMajor(axis, i, j); // a town has its own grand canal, or none
+  if (own !== undefined) return own > 0;
   return majorLine(axis, axis === 0 ? i : j);
 }
 
@@ -156,7 +169,9 @@ export function edgeMajor(axis, i, j) {
 export function edgeHW(axis, i, j) {
   if (!edgeOn(axis, i, j)) return 0;
   const line = axis === 0 ? i : j;
-  if (majorLine(axis, line)) return 10.5 + 3.5 * hash(line, axis, 502);
+  const own = regionMajor(axis, i, j);
+  if (own) return own;
+  if (edgeMajor(axis, i, j)) return 10.5 + 3.5 * hash(line, axis, 502);
   const [ca, cb] = edgeAdjCells(axis, i, j);
   if (cellOpen(ca[0], ca[1]) || cellOpen(cb[0], cb[1])) return 4;
   return 3.3 + 2.1 * hash(i, j, axis + 2000);
@@ -285,7 +300,7 @@ export function findStart() {
 function lighthouseSpot(ci, cj) {
   return memoGet(`lhs${ci},${cj}`, () => hash(ci, cj, 7100) < 0.01
     && cellOpen(ci, cj) && cellOpen(ci - 1, cj) && cellOpen(ci + 1, cj) && cellOpen(ci, cj - 1) && cellOpen(ci, cj + 1)
-    && giantShoreDist((ci + 0.5) * S, (cj + 0.5) * S) > 70);
+    && giantShoreDist((ci + 0.5) * S, (cj + 0.5) * S) > 70 && !inRegionLagoon((ci + 0.5) * S, (cj + 0.5) * S, 150));
 }
 const LIGHTHOUSE_GAP = 9; // cells (~650 m): no two lighthouses are ever closer than this
 

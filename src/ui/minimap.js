@@ -6,8 +6,10 @@ import { islandsNear, shoreRadius } from '../world/islandLayout.js';
 import { lighthouseCell } from '../world/layout.js';
 import { bridgeOnEdge } from '../world/cell.js';
 import { settings } from '../core/settings.js';
+import { regionsNear, regionLand } from '../world/regions/index.js';
 
 const RANGE = 180; // metres from centre to edge
+const TILE = 192, TPX = 48; // region land: world-space raster tiles (m, px)
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
 // two palettes: the usual one, and one that keeps its colours apart for
 // red-green colour blindness (blues, oranges, yellow, white; Okabe-Ito based)
@@ -41,6 +43,39 @@ export class Minimap {
   reset() {
     this.cache.clear();
     this.features.clear();
+    this.tiles = null;
+  }
+
+  // The regions' land (world/regions/): marsh, dikes, docks, beaches. Sampled
+  // into small raster tiles in world space (a few a frame), then drawn as images.
+  _regionTile(tx, tz, budget) {
+    const tiles = (this.tiles ||= new Map());
+    const k = `${tx},${tz}`;
+    let t = tiles.get(k);
+    if (t !== undefined || budget.n <= 0) return t;
+    budget.n--;
+    t = null;
+    const [cgx, cgz] = toGrid((tx + 0.5) * TILE, (tz + 0.5) * TILE);
+    if (regionsNear(cgx, cgz, TILE).some((r) => r.type === 'lagoon')) {
+      const c = document.createElement('canvas');
+      c.width = c.height = TPX;
+      const g = c.getContext('2d'), img = g.createImageData(TPX, TPX);
+      const cols = [null, [184, 196, 127], [214, 205, 184]]; // 1 land, 2 works (stone, concrete)
+      let any = false;
+      for (let y = 0; y < TPX; y++)
+        for (let x = 0; x < TPX; x++) {
+          const [gx, gz] = toGrid(tx * TILE + ((x + 0.5) * TILE) / TPX, tz * TILE + ((y + 0.5) * TILE) / TPX);
+          const v = regionLand(gx, gz);
+          if (!v) continue;
+          any = true;
+          const i = (y * TPX + x) * 4, cc = cols[v];
+          img.data[i] = cc[0]; img.data[i + 1] = cc[1]; img.data[i + 2] = cc[2]; img.data[i + 3] = 255;
+        }
+      if (any) { g.putImageData(img, 0, 0); t = c; }
+    }
+    if (tiles.size > 3000) tiles.delete(tiles.keys().next().value);
+    tiles.set(k, t);
+    return t;
   }
 
   setVisible(v) {
@@ -162,6 +197,39 @@ export class Minimap {
         g.fill();
         if (!o.big || k > 0.25) g.stroke();
       }
+
+    // the regions' land, from raster tiles (a few new ones a frame)
+    {
+      const budget = { n: o.big ? 12 : 3 };
+      const span = o.range * 1.42;
+      const t0x = Math.floor((player.x - span) / TILE), t1x = Math.floor((player.x + span) / TILE);
+      const t0z = Math.floor((player.z - span) / TILE), t1z = Math.floor((player.z + span) / TILE);
+      g.save();
+      // world -> map as a canvas transform: x' = R - left k, y' = R - fwd k
+      const m0 = g.getTransform();
+      g.transform(-ch * k, -sh * k, sh * k, -ch * k, R, R);
+      g.imageSmoothingEnabled = true;
+      for (let a = t0x; a <= t1x; a++)
+        for (let b = t0z; b <= t1z; b++) {
+          const t = this._regionTile(a, b, budget);
+          if (t) g.drawImage(t, a * TILE - player.x, b * TILE - player.z, TILE, TILE);
+        }
+      g.setTransform(m0);
+      g.restore();
+      // the big map names them
+      if (o.big) {
+        g.font = 'italic 13px Georgia, serif';
+        g.textAlign = 'center';
+        for (const r of regionsNear(gx, gz, o.range * 1.42)) {
+          const [x, y] = tx(...toWorld(r.cx, r.cz));
+          if (!onMap(x, y, -20)) continue;
+          g.fillStyle = 'rgba(30,24,16,0.55)';
+          g.fillText(r.name, x + 1, y + 1);
+          g.fillStyle = '#fff3d8';
+          g.fillText(r.name, x, y);
+        }
+      }
+    }
 
     // islands, with their rivers cut through
     g.lineJoin = g.lineCap = 'round';

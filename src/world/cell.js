@@ -14,6 +14,8 @@ import { facadeRelief } from './facadeDetail.js';
 import { taxiStands } from '../missions/places.js';
 import { buildIslands, islandSdf } from './islands.js';
 import { buildGiants } from './giantIslands.js';
+import { buildRegions, regionStyle, inRegionLagoon } from './regions/index.js';
+import { buildChannelMarkers } from './channels.js';
 
 const WALL_COLORS = [
   '#d9a55b', '#c8603f', '#e08f6a', '#e3a6a0', '#efdcb5', '#b5523b',
@@ -144,8 +146,11 @@ export function buildCell(ci, cj, quality) {
     buildOpenWater(out, ci, cj, rng);
     buildIslands(out, ci, cj, quality, building);
     buildGiants(out, ci, cj, quality, building);
+    buildRegions(out, ci, cj, quality, building);
     return out;
   }
+  // a block of one of the towns (regions/): its own colours, heights and set pieces
+  const town = regionStyle(ci, cj);
 
   const { x0, x1, z0, z1, sides } = sl;
   const f = [0, 1, 2, 3].map((s) => fondamenta(ci, cj, s));
@@ -185,7 +190,7 @@ export function buildCell(ci, cj, quality) {
   };
   const NRM = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const D = 10 + rng() * 4;
-  const special = hash(ci, cj, 5000);
+  const special = town && town.noSpecial ? 1 : hash(ci, cj, 5000);
   const isMajorBlock = sides.some((s) => s.major);
 
   // a campo opening onto one canal, or (rarely) a grand piazza filling the block
@@ -256,7 +261,7 @@ export function buildCell(ci, cj, quality) {
         // water-front facades sit 6 cm proud of the quay wall to avoid z-fighting
         const dFace = onWater ? -0.06 : dF;
         const corners = [P(s, u, dFace), P(s, u + w, dFace), P(s, u + w, dF + D), P(s, u, dF + D)];
-        const opts = frontageType(rng, side, w);
+        const opts = town ? townFrontage(rng, side, town) : frontageType(rng, side, w);
         const base = onWater ? -0.4 : SLAB_TOP;
         if (squero && w >= 7) CD.boatshed(plain, rng, corners, NRM[s], base);
         else if (opts.church) CD.churchFront(plain, glow, rng, corners, NRM[s], base);
@@ -379,11 +384,12 @@ export function buildCell(ci, cj, quality) {
       }
       // moored boats along this quay
       if (!parked && (!side.openBeyond || rng() < 0.5)) {
-        for (let u = ua + 4; u < ub - 8; u += 9 + rng() * 14) {
-          if (rng() < 0.55) {
-            const p = P(s, u + 4, -1.1);
-            const q = P(s, u + 5, -1.1);
-            out.moored.push({ g: p, dir: [q[0] - p[0], q[1] - p[1]], type: rng() < 0.6 ? 'gondola' : 'skiff' });
+        const gapM = town && town.mooredStep ? town.mooredStep : 0;
+        for (let u = ua + 4; u < ub - 8 - gapM * 0.5; u += gapM ? gapM + rng() * 4 : 9 + rng() * 14) {
+          if (gapM || rng() < 0.55) {
+            const p = P(s, u + (gapM ? 6 : 4), gapM ? -1.9 : -1.1);
+            const q = P(s, u + (gapM ? 7 : 5), gapM ? -1.9 : -1.1);
+            out.moored.push({ g: p, dir: [q[0] - p[0], q[1] - p[1]], type: town && town.moored ? town.moored(rng, side.major) : rng() < 0.6 ? 'gondola' : 'skiff' });
           }
         }
       }
@@ -411,7 +417,7 @@ export function buildCell(ci, cj, quality) {
     const lo = s === 0 ? Math.max(z0, nsl.z0) + 3 : Math.max(x0, nsl.x0) + 3;
     const hi = s === 0 ? Math.min(z1, nsl.z1) - 3 : Math.min(x1, nsl.x1) - 3;
     const br = bridgeOnEdge(side.axis, side.i, side.j);
-    const count = rng() < 0.55 ? 1 + Math.floor(rng() * 2) : 0;
+    const count = rng() < (town && town.laundry ? town.laundry : 0.55) ? 1 + Math.floor(rng() * 2) : 0;
     for (let k = 0; k < count; k++) {
       const along = lo + rng() * (hi - lo);
       if (br && Math.abs(along - br.along) < 6) continue;
@@ -447,8 +453,8 @@ export function buildCell(ci, cj, quality) {
         if (rng() < 0.55 && a1 - a0 > 4 && b1 - b0 > 4) {
           const ins = 0.8;
           building(out, rng, [[a0 + ins, b0 + ins], [a1 - ins, b0 + ins], [a1 - ins, b1 - ins], [a0 + ins, b1 - ins]], [0, -1], {
-            floors: 2 + Math.floor(rng() * 4), style: 3, base: SLAB_TOP,
-            color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)],
+            floors: town ? town.floors(rng, false) : 2 + Math.floor(rng() * 4), style: 3, base: SLAB_TOP,
+            color: town ? town.color(rng) : WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)],
             frontDetails: false, quality,
           });
         } else if (rng() < 0.4) {
@@ -480,6 +486,7 @@ export function buildCell(ci, cj, quality) {
     for (let k = 0; k < 14; k++) out.pigeonSpots.push({ g: [sx0 + rng() * (sx1 - sx0) * 0.6, sz0 + rng() * (sz1 - sz0)], y: SLAB_TOP });
     out.landmark = 'cathedral';
   }
+  if (town) town.reg.K.buildBlock(out, town.reg, ci, cj, sl, rng, quality, building);
   if (isMajorBlock) out.grand = true;
   return out;
 }
@@ -595,6 +602,13 @@ function parkingSpot(out, P, s, u, SL, SW, nrm) {
 // slender tower house on narrow canals.
 const GOTHIC_COLORS = ['#f1ebe0', '#ead2c4', '#e8dcc8', '#f0d9cf'].map(col);
 const RENAISSANCE_COLORS = ['#e6dccb', '#d9cbb5', '#efe6d6', '#e2d2bf'].map(col);
+// a town's houses (regions/): its palette and heights, no palaces or towers
+function townFrontage(rng, side, town) {
+  const r = rng();
+  if (side.canal && r < 0.02) return { church: true };
+  return { floors: town.floors(rng, side.major || side.openBeyond), style: rng() < 0.6 ? 1 : 3, color: town.color(rng) };
+}
+
 function frontageType(rng, side, w) {
   const grand = side.major || side.openBeyond;
   const r = rng();
@@ -943,26 +957,7 @@ function buildOpenWater(out, ci, cj, rng) {
     out.obstacles.push({ g: [x, z], r, a: 'stone' });
     out.lights.push({ g: [x, z], y: lamp });
   }
-  // bricole (pile clusters) marking a channel across the lagoon: a short line
-  // of them, each with a lamp that blinks after dark and in fog
-  const n = rng() < 0.72 ? 0 : 2 + Math.floor(rng() * 3);
-  const bx0 = (ci + 0.2 + rng() * 0.6) * S, bz0 = (cj + 0.2 + rng() * 0.6) * S, ba = rng() * Math.PI;
-  for (let k = 0; k < n; k++) {
-    const t = (k - (n - 1) / 2) * 22;
-    const x = bx0 + Math.cos(ba) * t, z = bz0 + Math.sin(ba) * t;
-    if (islandSdf(x, z) < 8 || x < ci * S + 3 || x > (ci + 1) * S - 3 || z < cj * S + 3 || z > (cj + 1) * S - 3) continue;
-    out.navLights.push({ g: [x, z], y: 3.95, kind: 'amber' });
-    out.glow.box(x - 0.13, 3.55, z - 0.13, x + 0.13, 3.8, z + 0.13, col('#ffcf7a'));
-    const lean = 0.35;
-    const wood = shade(WOOD, 0.8 + rng() * 0.3);
-    const parts = 3;
-    for (let p = 0; p < parts; p++) {
-      const a = (p / parts) * Math.PI * 2;
-      const bx = x + Math.cos(a) * lean, bz = z + Math.sin(a) * lean;
-      plain.cyl(bx, bz, -1, 3.2 + rng() * 0.6, 0.16, 0.13, 5, wood);
-    }
-    plain.cyl(x, z, 2.2, 2.45, 0.6, 0.6, 6, IRON, { noTop: true });
-    out.obstacles.push({ g: [x, z], r: 0.8, a: 'pile' });
-  }
+  // bricole: lines of posts marking the channels across the lagoon (channels.js)
+  if (!inRegionLagoon((ci + 0.5) * S, (cj + 0.5) * S)) buildChannelMarkers(out, ci, cj);
 }
 

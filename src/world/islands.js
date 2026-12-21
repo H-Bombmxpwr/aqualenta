@@ -383,7 +383,19 @@ function pierFrame(isl, th) {
   const r0 = shoreRadius(isl, th);
   const root = r0 - Math.min(6, r0 * 0.1); // a few metres up the beach, whatever the island's size
   const at = (along, across) => [isl.cx + dx * (root + along) + px * across, isl.cz + dz * (root + along) + pz * across];
-  return { at, px, pz, r0, root };
+  // Beaches are nearly flat: a few metres up one the sand is barely above mean
+  // water, so at high tide (and where the coarse terrain mesh puts the
+  // waterline further in) the pier ended in the water. The deck runs inland
+  // (back to `land`, a negative along) until the ground is up at deck height
+  // under both its edges.
+  let land = 0;
+  const H = (a, c) => islandHeight(isl, ...at(a, c));
+  for (let a = 0; a > -40; a -= 1) {
+    land = a;
+    if (Math.min(H(a, 0), H(a, -PIER.W), H(a, PIER.W)) >= PIER.Y + 0.08) break;
+  }
+  land -= 1.5; // tuck the end into the ground
+  return { at, px, pz, r0, root, land };
 }
 /** can a pier go out from the shore at angle th? (open water around it, solid ground at its root) */
 export function pierFits(isl, th, side) {
@@ -415,18 +427,19 @@ function pier(out, isl, th, rng, occupied) {
 export function pierBuild(out, isl, th, side) {
   const { plain } = out;
   const { L, W, SL, SW, Y } = PIER;
-  const { at, px, pz } = pierFrame(isl, th);
-  // deck planks
-  const a0 = at(0, -W), a1 = at(0, W), b0 = at(L, -W), b1 = at(L, W);
+  const { at, px, pz, land } = pierFrame(isl, th);
+  // deck planks, from dry ground out to the end
+  const a0 = at(land, -W), a1 = at(land, W), b0 = at(L, -W), b1 = at(L, W);
   plain.quad([a0[0], Y, a0[1]], [a1[0], Y, a1[1]], [b1[0], Y, b1[1]], [b0[0], Y, b0[1]], PIER_WOOD, [0, 1, 0]);
   for (const sg of [-1, 1]) {
-    const c0 = at(0, sg * W), c1 = at(L, sg * W);
+    const c0 = at(land, sg * W), c1 = at(L, sg * W);
     plain.quad([c0[0], Y - 0.3, c0[1]], [c1[0], Y - 0.3, c1[1]], [c1[0], Y, c1[1]], [c0[0], Y, c0[1]], PIER_DARK, [sg * px, 0, sg * pz]);
   }
   // piles, which are also what you can bump into
   for (let a = 4; a <= L; a += 4.5)
     for (const sg of [-1, 1]) {
       const [x, z] = at(a, sg * (W + 0.1));
+      if (islandSdf(x, z) < 0.5) continue; // the inland part lies on the beach
       plain.cyl(x, z, -1.2, Y + 0.25, 0.16, 0.16, 6, PIER_DARK);
       out.obstacles.push({ g: [x, z], r: 0.3 });
     }
@@ -448,7 +461,7 @@ export function pierBuild(out, isl, th, side) {
   plain.box(sx - 0.34, Y + 2.2, sz - 0.2, sx + 0.34, Y + 2.3, sz + 0.12, P_WHITE);
   const cm = side * (W + 0.25 + SW / 2);
   out.parking.push({ a: at(u0, cm), b: at(u0 + SL, cm), len: SL, wid: SW });
-  out.piers.push({ a: at(0, 0), b: at(L, 0), w: W * 2 });
+  out.piers.push({ a: at(land, 0), b: at(L, 0), w: W * 2 });
 }
 
 export function chapel(out, place, H, x, z, yaw, occupied) {

@@ -120,11 +120,16 @@ slams and boost (Settings → Accessibility).
   circle, going its way, to win the Festa trophy.
 - **Seeds:** the city comes from the hex seed in the URL (`/#715b8c74`). Share the link to share the city.
 
+### Regions
+
+Beyond the city and open lagoon, the world also grows ten kinds of region, each in a lagoon of its own that blends into the surrounding water: a fishing town, a painted island village, a glassworks district, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled shipyard, a mainland port with a long arched causeway, and a river with working locks and swing bridges. Each one has a teleport, and the teleport menu is split into City, Towns, Lagoon and Shores. The posts with lamps (bricole) on open water now mark channel lines between waypoints instead of standing about at random.
+
 ## Code layout
 
 ```
 src/core/        game loop, settings, seeded RNG
-src/world/       layout (canal graph + distance field), cells, landmarks, islands, textures, streaming
+src/world/       layout (canal graph + distance field), cells, landmarks, islands, lagoon channels, textures, streaming
+src/world/regions/  the ten region kinds, one file each (+ kit.js helpers, index.js placement, riverWorks.js locks & bridges)
 src/boats/       models, player physics, traffic, wake, spray
 src/missions/    trials, regatta, parking, taxi / bottles / viewpoints, deliveries, police, fishing, ghosts, daily + leaderboard client
 api.js           the daily leaderboard API (server.js and the Vite dev server)

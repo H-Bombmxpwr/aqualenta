@@ -1,0 +1,191 @@
+// Regions: ten kinds of place that break up the endless canals and lagoon,
+// each a pure function of the seed, placed on a coarse grid (one candidate per
+// RG x RG block, most blocks get one) and kept well clear of the start and the
+// giant islands, and of each other.
+//
+// Two families:
+//  - towns ('town'): an island of the city itself, ringed by its own lagoon,
+//    with its own canal plan and look: the fishing town, the painted village,
+//    the glassworks town. The city grid builds them (cell.js asks style()).
+//  - lagoon places ('lagoon'): a lagoon of their own with land of their own
+//    in it: salt marsh, barrier beach, walled shipyard, abandoned islands,
+//    fish farms, mainland port, river with locks. Their land joins the
+//    layout's distance field (islandLayout.islandSdf), so collisions, the
+//    camera, AI routes and the minimap all agree, and each builds its own
+//    geometry cell by cell.
+//
+// Every region sits in open water that fades into the surrounding city the
+// way any lake does (layout.cellOpen smooths the edges), so they merge into
+// the rest of the world without seams.
+import { hash, vnoise } from '../../core/rng.js';
+import { hugeNear } from '../islandLayout.js';
+import { CELL, wobble } from './kit.js';
+import fishingTown from './fishingTown.js';
+import paintedVillage from './paintedVillage.js';
+import glassworks from './glassworks.js';
+import marsh from './marsh.js';
+import lido from './lido.js';
+import arsenale from './arsenale.js';
+import ruins from './ruins.js';
+import fishFarms from './fishFarms.js';
+import port from './port.js';
+import riverLocks from './riverLocks.js';
+
+export const RG = 4800; // region grid (m)
+export const KINDS = { fishingTown, paintedVillage, glassworks, marsh, lido, arsenale, ruins, fishFarms, port, riverLocks };
+const ORDER = Object.keys(KINDS);
+
+const memo = new Map();
+const cached = (key, fn) => {
+  let v = memo.get(key);
+  if (v === undefined) {
+    if (memo.size > 20000) memo.clear();
+    v = fn();
+    memo.set(key, v);
+  }
+  return v;
+};
+export function resetRegions() { memo.clear(); }
+
+function pickName(K, I, J) {
+  const a = K.names[Math.floor(hash(I, J, 9890) * K.names.length)];
+  return a;
+}
+
+/** the region of coarse block (I, J), or null */
+export function regionAt(I, J) {
+  return cached(`R${I},${J}`, () => {
+    if (hash(I, J, 9800) > 0.62) return null;
+    const kind = ORDER[Math.floor(hash(I, J, 9801) * ORDER.length) % ORDER.length];
+    const K = KINDS[kind];
+    const h = (k) => hash(I, J, 9810 + k);
+    const { ext, town = 0 } = K.size(h);
+    const jit = Math.max(0, RG / 2 - ext - 150);
+    const cx = (I + 0.5) * RG + (h(0) - 0.5) * 2 * jit, cz = (J + 0.5) * RG + (h(1) - 0.5) * 2 * jit;
+    if (Math.hypot(cx, cz) < ext + 1300) return null; // the start stays in the city
+    for (const g of hugeNear(cx, cz)) if (Math.hypot(g.cx - cx, g.cz - cz) < g.R * 1.25 + 230 + ext + 300) return null;
+    const reg = { id: `G${I},${J}`, I, J, kind, K, type: K.type, cx, cz, ext, town, h, yaw: h(2) * Math.PI * 2, name: pickName(K, I, J) };
+    K.make(reg);
+    return reg;
+  });
+}
+
+/** regions whose lagoon reaches within `margin` of grid point (gx, gz) */
+export function regionsNear(gx, gz, margin = 0) {
+  const I = Math.floor(gx / RG), J = Math.floor(gz / RG);
+  const list = cached(`N${I},${J}`, () => {
+    const out = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const r = regionAt(I + a, J + b); if (r) out.push(r); }
+    return out;
+  });
+  if (!list.length) return list;
+  return list.filter((r) => Math.abs(gx - r.cx) < r.ext * 1.15 + margin && Math.abs(gz - r.cz) < r.ext * 1.15 + margin);
+}
+
+/** how far out a region's lagoon reaches in the direction of (gx, gz) */
+export function extAt(r, gx, gz) {
+  return r.ext * wobble(Math.atan2(gz - r.cz, gx - r.cx), 0.1, 9820 + (r.I & 7));
+}
+
+/** the region whose lagoon holds (gx, gz), or null */
+export function regionAtPoint(gx, gz) {
+  for (const r of regionsNear(gx, gz)) if (Math.hypot(gx - r.cx, gz - r.cz) < extAt(r, gx, gz)) return r;
+  return null;
+}
+
+/** layout.rawOpen: true (lagoon), false (a town's land), or null (no region here) */
+export function regionOpen(ci, cj) {
+  const gx = (ci + 0.5) * CELL, gz = (cj + 0.5) * CELL;
+  for (const r of regionsNear(gx, gz)) {
+    const d = Math.hypot(gx - r.cx, gz - r.cz);
+    if (r.type === 'town' && d < r.town * wobble(Math.atan2(gz - r.cz, gx - r.cx), 0.12, 9830 + (r.J & 7))) return false;
+    if (d < extAt(r, gx, gz)) return true;
+  }
+  return null;
+}
+
+/** the town region holding grid point (gx, gz) (its land and canals), or null */
+export function townAt(gx, gz) {
+  for (const r of regionsNear(gx, gz)) if (r.type === 'town' && Math.hypot(gx - r.cx, gz - r.cz) < r.town * 1.2) return r;
+  return null;
+}
+const edgeMid = (axis, i, j) => (axis === 0 ? [i * CELL, (j + 0.5) * CELL] : [(i + 0.5) * CELL, j * CELL]);
+
+/** a town's say on whether an edge holds a canal (undefined: the usual rules) */
+export function regionEdge(axis, i, j) {
+  const [gx, gz] = edgeMid(axis, i, j);
+  const r = townAt(gx, gz);
+  return r && r.K.edge ? r.K.edge(r, axis, i, j) : undefined;
+}
+/** inside a town that lays out every canal itself: no extra canals forced at its nodes */
+export function regionNoForce(i, j) {
+  const r = townAt(i * CELL, j * CELL);
+  return !!(r && r.K.edge);
+}
+/** a town's grand canal: its half width (m), 0 = not major, undefined = the usual rules */
+export function regionMajor(axis, i, j) {
+  const [gx, gz] = edgeMid(axis, i, j);
+  const r = townAt(gx, gz);
+  if (!r) return undefined;
+  return r.K.major ? r.K.major(r, axis, i, j) : 0;
+}
+/** how a town's blocks look: { reg, ... } or null */
+export function regionStyle(ci, cj) {
+  const r = townAt((ci + 0.5) * CELL, (cj + 0.5) * CELL);
+  return r ? r.K.style(r, ci, cj) : null;
+}
+
+/** signed distance to any region's own land (large when none) */
+export function regionSdf(gx, gz) {
+  let d = 1e3;
+  for (const r of regionsNear(gx, gz)) {
+    if (r.type !== 'lagoon') continue;
+    if (Math.abs(gx - r.cx) > r.ext || Math.abs(gz - r.cz) > r.ext) continue;
+    d = Math.min(d, r.K.sdf(r, gx, gz));
+  }
+  return d;
+}
+/** lagoon graph edges a region wants left out of the boat network (inside its works) */
+export function regionBlocksEdge(gx, gz) {
+  for (const r of regionsNear(gx, gz)) if (r.K.blocksEdge && r.K.blocksEdge(r, gx, gz)) return true;
+  return false;
+}
+/** no lighthouses, islets or scattered posts inside a region's lagoon */
+export function inRegionLagoon(gx, gz, margin = 0) {
+  return regionsNear(gx, gz, margin).some((r) => Math.hypot(gx - r.cx, gz - r.cz) < extAt(r, gx, gz) + margin);
+}
+
+/** build every region's share of an open (lagoon) cell */
+export function buildRegions(out, ci, cj, quality, building) {
+  const gx = (ci + 0.5) * CELL, gz = (cj + 0.5) * CELL;
+  for (const r of regionsNear(gx, gz, CELL)) {
+    if (Math.hypot(gx - r.cx, gz - r.cz) > r.ext + CELL * 1.5) continue;
+    r.K.build(out, r, ci, cj, quality, building);
+  }
+}
+
+/** teleport: a spot by the nearest region of this kind: { x: gx, z: gz, look: [gx, gz], reg } in grid space */
+export function regionSpots(kind, gx, gz, maxR = 7) {
+  const I0 = Math.floor(gx / RG), J0 = Math.floor(gz / RG);
+  const found = [];
+  for (let a = -maxR; a <= maxR; a++)
+    for (let b = -maxR; b <= maxR; b++) {
+      const r = regionAt(I0 + a, J0 + b);
+      if (!r || r.kind !== kind) continue;
+      found.push({ reg: r, d: Math.hypot(r.cx - gx, r.cz - gz) });
+    }
+  return found.sort((p, q) => p.d - q.d).map((f) => f.reg);
+}
+
+/** for the minimap: does this grid point lie on a region's land? 0 water, 1 land, 2 works (quays, dikes, walls) */
+export function regionLand(gx, gz) {
+  for (const r of regionsNear(gx, gz)) {
+    if (r.type !== 'lagoon') continue;
+    if (Math.abs(gx - r.cx) > r.ext || Math.abs(gz - r.cz) > r.ext) continue;
+    if (r.K.sdf(r, gx, gz) < 0) return r.K.mapKind ? r.K.mapKind(r, gx, gz) : 1;
+  }
+  return 0;
+}
+
+export const regionKinds = () => ORDER.map((k) => ({ kind: k, label: KINDS[k].label, group: KINDS[k].group }));
+export { vnoise };

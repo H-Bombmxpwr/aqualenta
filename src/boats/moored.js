@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelGondola, maskGeometry, MASK_MAT } from './models.js';
-import { modelSkiff, modelTopo, modelVaporetto } from './workboats.js';
+import { modelSkiff, modelTopo, modelVaporetto, modelBragozzo } from './workboats.js';
 import { toWorld, sdfWorld } from '../world/layout.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 import { collideWalls, wallSamples, capsuleGap } from '../physics/collide.js';
@@ -19,6 +19,9 @@ export const MOORED_KINDS = {
   skiff: { L: 5, beam: 1.5, build: 0.6, model: modelSkiff },
   topo: { L: 8, beam: 2.1, build: 1.25, model: modelTopo },
   vaporetto: { L: 22, beam: 4.1, build: 1.6, model: modelVaporetto },
+  bragozzo: { L: 11, beam: 3.1, build: 1.1, model: (b) => modelBragozzo(b, 0) },
+  bragozzo2: { L: 11, beam: 3.1, build: 1.1, model: (b) => modelBragozzo(b, 1) },
+  bragozzo3: { L: 11, beam: 3.1, build: 1.1, model: (b) => modelBragozzo(b, 2) },
 };
 
 const LINE_PERIOD = 4; // s: how fast a boat swings back on its lines

@@ -248,3 +248,36 @@ export function modelWaterSkier(b) {
 }
 
 export { modelSeatedDriver };
+
+// a bragozzo: Chioggia's flat-bottomed fishing boat, moored with its two
+// painted lug sails brailed half up (the fishing town's harbour). sail: colour index
+const BRAGOZZO_SAILS = [['#d9862e', '#9b2a22'], ['#c9452e', '#e8c547'], ['#e0a43a', '#2f5d8c'], ['#b8402e', '#f1ede4']];
+export function modelBragozzo(b, sail = 0) {
+  const sec = hull(b, {
+    L: 11, stations: 14,
+    w: (t) => 1.55 * Math.sqrt(Math.max(0.04, 1 - ((t - 0.45) / 0.55) ** 2)),
+    h: (t) => 0.95 + 0.5 * Math.abs(t - 0.45) ** 2,
+    k: (t) => -0.35 + 0.3 * Math.max(0, (t - 0.75) / 0.25) ** 2,
+    colors: {
+      bottom: col('#2b2420'), side: col('#2f2a26'), stripe: col('#e8c547'),
+      rim: col('#c9452e'), inner: col('#6a4e34'), floor: col('#7a5c3e'), transom: col('#2f2a26'),
+    },
+  });
+  const [s0, s1] = BRAGOZZO_SAILS[sail % BRAGOZZO_SAILS.length].map(col);
+  const mast = col('#5e4430');
+  // two masts, the main amidships and a smaller one forward, each with a lug sail
+  for (const [z, H, w] of [[-0.6, 8.5, 2.6], [3.2, 6, 1.8]]) {
+    b.cyl(0, z, 0.6, H, 0.09, 0.07, 6, mast);
+    // the sail: a quad with a painted band (a sun, a cross: here just a band)
+    const y0 = H * 0.42, y1 = H - 0.4;
+    b.quad([0.05, y0, z - w * 0.4], [0.05, y0, z + w * 0.9], [0.05, y1, z + w * 0.7], [0.05, y1, z - w * 0.6], s0, [1, 0, 0]);
+    b.quad([-0.05, y0, z - w * 0.4], [-0.05, y0, z + w * 0.9], [-0.05, y1, z + w * 0.7], [-0.05, y1, z - w * 0.6], s0, [-1, 0, 0]);
+    const ym = (y0 + y1) / 2;
+    for (const x of [0.06, -0.06]) b.quad([x, ym - 0.35, z - w * 0.45], [x, ym - 0.35, z + w * 0.85], [x, ym + 0.35, z + w * 0.8], [x, ym + 0.35, z - w * 0.5], s1, [Math.sign(x), 0, 0]);
+    b.rod([0, y1, z - w * 0.6], [0, y1 + 0.5, z + w * 0.75], 0.04, mast); // the yard
+  }
+  // a big rudder blade and a cabin hatch
+  const st = sec(0.02);
+  b.box(-0.06, -0.6, st.z - 0.9, 0.06, st.h, st.z - 0.05, col('#c9452e'));
+  b.box(-0.7, 0.9, -3.2, 0.7, 1.35, -2.0, col('#5e4430'));
+}

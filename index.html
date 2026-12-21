@@ -302,15 +302,33 @@
     <div id="teleport-menu" class="overlay menu-panel hidden">
       <div class="panel">
         <h2>Teleport</h2>
-        <div class="row">
-          <button id="m-tp-lake">Open water</button>
-          <button id="m-tp-lighthouse">Lighthouse</button>
-          <button id="m-tp-island">Big island</button>
-          <button id="m-tp-cathedral">Cathedral</button>
-          <button id="m-tp-bridge">Covered bridge</button>
-          <button id="m-tp-shipyard">Shipyard</button>
-          <button id="m-tp-campo">Campo</button>
-          <button id="m-tp-grand">Grand canal</button>
+        <div class="tp-sections">
+          <section><h3>City</h3>
+            <button data-tp="grand">Grand canal</button>
+            <button data-tp="campo">Campo</button>
+            <button data-tp="cathedral">Cathedral</button>
+            <button data-tp="bridge">Covered bridge</button>
+            <button data-tp="shipyard">Boatyard</button>
+          </section>
+          <section><h3>Towns</h3>
+            <button data-tp="fishingTown">Fishing town</button>
+            <button data-tp="paintedVillage">Painted village</button>
+            <button data-tp="glassworks">Glassworks</button>
+          </section>
+          <section><h3>Lagoon</h3>
+            <button data-tp="lake">Open water</button>
+            <button data-tp="lighthouse">Lighthouse</button>
+            <button data-tp="marsh">Salt marsh</button>
+            <button data-tp="fishFarms">Fish farms</button>
+            <button data-tp="ruins">Abandoned islands</button>
+          </section>
+          <section><h3>Shores</h3>
+            <button data-tp="island">Big island</button>
+            <button data-tp="lido">Barrier beach</button>
+            <button data-tp="arsenale">Walled shipyard</button>
+            <button data-tp="port">Mainland port</button>
+            <button data-tp="riverLocks">River &amp; locks</button>
+          </section>
         </div>
         <div class="row hint">Jumps to the nearest one (press again for the next). Cancels any trial or fare.</div>
 

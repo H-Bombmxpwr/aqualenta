@@ -5,6 +5,7 @@ import { bridgeOnEdge, grandPiazzaAt, campoSide, squeroSide, coveredBridgeOn } f
 import { slab } from './layout.js';
 import { hash } from '../core/rng.js';
 import { hugeIslandAt, shoreRadius, G2 } from './islandLayout.js';
+import { regionSpots, KINDS } from './regions/index.js';
 
 // Spots closer than this to one of the `avoid` points count as the same place,
 // so repeated teleports go somewhere genuinely new.
@@ -167,3 +168,30 @@ export function nearestLandmark(kind, x, z, minDist = 0, avoid = []) {
   });
 }
 
+
+/**
+ * {x, z, heading, name} by the nearest region of this kind (regions/): one of
+ * the spots it offers, on the water, facing what there is to see. A region
+ * visited recently (its centre near an `avoid` point) is skipped for the next.
+ */
+export function nearestRegion(kind, x, z, minDist = 0, avoid = []) {
+  if (!KINDS[kind]) return null;
+  const [gx, gz] = toGrid(x, z);
+  for (const reg of regionSpots(kind, gx, gz)) {
+    const c = toWorld(reg.cx, reg.cz);
+    if (avoid.some((a) => Math.hypot(a.x - c[0], a.z - c[1]) < reg.ext)) continue;
+    const cands = reg.K.spots(reg).slice();
+    // fallback: anywhere round the lagoon with clear water
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, d = (reg.town || reg.ext * 0.5) + 120;
+      cands.push({ g: [reg.cx + Math.cos(a) * d, reg.cz + Math.sin(a) * d], look: [reg.cx, reg.cz] });
+    }
+    for (const s of cands) {
+      const p = toWorld(s.g[0], s.g[1]);
+      if (Math.hypot(p[0] - x, p[1] - z) < minDist || sdfWorld(p[0], p[1]) < 4) continue;
+      const q = toWorld(s.look[0], s.look[1]);
+      return { x: p[0], z: p[1], heading: Math.atan2(q[0] - p[0], q[1] - p[1]), name: reg.name, region: reg, center: c };
+    }
+  }
+  return null;
+}

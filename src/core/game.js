@@ -30,7 +30,9 @@ import { Abilities, QUIRKS } from '../boats/abilities.js';
 import { Trials, TRIALS, TRIAL_ORDER } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
-import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal } from '../world/finder.js';
+import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal, nearestRegion } from '../world/finder.js';
+import { KINDS as REGION_KINDS, regionAtPoint } from '../world/regions/index.js';
+import { RiverWorks } from '../world/regions/riverWorks.js';
 import { IS_TOUCH } from './settings.js';
 import { collidePair, collideAnchored } from '../physics/collide.js';
 import { PRESET_HOURS, fmtClock } from '../environment/timeOfDay.js';
@@ -236,6 +238,8 @@ export class Game {
     this.wakeWaves = new WakeWaves();
     // the lions of St Mark hidden about the city, and the trophy cabinet
     this.quayLife = new QuayLife(this.scene, { spray: this.spray, audio: this.audio });
+    // the river regions' lock gates and swing bridges (world/regions/riverWorks.js)
+    this.riverWorks = new RiverWorks(this.scene, { ui: this.ui, audio: this.audio, spray: this.spray });
     this.lions = new Lions(this.scene, this.boatMat, { ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) } });
     this.achievements = new Achievements({
       ui: this.ui, audio: this.audio, fleet: BOAT_ORDER,
@@ -356,6 +360,8 @@ export class Game {
     this.ui.hideResult();
     setSeed(seed);
     resetLayoutCache();
+    this.riverWorks.clear();
+    this._regionHere = null;
     this._writeHash();
     this.world.reset();
     this.farLod.reset();
@@ -492,6 +498,18 @@ export class Game {
     if (!twin) this.wakes[1].clear();
   }
 
+  // sailing into one of the regions (world/regions/): its name, once on the way in
+  _regionToast(dt) {
+    if ((this._regionT = (this._regionT || 0) - dt) > 0) return;
+    this._regionT = 1;
+    const [gx, gz] = toGrid(this.player.x, this.player.z);
+    const r = regionAtPoint(gx, gz);
+    const id = r ? r.id : null;
+    if (id === this._regionHere) return;
+    this._regionHere = id;
+    if (r) this.ui.toast(`${r.K.label} · ${r.name}`, 2600);
+  }
+
   teleport(kind) {
     if (!this.started) return;
     this._fpsGrace = 5;
@@ -510,20 +528,23 @@ export class Game {
       lake: nearestLake, lighthouse: nearestLighthouse, island: nearestBigIsland, grand: nearestGrandCanal,
       cathedral: landmark('cathedral'), bridge: landmark('bridge'), shipyard: landmark('shipyard'), campo: landmark('campo'),
     };
+    // the regions (world/regions/): one teleport each
+    for (const k of Object.keys(REGION_KINDS)) finders[k] = (px, pz, d, av) => nearestRegion(k, px, pz, d, av);
     if (!finders[kind]) return;
     const find = (avoid) => finders[kind](p.x, p.z, 40, avoid);
     let spot = find([...hist, { x: p.x, z: p.z }]);
     if (!spot) { hist.length = 0; spot = find([]); }
     this.lastTeleport = spot;
-    if (spot) { hist.push({ x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
+    if (spot) { hist.push(spot.center ? { x: spot.center[0], z: spot.center[1] } : { x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
     if (!spot) {
+      if (REGION_KINDS[kind]) return this.ui.toast(`No ${REGION_KINDS[kind].label.toLowerCase()} within reach of this Venice`);
       const none = { lake: 'No big lake anywhere near this Venice', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby', grand: 'No grand canal nearby' };
       return this.ui.toast(none[kind] || 'Nowhere to go');
     }
     this.trials.cancel(null);
     this.jobs.cancelTaxi(null, p);
     // a 104 m barge can't go up a canal: swap back to the usual boat for city spots
-    if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo', 'grand'].includes(kind)) this.setBoat(this.homeBoat);
+    if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo', 'grand', 'fishingTown', 'paintedVillage', 'glassworks', 'riverLocks', 'arsenale', 'fishFarms'].includes(kind)) this.setBoat(this.homeBoat);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
     p.place(spot.x, spot.z, spot.heading);
     this.abilities._skierOff();
@@ -533,6 +554,7 @@ export class Game {
     this.spray.clear();
     this.world.buildAllNow(spot.x, spot.z);
     this.rig.snap(p);
+    if (spot.name) { this._regionHere = spot.region && spot.region.id; return this.ui.toast(`${REGION_KINDS[kind].label}: ${spot.name}`, 3000); }
     this.ui.toast({ lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
   }
 
@@ -1319,6 +1341,8 @@ export class Game {
       if (this.started) {
         this.lions.update(dt, this.player);
         this.quayLife.update(dt, { world: this.world, player: this.player, hour: this.clock, lv: this.weather.lv, night: this.atmosphere.night || 0 });
+        this.riverWorks.update(dt, this.player);
+        this._regionToast(dt);
         this.achievements.travel(this.player.speed * dt, this.player.type);
         this.achievements.update(dt);
       }

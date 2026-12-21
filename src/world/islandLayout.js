@@ -13,6 +13,7 @@
 // layout.sdfGrid, so collisions, the camera, AI routes and the minimap all agree.
 import { hash, vnoise } from '../core/rng.js';
 import { S, cellOpen, lighthouseCell } from './layout.js';
+import { regionSdf, inRegionLagoon } from './regions/index.js';
 
 export const G = 144; // coarse island grid: 2 cells (a literal: layout.js and this module import each other)
 export const G2 = 8000; // much coarser grid for the giant islands
@@ -155,6 +156,7 @@ export function islandAt(I, J) {
     if (!c) return null;
     // islets are welcome in a giant's lagoon, just not touching its shore
     if (giantShoreDist(c.cx, c.cz) < c.R * 1.3 + 35) return null;
+    if (inRegionLagoon(c.cx, c.cz, c.R * 1.3 + 40)) return null; // the regions bring their own
     // bigger neighbours win overlaps
     for (let a = -1; a <= 1; a++)
       for (let b = -1; b <= 1; b++) {
@@ -225,6 +227,7 @@ export function islandSdf(gx, gz) {
       if (r - isl.R * 1.3 > d) continue;
       d = Math.min(d, (r - shoreRadius(isl, Math.atan2(dz, dx))) * 0.9);
     }
+  d = Math.min(d, regionSdf(gx, gz)); // the regions' own land (regions/)
   for (const isl of hugeNear(gx, gz)) {
     const dx = gx - isl.cx, dz = gz - isl.cz;
     const r = Math.hypot(dx, dz);

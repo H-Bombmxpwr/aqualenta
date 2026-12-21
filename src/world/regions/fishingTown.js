@@ -1,0 +1,112 @@
+// The fishing town (after Chioggia): an island of the city in its own lagoon,
+// laid out like a fishbone. One wide straight canal (the spine) runs right
+// through it, long parallel canals every third block either side, and a cross
+// canal every fourth: long narrow blocks cut by calli. Pastel houses, low and
+// close; bragozzi with painted sails moored nose to tail along the spine; a
+// fish market and a clock tower at the heart; nets drying on poles.
+import { hash } from '../../core/rng.js';
+import { CELL, col, shade, WOOD_DARK, GLOW } from './kit.js';
+
+const PASTEL = ['#e9c98f', '#e3a6a0', '#efdcb5', '#d9a55b', '#f0c9a0', '#c8d6c3', '#e6b8a2', '#f2e2c4', '#d98c5f', '#b9cbd9'].map(col);
+const BRAGOZZI = ['bragozzo', 'bragozzo2', 'bragozzo3'];
+const mod = (a, n) => ((a % n) + n) % n;
+
+export default {
+  kind: 'fishingTown', type: 'town', label: 'Fishing town', group: 'Towns',
+  names: ['Chioggia Nova', 'Sottomarina', 'Pellestrina', 'Porto Vena', 'San Domenico', 'Borgo Peschiera'],
+  size: (h) => { const town = 330 + h(3) * 110; return { town, ext: town + 250 }; },
+  make(r) {
+    r.axis = r.h(4) < 0.5 ? 0 : 1; // the spine runs along lines of this axis
+    r.l0 = Math.round((r.axis === 0 ? r.cx : r.cz) / CELL);
+    r.p0 = Math.round((r.axis === 0 ? r.cz : r.cx) / CELL);
+  },
+  edge(r, axis, i, j) {
+    const line = axis === 0 ? i : j;
+    return axis === r.axis ? mod(line - r.l0, 3) === 0 : mod(line - r.p0, 4) === 0;
+  },
+  major(r, axis, i, j) {
+    return axis === r.axis && (axis === 0 ? i : j) === r.l0 ? 11.5 : 0;
+  },
+  style(r, ci, cj) {
+    return {
+      reg: r,
+      color: (rng) => PASTEL[Math.floor(rng() * PASTEL.length)],
+      floors: (rng, grand) => (grand ? 3 : 2) + Math.floor(rng() * 2),
+      noSpecial: true,
+      moored: (rng, major) => (major || rng() < 0.35 ? BRAGOZZI[Math.floor(rng() * 3)] : 'skiff'),
+      mooredStep: 13,
+      heart: centreCell(r, ci, cj),
+    };
+  },
+  /** extras on a town block: the market and clock tower at the heart, nets on the spine */
+  buildBlock(out, r, ci, cj, sl, rng) {
+    const st = this.style(r, ci, cj);
+    const { plain, glow } = out;
+    const cx = (sl.x0 + sl.x1) / 2, cz = (sl.z0 + sl.z1) / 2;
+    if (st.heart) {
+      // the fish market: an open hall of columns under a tiled roof, stalls inside
+      const hx = Math.min(16, (sl.x1 - sl.x0) / 2 - 12), hz = Math.min(10, (sl.z1 - sl.z0) / 2 - 12);
+      if (hx > 6 && hz > 5) {
+        for (let x = -hx; x <= hx + 0.01; x += hx / 3) for (const z of [-hz, hz]) plain.cyl(cx + x, cz + z, 0.8, 5.2, 0.32, 0.28, 8, col('#e9e3d6'));
+        plain.box(cx - hx - 0.8, 5.2, cz - hz - 0.8, cx + hx + 0.8, 5.7, cz + hz + 0.8, col('#e9e3d6'));
+        for (const sg of [-1, 1]) plain.quad([cx - hx - 1.2, 5.7, cz + sg * (hz + 1.2)], [cx + hx + 1.2, 5.7, cz + sg * (hz + 1.2)], [cx + hx + 1.2, 8, cz], [cx - hx - 1.2, 8, cz], col('#a9543a'), [0, 1, sg]);
+        for (let x = -hx + 3; x < hx - 2; x += 5) {
+          plain.box(cx + x - 1.6, 0.8, cz - 1.1, cx + x + 1.6, 1.7, cz + 1.1, WOOD_DARK, { top: col('#c8d4dc') }); // ice and fish
+        }
+        glow.box(cx - 0.3, 5.0, cz - 0.3, cx + 0.3, 5.15, cz + 0.3, GLOW);
+      }
+      // the clock tower on the corner
+      const tx = sl.x0 + 9, tz = sl.z0 + 9;
+      plain.box(tx - 3, 0.8, tz - 3, tx + 3, 26, tz + 3, col('#c97b63'));
+      plain.box(tx - 3.4, 26, tz - 3.4, tx + 3.4, 27, tz + 3.4, col('#e9e3d6'));
+      for (const [nx, nz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const fx = tx + nx * 3.05, fz = tz + nz * 3.05;
+        glow.box(fx - (nz ? 1.2 : 0.05), 21, fz - (nx ? 1.2 : 0.05), fx + (nz ? 1.2 : 0.05), 23.4, fz + (nx ? 1.2 : 0.05), col('#f3ead2'));
+      }
+      plain.cyl(tx, tz, 27, 32, 3.2, 0.2, 4, col('#7a4636'));
+      out.landmark = 'fish market';
+    }
+    // nets hung to dry on poles along the spine
+    for (let s = 0; s < 4; s++) {
+      const side = sl.sides[s];
+      if (!side.major || hash(ci * 4 + s, cj, 9900) > 0.5) continue;
+      const vertical = s < 2;
+      const d = s === 0 ? sl.x0 + 1.5 : s === 1 ? sl.x1 - 1.5 : s === 2 ? sl.z0 + 1.5 : sl.z1 - 1.5;
+      const lo = (vertical ? sl.z0 : sl.x0) + 8, hi = (vertical ? sl.z1 : sl.x1) - 8;
+      const u0 = lo + (hi - lo - 12) * rng();
+      const P = (u, y) => (vertical ? [d, y, u] : [u, y, d]);
+      for (const u of [u0, u0 + 6, u0 + 12]) { const p = P(u, 0.8); plain.cyl(p[0], p[2], 0.8, 3.6, 0.06, 0.05, 5, WOOD_DARK); }
+      const net = shade(col('#5b6b4a'), 0.9 + rng() * 0.2);
+      plain.quad(P(u0, 3.5), P(u0 + 12, 3.5), P(u0 + 12, 1.3), P(u0, 1.3), net, vertical ? [s === 0 ? -1 : 1, 0, 0] : [0, 0, s === 2 ? -1 : 1]);
+    }
+  },
+  build(out, r, ci, cj) {
+    // a few bragozzi riding at anchor off both mouths of the spine
+    for (const end of [-1, 1]) {
+      const along = (r.axis === 0 ? r.cz : r.cx) + end * (r.town + 70);
+      const line = r.l0 * CELL;
+      for (let k = 0; k < 3; k++) {
+        const off = (k - 1) * 26 + 40;
+        const g = r.axis === 0 ? [line + off, along + k * 9 * end] : [along + k * 9 * end, line + off];
+        if (Math.floor(g[0] / CELL) !== ci || Math.floor(g[1] / CELL) !== cj) continue;
+        const dir = r.axis === 0 ? [0.2 * end, 1] : [1, 0.2 * end];
+        out.moored.push({ g, dir, type: BRAGOZZI[(k + (end > 0 ? 1 : 0)) % 3] });
+      }
+    }
+  },
+  /** teleport: in the spine canal, at the town's edge, looking in */
+  spots(r) {
+    const line = r.l0 * CELL, c = r.axis === 0 ? r.cz : r.cx, out = [];
+    for (const end of [-1, 1]) for (const k of [0.75, 0.6, 0.9]) {
+      const a = c + end * r.town * k, b = c;
+      out.push(r.axis === 0 ? { g: [line, a], look: [line, b] } : { g: [a, line], look: [b, line] });
+    }
+    return out;
+  },
+};
+
+// the town's heart: the block whose cell is nearest the centre beside the spine
+function centreCell(r, ci, cj) {
+  const c = r.axis === 0 ? [r.l0, Math.floor(r.cz / CELL)] : [Math.floor(r.cx / CELL), r.l0];
+  return ci === c[0] && cj === c[1];
+}
