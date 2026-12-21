@@ -22,7 +22,7 @@ import { Autopilot } from '../navigation/autopilot.js';
 import { CameraRig } from '../camera/cameraRig.js';
 import { Input, KEYMAP_ACTIONS, keyFor, keyName } from '../input/input.js';
 import { AudioEngine } from '../audio/audio.js';
-import { UI, fmtTime } from '../ui/ui.js';
+import { UI, fmtTime, fmtXY } from '../ui/ui.js';
 import { Minimap } from '../ui/minimap.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { Fires } from '../missions/fires.js';
@@ -281,7 +281,8 @@ export class Game {
     const cheat = (raw) => {
       const code = raw.trim().toUpperCase().replace(/\s+/g, '');
       const L = this.lions, J = this.jobs;
-      const done = (msg) => { this.audio.chime(3); this.ui.toast(`✨ ${msg}`, 3200); document.getElementById('m-cheat-note').textContent = `Done: ${msg}`; this._lionKey = null; this._updateLionBadge(); };
+      const plate = (c) => { const f = document.getElementById('m-cheat'); f.classList.remove('ok', 'bad'); void f.offsetWidth; f.classList.add(c); };
+      const done = (msg) => { plate('ok'); this.audio.chime(3); this.ui.toast(`✨ ${msg}`, 3200); document.getElementById('m-cheat-note').textContent = `Done: ${msg}`; this._lionKey = null; this._updateLionBadge(); };
       switch (code) {
         case 'LEONI': { const fin = L.cheatAll(); if (fin && L.h.onAll) L.h.onAll(); return done(`every lion is in your collection (${L.total} of ${L.total}, and this world's golden one)`); }
         case 'LEONE': { const c = L.cheatOne(); return c ? done(`${c.name} added to your collection (${L.count} of ${L.total})`) : done('you already have every lion'); }
@@ -294,6 +295,7 @@ export class Game {
         case 'MEDAGLIE': this.achievements.unlockAll(); return done('every trophy is in your cabinet');
         case 'NOMEDAGLIE': this.achievements.reset(); return done('your trophy cabinet is empty');
         default:
+          plate('bad');
           document.getElementById('m-cheat-note').textContent = code ? `“${raw.trim()}” isn’t a code.` : 'Type a code first.';
       }
     };
@@ -602,6 +604,10 @@ export class Game {
     document.getElementById('where').innerHTML = html;
     document.getElementById('bigmap-where').innerHTML = html;
   }
+  _updateXY() {
+    const el = document.getElementById('bigmap-xy');
+    if (el) el.textContent = '⌖ You: ' + fmtXY(this.player.x, this.player.z);
+  }
 
   _zoomMap(f) {
     this.mapRange = Math.max(120, Math.min(750, (this.mapRange || 600) * f)); // fully out: 750 m to each side, at full detail
@@ -772,6 +778,7 @@ export class Game {
     this.autopilot.disable();
     this.ui.setAutopilot(false);
     this.input.activity();
+    { const s = findStart(), p = this.player; if (Math.hypot(p.x - s.x, p.z - s.z) > 250) this.spawn(); this.autopilot.disable(); }
     // opened from a challenge link: the same course, the same boat, their ghost
     this._fpsGrace = 8;
     // opened from a daily result link: that day's challenge, with their times to beat
@@ -1150,6 +1157,38 @@ export class Game {
     this.world.fleet.setKeepClear(this.lions.clearZones, [...this.world.cells.values()].map((c) => c.data && c.data.mooredBodies));
   }
 
+  /** a postcard's own camera: somewhere round the boat, near or far, low or high, zoomed in or wide,
+   * so the album isn't all the same view from behind. It stays over water, with a clear look at the boat */
+  _postcardCam() {
+    const cam = this._pcCam || (this._pcCam = new THREE.PerspectiveCamera());
+    const p = this.player, L = Math.max(4, p.spec.length || 6), y0 = (p.lift || 0) + TIDE.h;
+    const clear = (ax, az, bx, bz) => {
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
+      for (let i = 0; i <= n; i++) { const t = i / n; if (sdfWorld(ax + (bx - ax) * t, az + (bz - az) * t) < 0.3) return false; }
+      return true;
+    };
+    for (let tries = 0; tries < 16; tries++) {
+      const a = p.heading + Math.random() * Math.PI * 2;
+      const style = Math.random();
+      // close and low, a middling three-quarter, or wide and high
+      const d = L * (style < 0.3 ? 0.7 + Math.random() * 0.5 : style < 0.75 ? 1.1 + Math.random() * 0.9 : 2 + Math.random() * 1.6);
+      const h = style < 0.3 ? 0.6 + Math.random() * 1.2 : style < 0.75 ? 1.5 + Math.random() * L * 0.25 : 4 + Math.random() * L * 0.6;
+      const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
+      if (!(p.lift > 5) && !clear(x, z, p.x, p.z)) continue;
+      cam.position.set(x, y0 + h, z);
+      // look at the boat, or a little past it (the view it came for)
+      const past = Math.random() < 0.4 ? L * (0.5 + Math.random()) : 0;
+      cam.lookAt(p.x + Math.sin(p.heading) * past, y0 + Math.min(1.2, L * 0.08), p.z + Math.cos(p.heading) * past);
+      cam.fov = style < 0.3 ? 38 + Math.random() * 14 : 45 + Math.random() * 25;
+      cam.aspect = this.camera.aspect;
+      cam.near = this.camera.near; cam.far = this.camera.far;
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+      return cam;
+    }
+    return this.camera;
+  }
+
   /** a "Follow" button for a lion lead (on a message, a radio line, or in Recent) */
   _followAction(lead) {
     if (!lead) return null;
@@ -1168,11 +1207,11 @@ export class Game {
     if (M && p.type !== 'market') this.marketLead = null;
     else if (M) {
       const dx = M.x - p.x, dz = M.z - p.z, d = Math.hypot(dx, dz);
-      return this.ui.leadUpdate({ title: M.label, dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: d < 14 ? 'You’re here: stop and press E to sell' : 'Follow the gold line, then E to sell' });
+      return this.ui.leadUpdate({ at: [M.x, M.z], title: M.label, dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: d < 14 ? 'You’re here: stop and press E to sell' : 'Follow the gold line, then E to sell' });
     }
     const n = this.lions.nav(this.player.x, this.player.z, this.player.heading);
     this.ui.leadUpdate(n && {
-      title: n.label,
+      title: n.label, at: [n.x, n.z], // (an area: its circle's centre, not the lion)
       dist: n.dist, bearing: n.bearing,
       sub: n.kind === 'exact' ? 'Exact chart: follow the gold line' : n.inside ? 'You’re in the circle: look for the glint (and the light)' : 'Head for the circle on your map',
     });
@@ -1858,6 +1897,7 @@ export class Game {
     if (this.started) {
       const now = performance.now(); // wall clock: a slow frame rate shouldn't make the label lag
       if (!(now < this._whereT)) { this._whereT = now + 400; this._updateWhere(); }
+      if (this.bigMap && !(now < this._xyT)) { this._xyT = now + 150; this._updateXY(); }
       this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers(), guide: this.guide.path });
     }
     // photos show the place, not the game's markers (the viewpoint ring and its camera, beams, gates)
@@ -1866,7 +1906,7 @@ export class Game {
     const gatesShown = clean && this.trials.gates.beam.visible;
     if (clean) this.trials.gates.beam.visible = false;
     if (this.photo.active) this.photo.render();
-    else this.renderer.render(this.scene, this.camera);
+    else this.renderer.render(this.scene, this._snapCb ? this._postcardCam() : this.camera);
     if (restore) restore();
     if (gatesShown) this.trials.gates.beam.visible = true;
     if (this._snapCb) {

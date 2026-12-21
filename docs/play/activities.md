@@ -44,7 +44,7 @@ The water taxi's radio fetches fares from anywhere. The gondola's serenade doubl
 ## Deliveries
 
 The loading docks have crates to take across the city. Bigger boats carry more, and hard knocks break the
-goods. The topo is built for this.
+goods (a tenth of the load each). Smash every crate and the delivery is off. The topo is built for this.
 
 ## Parking
 
@@ -72,13 +72,16 @@ The *Pescatore* trophy asks for five different kinds.
 ## Postcards and bottles
 
 - **Postcard viewpoints:** a ring on the water marks a view worth framing. Stop in it and a postcard goes in
-  the album.
+  the album. Each one is taken from its own angle: close and low, a three-quarter view, or wide and high
+  over the water.
 - **Message bottles:** they float in the canals. Drive over one to fish it out.
 
 ## Lions
 
 Collecting the lions is the game's long quest. The badge at the top-left corner of the minimap shows your
 collection (3/13, say); click it to open the trophy cabinet and the cartographer.
+
+<figure class="shot narrow"><img src="../_static/shots/panel-lead.webp" alt="The guidance panel: the lion, an arrow, the distance and its coordinate" loading="lazy" /><figcaption>Following a chart: arrow, distance and the coordinate it leads to</figcaption></figure>
 
 - **The thirteen core lions** stand in every world (every seed), each with a name. Find one and it goes
   into your collection for good: find the salt-marsh lion in one world and it's yours in all of them.

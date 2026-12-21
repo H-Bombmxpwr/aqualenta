@@ -23,6 +23,33 @@ function beamTexture() {
   return t;
 }
 
+/** where a lamp can sit on the bow: the top of the stem, a little back from its tip
+ * (the hull's highest point there, on the centre line), in model space; or null */
+function stemHead(geo, L) {
+  if (!geo) return null;
+  const P = geo.attributes.position.array;
+  let zMax = -Infinity;
+  for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i]) < 0.4 && P[i + 2] < L) zMax = Math.max(zMax, P[i + 2]);
+  if (!isFinite(zMax)) return null;
+  const back = Math.max(0.35, L * 0.05), z0 = zMax - back - Math.max(0.5, L * 0.04);
+  let y = -Infinity;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i], vy = P[i + 1], z = P[i + 2];
+    if (Math.abs(x) < 0.6 && z >= z0 && z <= zMax - back * 0.5 && vy < 6 + L * 0.05) y = Math.max(y, vy);
+  }
+  return isFinite(y) ? [0, y, zMax - back] : null;
+}
+
+/** the highest hull point on the centreline at z (model units): the deck or the foredeck there */
+function deckAt(geo, z) {
+  if (!geo) return null;
+  const P = geo.attributes.position.array;
+  let y = -Infinity;
+  for (let d = 0.3; d < 2.5 && !isFinite(y); d *= 2)
+    for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i]) < 0.6 && Math.abs(P[i + 2] - z) < d && P[i + 1] < 8) y = Math.max(y, P[i + 1]);
+  return isFinite(y) ? y : null;
+}
+
 export class Searchlight {
   constructor(scene) {
     this.on = false;
@@ -92,8 +119,19 @@ export class Searchlight {
       const sc = p.spec.scale || 1, L = (p.spec.length || 6) / sc, info = p.info || {};
       // a size for the boat: a little lamp on a dinghy, a big one on a ship (in the model's own units)
       f.userData.size = Math.max(0.8, Math.min(9, (p.spec.length || 6) / 7)) / sc;
-      const bow = info.bowZ != null ? info.bowZ - 0.6 : L * 0.36;
-      f.position.set(0, info.deckY ?? info.gunwale ?? 0.7, Math.min(bow, L * 0.42));
+      if (info.searchlight) f.position.set(...info.searchlight);
+      else {
+        const at = stemHead(p.hullGeo, L);
+        f.position.set(0, at ? at[1] : info.deckY ?? info.gunwale ?? 0.7, at ? at[2] : L * 0.36);
+      }
+      // the gilt lion on the stem has the bow: the lamp stands just behind it, on the deck there
+      const fig = p.tilt.children.find((c) => c.userData.figurehead);
+      const r = f.userData.size * 0.45;
+      if (fig && f.position.z + r > fig.userData.zBack) {
+        const z = fig.userData.zBack - r * 1.3;
+        const at = deckAt(p.hullGeo, z);
+        f.position.set(f.position.x, at ?? f.position.y, z);
+      }
     }
     return f;
   }

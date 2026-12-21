@@ -288,7 +288,7 @@ export class Jobs {
       this.beam.material.opacity = 0.16 + 0.07 * Math.sin(this.t * 3);
       this.ui.jobUpdate({
         title: f.kind === 'emergency' ? `🚑 Emergency: ${f.dest.name}` : f.kind === 'ferry' ? `🌊 Ferry to the passerelle, ${f.dest.name}` : `Taxi to ${f.dest.name}`,
-        time: f.time, dist: d, bearing: Math.atan2(dx, dz) - player.heading,
+        time: f.time, dist: d, bearing: Math.atan2(dx, dz) - player.heading, at: f.dest.water,
         sub: f.kind === 'emergency' ? (f.time > 0 ? 'Hurry: the bonus runs out with the clock' : 'Late! Get there anyway')
           : P ? P.sub(f.time == null || f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : 'Late: no tip')
             : f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : `Late: fare €${f.fare}, no tip`,
@@ -510,7 +510,7 @@ export class Jobs {
       this.beam.visible = true;
       this.beam.position.set(r.dest.water[0], 35, r.dest.water[1]);
       this.beam.material.opacity = 0.16 + 0.07 * Math.sin(this.t * 3);
-      this.ui.jobUpdate({ title: 'Cargo run', time: null, dist: d, bearing: Math.atan2(dx, dz) - player.heading, sub: 'Pull up alongside the cargo boat and stop' });
+      this.ui.jobUpdate({ at: [player.x + dx, player.z + dz], title: 'Cargo run', time: null, dist: d, bearing: Math.atan2(dx, dz) - player.heading, sub: 'Pull up alongside the cargo boat and stop' });
     }
     if (d < 6 + player.beam * 0.5 && player.speed < 1.3) {
       this.cargoRun = null;

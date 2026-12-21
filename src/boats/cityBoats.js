@@ -51,7 +51,7 @@ export function modelMarketBoat(b) {
 }
 
 /** the rubbish boat: white and green, a skip amidships and a grab crane forward */
-export function modelRubbishBoat(b) {
+export function modelRubbishBoat(b, { crane = true } = {}) {
   const sec = hull(b, {
     L: 8.5, stations: 12,
     w: (t) => (t < 0.62 ? 1.12 : 1.12 * Math.sqrt(Math.max(0, 1 - ((t - 0.62) / 0.38) ** 2))),
@@ -73,17 +73,26 @@ export function modelRubbishBoat(b) {
     b.box(x - 0.25, 1.5, z - 0.3, x + 0.25, 1.82 + (i % 2) * 0.08, z + 0.3, bags[i % bags.length]);
   }
   // the grab crane: a yellow post, a jib reaching out over the side and the grab hanging from it
+  // (yours, as a player boat, is a working one: see boats/garbageBarge.js; here just its base)
   const yel = col('#e3b52a'), steel = col('#3a3d40');
-  b.box(-0.2, 0.6, 1.6, 0.2, 2.9, 2.0, yel);
-  b.rod([0, 2.8, 1.8], [-1.9, 3.3, 2.6], 0.09, yel);
-  b.rod([-1.9, 3.3, 2.6], [-1.9, 2.3, 2.6], 0.015, steel);
-  b.box(-2.15, 1.9, 2.35, -1.65, 2.3, 2.85, steel);
+  if (crane) {
+    b.box(-0.2, 0.6, 1.6, 0.2, 2.9, 2.0, yel);
+    b.rod([0, 2.8, 1.8], [-1.9, 3.3, 2.6], 0.09, yel);
+    b.rod([-1.9, 3.3, 2.6], [-1.9, 2.3, 2.6], 0.015, steel);
+    b.box(-2.15, 1.9, 2.35, -1.65, 2.3, 2.85, steel);
+  } else {
+    b.box(-0.5, 0.05, 0.9, 0.5, 0.62, 2.2, steel); // the foredeck's crane plinth, on the floor
+    b.box(-0.84, 0.02, -2.4, 0.84, 0.1, 0.9, col('#5a5a56')); // and a deck under the skip
+  }
   // a little wheelhouse aft
   b.box(-0.6, 0.45, -3.6, 0.6, 1.75, -2.6, col('#eeece6'));
   b.box(-0.61, 1.25, -3.55, 0.61, 1.6, -2.65, col('#1d2328'));
   b.box(-0.7, 1.75, -3.7, 0.7, 1.85, -2.5, col('#2f8a4a'));
   // a crewman in an orange vest on the foredeck
-  b.box(0.35, 0.45, 2.5, 0.65, 1.35, 2.75, col('#e8742a'));
-  b.cyl(0.5, 2.62, 1.35, 1.6, 0.11, 0.1, 6, col('#d9a77f'));
-  return { sternZ: -4.25, gunwale: sec(0).h, noOutboard: true, hideDriver: true, driver: [0, 0.1, -3.1] };
+  if (crane) {
+    b.box(0.35, 0.45, 2.5, 0.65, 1.35, 2.75, col('#e8742a'));
+    b.cyl(0.5, 2.62, 1.35, 1.6, 0.11, 0.1, 6, col('#d9a77f'));
+  }
+  // the helm's in the little wheelhouse aft: the cockpit view looks out over its roof, past the skip
+  return { sternZ: -4.25, gunwale: sec(0).h, noOutboard: true, hideDriver: true, driver: [0, 0.1, -3.1], eye: [0, 2.95, -2.55], deckY: 0.6 };
 }

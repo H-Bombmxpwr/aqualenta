@@ -69,8 +69,8 @@ export class AirTraffic {
       pl.mode = 'escort';
       pl.slot = escorts.length; // a place round you: an angle and a distance, slowly turning
       pl.ang = [2.3, -2.3, Math.PI][pl.slot] ?? Math.random() * 6.28;
-      pl.dist = 45 + pl.slot * 18 + Math.random() * 15;
-      pl.dy = [8, -6, 14][pl.slot] ?? 0;
+      pl.dist = 70 + pl.slot * 25 + Math.random() * 20;
+      pl.dy = [12, -10, 20][pl.slot] ?? 0;
       pl.wheel = (Math.random() < 0.5 ? -1 : 1) * (0.05 + Math.random() * 0.04); // rad/s round you
     }
     // down you come: they peel away and fly on
@@ -93,7 +93,15 @@ export class AirTraffic {
         const ty = Math.max(40, (player.lift || 100) + pl.dy + Math.sin(this.t * 0.3 + pl.slot) * 4);
         // plus where you'll be in a moment, so it flies alongside rather than chasing
         const lead = 1.2, vx = player.vx || 0, vz = player.vz || 0;
-        const dx = tx + vx * lead - pl.x, dz = tz + vz * lead - pl.z, d = Math.hypot(dx, dz);
+        let ax = tx + vx * lead, az = tz + vz * lead;
+        // too close to you (crossing over to its place, say): it sheers off, outward and up
+        const ox = pl.x - player.x, oz = pl.z - player.z, oy = pl.y - (player.lift || 0), od = Math.hypot(ox, oz, oy);
+        if (od < 40) {
+          const push = (40 - od) * 3;
+          ax += (ox / (od || 1)) * push; az += (oz / (od || 1)) * push;
+          pl.y += Math.sign(oy || 1) * (40 - od) * 0.4 * dt;
+        }
+        const dx = ax - pl.x, dz = az - pl.z, d = Math.hypot(dx, dz);
         const want = Math.atan2(dx, dz);
         const err = Math.atan2(Math.sin(want - pl.heading), Math.cos(want - pl.heading));
         turn = Math.max(-0.7, Math.min(0.7, err * 1.6));

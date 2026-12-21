@@ -19,6 +19,7 @@ const KEYS = {
   taxi: { hull: ['#7b4a2b'], trim: ['#e8e0cc'] },
   topo: { hull: ['#e9e4d8'], trim: ['#b03a2e'] },
   market: { hull: ['#2f6b5a'], trim: ['#f2d23c'] },
+  rubbish: { hull: ['#eeece6'], trim: ['#2f8a4a'] },
   police: { hull: ['#2f5fa8'], trim: ['#f1eee6'] },
   ambulance: { hull: ['#f1eee6'], trim: ['#e8742a'] },
   gondola: { hull: ['#17171a', '#121214'], trim: ['#b08a3a'], uph: ['#8e1f24'] },
@@ -65,6 +66,10 @@ export function buildFigurehead(hullGeo, halfBeam, material, modelLion) {
   m.userData.shared = true; // (one geometry for every boat)
   m.scale.setScalar(s);
   m.position.set(0, yTop - 0.1 * s, zMax - 0.55 * s);
+  if (!figGeo.boundingBox) figGeo.computeBoundingBox();
+  m.userData.figurehead = true;
+  m.userData.zBack = m.position.z + figGeo.boundingBox.min.z * s; // (the searchlight mounts behind this)
+  m.userData.yTop = m.position.y + figGeo.boundingBox.max.y * s;
   return m;
 }
 

@@ -6,7 +6,7 @@
 
 Acqua Lenta runs in any recent desktop or mobile browser with WebGL 2: Chrome, Edge, Firefox or Safari. There's
 nothing to install. On the title screen press **Start** (or any key). Your boat is waiting in a canal near the
-middle of the city.
+middle of the city, close to the world's **0, 0**: every voyage starts there.
 
 On the first visit a short **tour** offers five steps: driving, a taxi fare, a postcard and a fishing line.
 An arrow points to each target. You can skip it and replay it later from *Settings → Replay the tour*.
@@ -21,7 +21,10 @@ that in the Daily panel.
 
 Under the minimap is the kind of place you're in: the city canals, a grand canal, the open lagoon, a lighthouse,
 an island's coast, or a region by name (a painted village, the fish farms, the abandoned islands and so on). The big
-map ({kbd}`M`) shows it too, in its bottom-left corner. Above the minimap are your lion collection (left;
+map ({kbd}`M`) shows it too, in its bottom-left corner, and your coordinate in its bottom-right: *X, Y*,
+in metres from 0, 0. Whatever you're steering for (a fare, a delivery, a fire, a lion's chart or rumour,
+a café to sell fruit to) shows its own coordinate under the arrow up top. For a rough chart or a rumour
+that's the centre of its circle, not the lion. Above the minimap are your lion collection (left;
 click it for the trophy cabinet) and your purse (right): the money you've earned in this world.
 
 Messages at the top of the screen and trophy pop-ups don't stay up long. The bell in the *Log* group of

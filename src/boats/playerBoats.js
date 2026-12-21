@@ -9,7 +9,7 @@ import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } fr
 import { buildYacht } from '../easter/yachtModel.js';
 import { modelFanboat } from './fanboat.js';
 import { modelHydrofoil } from './hydrofoil.js';
-import { modelMarketBoat } from './cityBoats.js';
+import { modelMarketBoat, modelRubbishBoat } from './cityBoats.js';
 import { modelFireboat } from './fireboat.js';
 import { modelDuckboat } from './duckboat.js';
 import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
@@ -152,6 +152,15 @@ export const PLAYER_BOATS = {
     thrust: 3.2, linDrag: 0.05, quadDrag: dragFor(8.2, 3.2, 0.05), latDrag: 2.8, turn: 0.75, response: 2.0,
     hull: hullPts(4, 1.05), halfBeam: 1.05, length: 8, camDist: 12, camHeight: 4.4, build: 1.25,
     pitchHz: 0.75, rollHz: 0.8, damp: 0.5, trim: 0.35, bank: 0.3,
+  },
+  rubbish: {
+    name: 'Rubbish boat',
+    blurb: 'the city’s dawn round, white and green, with a skip amidships and a little grab crane on the foredeck',
+    model: (b) => modelRubbishBoat(b, { crane: false }),
+    // ~15 kn: a steady working hull
+    thrust: 3.0, linDrag: 0.05, quadDrag: dragFor(7.7, 3.0, 0.05), latDrag: 2.9, turn: 0.72, response: 2.0,
+    hull: hullPts(4.25, 1.12), halfBeam: 1.12, length: 8.5, camDist: 12.5, camHeight: 4.6, build: 1.3,
+    pitchHz: 0.7, rollHz: 0.75, damp: 0.5, trim: 0.3, bank: 0.3,
   },
   speedboat: {
     name: 'Speedboat',
@@ -325,4 +334,4 @@ for (const s of Object.values(PLAYER_BOATS)) {
   s.inertia = yawInertia(s.mass, s.length, s.halfBeam * 2);
 }
 
-export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'hydrofoil', 'fanboat', 'taxi', 'topo', 'market', 'police', 'ambulance', 'fireboat', 'duck', 'gondola', 'sailboat', 'seaplane', 'vaporetto'];
+export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'hydrofoil', 'fanboat', 'taxi', 'topo', 'market', 'rubbish', 'police', 'ambulance', 'fireboat', 'duck', 'gondola', 'sailboat', 'seaplane', 'vaporetto'];

@@ -1,22 +1,40 @@
 # Boats
 
-<p class="lede">Eighteen boats, each with its own handling and one trick of its own: its quirk.</p>
+<p class="lede">Eighteen boats to switch between, and the big ships besides, each with its own handling and one trick of its own: its quirk.</p>
 
 Change boat in the *Boats* panel (top bar, left), or cycle with {kbd}`V`. {kbd}`R` jumps to your saved
 favourite. Your boat's quirk is described in the panel. Where a quirk has an action, it's on {kbd}`E`.
 
 <div class="shots">
-  <figure><img src="../_static/shots/boat-gondola.webp" alt="" loading="lazy" /><figcaption>Gondola</figcaption></figure>
-  <figure><img src="../_static/shots/boat-taxi.webp" alt="" loading="lazy" /><figcaption>Water taxi</figcaption></figure>
-  <figure><img src="../_static/shots/boat-police.webp" alt="" loading="lazy" /><figcaption>Polizia</figcaption></figure>
-  <figure><img src="../_static/shots/boat-topo.webp" alt="" loading="lazy" /><figcaption>Topo</figcaption></figure>
-  <figure><img src="../_static/shots/boat-skiff.webp" alt="" loading="lazy" /><figcaption>Skiff</figcaption></figure>
-  <figure><img src="../_static/shots/boat-runabout.webp" alt="" loading="lazy" /><figcaption>Runabout</figcaption></figure>
-  <figure><img src="../_static/shots/boat-sailboat.webp" alt="" loading="lazy" /><figcaption>Sailboat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-fanboat.webp" alt="" loading="lazy" /><figcaption>Fan boat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-speedboat.webp" alt="" loading="lazy" /><figcaption>Speedboat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-vaporetto.webp" alt="" loading="lazy" /><figcaption>Vaporetto</figcaption></figure>
-  <figure><img src="../_static/shots/boat-barge.webp" alt="" loading="lazy" /><figcaption>Barge</figcaption></figure>
+  <figure><img src="../_static/shots/boat-skiff.webp" alt="Skiff" loading="lazy" /><figcaption>Skiff</figcaption></figure>
+  <figure><img src="../_static/shots/boat-dinghy.webp" alt="Dinghy" loading="lazy" /><figcaption>Dinghy</figcaption></figure>
+  <figure><img src="../_static/shots/boat-runabout.webp" alt="Runabout" loading="lazy" /><figcaption>Runabout</figcaption></figure>
+  <figure><img src="../_static/shots/boat-speedboat.webp" alt="Speedboat" loading="lazy" /><figcaption>Speedboat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-hydrofoil.webp" alt="Hydrofoil" loading="lazy" /><figcaption>Hydrofoil</figcaption></figure>
+  <figure><img src="../_static/shots/boat-fanboat.webp" alt="Fan boat" loading="lazy" /><figcaption>Fan boat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-taxi.webp" alt="Water taxi" loading="lazy" /><figcaption>Water taxi</figcaption></figure>
+  <figure><img src="../_static/shots/boat-topo.webp" alt="Topo" loading="lazy" /><figcaption>Topo</figcaption></figure>
+  <figure><img src="../_static/shots/boat-market.webp" alt="Fruit boat" loading="lazy" /><figcaption>Fruit boat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-rubbish.webp" alt="Rubbish boat" loading="lazy" /><figcaption>Rubbish boat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-police.webp" alt="Polizia" loading="lazy" /><figcaption>Polizia</figcaption></figure>
+  <figure><img src="../_static/shots/boat-ambulance.webp" alt="Ambulanza" loading="lazy" /><figcaption>Ambulanza</figcaption></figure>
+  <figure><img src="../_static/shots/boat-fireboat.webp" alt="Fireboat" loading="lazy" /><figcaption>Fireboat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-duck.webp" alt="Duck boat" loading="lazy" /><figcaption>Duck boat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-gondola.webp" alt="Gondola" loading="lazy" /><figcaption>Gondola</figcaption></figure>
+  <figure><img src="../_static/shots/boat-sailboat.webp" alt="Sailboat" loading="lazy" /><figcaption>Sailboat</figcaption></figure>
+  <figure><img src="../_static/shots/boat-seaplane.webp" alt="Seaplane" loading="lazy" /><figcaption>Seaplane</figcaption></figure>
+  <figure><img src="../_static/shots/boat-vaporetto.webp" alt="Vaporetto" loading="lazy" /><figcaption>Vaporetto</figcaption></figure>
+  <figure><img src="../_static/shots/boat-barge.webp" alt="Barge" loading="lazy" /><figcaption>Barge</figcaption></figure>
+  <figure><img src="../_static/shots/boat-garbage.webp" alt="Garbage barge" loading="lazy" /><figcaption>Garbage barge</figcaption></figure>
+  <figure><img src="../_static/shots/boat-cruise.webp" alt="Cruise ship" loading="lazy" /><figcaption>Cruise ship</figcaption></figure>
+  <figure><img src="../_static/shots/boat-liner.webp" alt="Ocean liner" loading="lazy" /><figcaption>Ocean liner</figcaption></figure>
+</div>
+
+<div class="shots">
+  <figure><img src="../_static/shots/rubbish-crane.webp" alt="The rubbish boat's crane lifting a sack out of a canal" loading="lazy" /><figcaption>The rubbish boat's grab crane at work</figcaption></figure>
+  <figure><img src="../_static/shots/fruit-guide.webp" alt="The fruit boat following the arrow to a buyer, with the fruit hold panel" loading="lazy" /><figcaption>Fruit boat: off to a buyer, the hold panel by the speedometer</figcaption></figure>
+  <figure><img src="../_static/shots/cruise-heli.webp" alt="The cruise ship with its helicopter on the pad" loading="lazy" /><figcaption>The cruise ship and its helicopter</figcaption></figure>
+  <figure><img src="../_static/shots/seaplane-escorts.webp" alt="Seaplanes flying in company" loading="lazy" /><figcaption>Seaplanes in company, aloft</figcaption></figure>
 </div>
 
 ## The fleet
@@ -32,13 +50,14 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Sailboat** | Wind-driven (~14 kn on a reach). | *Spinnaker:* boost hoists it. {kbd}`E` tacks. |
 | **Water taxi** | The classic varnished motor launch. | *Radio dispatch:* {kbd}`E` radios for a fare from anywhere. Fares pay 1.5×. |
 | **Topo** | The city's workhorse cargo boat. | *Cargo hold:* unload to run light. Stop by a quay and {kbd}`E` to load up. Loaded, nothing knocks you about. |
-| **Fruit boat** | The market boat, heaped with crates of fruit and vegetables under a striped awning (~16 kn). | *Market run:* {kbd}`E` guides you to the nearest fruit stand (a striped awning on a quay, also marked on the minimap while you're in this boat) with the arrow up top and a gold route line. Stop beside it and {kbd}`E` sells a crate (€5–11, half as much again at the morning market). Twelve crates aboard; one more is packed every 30 s. |
+| **Fruit boat** | The market boat, heaped with crates of fruit and vegetables under a striped awning (~16 kn). | *Market run:* {kbd}`E` guides you to the nearest buyer, a café terrace or a fruit stand (a striped awning on a quay, marked on the minimap while you're in this boat), with the arrow up top and a gold route line. Stop beside it and {kbd}`E` sells the whole load at once (€5–12 a crate, a little more at cafés, half as much again at the morning market). The *Fruit hold* panel above the speedometer shows the crates aboard (twelve at most) and the countdown to the next one: one is packed every 20 s. |
+| **Rubbish boat** | The city's dawn round: white and green, a skip amidships and a little grab crane on the foredeck (~15 kn). | *Grab crane:* while you're aboard, the city's rubbish floats about the canals (bags, crates, planks, tyres; on the minimap). Stop beside a piece and {kbd}`E`: the crane swings out, grabs it and drops it on the skip. Paid by weight. |
 | **Polizia** | A police launch. | *Siren:* {kbd}`E` for lights and siren. Boats ahead pull over. |
 | **Ambulanza** | A water ambulance. | *Emergency call:* {kbd}`E` takes a call. Race the patient to hospital. |
 | **Hydrofoil** | A Venetian runabout on foils: an ivory hull with a burgundy stripe, a varnished mahogany deck, leather seats and brass fittings. | *Foils:* it handles nimbly in the water; it rises onto its foils once you boost ({kbd}`Shift`) past about 40 kn on open water (it makes only about 37 kn on {kbd}`W` alone), and only up there does it get fast, building speed gradually to about 115 kn, a little quicker than the speedboat. Up there it's fast but slow to answer the helm, and it slides in the turns. Drop below about 33 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
 | **Fireboat** | The fire brigade's red launch with two roof cannons. | *Water cannons:* {kbd}`E` turns both on, the bow one firing ahead and the stern one astern, with the blue lights flashing. Each swings onto a burning building in its reach. Fires break out around the city while you're aboard; put them out for pay. |
 | **Duck boat** | A yellow amphibious tour bus (~16 kn), steady in the water. | *Amphibious:* drive up a gentle beach and keep going on land, faster than afloat. Its wheels turn as it goes, and spin and throw up grass if you floor it from a standstill. Walls and houses still stop it. |
-| **Seaplane** | A high-wing floatplane. | *Fly:* it reaches about 100 kn on the water, and with 67 kn on and clear water ahead {kbd}`E` takes off. Speed builds and falls slowly, and it stays up down to about 29 kn. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. Other seaplanes, in their own colours, come and fly with you while you're up, and peel away when you land; on the water you'll see one cross high overhead now and then. It climbs over the islands' mountains by itself; fly into a tower, a building or a mountainside anyway and you crash, and it's set down on the nearest open water, stopped. |
+| **Seaplane** | A high-wing floatplane. | *Fly:* it reaches about 100 kn on the water, and with 67 kn on and clear water ahead {kbd}`E` takes off. Speed builds and falls slowly, and it stays up down to about 29 kn. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. Other seaplanes, in their own colours, come and fly with you while you're up (keeping a respectful distance), and peel away when you land; on the water you'll see one cross high overhead now and then. It climbs over the islands' mountains by itself; fly into a tower, a building or a mountainside anyway and you crash, and it's set down on the nearest open water, stopped. |
 | **Vaporetto** | A water bus. | *Water bus:* stop at a yellow stand and riders get on and off (€1.50 a ticket). |
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |

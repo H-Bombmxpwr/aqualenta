@@ -208,6 +208,12 @@ body.touch #lion-badge { right: max(1rem, env(safe-area-inset-right)); bottom: a
   background: rgba(30, 22, 16, 0.6);
 }
 #bigmap-where small { font-size: 0.78rem; }
+#bigmap-xy {
+  position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); right: max(1rem, env(safe-area-inset-right));
+  padding: 0.45rem 0.9rem; border-radius: 14px; font-size: 0.9rem; font-variant-numeric: tabular-nums;
+  background: rgba(30, 22, 16, 0.6); color: var(--cream);
+}
+.xy { font-size: 0.75rem; opacity: 0.8; font-variant-numeric: tabular-nums; margin-top: 0.15rem; }
 
 #trial, #job {
   position: fixed;
@@ -324,6 +330,22 @@ body.menu-open #flight, body.photo-mode #flight { visibility: hidden; }
 body.touch #flight { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 3.6rem); }
 
 /* sailboat wind panel */
+/* the fruit boat's hold: crates aboard and the next one being packed, above the speedometer */
+#hold {
+  position: fixed;
+  bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 7.6rem);
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 12; width: 132px; padding: 0.45rem 0.6rem 0.5rem;
+  border-radius: 16px; background: var(--glass); color: var(--cream);
+  text-align: center; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); pointer-events: none;
+}
+body.touch #hold { bottom: auto; top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.2rem); }
+.hold-crates { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin: 0.35rem 0.1rem 0.3rem; }
+.hold-crates i { height: 9px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); }
+.hold-crates i.on { background: #e9a640; box-shadow: inset 0 -2px 0 #9b5f1c; }
+.hold-n { font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.hold-next { font-size: 0.72rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
+#hold-bar { height: 100%; width: 0; background: #e9a640; border-radius: 2px; }
 #wind {
   position: fixed;
   /* just above the speedometer, like the seaplane's flight panel */
@@ -897,7 +919,39 @@ html.big-text .hint, html.big-text #toast, html.big-text #prompt { font-size: 1.
 .dl-boards li button.race:hover { opacity: 1; }
 .dl-boards .none { font-size: 0.8rem; opacity: 0.6; }
 .dl-me { gap: 1rem; flex-wrap: wrap; font-size: 0.85rem; }
-.dl-me input#dl-nick { width: 9rem; margin-left: 0.1rem; padding: 0.2rem 0.4rem; border-radius: 6px; border: 1px solid rgba(255, 245, 230, 0.25); background: rgba(0, 0, 0, 0.25); color: inherit; font: inherit; }
+.dl-me label { width: auto; opacity: 0.95; }
+.dl-me input#dl-nick { width: 9rem; margin-left: 0.2rem; }
+/* text fields: dark glass with a brass rim that warms when you type */
+.field {
+  padding: 0.3rem 0.6rem; border-radius: 10px;
+  border: 1px solid rgba(216, 176, 74, 0.45); background: rgba(20, 14, 10, 0.45);
+  color: var(--cream); font: inherit; font-size: 0.95rem; outline: none;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.15s, box-shadow 0.15s;
+  -webkit-user-select: text; user-select: text;
+}
+.field::placeholder { color: rgba(251, 243, 230, 0.4); }
+.field:focus { border-color: #e9c46a; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(233, 196, 106, 0.18); }
+/* the cheat box: a little brass code plate, typed in capitals and spaced like an engraving */
+.cheat-field { width: 11rem; font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.22em; text-transform: uppercase; text-align: center; }
+.cheat-row label { width: auto; }
+.cheat-field.ok { border-color: #8fd18a; }
+.cheat-field.bad { border-color: #e0715a; animation: cheat-shake 0.3s; }
+@keyframes cheat-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+/* check boxes: a brass-rimmed box with a cream tick, not the browser's blue one */
+input[type='checkbox'] {
+  -webkit-appearance: none; appearance: none; flex: none;
+  width: 1.05rem; height: 1.05rem; margin: 0; border-radius: 5px; cursor: pointer;
+  border: 1.5px solid rgba(216, 176, 74, 0.75); background: rgba(20, 14, 10, 0.45);
+  display: inline-grid; place-content: center; transition: background 0.15s;
+}
+input[type='checkbox']::after {
+  content: ''; width: 0.55rem; height: 0.3rem; margin-top: -0.12rem;
+  border: solid var(--ink); border-width: 0 0 2px 2px; transform: rotate(-45deg) scale(0); transition: transform 0.12s;
+}
+input[type='checkbox']:checked { background: #d8b04a; border-color: #d8b04a; }
+input[type='checkbox']:checked::after { transform: rotate(-45deg) scale(1); }
+input[type='checkbox']:focus-visible { outline: 2px solid #e9c46a; outline-offset: 2px; }
 @media (max-width: 560px) { .dl-boards { grid-template-columns: 1fr; } }
 .td-note { margin: 0.4rem 0; font-size: 0.85rem; line-height: 1.45; }
 .dl-me label { white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; }

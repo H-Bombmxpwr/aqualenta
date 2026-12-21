@@ -115,6 +115,11 @@ export class Deliveries {
     if (bumped) j.knocks = (j.knocks || 0) + 1;
     if (bumped && j.broken < j.crates) {
       j.broken = Math.min(j.crates, j.broken + KNOCK * j.crates);
+      if (!j.daily && j.broken >= j.crates - 1e-6) {
+        // nothing left worth delivering: the job's off
+        this.cancel('💥 Every crate is smashed: the delivery is off. Pick up another at a loading dock');
+        return;
+      }
       this.ui.toast(`Crash! Some of the goods are broken (−${Math.round(KNOCK * 100)}%)`, 1500);
     }
     const [wx, wz] = j.dest.water;
@@ -128,7 +133,7 @@ export class Deliveries {
     const intact = Math.max(0, 1 - j.broken / j.crates);
     this.ui.jobUpdate({
       title: j.daily ? `📅 Daily delivery: ${j.dest.name}` : `Delivery: ${j.dest.name}`,
-      time: j.daily ? j.t : left > 0 ? left : null, up: !!j.daily, dist: d, bearing: Math.atan2(dx, dz) - player.heading,
+      time: j.daily ? j.t : left > 0 ? left : null, up: !!j.daily, dist: d, at: [wx, wz], bearing: Math.atan2(dx, dz) - player.heading,
       sub: j.daily ? `${j.knocks || 0} knock${j.knocks === 1 ? '' : 's'} (+${(j.knocks || 0) * 5} s) · stop at the quay to finish` : `${j.crates} crate${j.crates > 1 ? 's' : ''} · ${Math.round(intact * 100)}% intact · €${Math.round(j.pay * intact)}${left > 0 ? ' + speed bonus' : ''}`,
     });
     if (d < 7 + player.beam * 0.5 && player.speed < 1.3) {

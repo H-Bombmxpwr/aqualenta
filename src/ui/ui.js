@@ -43,6 +43,9 @@ export function fmtTime(t) {
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
 }
 
+/** a world coordinate, in metres from 0, 0 (where every voyage starts) */
+export const fmtXY = (x, z) => `${Math.round(x).toLocaleString()}, ${Math.round(z).toLocaleString()}`;
+
 export class UI {
   constructor(handlers) {
     this.h = handlers;
@@ -721,6 +724,13 @@ export class UI {
   jobHide() { $('job').classList.add('hidden'); }
 
   /** the lion lead you're following: an arrow, how far, and what to do; null hides it */
+  /** where you're bound: its coordinate, under the arrow (the job panel and the lead panel) */
+  _at(id, at) {
+    const el = $(id);
+    if (!el) return;
+    el.classList.toggle('hidden', !at);
+    if (at) el.textContent = '⌖ ' + fmtXY(at[0], at[1]);
+  }
   leadUpdate(n) {
     const el = $('lead');
     if (!n) { el.classList.add('hidden'); return; }
@@ -730,6 +740,7 @@ export class UI {
     $('lead-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
     $('lead-dist').textContent = n.dist >= 1500 ? `${(n.dist / 1000).toFixed(1)} km` : `${Math.round(n.dist)} m`;
     $('lead-sub').textContent = n.sub;
+    this._at('lead-xy', n.at);
     $('lead-tp').classList.toggle('hidden', !(n.dist > 10000));
   }
   jobUpdate(j) {
@@ -744,6 +755,7 @@ export class UI {
     $('job-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
     $('job-dist').textContent = `${Math.round(j.dist)} m`;
     $('job-sub').textContent = j.sub;
+    this._at('job-xy', j.at);
   }
   flash() {
     const f = $('flash');

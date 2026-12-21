@@ -337,9 +337,10 @@ export function modelBarge(b) {
     b.box(-1.6, dy, z0, -0.1, dy + h, z0 + 1.5, cargo[i % 4]);
     b.box(0.1, dy, z0, 1.6, dy + h * 0.8, z0 + 1.5, cargo[(i + 2) % 4]);
   }
-  // wheelhouse aft
-  const w = sec(0.1);
-  b.box(-1.3, w.h - 0.2, w.z - 1.1, 1.3, w.h + 1.9, w.z + 1.1, col('#e8e2d2'), { top: col('#3a3a3a') });
+  // wheelhouse aft, on its own deck (closed down to the hull floor: nothing to see under it)
+  const w = sec(0.1), a0 = sec(0.012);
+  b.box(-1.98, d0.k + 0.3, a0.z, 1.98, dy, d0.z, col('#4a5258'), { top: col('#6d675c') });
+  b.box(-1.3, w.k + 0.25, w.z - 1.1, 1.3, w.h + 1.9, w.z + 1.1, col('#e8e2d2'), { top: col('#3a3a3a') });
   for (const z of [w.z + 1.11]) b.quad([-1.1, w.h + 1.0, z], [1.1, w.h + 1.0, z], [1.1, w.h + 1.7, z], [-1.1, w.h + 1.7, z], col('#2a343c'), [0, 0, 1]);
   for (const x of [-1.31, 1.31]) b.quad([x, w.h + 1.0, w.z - 0.8], [x, w.h + 1.0, w.z + 0.8], [x, w.h + 1.7, w.z + 0.8], [x, w.h + 1.7, w.z - 0.8], col('#2a343c'), [Math.sign(x), 0, 0]);
   b.cyl(0.7, w.z - 0.6, w.h + 1.9, w.h + 2.9, 0.14, 0.14, 6, col('#2b2b2b'));

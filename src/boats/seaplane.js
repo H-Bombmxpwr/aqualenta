@@ -54,7 +54,8 @@ export function modelSeaplane(b, pal = null) {
   b.box(-0.05, 2.25, -6.2, 0.05, 3.6, -5.2, red);
   b.box(-1.9, 2.05, -6.1, 1.9, 2.14, -5.4, cream);
   b.box(-0.08, 1.9, 3.4, 0.08, 2.2, 3.5, dark); // spinner base
-  return {
+  return { searchlight: [1.35, 0.35, 1.9], // (on the port float's nose, clear of the propeller)
+    
     sternZ: -5, gunwale: 1.2, noOutboard: true,
     // the name along both sides of the tail boom, like a registration; a flag on the right float's stern
     plates: [[0.365, 1.92, -2.7, 2.2, -Math.PI / 2], [-0.365, 1.92, -2.7, 2.2, Math.PI / 2]], flag: [1.35, 0.35, -2.3],

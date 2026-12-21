@@ -120,6 +120,7 @@ export class PlayerBoat {
     this.vTop = (-l + Math.sqrt(l * l + 4 * q * T)) / (2 * q);
     this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
     const hull = new THREE.Mesh(hb.build(), this.material);
+    this.hullGeo = hull.geometry; // (the searchlight finds the stem head on it)
     hull.castShadow = hull.receiveShadow = true;
     this.tilt.add(hull);
     // water mask: an invisible cap inside the hull so the water plane never
@@ -232,7 +233,7 @@ export class PlayerBoat {
     this.tilt.add(this.driver);
     // a taxi passenger seat: opposite side from the driver, a little forward
     const pb = new MeshBuilder(false);
-    modelSeatedDriver(pb);
+    modelSeatedDriver(pb, { shirt: '#f2c230', hat: false }); // (the fare: the same yellow as on the quay)
     this.passenger = new THREE.Mesh(pb.build(), this.material);
     this.passenger.castShadow = true;
     this.passenger.scale.setScalar(people);
@@ -431,7 +432,12 @@ export class PlayerBoat {
       ? 0.22 + 1.05 * Math.min(1, Math.abs(this.throttle) * 1.15 + (this.boosting ? 0.25 : 0)) + 0.18 * Math.min(1, Math.abs(vf) / 8)
       : 0.35 + 0.85 * Math.min(1, Math.abs(vf) / 3.5) + 0.35 * Math.abs(this.throttle);
     const highSpeedDamp = 1 - (sp.speedDamp ?? 0.35) * Math.min(1, Math.max(0, vf - 6) / 10);
-    const dir = vf < -0.3 && !sp.airRudder ? -1 : 1;
+    // backing up, the stern leads, so the helm turns the other way (as a car's does), but only when you mean
+    // to: knocked backwards off a wall with the throttle still open, left stays left. And it eases over rather
+    // than snapping, so the helm never jerks the other way mid-turn
+    const backing = !sp.airRudder && vf < -0.3 && this.throttle < -0.05;
+    this.revBlend = (this.revBlend ?? 1) + ((backing ? -1 : 1) - (this.revBlend ?? 1)) * Math.min(1, dt * 4);
+    const dir = this.revBlend;
     const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn * md.turn;
     this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response * md.response);
     this.heading += this.yawRate * dt;

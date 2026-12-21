@@ -61,6 +61,7 @@
     <div id="bigmap" class="hidden">
       <canvas id="bigmap-canvas"></canvas>
       <div id="bigmap-where" class="where"></div>
+      <div id="bigmap-xy" title="Where you are: metres from 0, 0, where every voyage starts (X, Y)"></div>
       <div class="bigmap-bar">
         <button id="bigmap-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
         <button id="bigmap-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
@@ -69,6 +70,13 @@
     </div>
 
     <!-- sailboat only: the wind relative to your boat (bow = up); drag the dial or use the buttons -->
+    <div id="hold" class="hidden" aria-live="off">
+      <div class="wind-title">Fruit hold</div>
+      <div class="hold-crates" id="hold-crates"></div>
+      <div class="hold-n" id="hold-n">12 / 12 crates</div>
+      <div class="wind-power"><div id="hold-bar"></div></div>
+      <div class="hold-next" id="hold-next">Full</div>
+    </div>
     <div id="wind" class="hidden">
       <div class="wind-title">Wind</div>
       <div class="wind-dial" id="wind-dial" title="Drag to change the wind direction">
@@ -122,6 +130,7 @@
         <span class="trial-arrow" id="job-arrow"><svg viewBox="0 0 16 28" width="18" height="31" aria-hidden="true"><path d="M8 0 L15 11 L10 10 L10 28 L6 28 L6 10 L1 11 Z" fill="currentColor"/></svg></span>
         <span id="job-dist">0 m</span>
       </div>
+      <div class="xy hidden" id="job-xy" title="Where it is: metres from 0, 0 (X, Y)"></div>
       <div class="trial-best" id="job-sub"></div>
       <button class="trial-cancel" id="job-cancel"><span class="desktop-only"><kbd>T</kbd> cancel</span><span class="touch-only">✕ Cancel</span></button>
     </div>
@@ -131,6 +140,7 @@
       <div class="lead-row"><svg class="ic"><use href="#i-lion"/></svg><b id="lead-title">A lion</b><button id="lead-x" title="Stop following">✕</button></div>
       <div class="lead-row"><span class="trial-arrow" id="lead-arrow"><svg viewBox="0 0 16 28" width="14" height="24" aria-hidden="true"><path d="M8 0 L15 11 L10 10 L10 28 L6 28 L6 10 L1 11 Z" fill="currentColor"/></svg></span><span id="lead-dist">0 m</span></div>
       <div class="lead-sub" id="lead-sub"></div>
+      <div class="xy hidden" id="lead-xy" title="Where it is: metres from 0, 0 (X, Y)"></div>
       <button id="lead-tp" class="hidden" title="A long way off: jump to within 1.5 km of it">Teleport within 1.5 km</button>
     </div>
     <div id="radio" class="hidden"><span class="rd-ic"><svg class="ic"><use href="#i-radio"/></svg></span><span id="radio-t"></span></div>
@@ -399,10 +409,10 @@
         <div class="row hint center hidden" id="dl-friend"></div>
         <div class="dl-boards" id="dl-boards"></div>
         <div class="row center dl-me">
-          <label>Your name on the board <input id="dl-nick" maxlength="16" placeholder="Gondolier" autocomplete="off" spellcheck="false"></label>
+          <label>Your name on the board <input id="dl-nick" class="field" maxlength="16" placeholder="Gondolier" autocomplete="off" spellcheck="false"></label>
           <label class="check"><input type="checkbox" id="dl-share"> Share my times</label>
         </div>
-        <div class="row hint">Everyone gets the same Venice, the same boat and the same two courses today, and a new one tomorrow. Finish an event and your best time goes up on the day's board (untick Share to keep it to yourself); race anyone's time trial ghost with the stopwatch by their name. Each knock adds 5 s to the delivery run.</div>
+        <div class="row hint">Everyone gets the same world, the same boat and the same two courses today, and a new one tomorrow. Finish an event and your best time goes up on the day's board (untick Share to keep it to yourself); race anyone's time trial ghost with the stopwatch by their name. Each knock adds 5 s to the delivery run.</div>
         <div class="row center">
           <button id="dl-link">🔗 Copy result link</button>
           <button id="dl-today" class="hidden">Today's challenge</button>
@@ -576,7 +586,7 @@
         <h3>Cheats</h3>
         <div class="row cheat-row">
           <label for="m-cheat">Code</label>
-          <input id="m-cheat" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="type a code" />
+          <input id="m-cheat" class="field cheat-field" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="· · · · · ·" />
           <button id="m-cheat-go">Enter</button>
         </div>
         <div class="row hint" id="m-cheat-note">Codes are in the docs (Settings › Cheats). They change your saved progress for real.</div>

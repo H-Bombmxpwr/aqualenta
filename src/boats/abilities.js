@@ -14,11 +14,11 @@ import { Fireboat } from './fireboat.js';
 import { Duck } from './duckboat.js';
 import { Seaplane } from './seaplane.js';
 import { CruiseHeli } from './cruiseHeli.js';
-import { Garbage } from './garbageBarge.js';
+import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, garbage: Garbage, cruise: CruiseHeli };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -32,6 +32,7 @@ export const QUIRKS = {
   speedboat: { name: 'Water-skier', key: 'skier', text: 'E: send a water-skier out on the tow line. They swing wide in the turns, so mind the walls.' },
   taxi: { name: 'Radio dispatch', key: 'radio', text: 'E: radio for a fare from wherever you are. Fares pay 1.5×.' },
   topo: { name: 'Cargo hold', key: 'cargo', text: 'E: unload the hold to run light and quick. Stop by a quay and press E to load up: loaded, nothing knocks you about.' },
+  rubbish: { name: 'Grab crane', key: 'crane', text: 'The city’s rubbish floats about the canals while you’re aboard (on the minimap): bags, crates, planks, tyres. Stop beside a piece and press E: the little crane swings out, grabs it and drops it on the skip. Paid by weight.' },
   market: { name: 'Market run', key: 'sell', text: 'E: the arrow and a gold route line take you to the nearest café terrace or market stand on the quays. Stop alongside and E sells the whole load at once (€5–12 a crate, more at cafés, half as much again at the morning market). Twelve crates; one more is packed every 20 s.' },
   police: { name: 'Siren', key: 'siren', text: 'E: blue lights and siren. Boats ahead pull over and wait.' },
   ambulance: { name: 'Emergency call', key: 'call', text: 'E: take an emergency call and race the patient to hospital; the siren clears the way.' },
@@ -83,7 +84,27 @@ export class Abilities {
   }
 
   /** a new boat: drop the old boat's quirk state */
+  /** the fruit boat's hold panel, above the speedometer: crates aboard and the next one's countdown */
+  _holdPanel(st) {
+    const el = this._hold || (this._hold = {
+      box: document.getElementById('hold'), crates: document.getElementById('hold-crates'),
+      n: document.getElementById('hold-n'), bar: document.getElementById('hold-bar'), next: document.getElementById('hold-next'),
+    });
+    if (!el.box) return;
+    if (!st) { el.box.classList.add('hidden'); this._holdKey = ''; return; }
+    el.box.classList.remove('hidden');
+    const left = Math.ceil(RESTOCK - st.t), key = st.crates + ':' + left;
+    if (key === this._holdKey) return;
+    this._holdKey = key;
+    if (el.crates.children.length !== 12) el.crates.innerHTML = '<i></i>'.repeat(12);
+    [...el.crates.children].forEach((c, i) => c.classList.toggle('on', i < st.crates));
+    el.n.textContent = `${st.crates} / 12 crates`;
+    el.bar.style.width = st.crates >= 12 ? '100%' : `${Math.round((st.t / RESTOCK) * 100)}%`;
+    el.next.textContent = st.crates >= 12 ? 'Hold full' : `Next crate in ${left} s`;
+  }
+
   onBoat(p) {
+    if (p.type !== 'market') this._holdPanel(null);
     this.reset();
     const prev = this.special;
     if (prev && prev.dispose) prev.dispose(p);
@@ -295,6 +316,7 @@ export class Abilities {
       case 'market': {
         const st = this.stall || (this.stall = { crates: 12, t: 0 });
         if (st.crates < 12 && (st.t += dt) >= RESTOCK) { st.t = 0; st.crates++; }
+        this._holdPanel(st);
         break;
       }
       case 'gondola':

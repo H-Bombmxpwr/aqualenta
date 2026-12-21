@@ -18,6 +18,9 @@
 | Big ships, on a big lake: barge, garbage barge, liner, in turn | {kbd}`B` | | tap the prompt |
 | In the barge: straight to the garbage barge and back | {kbd}`G` | | |
 
+Backing up ({kbd}`S` with the boat going astern), the helm works as a car's does: the stern swings the way
+you steer. Knocked backwards off a wall with the throttle still ahead, it doesn't: left stays left.
+
 ### Rowing the gondola
 
 The gondola is rowed, not driven. Tap {kbd}`W` each time the oar comes forward, when the marker is in the green

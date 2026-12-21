@@ -73,7 +73,7 @@ export const TRAFFIC_SPECS = {
   // the 104 m lake freighter (the player's barge model at 8x); rare, lakes only
   barge: { L: 104, beam: 37.2, speed: 9, turn: 0.07, model: modelBarge, scale: 8, wake: { life: 26, spread: 0.32, scale: 6, churn: 1 }, lakeOnly: true },
   // the 100 m garbage barge, crane and all, working the lakes like the freighter
-  garbage: { L: 100, beam: 30, speed: 6, turn: 0.07, model: modelGarbageBarge, wake: { life: 24, spread: 0.32, scale: 5.5, churn: 1 }, lakeOnly: true },
+  garbage: { L: 100, beam: 30, speed: 6, turn: 0.07, model: (b) => modelGarbageBarge(b, { crane: true }), wake: { life: 24, spread: 0.32, scale: 5.5, churn: 1 }, lakeOnly: true },
   // the 190 m cruise ship: rarer still, only on the roomiest lakes
   cruise: { ...CRUISE, speed: 6.5, turn: 0.04, model: modelCruiseShip, glow: cruiseGlow, wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 }, lakeOnly: true },
 };
