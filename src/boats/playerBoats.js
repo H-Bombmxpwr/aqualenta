@@ -107,6 +107,7 @@ export const PLAYER_BOATS = {
     noEngine: true, build: 0.75,
   },
   barge: {
+    lampMode: 'roof', // (the searchlight goes on the wheelhouse roof)
     name: 'Barge',
     blurb: 'a heavy motor barge for open water: surprisingly quick, slow to turn',
     model: (b) => modelBarge(b),
@@ -172,6 +173,7 @@ export const PLAYER_BOATS = {
     pitchHz: 1.0, rollHz: 1.1, damp: 0.36, trim: 1.4, bank: 1.3,
   },
   police: {
+    lampMode: 'roof', // (the searchlight goes on the wheelhouse roof)
     name: 'Polizia',
     blurb: 'the police launch: punchy, planted, and everyone makes way',
     model: (b) => modelService(b, 'police'),
@@ -181,6 +183,7 @@ export const PLAYER_BOATS = {
     pitchHz: 0.9, rollHz: 1.0, damp: 0.4, trim: 0.9, bank: 0.9,
   },
   ambulance: {
+    lampMode: 'roof', // (the searchlight goes on the wheelhouse roof)
     name: 'Ambulanza',
     blurb: 'the water ambulance: answer emergency calls against the clock',
     model: (b) => modelService(b, 'ambulance'),
@@ -206,6 +209,7 @@ export const PLAYER_BOATS = {
     engineSound: { pitch: 1.25, tone: 1.6, gain: 1.35, prop: 1 },
   },
   vaporetto: {
+    lampMode: 'roof', // (the searchlight goes on the wheelhouse roof)
     name: 'Vaporetto',
     blurb: 'the 22 m water bus: stop at the stands to pick up riders',
     model: (b) => modelVaporetto(b),
@@ -229,6 +233,7 @@ export const PLAYER_BOATS = {
     statTop: 59.2, // on the foils (the picker's speed bar)
   },
   fireboat: {
+    lampMode: 'roof', // (the searchlight goes on the wheelhouse roof)
     name: 'Fireboat',
     blurb: 'the city’s fire launch: answer the fire calls and put them out with the water cannons',
     model: (b) => modelFireboat(b),
@@ -263,6 +268,7 @@ export const PLAYER_BOATS = {
 
 // from the barge (G): the garbage barge and its crane. Not in BOAT_ORDER.
 PLAYER_BOATS.garbage = {
+  lampMode: 'roof', // (the searchlight goes up on the bridge)
   name: 'Garbage barge',
   blurb: 'a lagoon scow with a crane: haul floating junk into the hold for pay',
   model: (b) => modelGarbageBarge(b),
@@ -280,6 +286,7 @@ PLAYER_BOATS.garbage = {
 // from the barge (B, after the garbage barge): the 190 m cruise ship, the same
 // one that steams across the lakes as traffic. Not in BOAT_ORDER.
 PLAYER_BOATS.cruise = {
+  lampMode: 'roof', // (the searchlight goes up on the bridge)
   name: 'Cruise ship',
   blurb: 'a floating hotel: eight decks of cabins, two pools and a water slide',
   model: (b) => modelCruiseShip(b),
@@ -297,6 +304,7 @@ PLAYER_BOATS.cruise = {
 // hidden (O on a big lake): the 228 m four-funnelled ocean liner, with a movie
 // scene of its own (easter/maidenVoyage.js). Not in BOAT_ORDER or the menu.
 PLAYER_BOATS.liner = {
+  lampMode: 'roof', // (the searchlight goes up on the bridge)
   name: 'Ocean liner',
   blurb: '',
   model: (b) => modelLiner(b),
@@ -315,6 +323,7 @@ export const BIG_SHIPS = ['barge', 'garbage', 'cruise'];
 
 // hidden (L on open water): the 73 m party yacht. Not in BOAT_ORDER or the menu.
 PLAYER_BOATS.yacht = {
+  lampMode: 'roof', // (the searchlight goes up on the bridge)
   name: 'Yacht',
   blurb: '',
   model: (b) => buildYacht(b),

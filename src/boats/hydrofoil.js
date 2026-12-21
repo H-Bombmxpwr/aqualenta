@@ -94,7 +94,7 @@ export class Hydrofoil {
     const v = p.forwardSpeed;
     const open = (p.sea || 0) > 0.45;
     const up = this.foil > 0.5;
-    const want = open && this.knock <= 0 && (up ? v > LAND : v > TAKEOFF && p.boosting) && (p.chop || 0) < 0.5;
+    const want = open && this.knock <= 0 && (up ? v > LAND : v > TAKEOFF && p.boosting); // (storms too: up on the foils it rides over the chop, see player.js)
     this.foil += ((want ? 1 : 0) - this.foil) * Math.min(1, dt * (want ? 0.9 : 2.6));
     const k = this.foil;
     // the hull's out of the water: the drag all but vanishes, and it keeps on

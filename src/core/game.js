@@ -6,6 +6,7 @@ import * as layout from '../world/layout.js';
 import { findStart, resetLayoutCache, sdfWorld, toGrid, cellOpen, S } from '../world/layout.js';
 import { World } from '../world/world.js';
 import { FarLod } from '../world/farLod.js';
+import { FestaBand } from '../audio/festaBand.js';
 import { nearGiant } from '../world/islandLayout.js';
 import { Atmosphere } from '../environment/atmosphere.js';
 import { Water } from '../environment/water.js';
@@ -142,6 +143,7 @@ export class Game {
     // the background playlist; a quiet note names each track as it starts
     this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`♪ ${t.by} · ${t.title}`, 3200); });
     this.score = new Score(this.audio); // the adaptive score (Settings: Music style)
+    this.festaBand = new FestaBand(this.audio); // the tarantella from the fireworks barge's loudspeakers
     // Leaving the tab: the throttle comes off and the boat stops where it is, and
     // every sound goes quiet (the engine drone would otherwise hang on), so the
     // tab can sleep. Coming back picks the sound up again.
@@ -163,7 +165,15 @@ export class Game {
       onSpray: (v) => { settings.spray = v; saveSettings(); this.spray.level = v; },
       onReflect: (v) => { settings.reflect = v; saveSettings(); this.water.setReflect(v); },
       onTimeMode: (m) => this.setTimeMode(m),
-      onHour: (h) => { this.clock = h; settings.hour = h; if (settings.timeMode !== 'cycle') this.setTimeMode('custom', true); },
+      onHour: (h) => {
+        this.clock = h; settings.hour = h;
+        if (settings.timeMode !== 'cycle') this.setTimeMode('custom', true);
+        // the clock face and the line about the city follow the slider as you drag it
+        this.ui.setClock(h);
+        const el = document.getElementById('m-city');
+        if (el) el.textContent = cityPhase(h).line;
+        this._crowdT = 0; // (and the city catches up at once: who's on the water, who's on the quays)
+      },
       onDayLength: (m) => { settings.dayMinutes = m; saveSettings(); },
       onWeather: (m) => {
         settings.weather = m; saveSettings(); this.weather.setMode(m);
@@ -461,6 +471,7 @@ export class Game {
     this.trials.cancel(null);
     this.ui.hideResult();
     setSeed(seed);
+    this.ui.resetNews();
     resetLayoutCache();
     this.riverWorks.clear();
     this._regionHere = null;
@@ -755,7 +766,7 @@ export class Game {
 
   newSeed() {
     this.regenerate(randomSeed());
-    this.ui.toast('A new Venice');
+    this.ui.toast('A new world');
   }
 
   copyLink() {
@@ -778,7 +789,7 @@ export class Game {
     this.autopilot.disable();
     this.ui.setAutopilot(false);
     this.input.activity();
-    { const s = findStart(), p = this.player; if (Math.hypot(p.x - s.x, p.z - s.z) > 250) this.spawn(); this.autopilot.disable(); }
+    this.autopilot.disable();
     // opened from a challenge link: the same course, the same boat, their ghost
     this._fpsGrace = 8;
     // opened from a daily result link: that day's challenge, with their times to beat
@@ -1385,7 +1396,7 @@ export class Game {
     const turned = W.update(dt, this.clock, this.camera);
     W.apply(a);
     if (turned && this.started) { this.ui.toast(turned); this.radio.weather(turned); }
-    if (W.bolt) this.audio.thunder(W.bolt.delay);
+    if (W.bolt) this.audio.thunder(W.bolt.delay, W.bolt.close);
     // the tide follows the moon, and storms pile water on top
     if (!this._tideInit) { this._tideInit = true; this.tide.snap(this.clock, W.lv); }
     const tev = this.tide.update(dt, this.clock, W.lv);
@@ -1451,6 +1462,18 @@ export class Game {
   }
 
   /** the player as the camera should see it: the blended pose (see _blend) */
+  /** the cinematic camera's subject: your boat, or, while the cruise ship's helicopter is up, the helicopter
+   * (framed like a small aircraft: the shots cut to it when it lifts off and back to the ship when it lands) */
+  _cineSubject(body, dt) {
+    const S = this.abilities && this.abilities.special;
+    const h = this.rig.mode === 'cinematic' && S && S.subject ? S.subject(dt) : null;
+    if (!h) return body;
+    const v = this._heliView || (this._heliView = { type: 'heli', L: 14, noWalls: true, spec: { length: 14, halfBeam: 2 } });
+    v.x = h.x; v.z = h.z; v.heading = h.heading; v.lift = h.y - TIDE.h; v.vx = h.vx; v.vz = h.vz;
+    v.speed = Math.hypot(h.vx, h.vz); v.pitch = 0; v.roll = 0;
+    return v;
+  }
+
   _viewBody() {
     const p = this.player;
     if (p.rx === undefined) return p;
@@ -1812,7 +1835,13 @@ export class Game {
     this.rig.holdOrbit = this._fishHold;
     if (this.photo.active) this.photo.update(dt);
     else if (this.voyage.active) this.voyage.camera(dt);
-    else this.rig.update(dt, this._viewBody(), this.autopilot.enabled ? this.autopilot.path : null);
+    else this.rig.update(dt, this._cineSubject(this._viewBody(), dt), this.autopilot.enabled ? this.autopilot.path : null);
+    // on the title the autopilot cruises on: on a camera cut, bring it quietly back near the start if it has
+    // wandered off, so you begin near 0, 0 (in whichever world is showing) without a jump when you press start
+    if (this.rig.shotCut) {
+      this.rig.shotCut = false;
+      if (!this.started) { const s = findStart(), p = this.player; if (Math.hypot(p.x - s.x, p.z - s.z) > 250) this.spawn(); }
+    }
     this._timeOfDay(paused ? 0 : dt);
     this.atmosphere.update(dt, this.camera, this.player);
     {
@@ -1832,9 +1861,9 @@ export class Game {
       // cells past the fog's far edge would only draw fog colour: skip them (a few times a second)
       this._cullT = (this._cullT || 0) - dt;
       if (this._cullT <= 0) { this._cullT = 0.25; this.world.cull(this.camera.position, fog); }
-      this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.radius - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0);
+      this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.radius - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0, this.world.leadWorld);
     }
-    this.water.update(dt, this.camera.position, Math.min(1, this.player.sea + this.player.chop * 0.9));
+    this.water.update(dt, this.camera.position, Math.min(1, this.player.sea + this.player.chop * 0.9), Math.min(1, (this.player.chop || 0) * 1.3));
     this.partyMusic.update(dt);
     if (this.bigMap) this._drawBigMap(dt);
 
@@ -1880,12 +1909,14 @@ export class Game {
         gondolas: this.traffic.boats.filter((b) => b.type === 'gondola'), cafes: this._cafes || [],
       });
     }
-    this.music.duck(this.player.type === 'yacht' || this.voyage.active ? 0 : 1); // the yacht (and the liner's scene) bring their own song
-    this.music.tick(dt);
-    this.score.duck(this.player.type === 'yacht' || this.voyage.active ? 0 : 1);
     const pl = this.player, F = this.festival;
-    const nearFesta = F.on && F.site && Math.hypot(F.site.x - pl.x, F.site.z - pl.z) < 700;
-    this.score.setMood({ speed: pl.speed / Math.max(3, pl.vTop || 10), chase: this.pursuit.stars, festa: nearFesta ? 1 : 0, night: this.atmosphere.night || 0 });
+    // the festa band on the barge: heard within ~450 m, and close in it takes over from the music
+    const band = this.festaBand.update(dt, F.on && !!F.site && this.started, F.site, { x: pl.x, z: pl.z, heading: pl.heading });
+    const own = this.player.type === 'yacht' || this.voyage.active || band > 0.35;
+    this.music.duck(own ? 0 : 1); // the yacht (and the liner's scene, and the festa band) bring their own song
+    this.music.tick(dt);
+    this.score.duck(own ? 0 : 1);
+    const nearFesta = F.on && F.site && Math.hypot(F.site.x - pl.x, F.site.z - pl.z) < 700 && band < 0.05; // (the score's festa colour: out of the band's earshot)
     this.score.tick(dt);
 
     this.ui.updateHud(

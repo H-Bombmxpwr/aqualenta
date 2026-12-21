@@ -198,6 +198,28 @@ export function modelDinghy(b, pal = DINGHY_PALETTES[0]) {
   // bow fender rope
   const bow = sec(0.98);
   b.box(-0.04, bow.h - 0.1, bow.z - 0.1, 0.04, bow.h + 0.02, bow.z + 0.12, col('#d8cfb4'));
+  // its character, the rubber-fender boat: fat blue fenders hung along both sides on short lines (they're what
+  // it bounces off walls with), an anchor at the bow, a red fuel can aft and a lifebuoy on the middle thwart
+  const fend = col('#2f6fb3'), line = col('#e9e2d0');
+  for (const t of [0.2, 0.45, 0.68]) {
+    const q = sec(t);
+    for (const sg of [-1, 1]) {
+      const x = sg * (q.w + 0.09);
+      b.rod([sg * (q.w - 0.02), q.h + 0.01, q.z], [x, q.h - 0.12, q.z], 0.008, line);
+      b.cyl(x, q.z, q.h - 0.45, q.h - 0.12, 0.085, 0.085, 8, fend, { top: shade(fend, 1.25) });
+    }
+  }
+  const an = sec(0.9), steel = col('#6d7276');
+  b.box(-0.015, an.h - 0.02, an.z - 0.05, 0.015, an.h + 0.16, an.z - 0.02, steel); // the anchor's shank
+  b.box(-0.12, an.h - 0.02, an.z - 0.06, 0.12, an.h + 0.01, an.z - 0.01, steel); // and its arms
+  const st = sec(0.04);
+  b.box(0.2, st.k + 0.22, st.z + 0.1, 0.42, st.k + 0.5, st.z + 0.28, col('#c8352a')); // fuel can
+  b.box(0.27, st.k + 0.5, st.z + 0.16, 0.35, st.k + 0.55, st.z + 0.22, col('#2a2a2a'));
+  const lb = sec(0.42), ly = lb.h - 0.16;
+  for (let i = 0; i < 8; i++) {
+    const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2, r = 0.2;
+    b.rod([0.25 + Math.cos(a0) * r, ly, lb.z + Math.sin(a0) * r], [0.25 + Math.cos(a1) * r, ly, lb.z + Math.sin(a1) * r], 0.045, i % 2 ? col('#f4f1ea') : col('#d8382c'));
+  }
   return { seatY: sec(0.1).h - 0.17, sternZ: -2.1, gunwale: sec(0).h };
 }
 
@@ -263,6 +285,19 @@ export function modelGondola(b, opts = {}) {
 }
 
 // ---------- player boat variants ----------
+
+/** a round decal on the hull's side (both sides): centred at station t, y; r m across; just proud of the planking */
+function sideDisc(b, sec, t, y, r, color, segs = 10, lift = 0.012) {
+  const s = sec(t);
+  for (const sg of [-1, 1]) {
+    const x = sg * (s.w + lift);
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+      b.tri([x, y, s.z], [x, y + Math.sin(a0) * r, s.z + Math.cos(a0) * r], [x, y + Math.sin(a1) * r, s.z + Math.cos(a1) * r], color, [sg, 0, 0]);
+    }
+  }
+}
+
 export function modelSmallSkiff(b, pal = { bottom: '#2f5a3a', side: '#f0d27a', stripe: '#e0662e' }) { // sunny yellow + orange
   const sec = hull(b, {
     L: 3.3, stations: 12,
@@ -279,6 +314,21 @@ export function modelSmallSkiff(b, pal = { bottom: '#2f5a3a', side: '#f0d27a', s
     const s = sec(t);
     b.box(-s.w + 0.06, s.h - 0.2, s.z - 0.12, s.w - 0.06, s.h - 0.15, s.z + 0.12, wood);
   }
+  // its character: painted eyes on the bow (the old oculus, to see its way through the narrow canals),
+  // a pair of oars stowed along the thwarts, a bailer and a coil of bow line
+  const e = sec(0.8);
+  sideDisc(b, sec, 0.8, e.h - 0.16, 0.075, col('#f4efe2'), 10, 0.014);
+  sideDisc(b, sec, 0.8, e.h - 0.16, 0.035, col('#141414'), 8, 0.02);
+  const oar = col('#b98a55'), blade = col('#e0662e');
+  for (const x of [-0.32, 0.3]) {
+    const a = sec(0.08), c = sec(0.66);
+    b.rod([x, a.h - 0.12, a.z], [x * 0.85, c.h - 0.1, c.z], 0.022, oar);
+    b.box(x * 0.85 - 0.06, c.h - 0.115, c.z - 0.02, x * 0.85 + 0.06, c.h - 0.095, c.z + 0.3, blade);
+  }
+  const m = sec(0.35);
+  b.cyl(-0.25, m.z, m.k + 0.2, m.k + 0.38, 0.11, 0.09, 8, col('#3b6fb0')); // the bailer
+  const f = sec(0.86);
+  b.cyl(0, f.z, f.h - 0.13, f.h - 0.07, 0.13, 0.13, 10, col('#d8cfb4'), { top: col('#bfb595') }); // coiled bow line
   return { sternZ: -1.65, gunwale: sec(0).h, driver: [0.2, sec(0.12).h - 0.15, -1.2], motorScale: 0.85 };
 }
 
@@ -299,6 +349,29 @@ export function modelRunabout(b, pal = { bottom: '#141414', side: '#a3221f', str
     const A = sec(0.6 + i * 0.05), B = sec(0.6 + (i + 1) * 0.05);
     b.quad([-A.w, A.h + 0.02, A.z], [A.w, A.h + 0.02, A.z], [B.w, B.h + 0.02, B.z], [-B.w, B.h + 0.02, B.z], deck, [0, 1, 0]);
   }
+  // its character, a little racer: a cream king plank and pinstripes down the foredeck, white racing roundels on
+  // both bows, a chrome rail round the stern and a flagstaff with a pennant
+  const cream = col('#efe3c4'), chrome = col('#d6d8da');
+  for (let i = 0; i < 8; i++) {
+    const A = sec(0.6 + i * 0.05), B = sec(0.6 + (i + 1) * 0.05);
+    for (const [x0, x1] of [[-0.05, 0.05], [-A.w * 0.55 - 0.02, -A.w * 0.55 + 0.02], [A.w * 0.55 - 0.02, A.w * 0.55 + 0.02]]) {
+      const k = B.w / Math.max(0.01, A.w);
+      b.quad([x0, A.h + 0.025, A.z], [x1, A.h + 0.025, A.z], [x1 * (x0 === -0.05 ? 1 : k), B.h + 0.025, B.z], [x0 * (x0 === -0.05 ? 1 : k), B.h + 0.025, B.z], cream, [0, 1, 0]);
+    }
+  }
+  const rd = sec(0.72);
+  sideDisc(b, sec, 0.72, rd.h - 0.3, 0.2, col('#f4f1ea'), 14, 0.014);
+  sideDisc(b, sec, 0.72, rd.h - 0.3, 0.13, col('#a3221f'), 12, 0.02);
+  sideDisc(b, sec, 0.72, rd.h - 0.3, 0.07, col('#f4f1ea'), 10, 0.026);
+  const s0 = sec(0.0), s1 = sec(0.1);
+  for (const sg of [-1, 1]) {
+    b.rod([sg * (s0.w - 0.06), s0.h, s0.z + 0.05], [sg * (s0.w - 0.06), s0.h + 0.22, s0.z + 0.05], 0.015, chrome);
+    b.rod([sg * (s1.w - 0.06), s1.h, s1.z], [sg * (s1.w - 0.06), s1.h + 0.22, s1.z], 0.015, chrome);
+    b.rod([sg * (s0.w - 0.06), s0.h + 0.22, s0.z + 0.05], [sg * (s1.w - 0.06), s1.h + 0.22, s1.z], 0.015, chrome);
+  }
+  b.rod([-(s0.w - 0.06), s0.h + 0.22, s0.z + 0.05], [s0.w - 0.06, s0.h + 0.22, s0.z + 0.05], 0.015, chrome);
+  b.rod([0.35, s0.h, s0.z + 0.08], [0.35, s0.h + 1.0, s0.z + 0.08], 0.012, chrome); // the flagstaff, to port of the motor
+  b.tri([0.35, s0.h + 1.0, s0.z + 0.08], [0.35, s0.h + 0.8, s0.z + 0.08], [0.35, s0.h + 0.9, s0.z - 0.4], col('#d8b04a'), [1, 0, 0]);
   // centre console with windscreen and wheel
   const c = sec(0.42);
   const cx = -0.42; // starboard side console

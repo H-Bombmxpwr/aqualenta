@@ -23,6 +23,7 @@ export class Water {
       uSkyCol: { value: new THREE.Color('#7fa6c2') },
       uReflect: { value: 0.5 }, // how mirror-like (Settings: Water reflections)
       uNight: { value: 0 },
+      uStorm: { value: 0 }, // 0 calm .. 1 storm-tossed: rougher, faster, big swells, whitecaps, darker
     };
     this.mesh = null;
     this.reflections = null;
@@ -55,15 +56,24 @@ export class Water {
           uniform vec3 uSkyCol;
           uniform float uReflect;
           uniform float uNight;
+          uniform float uStorm;
           varying vec4 vReflUv;
           varying vec3 vWPos;
+          float wCrest;
           vec3 waterNormal(vec2 p) {
             vec2 uv0 = p / 23.0 + vec2(uTime / 31.0, uTime / 47.0);
             vec2 uv1 = p / 9.0 - vec2(uTime / 23.0, -uTime / 37.0);
             vec2 uv2 = p / 61.0 + vec2(-uTime / 101.0, uTime / 89.0);
-            vec3 n = texture2D(tNormals, uv0).rgb + texture2D(tNormals, uv1).rgb + texture2D(tNormals, uv2).rgb * 0.7;
+            vec3 a = texture2D(tNormals, uv0).rgb, b = texture2D(tNormals, uv1).rgb;
+            vec3 n = a + b + texture2D(tNormals, uv2).rgb * 0.7;
             n = n / 2.7 * 2.0 - 1.0;
-            return normalize(vec3(n.x * uChop, 1.0, n.y * uChop));
+            // a storm: long rows of swell rolling through (one more, broad, fast sample), and much rougher on top
+            vec3 sw = texture2D(tNormals, p / 150.0 + vec2(uTime / 19.0, uTime / 27.0)).rgb * 2.0 - 1.0;
+            n += sw * 1.6 * uStorm;
+            float k = uChop * (1.0 + 1.3 * uStorm);
+            // crests: where the two quick samples peak together (bright in both), the steepest bits break white
+            wCrest = smoothstep(0.42, 0.62, length(a.rg + b.rg - 1.0 + sw.xy * 0.25)) * uStorm;
+            return normalize(vec3(n.x * k, 1.0, n.y * k));
           }`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           vec3 wN = waterNormal(vWPos.xz);
@@ -78,8 +88,11 @@ export class Water {
             vec3 refl = uSkyCol * (0.75 + 0.25 * wN.x);
           #endif
           // by night the lamps and lighthouses shine in the water, so keep more of the mirror
-          float rk = mix(uReflect, max(uReflect, 0.75), uNight);
+          float rk = mix(uReflect, max(uReflect, 0.75), uNight) * (1.0 - 0.45 * uStorm); // (a broken sea mirrors less)
           outgoingLight = mix(outgoingLight, refl * 0.92, fres * 0.95 * rk) + reflectedLight.directSpecular * 0.4;
+          // a storm darkens the water to slate, and its crests break in foam (dimmer at night)
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.62, 0.7, 0.72), uStorm * 0.7);
+          outgoingLight = mix(outgoingLight, vec3(0.78, 0.82, 0.84) * (1.0 - 0.75 * uNight), wCrest * 0.6);
           #include <opaque_fragment>`);
     };
     mat.customProgramCacheKey = () => (reflect ? 'water-r' : 'water-n');
@@ -135,8 +148,9 @@ export class Water {
   }
 
   /** sea 0..1 (sheltered canal .. open lagoon) */
-  update(dt, focus, sea = 0.2) {
-    this.uniforms.uTime.value += dt;
+  update(dt, focus, sea = 0.2, storm = 0) {
+    this.uniforms.uTime.value += dt * (1 + 1.1 * storm); // (a storm's sea runs faster)
+    this.uniforms.uStorm.value += (storm - this.uniforms.uStorm.value) * Math.min(1, dt * 0.5);
     this.uniforms.uChop.value = 0.5 + 0.42 * sea;
     if (this.mesh) {
       // follow the camera in 20 m steps (keeps texture coordinates stable)

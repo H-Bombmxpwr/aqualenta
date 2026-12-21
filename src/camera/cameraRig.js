@@ -134,6 +134,7 @@ export class CameraRig {
 
   _newShot(boat, path) {
     this._shotBoat = boat.type;
+    this.shotCut = true; // (the game may move the boat on a cut: nobody sees the jump)
     const pool = this.titleShots ? ['drone'] : SHOTS;
     const type = pool[Math.floor(Math.random() * pool.length)];
     const shot = { type, side: Math.random() < 0.5 ? -1 : 1, t: 0, dur: 8 + Math.random() * 5 };

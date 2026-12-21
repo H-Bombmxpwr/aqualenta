@@ -169,6 +169,8 @@ board you can race anyone's time-trial ghost.
 
 On some nights, or whenever you pick one in the Time menu, the city holds a festa:
 - **Fireworks:** they launch from a fireworks barge moored out on open water.
+- **Music:** the barge carries a stack of speakers facing every way, and a band plays dance music for the
+  whole festa. You hear it from about 450 m out, louder the closer you go.
 - **Lantern procession:** gondolas row a wide circle round the barge. Join the circle, going its way,
   to win the *Festa!* trophy.
 

@@ -588,8 +588,16 @@ export class AudioEngine {
   }
 
   /** a roll of thunder, `delay` s after the flash */
-  thunder(delay = 1) {
+  thunder(delay = 1, close = delay < 1.8) {
     if (!this.ctx) return;
+    if (close) {
+      // close by: a sharp crack, then the roll
+      const ctx = this.ctx, t1 = ctx.currentTime + delay, s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), cg = ctx.createGain();
+      s.buffer = this.brown; hp.type = 'highpass'; hp.frequency.value = 900;
+      cg.gain.setValueAtTime(0, t1); cg.gain.linearRampToValueAtTime(0.7, t1 + 0.01); cg.gain.exponentialRampToValueAtTime(0.001, t1 + 0.45);
+      s.connect(hp).connect(cg); cg.connect(this.ambBus); cg.connect(this.reverb);
+      s.start(t1, Math.random()); s.stop(t1 + 0.5);
+    }
     setTimeout(() => this._cap('thunder', delay < 1.5 ? 'thunder, close' : 'thunder rumbling', null, 4), delay * 1000);
     const ctx = this.ctx, t0 = ctx.currentTime + delay;
     const src = ctx.createBufferSource();

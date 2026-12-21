@@ -41,9 +41,9 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 
 | Boat | Character | Quirk |
 | --- | --- | --- |
-| **Skiff** | Tiny and yellow, the sharpest in the narrow canals (~27 kn). | *Snap turn:* tap boost while steering hard to flick round in a sliding 180°. |
-| **Dinghy** | Sky blue, quick and handy anywhere (~40 kn). | *Rubber fender:* bounces off walls without losing speed and hops off wakes. {kbd}`E` hops. |
-| **Runabout** | Racing red twin-engine, the fastest of the small boats (~62 kn), heavy in the turns. | *Rooster tail:* boost throws a plume of spray that rocks the boats around you. |
+| **Skiff** | Tiny and yellow, with painted eyes on the bow and oars stowed inside; the sharpest in the narrow canals (~27 kn). | *Snap turn:* tap boost while steering hard to flick round in a sliding 180°. |
+| **Dinghy** | Sky blue and hung with fat blue fenders, with a lifebuoy and an anchor aboard; quick and handy anywhere (~40 kn). | *Rubber fender:* bounces off walls without losing speed and hops off wakes. {kbd}`E` hops. |
+| **Runabout** | Racing red twin-engine with racing roundels, pinstriped mahogany and a chrome stern rail; the fastest of the small boats (~62 kn), heavy in the turns. | *Rooster tail:* boost throws a plume of spray that rocks the boats around you. |
 | **Speedboat** | A long, low tow boat. | *Water-skier:* {kbd}`E` sends a skier out on the tow line. They swing wide in the turns. |
 | **Fan boat** | A flat-bottomed airboat in oxblood and gold leaf (~38 kn). | *Air rudder:* nothing grips the water, so it slides. Keep the throttle on to turn. Long drifts are scored. |
 | **Gondola** | Rowed by you, in rhythm (~4.5 kn). | *Serenade:* {kbd}`E` and your gondolier sings. Fares pay double. |
@@ -83,7 +83,8 @@ knocked about. The big ones carry their speed and shove other boats aside. Colli
 a runabout hitting a moored gondola moves it, and a barge hitting anything moves it a lot. See
 {doc}`../develop/boats-and-physics` for the details.
 
-Storms make the water choppy: the bow slams, small boats lose speed, and spray flies. Wakes, yours and
+Storms make the water choppy: the bow kicks up off the waves, small boats lose a little speed, and spray flies.
+The hydrofoil can still get up on its foils in a storm, and once it's up it rides over the chop. Wakes, yours and
 everyone else's, travel outwards, fold back off the quay walls, and rock whatever they reach.
 
 ## The V rotation and your skipper

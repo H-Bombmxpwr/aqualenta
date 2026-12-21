@@ -23,31 +23,102 @@ function beamTexture() {
   return t;
 }
 
-/** where a lamp can sit on the bow: the top of the stem, a little back from its tip
- * (the hull's highest point there, on the centre line), in model space; or null */
-function stemHead(geo, L) {
-  if (!geo) return null;
-  const P = geo.attributes.position.array;
-  let zMax = -Infinity;
-  for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i]) < 0.4 && P[i + 2] < L) zMax = Math.max(zMax, P[i + 2]);
-  if (!isFinite(zMax)) return null;
-  const back = Math.max(0.35, L * 0.05), z0 = zMax - back - Math.max(0.5, L * 0.04);
-  let y = -Infinity;
-  for (let i = 0; i < P.length; i += 3) {
-    const x = P[i], vy = P[i + 1], z = P[i + 2];
-    if (Math.abs(x) < 0.6 && z >= z0 && z <= zMax - back * 0.5 && vy < 6 + L * 0.05) y = Math.max(y, vy);
-  }
-  return isFinite(y) ? [0, y, zMax - back] : null;
-}
+// where the lamp goes: found by casting rays at the boat itself (its hull, decks, cabins, awnings, the
+// figurehead, everything but the lamp), in the boat's own (model) space. A spot must have something solid under
+// the lamp's base and its feet, nothing over it, and a clear throw for the beam (as it swings with the helm too).
+// 'bow' boats take the spot furthest forward; 'roof' boats (a wheelhouse or a bridge) the highest. When the beam
+// would clip the boat, a taller post lifts the lamp clear; any gap under its feet is filled by the post as well
+const _rc = new THREE.Raycaster();
+const _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _n3 = new THREE.Matrix3();
+const _o = new THREE.Vector3(), _dv = new THREE.Vector3();
 
-/** the highest hull point on the centreline at z (model units): the deck or the foredeck there */
-function deckAt(geo, z) {
-  if (!geo) return null;
-  const P = geo.attributes.position.array;
-  let y = -Infinity;
-  for (let d = 0.3; d < 2.5 && !isFinite(y); d *= 2)
-    for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i]) < 0.6 && Math.abs(P[i + 2] - z) < d && P[i + 1] < 8) y = Math.max(y, P[i + 1]);
-  return isFinite(y) ? y : null;
+function placeLamp(tilt, fixture, size, mode, helmZ = null, strict = true, eyeY = null) {
+  tilt.updateMatrixWorld(true);
+  const own = [];
+  tilt.traverse((o) => {
+    if (!o.isMesh || !o.visible || !o.geometry) return;
+    for (let a = o; a; a = a.parent) if (a === fixture) return;
+    if (o.material && o.material.transparent && o.material.opacity < 0.5) return; // (glass, glows)
+    own.push(o);
+  });
+  if (!own.length) return null;
+  _m.copy(tilt.matrixWorld); _mi.copy(_m).invert();
+  const sc = new THREE.Vector3().setFromMatrixScale(_m).x || 1;
+  // a ray in model space; returns the hit's distance and point (model space), or null
+  const cast = (o, d, far) => {
+    _o.copy(o).applyMatrix4(_m);
+    _dv.copy(d).transformDirection(_m);
+    _rc.set(_o, _dv); _rc.far = far * sc; _rc.near = 0;
+    const h = _rc.intersectObjects(own, false)[0];
+    return h ? { dist: h.distance / sc, y: h.point.clone().applyMatrix4(_mi).y } : null;
+  };
+  // the boat's extent, model space
+  const box = new THREE.Box3();
+  for (const o of own) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(_mi); box.union(b); }
+  const top = box.max.y + 1, L = box.max.z - box.min.z;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), DOWN = V(0, -1, 0), UP = V(0, 1, 0);
+  const foot = 0.11 * size, lensY = 0.54 * size, lensZ = 0.17 * size;
+  // the beam's middle and its swing with the helm; a bow lamp checks the cone's lower edge too (a roof lamp
+  // lighting its own foredeck below is fine: that's what it's for)
+  const beams = mode === 'roof' ? [[0, -0.12], [0.3, -0.12], [-0.3, -0.12]] : [[0, -0.12], [0.3, -0.12], [-0.3, -0.12], [0, -0.22], [0.3, -0.22], [-0.3, -0.22]];
+  const step = Math.max(0.08, L / 90);
+  const found = [];
+  // (a roof lamp stays over the wheelhouse, from the helm forward: not up on a funnel or a mast aft)
+  const roof = mode === 'roof' && helmZ != null;
+  const zEnd = roof ? helmZ - Math.max(0.6, L * 0.06) : box.max.z - L * 0.7; // (a bridge can be right aft)
+  const zStart = roof ? Math.min(box.max.z - 0.25 * size, helmZ + Math.max(1.5, L * 0.12)) : box.max.z - 0.25 * size; // (the wheelhouse round the helm: not a crane forward)
+  // (the centre line first; if that's taken all along (a gondola's iron prow), a little to one side)
+  const half = Math.max(box.max.x, -box.min.x);
+  for (const x of [0, half * 0.32, half * 0.5]) {
+  if (found.length && !roof) break; // (a roof tries every line: something may sit on its middle)
+  for (let z = zStart; z > zEnd; z -= step) {
+    // the first surface down that the lamp can stand on: past a wire, a stay or a rail too thin to take it
+    let y = 0, low = 0, ok = false;
+    for (let from = top, tries = 0; tries < 5 && !ok; tries++) {
+      const c = cast(V(x, from, z), DOWN, from - box.min.y + 1);
+      if (!c || c.y < 0.05) break;
+      y = c.y; low = 0; ok = true;
+      // its feet: all on something, none far below (not hanging off a narrow stem)
+      for (const [dx, dz] of [[foot, 0], [-foot, 0], [0, foot], [0, -foot]]) {
+        const f = cast(V(x + dx, y + 0.02 * size, z + dz), DOWN, size);
+        if (!f) { ok = false; break; }
+        const g = f.dist - 0.02 * size;
+        if (g > 0.45 * size) { ok = false; break; }
+        if (g < -0.05 * size) { ok = false; break; } // (a step up beside it: it'd be half buried)
+        low = Math.max(low, g);
+      }
+      from = y - 0.05 * size;
+    }
+    if (!ok) continue;
+    // the lamp's own room, and the beam's throw: the shortest post that gives both
+    for (const lift of [0, 0.2, 0.45, 0.8].map((k) => k * Math.max(size, 0.7))) {
+      const base = y + lift;
+      let clear = true;
+      for (const [dx, dz] of [[0, 0], [0.16 * size, 0], [-0.16 * size, 0], [0, 0.18 * size], [0, -0.15 * size]]) {
+        if (cast(V(x + dx, base + 0.01, z + dz), UP, strict ? 0.75 * size : 0.62 * size)) { clear = false; break; }
+      }
+      if (!clear) continue;
+      const lens = V(x, base + lensY, z + lensZ);
+      for (const [yaw, dip] of strict ? beams : []) {
+        const d = V(Math.sin(yaw), dip, Math.cos(yaw)).normalize();
+        if (cast(lens.clone().addScaledVector(d, 0.05 * size), d, 60)) { clear = false; break; }
+      }
+      if (!clear) continue;
+      found.push({ x, z, y, lift, low, base });
+      break;
+    }
+  }
+  }
+  if (!found.length) return null;
+  // a roof lamp: the wheelhouse roof just over the helm, so the lowest surface above the helmsman's eye (not a
+  // funnel or a mast top that happens to be near); failing that, the highest
+  const over = eyeY != null ? found.filter((c) => c.base > eyeY) : [];
+  const pick = mode === 'roof' && over.length
+    ? over.reduce((a, b) => (b.base < a.base - 0.05 * size || (Math.abs(b.base - a.base) <= 0.05 * size && b.z > a.z) ? b : a))
+    : mode === 'roof'
+    ? found.reduce((a, b) => (b.base > a.base + 0.05 * size || (Math.abs(b.base - a.base) <= 0.05 * size && b.z > a.z) ? b : a))
+    : found.reduce((a, b) => (b.z > a.z ? b : a));
+  return { pos: [pick.x, pick.base, pick.z], post: pick.lift + pick.low };
 }
 
 export class Searchlight {
@@ -105,7 +176,14 @@ export class Searchlight {
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.12, 16), this.lensMat);
     lens.position.set(0, 0.16, 0.152);
     head.add(lens);
-    g.userData = { head, lens };
+    // a post under the pedestal, as long as it needs to be (see placeLamp)
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.1, 1, 10), this.bodyMat);
+    post.visible = false;
+    g.add(post);
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 12), this.bodyMat);
+    plate.visible = false;
+    g.add(plate);
+    g.userData = { head, lens, post, plate };
     return g;
   }
 
@@ -118,20 +196,26 @@ export class Searchlight {
       p.tilt.add(f);
       const sc = p.spec.scale || 1, L = (p.spec.length || 6) / sc, info = p.info || {};
       // a size for the boat: a little lamp on a dinghy, a big one on a ship (in the model's own units)
-      f.userData.size = Math.max(0.8, Math.min(9, (p.spec.length || 6) / 7)) / sc;
+      f.userData.size = Math.max(0.45, Math.min(2.6, (p.spec.length || 6) / 9)) / sc; // (a ship's is a big lamp, not a lighthouse)
+      const { post, plate } = f.userData;
+      post.visible = plate.visible = false;
+      f.visible = false; // (not in its own way while it looks)
+      const mode = p.spec.lampMode || info.lampMode || 'bow', helm = info.eye ? info.eye[2] : info.driver ? info.driver[2] : null, eyeY = info.eye ? info.eye[1] : null;
+      // (a working ship's wheelhouse rarely has a clear throw past its own cranes, wires and cargo: it goes
+      // on the roof anyway; failing that, the bow)
+      const at = info.searchlight ? null : placeLamp(p.tilt, f, f.userData.size, mode, helm, true, eyeY)
+        || (mode === 'roof' ? placeLamp(p.tilt, f, f.userData.size, mode, helm, false, eyeY) || placeLamp(p.tilt, f, f.userData.size, 'bow', helm) : null);
       if (info.searchlight) f.position.set(...info.searchlight);
-      else {
-        const at = stemHead(p.hullGeo, L);
-        f.position.set(0, at ? at[1] : info.deckY ?? info.gunwale ?? 0.7, at ? at[2] : L * 0.36);
-      }
-      // the gilt lion on the stem has the bow: the lamp stands just behind it, on the deck there
-      const fig = p.tilt.children.find((c) => c.userData.figurehead);
-      const r = f.userData.size * 0.45;
-      if (fig && f.position.z + r > fig.userData.zBack) {
-        const z = fig.userData.zBack - r * 1.3;
-        const at = deckAt(p.hullGeo, z);
-        f.position.set(f.position.x, at ?? f.position.y, z);
-      }
+      else if (at) {
+        f.position.set(...at.pos);
+        const h = at.post / f.userData.size; // (fixture units)
+        if (h > 0.02) {
+          post.visible = plate.visible = true;
+          post.scale.y = h; post.position.y = -h / 2;
+          plate.position.y = -h + 0.015;
+        }
+      } else f.position.set(0, info.deckY ?? info.gunwale ?? 0.7, L * 0.36);
+      f.userData.where = at ? 'placed' : info.searchlight ? 'fixed' : 'fallback';
     }
     return f;
   }

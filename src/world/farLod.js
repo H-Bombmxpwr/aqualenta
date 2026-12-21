@@ -18,7 +18,8 @@ export class FarLod {
   constructor(scene) {
     this.scene = scene;
     this.chunks = new Map();
-    this.uniforms = { uHoleC: { value: new THREE.Vector2() }, uHoleR: { value: 0 } };
+    // two holes: round the boat and round the point ahead the detailed city is built about (world.js)
+    this.uniforms = { uHoleC: { value: new THREE.Vector2() }, uHoleC2: { value: new THREE.Vector2() }, uHoleR: { value: 0 } };
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.uniforms);
@@ -26,8 +27,8 @@ export class FarLod {
         .replace('#include <common>', '#include <common>\nvarying vec2 vFarXZ;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFarXZ = (modelMatrix * vec4(position, 1.0)).xz;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vFarXZ;\nuniform vec2 uHoleC;\nuniform float uHoleR;')
-        .replace('void main() {', 'void main() {\n  if (distance(vFarXZ, uHoleC) < uHoleR) discard;');
+        .replace('#include <common>', '#include <common>\nvarying vec2 vFarXZ;\nuniform vec2 uHoleC;\nuniform vec2 uHoleC2;\nuniform float uHoleR;')
+        .replace('void main() {', 'void main() {\n  if (distance(vFarXZ, uHoleC) < uHoleR || distance(vFarXZ, uHoleC2) < uHoleR) discard;');
     };
   }
 
@@ -47,8 +48,9 @@ export class FarLod {
    * gx, gz: the player in grid space; x, z in world space; holeR: radius (m) of
    * the full-detail area; far: how far to show (0 hides everything)
    */
-  update(gx, gz, x, z, holeR, far) {
+  update(gx, gz, x, z, holeR, far, lead = null) {
     this.uniforms.uHoleC.value.set(x, z);
+    this.uniforms.uHoleC2.value.set(...(lead || [x, z]));
     this.uniforms.uHoleR.value = holeR;
     const want = new Set();
     if (far > 0) {

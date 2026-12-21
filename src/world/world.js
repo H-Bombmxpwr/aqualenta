@@ -313,6 +313,8 @@ export class World {
     const [gx, gz] = toGrid(x, z), [hx, hz] = toGrid(x + lx, z + lz);
     const pc = [gx / S - 0.5, gz / S - 0.5], lc = [hx / S - 0.5, hz / S - 0.5];
     this._pc = pc; this._lc = lc;
+    // (the cells are built about here: the far scenery cuts its second hole round it)
+    this.leadWorld = toWorld((Math.round(lc[0]) + 0.5) * S, (Math.round(lc[1]) + 0.5) * S);
     const ci = Math.round(lc[0]), cj = Math.round(lc[1]);
     const R = this.radius;
     if (ci !== this.center[0] || cj !== this.center[1]) {
@@ -332,6 +334,7 @@ export class World {
         for (let b = -R; b <= R; b++) {
           const d = Math.hypot(a, b);
           if (d > R + 0.5) continue;
+          // (cells round the lead point; those round the boat itself are queued below)
           const k = `${ci + a},${cj + b}`;
           const c = this.cells.get(k), want = this._want(ci + a, cj + b, c);
           // order: by distance from the lead point, the boat's own surroundings first
@@ -339,6 +342,19 @@ export class World {
           if (!c) q.push([pd, ci + a, cj + b]);
           else if (c.detail < want) q.push([pd + 0.25, ci + a, cj + b]);
           else if (c.detail > want) q.push([pd + 100, ci + a, cj + b]);
+        }
+      // ...and round the boat itself: at speed the lead point runs well ahead, and without these the city to
+      // the sides and behind (still in plain view, inside the fog) would be dropped and pop back as you turn
+      const bi = Math.round(pc[0]), bj = Math.round(pc[1]);
+      for (let a = -R; a <= R; a++)
+        for (let b = -R; b <= R; b++) {
+          const ai = bi + a, bj2 = bj + b;
+          if (Math.hypot(ai - pc[0], bj2 - pc[1]) > R + 0.5 || Math.hypot(ai - ci, bj2 - cj) <= R + 0.5) continue;
+          const k = `${ai},${bj2}`, c = this.cells.get(k), want = this._want(ai, bj2, c);
+          const pd = Math.hypot(ai - pc[0], bj2 - pc[1]);
+          if (!c) q.push([pd + 0.5, ai, bj2]);
+          else if (c.detail < want) q.push([pd + 0.75, ai, bj2]);
+          else if (c.detail > want) q.push([pd + 100, ai, bj2]);
         }
       q.sort((p, r) => p[0] - r[0]);
       this.queue = q;
@@ -380,7 +396,8 @@ export class World {
     const lim = fogFar + FOG_SLACK + S * 0.71; // + the cell's half diagonal
     for (const c of this.cells.values()) {
       const [x, z] = toWorld((c.ci + 0.5) * S, (c.cj + 0.5) * S);
-      const on = Math.hypot(x - cam.x, z - cam.z) < lim;
+      const d = Math.hypot(x - cam.x, z - cam.z);
+      const on = c.shown ? d < lim + 40 : d < lim; // (hidden only well past the edge, shown again inside it)
       if (on !== c.shown) this._setShown(c, on);
     }
   }

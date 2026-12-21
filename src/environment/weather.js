@@ -4,6 +4,8 @@
 // light, fog distance, the rain streaks, the sound and the crowds follow.
 import * as THREE from 'three';
 
+const _fwd = new THREE.Vector3();
+
 export const WEATHER_MODES = ['auto', 'clear', 'rain', 'fog', 'storm'];
 export const LOOKS = {
   clear: { cloud: 0, rain: 0, fog: 0, storm: 0 },
@@ -23,6 +25,17 @@ export class Weather {
     this.mode = 'auto';
     this.nextChange = 300 + Math.random() * 300;
     this.flash = 0;
+    // lightning bolts: a jagged, forked line from the cloud base to the water, lit for a moment
+    // (ribbons a few metres wide facing you, not 1-pixel lines: they have to show a kilometre off)
+    this.boltMat = new THREE.MeshBasicMaterial({ color: 0xeef2ff, transparent: true, opacity: 0, fog: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    this.boltGeo = new THREE.BufferGeometry();
+    this.boltGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 6 * 64), 3));
+    this.boltLine = new THREE.Mesh(this.boltGeo, this.boltMat);
+    this.boltLine.frustumCulled = false;
+    this.boltLine.visible = false;
+    this.boltLine.renderOrder = 4;
+    scene.add(this.boltLine);
+    this.boltT = 0;
     this.nextBolt = 8;
     this.time = 0;
     this._grey = new THREE.Color();
@@ -180,12 +193,53 @@ export class Weather {
     if (this.lv.storm > 0.5) {
       this.nextBolt -= dt;
       if (this.nextBolt <= 0) {
-        this.flash = 1;
-        this.bolt = { delay: 0.6 + Math.random() * 3.5 };
-        this.nextBolt = 7 + Math.random() * 16;
+        // a strike 0.3-1.6 km off, mostly somewhere ahead of you; the thunder comes at the speed of sound
+        const d = 250 + Math.random() * 1000;
+        const yaw = Math.atan2(camera.getWorldDirection(_fwd).x, _fwd.z) + (Math.random() - 0.5) * 2.4;
+        const x = camera.position.x + Math.sin(yaw) * d, z = camera.position.z + Math.cos(yaw) * d;
+        this._strike(x, z, yaw);
+        this.flash = Math.max(0.55, 1.15 - d / 1800);
+        this.bolt = { delay: d / 343, close: d < 600 };
+        this.nextBolt = 4 + Math.random() * 10;
       }
     }
+    // the bolt flickers twice or three times, then it's gone
+    if (this.boltT > 0) {
+      this.boltT -= dt;
+      const f = this.boltT > 0 ? (Math.sin(this.boltT * 70) > -0.3 ? 1 : 0.15) * Math.min(1, this.boltT * 5) : 0;
+      this.boltMat.opacity = f;
+      this.boltLine.visible = this.boltT > 0;
+    }
     return changed;
+  }
+
+  /** build a bolt at (x, z): a crooked main channel down from ~300 m, with a fork or two off it */
+  _strike(x, z, yaw) {
+    const P = this.boltGeo.attributes.position.array;
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw); // across your line of sight
+    let n = 0;
+    const seg = (a, b, w) => {
+      if (n + 18 > P.length) return;
+      const v = [a[0] - rx * w, a[1], a[2] - rz * w, a[0] + rx * w, a[1], a[2] + rz * w, b[0] + rx * w, b[1], b[2] + rz * w, b[0] - rx * w, b[1], b[2] - rz * w];
+      P.set([v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[0], v[1], v[2], v[6], v[7], v[8], v[9], v[10], v[11]], n);
+      n += 18;
+    };
+    const channel = (x0, y0, z0, y1, steps, spread, w) => {
+      let p = [x0, y0, z0];
+      for (let i = 1; i <= steps; i++) {
+        const q = [p[0] + (Math.random() - 0.5) * spread, y0 + (y1 - y0) * (i / steps), p[2] + (Math.random() - 0.5) * spread];
+        seg(p, q, w);
+        if (i > 3 && i < steps - 3 && Math.random() < 0.14) channel(q[0], q[1], q[2], q[1] - (q[1] - y1) * (0.3 + Math.random() * 0.3), 6, spread * 0.8, w * 0.5);
+        p = q;
+      }
+    };
+    channel(x, 300 + Math.random() * 60, z, 0, 22, 26, 1.8);
+    P.fill(0, n);
+    this.boltGeo.attributes.position.needsUpdate = true;
+    this.boltGeo.setDrawRange(0, n / 3);
+    this.boltT = 0.35 + Math.random() * 0.15;
+    this.boltMat.opacity = 1;
+    this.boltLine.visible = true;
   }
 
   /** dull the sky and light after Atmosphere.setHour has set them */

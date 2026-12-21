@@ -4,10 +4,11 @@
 // police calls during a chase, and the odd time check or traffic report.
 // Everything here can be switched off in Settings (Radio & hails).
 import { fmtClock } from '../environment/timeOfDay.js';
+import { ANY, MORNING, AFTERNOON, EVENING, NIGHT } from './radioLines.js';
 
 const SHOW = 7; // s a radio line stays up
 const GAP = 9; // s at least between ordinary lines
-const CHATTER = [95, 150]; // s between filler lines
+const CHATTER = [60, 110]; // s between filler lines
 
 // filler: {place} is a quay name near you, {time} the clock
 const FILLER = [
@@ -75,12 +76,12 @@ export class Radio {
     this.chatter -= dt;
     if (this.chatter <= 0 && !this.queue.length && !ctx.pursuit.active) {
       this.chatter = CHATTER[0] + Math.random() * (CHATTER[1] - CHATTER[0]);
-      const pool = ctx.clock >= 22 || ctx.clock < 5 ? [...FILLER, ...LATE, ...LATE] : FILLER;
+      const pool = this._pool(ctx.clock);
       const place = this.h.placeName(p.x, p.z) || 'the Rialto';
       // a third of the time: a listener's tip about a lion of St Mark
       const tip = Math.random() < 1 / 15 && this.h.lionRumour ? this.h.lionRumour(p.x, p.z) : null;
       if (tip) this.say(`Lion watch on Radio Venezia: a listener near ${place} writes, “${tip.text}”`, false, this.h.follow && this.h.follow(tip.lead));
-      else this.say(pool[Math.floor(Math.random() * pool.length)].replace('{place}', place).replace('{time}', fmtClock(ctx.clock)));
+      else this.say(this._draw(pool).replace(/\{place\}/g, place).replace(/\{time\}/g, fmtClock(ctx.clock)));
     }
     // the line on screen
     this.quiet -= dt;
@@ -94,6 +95,28 @@ export class Radio {
       this.lineT = SHOW + Math.min(4, m.text.length / 30);
       this.quiet = this.lineT + GAP;
     }
+  }
+
+  /** the lines for this hour: the hour's own, and the ones that suit any time */
+  _pool(h) {
+    const part = h >= 5 && h < 11 ? 'morning' : h < 18 && h >= 11 ? 'afternoon' : h >= 18 && h < 22 ? 'evening' : 'night';
+    if (this._part !== part) {
+      this._part = part;
+      const own = { morning: MORNING, afternoon: AFTERNOON, evening: EVENING, night: [...NIGHT, ...LATE] }[part];
+      this._lines = [...FILLER, ...ANY, ...own];
+      this._deck = [];
+    }
+    return this._lines;
+  }
+
+  /** the next line from a shuffled deck: nothing comes round again until the deck's been through */
+  _draw(pool) {
+    if (!this._deck || !this._deck.length) {
+      const seen = this._last;
+      this._deck = [...pool].sort(() => Math.random() - 0.5);
+      if (this._deck[this._deck.length - 1] === seen) this._deck.unshift(this._deck.pop()); // (not twice in a row)
+    }
+    return (this._last = this._deck.pop());
   }
 
   _police(P, p) {

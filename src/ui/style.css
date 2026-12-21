@@ -988,7 +988,6 @@ input[type='checkbox']:focus-visible { outline: 2px solid #e9c46a; outline-offse
 .news-act { align-self: center; padding: 0.2rem 0.7rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.7); background: rgba(214, 178, 106, 0.18); color: #ffe39a; cursor: pointer; font: inherit; font-size: 0.82rem; white-space: nowrap; }
 /* the lion lead you're following: under the trial or job panel's spot, top centre */
 #lead { position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); top: calc(max(1rem, env(safe-area-inset-top)) + 5.6rem); min-width: 220px; padding: 0.45rem 0.9rem 0.5rem; border-radius: 14px; background: var(--glass); border: 1px solid rgba(214, 178, 106, 0.5); color: #fbf3e6; text-align: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-#job:not(.hidden) ~ #lead, #trial:not(.hidden) ~ #lead { top: calc(max(1rem, env(safe-area-inset-top)) + 11rem); }
 #lead.hidden { display: none; }
 #lead .lead-row { display: flex; align-items: center; justify-content: center; gap: 0.45rem; }
 #lead .lead-row svg.ic { width: 18px; height: 18px; color: #d6b26a; }
@@ -1026,3 +1025,9 @@ body.touch #wind { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) +
 #lead-tp { margin-top: 0.35rem; padding: 0.2rem 0.8rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.8); background: rgba(214, 178, 106, 0.22); color: #ffe39a; font: 600 0.8rem Georgia, serif; cursor: pointer; }
 #lead-tp:hover { background: rgba(214, 178, 106, 0.4); }
 #lead-tp.hidden { display: none; }
+
+/* H: the screen to yourself (menus, the big map and the touch controls stay usable) */
+body.hud-off #topbar, body.hud-off #minimap, body.hud-off #where, body.hud-off #lion-badge, body.hud-off #purse,
+body.hud-off #hold, body.hud-off #wind, body.hud-off #flight, body.hud-off #trial, body.hud-off #prompt,
+body.hud-off #job, body.hud-off #lead, body.hud-off #radio, body.hud-off #row-meter, body.hud-off #fishing,
+body.hud-off #toast, body.hud-off #chase, body.hud-off #captions, body.hud-off #tut-arrow, body.hud-off #trophy-pop { visibility: hidden !important; }

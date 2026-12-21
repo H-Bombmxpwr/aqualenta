@@ -44,5 +44,37 @@ export function modelFireworksBarge(b) {
   b.box(-0.01, deck + 3.5, -L / 2 - 0.4, 0.01, deck + 3.8, -L / 2 + 0.1, col('#e7c35a'));
   // bollards and a mooring line to a buoy
   for (const z of [-9.5, 9.5]) for (const x of [-W / 2 + 0.5, W / 2 - 0.5]) b.cyl(x, z, deck, deck + 0.35, 0.14, 0.12, 6, col('#2a2a2a'));
-  return { L, W };
+  // the band's loudspeakers (audio/festaBand.js): a stack facing each way, on truss poles, so the whole
+  // circle of boats hears the tarantella: forward, aft over the hut, and out to either side
+  const cab = col('#151618'), grille = col('#2b2d30'), cone = col('#0a0a0b'), truss = col('#8d8f92');
+  const stack = (x, y0, z, face) => {
+    // face: 0 forward (+z), 1 aft, 2 starboard (+x), 3 port; a pole, then two cabinets, each with two drivers
+    const fx = face === 2 ? 1 : face === 3 ? -1 : 0, fz = face === 0 ? 1 : face === 1 ? -1 : 0;
+    const top = y0 + 2.4;
+    b.rod([x, y0, z], [x, top, z], 0.06, truss);
+    b.rod([x - 0.25, y0, z - 0.25], [x, top - 0.6, z], 0.025, truss);
+    b.rod([x + 0.25, y0, z + 0.25], [x, top - 0.6, z], 0.025, truss);
+    for (let k = 0; k < 2; k++) {
+      const yb = top + k * 0.78, w = 0.42, d = 0.32;
+      // the cabinet, its long side across the way it faces
+      const hx = fx ? d : w, hz = fz ? d : w;
+      b.box(x - hx, yb, z - hz, x + hx, yb + 0.74, z + hz, cab);
+      // the grille and its two cones, just proud of the front
+      const ox = x + fx * (d + 0.01), oz = z + fz * (d + 0.01);
+      if (fx) {
+        b.box(ox - 0.012, yb + 0.05, z - w + 0.05, ox + 0.012, yb + 0.69, z + w - 0.05, grille);
+        for (const cy of [0.22, 0.52]) b.box(ox + fx * 0.012 - 0.01, yb + cy - 0.12, z - 0.14, ox + fx * 0.012 + 0.01, yb + cy + 0.12, z + 0.14, cone);
+      } else {
+        b.box(x - w + 0.05, yb + 0.05, oz - 0.012, x + w - 0.05, yb + 0.69, oz + 0.012, grille);
+        for (const cy of [0.22, 0.52]) b.box(x - 0.14, yb + cy - 0.12, oz + fz * 0.012 - 0.01, x + 0.14, yb + cy + 0.12, oz + fz * 0.012 + 0.01, cone);
+      }
+    }
+  };
+  stack(0, deck, L / 2 - 2.2, 0); // bow
+  stack(0, deck + 2.35, -9.2, 1); // aft, on the hut roof
+  stack(W / 2 - 0.55, deck, 6.2, 2); // starboard
+  stack(-W / 2 + 0.55, deck, 6.2, 3); // port
+  stack(W / 2 - 0.55, deck, -5.5, 2);
+  stack(-W / 2 + 0.55, deck, -5.5, 3);
+  return { L, W, speakers: true };
 }

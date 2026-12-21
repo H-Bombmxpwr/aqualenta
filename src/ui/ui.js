@@ -351,6 +351,14 @@ export class UI {
     else document.querySelector('#tb-news .news-dot')?.classList.remove('hidden');
   }
 
+  /** a new world: forget what belonged to the old one (its messages, radio clues and their Follow buttons);
+   *  trophies are your career, they stay */
+  resetNews() {
+    this.news = (this.news || []).filter((n) => n.kind === 'trophy');
+    if (this.openPanel === 'news-menu') this.renderNews();
+    document.querySelector('#tb-news .news-dot')?.classList.add('hidden');
+  }
+
   /** the Recent panel */
   renderNews() {
     document.querySelector('#tb-news .news-dot')?.classList.add('hidden');
@@ -386,6 +394,9 @@ export class UI {
   toggleHud() {
     this.hudHidden = !this.hudHidden;
     $('hud').classList.toggle('hidden', this.hudHidden);
+    // everything on screen goes, not just the speedometer: the top bar, the minimap and its badges, the job,
+    // trial and guidance panels, the radio, toasts and the boats' own panels (menus and the big map still open)
+    document.body.classList.toggle('hud-off', this.hudHidden);
     return this.hudHidden;
   }
 
@@ -742,6 +753,11 @@ export class UI {
     $('lead-sub').textContent = n.sub;
     this._at('lead-xy', n.at);
     $('lead-tp').classList.toggle('hidden', !(n.dist > 10000));
+    // under the job or trial panel when one's up (their height changes with what they say), else its own place
+    let below = 0;
+    for (const id of ['job', 'trial']) { const e = $(id); if (e && !e.classList.contains('hidden')) below = Math.max(below, e.getBoundingClientRect().bottom); }
+    const top = below ? `${Math.round(below + 8)}px` : '';
+    if (el.style.top !== top) el.style.top = top;
   }
   jobUpdate(j) {
     $('job-title').textContent = j.title;

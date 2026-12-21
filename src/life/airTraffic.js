@@ -15,7 +15,7 @@ const PALS = [
   { body: '#e8742a', trim: '#26282b' }, // orange and black
 ];
 const PROP = [0, 2.05, 3.55];
-const PASS_EVERY = [45, 110]; // s between planes crossing overhead
+const PASS_EVERY = [22, 55]; // s between planes crossing overhead
 const ESCORTS = 3;
 
 export class AirTraffic {
@@ -27,7 +27,7 @@ export class AirTraffic {
     modelPropeller(pb);
     this.propGeo = pb.build();
     this.planes = [];
-    this.nextPass = 20 + Math.random() * 30;
+    this.nextPass = 8 + Math.random() * 14;
     this.t = 0;
   }
 
@@ -80,7 +80,13 @@ export class AirTraffic {
       this.nextPass = PASS_EVERY[0] + Math.random() * (PASS_EVERY[1] - PASS_EVERY[0]);
       const h = Math.random() * Math.PI * 2, off = (Math.random() - 0.5) * 500, D = 1600;
       const sx = player.x - Math.sin(h) * D + Math.cos(h) * off, sz = player.z - Math.cos(h) * D - Math.sin(h) * off;
-      this._spawn(Math.floor(Math.random() * PALS.length), sx, 110 + Math.random() * 70, sz, h, 52 + Math.random() * 12);
+      const pal = Math.floor(Math.random() * PALS.length), alt = 85 + Math.random() * 75, v = 52 + Math.random() * 12;
+      this._spawn(pal, sx, alt, sz, h, v);
+      // now and then a pair, the second a little behind, out to one side and above
+      if (Math.random() < 0.3) {
+        const sg = Math.random() < 0.5 ? -1 : 1;
+        this._spawn((pal + 1 + Math.floor(Math.random() * (PALS.length - 1))) % PALS.length, sx - Math.sin(h) * 30 + Math.cos(h) * 45 * sg, alt + 12, sz - Math.cos(h) * 30 - Math.sin(h) * 45 * sg, h, v);
+      }
     }
     for (const pl of this.planes.slice()) {
       pl.life += dt;

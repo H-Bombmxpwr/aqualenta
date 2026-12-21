@@ -147,7 +147,8 @@ After dark the lamps, the lit windows, the boats' navigation lights and the ligh
 fix the time at midday, golden hour or night.
 
 **Weather.** The weather changes between clear skies, rain, fog and thunderstorms. Storms bring choppy water,
-lightning and thunder.
+lightning and thunder. The sea turns slate-grey and breaks in whitecaps. Bolts strike out on the water, and the
+thunder follows at the speed of sound: a sharp crack when a bolt is close, a long rumble when it's far off.
 
 **Tides.** The tide rises and falls with the moon and the weather:
 - **Low water:** deep boats scrape the bottom in the narrow rii.

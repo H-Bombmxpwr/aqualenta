@@ -415,13 +415,15 @@ export class PlayerBoat {
     vl -= vl * Math.min(1, sp.latDrag * md.latDrag * dt);
     // rough water (storms): gusts and cross-seas shove you about, and each wave
     // you pound into takes speed off; small boats get the worst of it
+    const riding = (this.lift || 0) > 0.6; // (up on foils, or flying: clear of the waves)
     if (this.chop > 0.02) {
-      const k = this.chop * Math.min(1.3, 6 / sp.length) * (sp.heavy ? 0.1 : 1);
+      const k = this.chop * Math.min(1.3, 6 / sp.length) * (sp.heavy ? 0.1 : 1) * (riding ? 0.25 : 1);
       const t = this.time;
       this.yawRate += Math.sin(t * 0.9 + 1.3) * Math.sin(t * 0.37) * 0.55 * k * dt;
       vl += Math.sin(t * 1.3 + 4) * Math.sin(t * 0.53 + 2) * 1.3 * k * dt;
       vf -= vf * 0.07 * k * Math.min(1, Math.abs(vf) / 8) * dt;
     }
+    if (this.slamLoss) { vf *= 1 - this.slamLoss; this.slamLoss = 0; } // (the last wave's knock: see the slam below)
     // heavy hulls slow down when you come off the throttle
     if (sp.coastDrag && this.throttle < 0.1) vf -= vf * sp.coastDrag * (1 - Math.max(0, this.throttle) * 10) * dt;
 
@@ -521,10 +523,15 @@ export class PlayerBoat {
     // swell (rougher in a storm), and at speed in a storm the bow slams into the waves
     const amp = (0.035 + 0.26 * this.sea) * (1 + 2.4 * (this.chop || 0));
     this._slamT = (this._slamT || 0) - dt;
-    if (this.chop > 0.2 && s > 6 && this._slamT <= 0 && !sp.heavy) {
+    const riding = (this.lift || 0) > 0.6; // (up on foils or flying: no waves to slam into)
+    if (this.chop > 0.2 && s > 6 && this._slamT <= 0 && !sp.heavy && !riding) {
       this._slamT = 0.7 + Math.random() * 1.1 - Math.min(0.4, s * 0.015);
       const k = this.chop * Math.min(1.3, 6 / sp.length);
-      this.pitchVel += 0.35 + k * Math.min(1.4, s * 0.08);
+      // the wave's face throws the bow up (pitch is bow-down positive) and knocks speed off at once; the bow
+      // then drops back down the far side on the pitch spring. (It used to kick bow-down with no loss of
+      // speed: the boat seemed to lurch forward into every wave.)
+      this.pitchVel -= 0.3 + k * Math.min(1.2, s * 0.07);
+      this.slamLoss = Math.min(0.05, 0.012 + k * 0.025 * Math.min(1, s / 12)); // (applied to the speed below)
       this.rollVel += (Math.random() - 0.5) * k * 1.2;
       this.slam = k * Math.min(1, s / 12); // for the spray and the camera
     }

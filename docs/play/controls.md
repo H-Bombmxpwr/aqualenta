@@ -47,7 +47,7 @@ The sailboat goes with the wind. Change the wind with {kbd}`[` {kbd}`]` (directi
 | Change camera (chase, cockpit, cinematic) | {kbd}`C` | Y |
 | Map | {kbd}`M` | |
 | Minimap on / off | {kbd}`N` | |
-| Hide the HUD | {kbd}`H` | |
+| Hide the HUD | {kbd}`H` | Hides everything on screen: the speedometer, the top bar, the map, the panels and the messages. |
 | Mute | {kbd}`K` | |
 | Fullscreen | {kbd}`F` | |
 | Menu | {kbd}`Esc` | Start |

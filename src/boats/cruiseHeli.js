@@ -76,6 +76,18 @@ export class CruiseHeli {
 
   get msg() { return null; }
 
+  /** up and away (not spooling on the pad): where it is in the world, for the cinematic camera; else null */
+  subject(dt) {
+    if (this.phase < 1 || this.phase > 5) return null; // (spooling up or winding down on the pad: the ship's the subject)
+    const w = this._w || (this._w = new THREE.Vector3()), d = this._wd || (this._wd = new THREE.Vector3());
+    this.root.getWorldPosition(w);
+    this.root.getWorldDirection(d);
+    const prev = this._wp || (this._wp = w.clone());
+    const v = { x: w.x, y: w.y, z: w.z, heading: Math.atan2(d.x, d.z), vx: (w.x - prev.x) / Math.max(dt, 1e-3), vz: (w.z - prev.z) / Math.max(dt, 1e-3) };
+    prev.copy(w);
+    return v;
+  }
+
   trigger(p) {
     const g = this.g;
     if (this.phase >= 0) {
