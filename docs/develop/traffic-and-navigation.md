@@ -62,7 +62,7 @@ its own colours (`boats/trafficSpecs.js`). Size decides where each may go:
 | --- | --- |
 | Up to 10 m long, 2.5 m beam | Every canal and the open water. |
 | The 22 m vaporetto (`wideOnly`) | Wide canals and open water. |
-| Sailboats, the 104 m freighter and the 190 m cruise ship (`lakeOnly`) | Open water only. The cruise ship is rare and spawns only where there's at least 55 m of water all round. |
+| Sailboats, the 104 m freighter and the 228 m ocean liner (`lakeOnly`) | Open water only. The liner is rare and spawns only where there's at least 55 m of water all round. |
 | The rowed gondola (`canalOnly`) | The canals. |
 
 **Spawning.** Boats spawn and despawn out of sight, and only on water with clear room to either side. Their

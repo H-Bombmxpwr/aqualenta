@@ -42,8 +42,9 @@ Keys can be remapped in the Controls panel. Touch controls appear on phones.
 ## Features
 
 - **Boats:** sixteen to drive, from a skiff and a rowed gondola to a hydrofoil, a fireboat, an amphibious duck
-  boat and a seaplane, plus a lake barge and a garbage barge with a crane, and a paint shop. A cruise ship
-  sails the biggest lakes.
+  boat and a seaplane, plus three big ships for the lakes (B cycles them: a barge, a garbage barge
+  with a crane and a 228 m four-funnelled ocean liner), and a paint shop. The liner also sails the biggest
+  lakes on its own.
 - **World:** canal mazes, lagoons, islands, giant islands with rivers, and ten regions. The regions are a fishing
   town, a painted village, glassworks, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled
   shipyard, a port and a river with locks.

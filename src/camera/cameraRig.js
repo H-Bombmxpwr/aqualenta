@@ -6,9 +6,9 @@ import { sdfWorld } from '../world/layout.js';
 const SHOTS = ['side', 'drone', 'fixed', 'front', 'low'];
 
 // Camera framing scale for a boat: 1 for the dinghy, growing with hull length
-// (a 104 m barge gets shots about 13x further out).
+// (a 104 m barge gets shots about 13x further out, the 228 m liner about 27x).
 function shotScale(boat) {
-  return Math.max(1, Math.min(14, 1 + ((boat.L || 4.2) / 4.2 - 1) * 0.5));
+  return Math.max(1, Math.min(28, 1 + ((boat.L || 4.2) / 4.2 - 1) * 0.5));
 }
 
 export class CameraRig {
@@ -194,6 +194,7 @@ export class CameraRig {
     const m = shotScale(boat) * (boat.noWalls ? 2.6 : 1);
     let tx, ty, tz, lx = boat.x, ly = 0.8 * m, lz = boat.z, k = Math.min(1, dt * 2);
     let sideOff = 7 * m;
+    const dm = Math.min(m, 7 * (boat.noWalls ? 2.6 : 1));
     // flying, on its foils or up a beach: every shot is framed from where the
     // boat is, not from the water (or it'd be looking at an empty lagoon)
     const up = boat.lift || 0;
@@ -209,8 +210,9 @@ export class CameraRig {
       }
       case 'drone':
         // above the skyline (canal fronts reach ~32 m), looking down the canal to the horizon
-        tx = boat.x - fx * (34 + s.t) * m + rx * s.side * 6; tz = boat.z - fz * (34 + s.t) * m + rz * s.side * 6; ty = 44 + s.t * 0.8 + 3 * (m - 1);
-        lx = boat.x + fx * 70 * m; lz = boat.z + fz * 70 * m; ly = 4;
+        // (the distances stop growing past barge size: from further back the liner would sit in the haze)
+        tx = boat.x - fx * (34 + s.t) * dm + rx * s.side * 6; tz = boat.z - fz * (34 + s.t) * dm + rz * s.side * 6; ty = 44 + s.t * 0.8 + 3 * (m - 1);
+        lx = boat.x + fx * 70 * dm; lz = boat.z + fz * 70 * dm; ly = 4;
         k = Math.min(1, dt * 1.2);
         break;
       case 'fixed':

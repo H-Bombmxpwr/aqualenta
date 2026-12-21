@@ -29,7 +29,7 @@ src/
   world/regions/     the ten region kinds, one file each, plus kit.js, index.js and riverWorks.js
   boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint,
                      and one file each for the boats with a mechanism of their own (hydrofoil,
-                     fireboat, duckboat, seaplane, garbageBarge) plus the cruise ship's model
+                     fireboat, duckboat, seaplane, garbageBarge) plus the ocean liner's model (traffic, and drivable)
   navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot
   physics/           capsule collisions and momentum, masses
   missions/          trials, regatta, jobs (taxi, bottles, viewpoints), deliveries, parking, police,

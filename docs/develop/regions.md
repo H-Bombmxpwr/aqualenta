@@ -43,7 +43,7 @@ src/world/regions/
 | `sdf(r, gx, gz)` | lagoon | Signed distance to its land (negative on land), in grid space. |
 | `build(out, r, ci, cj, quality, building)` | ✓ | Add its geometry and gameplay data to one open cell. |
 | `spots(r)` | ✓ | Teleport spots: `[{ g: [gx, gz], look: [gx, gz] }]`, on the water. |
-| `water` | | How far its water reaches from its land (m). The default is 165. |
+| `water` | | How far its water reaches from its land (m). The default is 400. |
 | `blocksEdge(r, gx, gz)` | | `true` where the city's lagoon routes should not run (inside works, behind walls). |
 | `mapKind(r, gx, gz)` | | `2` for built works (quays, dikes) rather than natural land. |
 | `mapSdf(r, gx, gz)` | | A simpler outline for the map than `sdf` (the port leaves out its ships and causeway piers). |

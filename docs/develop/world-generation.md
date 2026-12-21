@@ -31,8 +31,12 @@ either a block of land (a **slab**) or open water.
 1. The few cells round the start are always city.
 2. **Regions** have their say (`regionOpen`). A town's own land is never water, and a region's water is always
    water.
-3. Otherwise, large-scale noise above a threshold makes a lake, as does the lagoon round a giant island
-   (`lagoonOpen`).
+3. Otherwise, large-scale noise above a threshold (0.04) makes a lake, as does the lagoon round a giant
+   island (`lagoonOpen`).
+
+Together with the denser regions, this keeps the city to roughly a third of the world (about 36% "City
+canals" by `whereAmI`, then about 27% open lagoon and a few per cent for each region), rather than three
+quarters. Small islands are seeded in about a fifth of the lake blocks.
 
 `cellOpen` then tidies up. Land blocks mostly surrounded by water join the lake, isolated single water cells
 become city, and nothing is ever paved over close to a region's land.
@@ -132,17 +136,17 @@ Regions
 
 ## Regions
 
-Ten kinds of region are placed on a coarse 4.8 km grid (`regions/index.js`, `RG = 4800`). In each block, the
+Ten kinds of region are placed on a coarse 2.7 km grid (`regions/index.js`, `RG = 2700`). In each block, the
 seed decides:
 
-- **Whether it holds a region** (about 62% do) and which kind.
+- **Whether it holds a region** (about 95% do) and which kind.
 - **Whether it holds a pair** (half of those): a kind and a suitable partner, side by side in shared water.
   The partners come from a table (`PAIRS`). If the pair doesn't fit in the block, it's a single.
 - **Where in the block**, with enough margin that regions from neighbouring blocks never overlap. Regions also
   keep away from the start and from giant islands.
 
 A region's water **hugs its land**. A point belongs to its lagoon when the region's own distance field there is
-less than about 165 m, varied with noise (`hugs`). Beyond that, the city or the usual lakes take over. So a long
+less than about 400 m, varied with noise (`hugs`). Beyond that, the city or the usual lakes take over. So a long
 barrier beach gets a channel along each side, not a vast round lake.
 
 There are two families of region:

@@ -13,10 +13,10 @@
 | Autopilot | {kbd}`P` | X | ship's wheel |
 | Your boat's quirk | {kbd}`E` | | quirk button |
 | Searchlight (after dark) | {kbd}`Q` | LB | Light button |
-| Next boat | {kbd}`V` | | Boats panel |
+| Next boat (in a big ship: back to your own) | {kbd}`V` | | Boats panel |
 | Your saved boat | {kbd}`R` | | |
-| Take the barge (on a big lake) | {kbd}`B` | | tap the prompt |
-| In the barge: the garbage barge and back | {kbd}`G` | | tap the prompt |
+| Big ships, on a big lake: barge, garbage barge, liner, in turn | {kbd}`B` | | tap the prompt |
+| In the barge: straight to the garbage barge and back | {kbd}`G` | | |
 
 ### Rowing the gondola
 

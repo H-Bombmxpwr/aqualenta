@@ -59,6 +59,7 @@ export function modelGarbageBarge(b) {
   const ez = (wz0 + wz1) / 2;
   return {
     sternZ: -L / 2, gunwale: DECK, noOutboard: true, standing: true,
+    plate: [0, DECK - 0.9, -L / 2 - 0.03, 9], flag: [BEAM - 1.5, DECK, -L / 2 + 1.5],
     driver: [0, DECK + 3.2, ez], passenger: [2, DECK, h0 + 2], eye: [0, DECK + 5.6, wz1 + 0.5], deckY: DECK, // (just in front of the bridge windows)
   };
 }

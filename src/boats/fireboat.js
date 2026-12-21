@@ -24,6 +24,14 @@ export function modelFireboat(b) {
       rim: dark, inner: col('#d8d2c6'), floor: col('#6a6a66'), transom: red,
     },
   });
+  // a working deck the length of the boat, just below the gunwale (the hull's
+  // own floor is down at the keel: from above you'd see into the bilge)
+  const DECKY = 0.75, deckC = col('#5f615e');
+  for (let i = 0; i < 18; i++) {
+    const a = sec(i / 18), c = sec((i + 1) / 18);
+    const wa = Math.max(0, a.w - 0.06), wc = Math.max(0, c.w - 0.06);
+    b.quad([-wa, DECKY, a.z], [wa, DECKY, a.z], [wc, DECKY, c.z], [-wc, DECKY, c.z], deckC, [0, 1, 0]);
+  }
   // white wheelhouse with a red roof
   b.box(-1.15, 0.7, -2.4, 1.15, 1.75, 1.2, white);
   b.box(-1.16, 1.75, -2.2, 1.16, 2.2, 1.05, glass);
@@ -40,15 +48,16 @@ export function modelFireboat(b) {
   for (let y = 2.7; y < 5; y += 0.45) b.box(-0.22, y, -1.24, 0.22, y + 0.05, -1.16, white);
   b.box(-0.12, 5.2, -1.32, 0.12, 5.45, -1.08, col('#2f6bff'));
   for (const sg of [-1, 1]) {
-    b.cyl(sg * 0.75, -3.6, 1.05, 1.6, 0.32, 0.32, 10, red);
-    b.cyl(sg * 0.75, -3.6, 1.6, 1.64, 0.1, 0.1, 6, brass);
+    b.cyl(sg * 0.75, -3.6, DECKY, DECKY + 0.55, 0.32, 0.32, 10, red); // hose reels, standing on the deck
+    b.cyl(sg * 0.75, -3.6, DECKY + 0.55, DECKY + 0.59, 0.1, 0.1, 6, brass);
   }
   // a big number on the bow
   const bow = sec(0.8);
   for (const sg of [-1, 1]) b.quad([sg * (bow.w + 0.01), bow.h - 0.55, bow.z - 0.6], [sg * (bow.w + 0.01), bow.h - 0.55, bow.z + 0.4], [sg * (bow.w + 0.01), bow.h - 0.2, bow.z + 0.4], [sg * (bow.w + 0.01), bow.h - 0.2, bow.z - 0.6], white, [sg, 0, 0]);
   return {
     sternZ: -L / 2, gunwale: sec(0).h, noOutboard: true, standing: true, hideDriver: true,
-    driver: [0.4, 0.1, 0], passenger: [-0.5, 0.3, -3], eye: [0.55, 2.0, 1.3], // in the wheelhouse's windscreen, under the forward monitor
+    plate: [0, 0.6, -L / 2 - 0.03, 1.9], flag: [-1.05, 1.0, -5.0],
+    driver: [0.4, 0.75, 0], passenger: [-0.5, 0.75, -3], eye: [0.55, 2.0, 1.3], // in the wheelhouse's windscreen, under the forward monitor
     lights: [[-1.0, 2.55, 1.15], [1.0, 2.55, 1.15], [0.3, 5.55, -1.2], [-0.3, 5.55, -1.2]], // roof corners and mast head
   };
 }

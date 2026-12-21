@@ -34,21 +34,24 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Topo** | The city's workhorse cargo boat. | *Cargo hold:* unload to run light. Stop by a quay and {kbd}`E` to load up. Loaded, nothing knocks you about. |
 | **Polizia** | A police launch. | *Siren:* {kbd}`E` for lights and siren. Boats ahead pull over. |
 | **Ambulanza** | A water ambulance. | *Emergency call:* {kbd}`E` takes a call. Race the patient to hospital. |
-| **Hydrofoil** | A graphite racing foiler with an orange flash, a bubble canopy and yellow foils. | *Foils:* past about 20 kn on open water it rises onto its foils, and only up there does it get fast: about 170 kn flat out, quicker than the speedboat. Drop below about 18 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
+| **Hydrofoil** | A Venetian runabout on foils: an ivory hull with a burgundy stripe, a varnished mahogany deck, leather seats and brass fittings. | *Foils:* past about 20 kn on open water it rises onto its foils, and only up there does it get fast, building speed gradually to about 115 kn, a little quicker than the speedboat. Drop below about 18 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
 | **Fireboat** | The fire brigade's red launch with two roof cannons. | *Water cannons:* {kbd}`E` turns both on, the bow one firing ahead and the stern one astern, with the blue lights flashing. Each swings onto a burning building in its reach. Fires break out around the city while you're aboard; put them out for pay. |
-| **Duck boat** | A yellow amphibious tour bus (~16 kn). | *Amphibious:* drive up a gentle beach and keep going on land, about as fast as afloat. Its wheels turn as it goes, and spin and throw up grass if you floor it from a standstill. Walls and houses still stop it. |
-| **Seaplane** | A high-wing floatplane. | *Fly:* with 15 kn on and clear water ahead, {kbd}`E` takes off. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. |
+| **Duck boat** | A yellow amphibious tour bus (~16 kn), steady in the water. | *Amphibious:* drive up a gentle beach and keep going on land, faster than afloat. Its wheels turn as it goes, and spin and throw up grass if you floor it from a standstill. Walls and houses still stop it. |
+| **Seaplane** | A high-wing floatplane. | *Fly:* it reaches about 100 kn on the water, and with 67 kn on and clear water ahead {kbd}`E` takes off. Speed builds and falls slowly, and it stays up down to about 29 kn. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. |
 | **Vaporetto** | A water bus. | *Water bus:* stop at a yellow stand and riders get on and off (€1.50 a ticket). |
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
-Out on the biggest lakes you may meet a 190 m cruise ship. It isn't one you can drive.
+| **Ocean liner** | 228 m, four buff funnels, a black hull over red, lifeboats under their davits. Open water only; about 25 kn, and slow to get there. | *Whistle:* {kbd}`E`, and everything ahead gets out of the way. |
+
+Out on the biggest lakes you may also meet the liner steaming along as traffic.
 
 There is also a boat that isn't on the list. Finding it is one of the trophies.
 
 :::{note}
-The barge can't go up a canal. Press {kbd}`B` on a big lake to take it, then {kbd}`G` to switch between the
-barge and the garbage barge. If you teleport to a city place
+The big ships can't go up a canal. On a big lake, {kbd}`B` takes the barge, and each {kbd}`B` after that moves
+on to the next big ship: barge, garbage barge, ocean liner, and round again. {kbd}`V` takes you straight back
+to your usual boat. If you teleport to a city place
 while aboard, you're put back in your usual boat.
 :::
 

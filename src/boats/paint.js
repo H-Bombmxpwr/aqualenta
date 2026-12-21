@@ -23,7 +23,7 @@ const KEYS = {
   gondola: { hull: ['#17171a', '#121214'], trim: ['#b08a3a'], uph: ['#8e1f24'] },
   sailboat: { hull: ['#f3efe6'], trim: ['#1f3f66'] },
   vaporetto: { hull: ['#3a3d40'], trim: ['#111111'] },
-  hydrofoil: { hull: ['#2c3138'], trim: ['#ff6a1a'] },
+  hydrofoil: { hull: ['#efe6d2'], trim: ['#7a1f2b'] },
   fireboat: { hull: ['#b3221c'], trim: ['#efece4'] },
   duck: { hull: ['#f2c230'], trim: ['#c8402e'] },
   seaplane: { hull: ['#efe6d0'], trim: ['#a8262b'] },
@@ -139,7 +139,17 @@ export function buildDecor(type, info, halfBeam, hullGeo) {
   if (!paintable(type)) return null;
   const grp = new THREE.Group();
   const name = (settings.boatName || '').trim();
-  if (name) {
+  if (name && info.plates) {
+    // name plates placed by the model itself: [x, y, z, width, yaw] (yaw 0 faces
+    // aft; ±π/2 the sides, as a plane wears its registration)
+    for (const [px, py, pz, pw, yaw = 0] of info.plates) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * 0.19), new THREE.MeshBasicMaterial({ map: plateTexture(name), transparent: true, depthWrite: false, toneMapped: false }));
+      m.position.set(px, py, pz);
+      m.rotation.y = Math.PI + yaw;
+      m.renderOrder = 2;
+      grp.add(m);
+    }
+  } else if (name) {
     let [px, py, pz, pw] = info.plate || [0, Math.max(0.15, (info.gunwale ?? 0.6) - 0.28), (info.sternZ ?? -2) - 0.03, Math.min(1.6, halfBeam * 1.5)];
     // just aft of the transom as built, at the plate's height (a model's sternZ is approximate)
     const a = hullGeo?.attributes.position;

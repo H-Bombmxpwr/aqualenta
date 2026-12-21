@@ -13,6 +13,7 @@ import { modelFireboat } from './fireboat.js';
 import { modelDuckboat } from './duckboat.js';
 import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
 import { modelGarbageBarge } from './garbageBarge.js';
+import { modelCruiseShip, CRUISE } from './cruiseShip.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
@@ -199,12 +200,12 @@ export const PLAYER_BOATS = {
     name: 'Hydrofoil',
     blurb: 'heavy and slow until 20 kn on open water, then it lifts onto its foils and flies',
     model: (b) => modelHydrofoil(b),
-    // ~23 kn in the water; up on the foils (hydrofoil.js) the drag falls away: ~170 kn
+    // ~23 kn in the water; up on the foils (hydrofoil.js) the drag falls away: ~115 kn
     thrust: 8, linDrag: 0.05, quadDrag: dragFor(11.8, 8, 0.05), latDrag: 2.2, turn: 0.95, response: 3, speedDamp: 0.3,
     hull: hullPts(4.2, 1.13), halfBeam: 1.13, length: 8.4, camDist: 12.5, camHeight: 4,
     pitchHz: 0.85, rollHz: 0.95, damp: 0.42, trim: 0.9, bank: 0.8,
     engineSound: { pitch: 1.15, tone: 1.1, gain: 1.1 },
-    statTop: 88, // on the foils (the picker's speed bar)
+    statTop: 59.2, // on the foils (the picker's speed bar)
   },
   fireboat: {
     name: 'Fireboat',
@@ -223,15 +224,15 @@ export const PLAYER_BOATS = {
     // ~16 kn afloat, rolling about (low damping); about the same on land (duckboat.js)
     thrust: 3, linDrag: 0.06, quadDrag: dragFor(8.06, 3, 0.06), latDrag: 1.6, turn: 0.75, response: 1.8,
     hull: boxPts(4.6, 1.4), halfBeam: 1.4, length: 9.4, camDist: 13.5, camHeight: 5.2, build: 1.5,
-    pitchHz: 0.55, rollHz: 0.5, damp: 0.14, trim: 0.25, bank: -0.3,
+    pitchHz: 0.6, rollHz: 0.6, damp: 0.55, trim: 0.25, bank: -0.12, calm: 0.4, // a heavy, beamy bus: it sits steady
     engineSound: { pitch: 0.6, tone: 0.55, gain: 1.3, rumble: 0.4 },
   },
   seaplane: {
     name: 'Seaplane',
     blurb: 'taxi it about the lagoon, then take off (E) and fly anywhere: lands on open water only',
     model: (b) => modelSeaplane(b),
-    // ~41 kn on the water; up to 211 kn in the air (seaplane.js)
-    thrust: 9, linDrag: 0.04, quadDrag: dragFor(21, 9, 0.04), latDrag: 1.6, turn: 0.9, response: 2.2,
+    // up to ~100 kn on the water, built gradually (take-off at 67 kn); up to 211 kn in the air (seaplane.js)
+    thrust: 4.5, linDrag: 0.04, quadDrag: dragFor(51.4, 4.5, 0.04), spool: 0.5, latDrag: 1.6, turn: 0.9, response: 2.2,
     hull: SEAPLANE_HULL, halfBeam: 1.6, length: 9.6, camDist: 17, camHeight: 5.5, build: 0.7,
     pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
     engineSound: { pitch: 1.3, tone: 1.5, gain: 1.3, prop: 1 },
@@ -253,6 +254,24 @@ PLAYER_BOATS.garbage = {
   engineSound: { pitch: 0.42, tone: 0.35, gain: 2, rumble: 0.9 },
 };
 
+
+// from the barge (B again): the 228 m ocean liner, the same ship that steams
+// across the lakes as traffic. Not in BOAT_ORDER.
+PLAYER_BOATS.cruise = {
+  name: 'Ocean liner',
+  blurb: 'a four-funnelled liner of the old school: majestic, slow to answer the helm',
+  model: (b) => modelCruiseShip(b),
+  // ~25 kn flat out, a long time getting there; turns like a city block
+  thrust: 0.85, linDrag: 0.01, quadDrag: dragFor(13, 0.85, 0.01), latDrag: 0.3, turn: 0.09, response: 0.22,
+  spool: 0.15, coastDrag: 0.03, reverse: 0.5,
+  hull: boxPts(CRUISE.L / 2, CRUISE.beam / 2), halfBeam: CRUISE.beam / 2, length: CRUISE.L, camDist: 240, camHeight: 80, build: 1.4,
+  heavy: true, openWaterOnly: true,
+  pitchHz: 0.18, rollHz: 0.22, damp: 0.65, trim: 0.08, bank: 0.15,
+  wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 },
+  engineSound: { pitch: 0.3, tone: 0.25, gain: 2.4, rumble: 1 },
+};
+/** the big ships B cycles through on a lake */
+export const BIG_SHIPS = ['barge', 'garbage', 'cruise'];
 
 // hidden (L on open water): the 73 m party yacht. Not in BOAT_ORDER or the menu.
 PLAYER_BOATS.yacht = {

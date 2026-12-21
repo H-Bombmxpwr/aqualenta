@@ -110,6 +110,7 @@ export class PlayerBoat {
     this.lift = 0;
     this.wallSdf = null;
     this.noWalls = false;
+    this.fixedAttitude = false;
     const { thrust: T, quadDrag: q, linDrag: l } = this.spec;
     this.vTop = (-l + Math.sqrt(l * l + 4 * q * T)) / (2 * q);
     this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
@@ -439,6 +440,8 @@ export class PlayerBoat {
   // - impacts kick the springs (see _resolve)
   _attitude(dt, vf, vl) {
     const sp = this.spec;
+    // a special boat setting its own attitude (the seaplane in the air): leave it be
+    if (this.fixedAttitude) { this.prevVf = vf; this.pitchVel = this.rollVel = 0; this.heave = 0; return; }
     const s = Math.abs(vf);
     const t = this.time;
     // filtered longitudinal acceleration
@@ -481,6 +484,8 @@ export class PlayerBoat {
       rollT += Math.sign(w) * 0.26 * windStrength() * Math.max(0, this.throttle) * Math.sin(Math.abs(w)) * Math.min(1, this.sailEff + 0.35);
     }
 
+    // some hulls barely answer the swell and the helm (the duck boat)
+    if (sp.calm) { pitchT *= sp.calm; rollT *= sp.calm; }
     if (sp.heavy) {
       // a 104 m steel hull: no springing or bouncing, it just eases slowly into a
       // slight squat, list or swell angle and stays there

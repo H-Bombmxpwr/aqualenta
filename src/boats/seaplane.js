@@ -22,7 +22,8 @@ function roofAt(x, z) {
   if (ground > 0.5) return ground + 6; // an island: trees and houses
   return 24; // the city's palazzi
 }
-const SPAN = 11.2, CRUISE = 105, TAKEOFF = 15; // wingspan m, cruising height m, take-off speed m/s
+const SPAN = 11.2, CRUISE = 105; // wingspan m, cruising height m
+const TAKEOFF = 15, LIFTOFF = 34.5; // m/s: the least it flies at once up (29 kn), and what it needs to take off (67 kn)
 const FLY = 108.5, APPROACH = 30; // top speed in the air (211 kn), and slowed for the landing (58 kn)
 const PROP = [0, 2.05, 3.55]; // propeller hub (model space)
 
@@ -54,6 +55,8 @@ export function modelSeaplane(b) {
   b.box(-0.08, 1.9, 3.4, 0.08, 2.2, 3.5, dark); // spinner base
   return {
     sternZ: -5, gunwale: 1.2, noOutboard: true,
+    // the name along both sides of the tail boom, like a registration; a flag on the right float's stern
+    plates: [[0.365, 1.92, -2.7, 2.2, -Math.PI / 2], [-0.365, 1.92, -2.7, 2.2, Math.PI / 2]], flag: [1.35, 0.35, -2.3],
     driver: [0.25, 1.3, 1.2], passenger: [-0.25, 1.3, 0.2], eye: [0.25, 2.72, 2.05], deckY: 1.3, // (just over the cabin roof, ahead of the wing: the view clear past the nose)
   };
 }
@@ -108,12 +111,13 @@ export class Seaplane {
       g.ui.toast('Coming down: it’ll only touch down on open water', 2400);
       return;
     }
-    if (p.forwardSpeed < TAKEOFF) return g.ui.toast(`Too slow to fly: get up to ${Math.round(TAKEOFF * 1.944)} kn first`, 2200);
+    if (p.forwardSpeed < LIFTOFF) return g.ui.toast(`Too slow to fly: get up to ${Math.round(LIFTOFF * 1.944)} kn first`, 2200);
     // a clear run ahead: open water for a hundred metres
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
     for (let d = 0; d <= 100; d += 20) if (sdfWorld(p.x + fx * d, p.z + fz * d) < 9) return g.ui.toast('Not enough clear water ahead to take off', 2200);
     this.flying = true;
     this.landing = false;
+    this.nose = p.pitch; this.bank = p.roll; // ease on from the water's attitude, no snap
     g.audio.whoosh();
     g.ui.toast('✈ Airborne! E to come down again (onto open water)', 2600);
   }
@@ -130,9 +134,10 @@ export class Seaplane {
     // fixed physics step, so it never fights the step's own integration.)
     const thr = Math.max(0, p.throttle) * (p.boosting ? 1 : 0.92) + (p.boosting ? 0.08 : 0);
     let want = TAKEOFF + (FLY - TAKEOFF) * thr;
-    if (this.landing && this.alt < 30) want = Math.min(want, APPROACH);
+    if (this.landing) want = Math.min(want, this.alt < 30 ? APPROACH : 45);
+    // a plane gathers and sheds speed slowly: 2.5 m/s² up, 3 down
     const v = Math.max(TAKEOFF, p.forwardSpeed);
-    const nv = v + (want - v) * Math.min(1, dt * (want > v ? 0.3 : 0.5));
+    const nv = want > v ? Math.min(want, v + 2.5 * dt) : Math.max(want, v - 3 * dt);
     p.vx = Math.sin(p.heading) * nv;
     p.vz = Math.cos(p.heading) * nv;
     // no drag left for the step to apply: the airspeed above is the whole story
@@ -145,8 +150,9 @@ export class Seaplane {
     this.spin += dt * (8 + p.rpm * 80);
     this.prop.rotation.z = this.spin;
     this.disc.material.opacity = Math.max(0, Math.min(0.3, (p.rpm - 0.25) * 0.5));
-    if (!this.flying) { p.lift = 0; return; }
+    if (!this.flying) { p.lift = 0; p.fixedAttitude = false; return; }
     p.noWalls = true;
+    p.fixedAttitude = true; // up here its pitch and roll are the plane's (below), not the water's
     // height: cruise, well clear of the ground ahead; or down to the water to land
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
     let ground = 0;
@@ -190,6 +196,7 @@ export class Seaplane {
     p.heave = 0;
     if (this.alt <= 0.05 && this.landing) {
       this.flying = this.landing = false;
+      p.fixedAttitude = false;
       this.alt = 0;
       p.lift = 0;
       p.noWalls = false;
@@ -206,7 +213,7 @@ export class Seaplane {
   instruments(p) {
     const kn = Math.max(0, p.forwardSpeed) * 1.944;
     let status;
-    if (!this.flying) status = kn >= TAKEOFF * 1.944 ? 'Ready: E to take off' : `Taxi · take-off at ${Math.round(TAKEOFF * 1.944)} kn`;
+    if (!this.flying) status = kn >= LIFTOFF * 1.944 ? 'Ready: E to take off' : `Taxi · take-off at ${Math.round(LIFTOFF * 1.944)} kn`;
     else if (this.landing) status = this.spring > 0 ? 'Bounced! Going round' : this.alt < 14 ? 'Final approach' : 'Descending to land';
     else status = this.climb > 1 ? 'Climbing' : this.climb < -1 ? 'Descending' : 'Cruising';
     return {
@@ -217,6 +224,7 @@ export class Seaplane {
   }
 
   dispose(p) {
+    p.fixedAttitude = false;
     p.tilt.remove(this.prop, this.disc);
     p.noWalls = false;
     p.camExtra = 0;

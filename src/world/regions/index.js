@@ -31,7 +31,7 @@ import fishFarms from './fishFarms.js';
 import port from './port.js';
 import riverLocks from './riverLocks.js';
 
-export const RG = 4800; // region grid (m)
+export const RG = 2700; // region grid (m): close enough that one is never far away
 export const KINDS = { fishingTown, paintedVillage, glassworks, marsh, lido, arsenale, ruins, fishFarms, port, riverLocks };
 const ORDER = Object.keys(KINDS);
 
@@ -85,7 +85,7 @@ function makeRegion(kind, id, I, J, cx, cz, salt) {
 /** the regions of coarse block (I, J): none, one, or a pair */
 export function regionAt(I, J) {
   return cached(`R${I},${J}`, () => {
-    if (hash(I, J, 9800) > 0.62) return [];
+    if (hash(I, J, 9800) > 0.95) return [];
     const kind = ORDER[Math.floor(hash(I, J, 9801) * ORDER.length) % ORDER.length];
     const h = (k) => hash(I, J, 9810 + k);
     const size = KINDS[kind].size(h);
@@ -132,7 +132,7 @@ export function extAt(r, gx, gz) {
 // little more here and less there, and the city (or whatever else is about)
 // takes over beyond. A long barrier beach gets a channel along each side,
 // not a great round lake.
-const WATER = 165;
+const WATER = 400; // (wide enough that a region feels like a place of its own, not a clearing in the city)
 const townR = (r, gx, gz) => r.town * wobble(Math.atan2(gz - r.cz, gx - r.cx), 0.12, 9830 + (r.J & 7));
 function hugs(r, gx, gz) {
   const d = Math.hypot(gx - r.cx, gz - r.cz);

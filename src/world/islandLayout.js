@@ -45,7 +45,7 @@ function cached(key, fn) {
 // Raw candidate for a coarse block, before checking it fits in the water.
 function candidate(I, J) {
   return cached(`c${I},${J}`, () => {
-    if (hash(I, J, 9500) > 0.58) return null; // ~42% of blocks: open water, no island
+    if (hash(I, J, 9500) > 0.2) return null; // ~80% of blocks: open water, no island
     const k = hash(I, J, 9501);
     let kind, R;
     if (k < 0.18) { kind = 'rock'; R = 3.5 + hash(I, J, 9502) * 5; }

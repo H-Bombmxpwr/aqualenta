@@ -75,7 +75,8 @@ function rawOpen(ci, cj) {
     if (reg !== null) return reg;
     const x = ((ci + 0.5) * S) / 1500, z = ((cj + 0.5) * S) / 1500;
     const n = vnoise(x, z, 77) * 0.8 + vnoise(x * 2.7, z * 2.7, 78) * 0.2;
-    return n > 0.41 || lagoonOpen(ci, cj); // giant islands bring their own lagoon
+    // (0.04: nearly half open water, before the regions and the giant islands' lagoons)
+    return n > 0.04 || lagoonOpen(ci, cj); // giant islands bring their own lagoon
   });
 }
 

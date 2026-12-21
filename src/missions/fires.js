@@ -71,6 +71,15 @@ export class Fires {
     this.timer = FIRST;
   }
 
+  /** stand down from the current call (T / ✕ on its panel); the next comes a while later */
+  cancel(reason) {
+    if (!this.fire) return false;
+    this._end(null);
+    this.timer = 60 + Math.random() * 40;
+    if (reason) this.ui.toast(reason);
+    return true;
+  }
+
   /** the cannons are on it (dt s of water) */
   douse(dt) {
     const f = this.fire;

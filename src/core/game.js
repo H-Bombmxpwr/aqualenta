@@ -28,7 +28,7 @@ import { whereAmI } from '../world/whereAmI.js';
 import { Fires } from '../missions/fires.js';
 import { Salvage } from '../missions/salvage.js';
 import { Spray } from '../boats/spray.js';
-import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
+import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../boats/playerBoats.js';
 import { Abilities, QUIRKS } from '../boats/abilities.js';
 import { Trials, TRIALS, TRIAL_ORDER } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
@@ -834,6 +834,10 @@ export class Game {
         else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
         else if (this.jobs.cargoRun) this.jobs.cancelCargo('Cargo run cancelled');
         else if (this.deliveries.job) this.deliveries.cancel('Delivery cancelled: the crates go back');
+        else if (this.fires.fire && !this.fires.fire.out) this.fires.cancel('Fire call cancelled');
+        // T only starts a trial when there's nothing on: never from under a job's
+        // panel (whatever put it up), so a cancel can't turn into a sprint
+        else if (!document.getElementById('job').classList.contains('hidden')) this.ui.jobHide();
         else if (!this.ui.menuOpen && !this.ui.resultOpen) this.startTrial('sprint');
         break;
       // wind controls only do anything with the sailboat out
@@ -859,6 +863,12 @@ export class Game {
         break;
       case 'cycleBoat': {
         if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
+        // in a big ship, V just takes you back to your own boat
+        if (this.player.spec.openWaterOnly && this.player.type !== 'yacht') {
+          this.setBoat(this.homeBoat);
+          this.ui.toast(`Back in the ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`);
+          break;
+        }
         // the next boat that fits here (skipping any that don't)
         const cur = BOAT_ORDER.indexOf(this.player.spec.openWaterOnly ? this.homeBoat : this.player.type);
         let next = null;
@@ -887,13 +897,15 @@ export class Game {
         // in the barge: G swaps to the garbage barge and back
         if (this.player.type === 'barge') { this.setBoat('garbage'); this.ui.toast('The garbage barge: stop by floating junk and press E to work the crane', 3200); }
         else if (this.player.type === 'garbage') { this.setBoat('barge'); this.ui.toast('Back in the barge'); }
-        else this.ui.toast(this._inLake ? 'Take the barge first (B), then G' : 'The garbage barge is out on the big lakes: B for the barge, then G');
+        else this.ui.toast(this._inLake ? 'Take the barge first (B): B again for the garbage barge' : 'The garbage barge is out on the big lakes: B for the big ships');
         break;
       case 'barge':
         if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
-        if (this.player.type === 'barge' || this.player.type === 'garbage') {
-          this.setBoat(this.homeBoat);
-          this.ui.toast(`Back in the ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`);
+        if (BIG_SHIPS.includes(this.player.type)) {
+          // B cycles the big ships; V takes you back to your own boat
+          const next = BIG_SHIPS[(BIG_SHIPS.indexOf(this.player.type) + 1) % BIG_SHIPS.length];
+          this.setBoat(next);
+          this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The ocean liner: E for the whistle' : 'Back in the barge', 3000);
         } else if (this._inLake) {
           this.setBoat('barge');
           this.ui.toast('All aboard the barge');
@@ -1279,11 +1291,9 @@ export class Game {
     if (this._canFish) return this.ui.setPrompt(`${key('J')}Cast a line`, 'fish');
     const ap = this.abilities.prompt;
     if (ap) return this.ui.setPrompt(`${ap.key ? key('E') : ''}${ap.text}`, ap.key ? 'ability' : null);
-    if (this.player.type === 'barge') {
-      return this.ui.setPrompt(`${key('G')}Garbage barge · ${key('B')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, IS_TOUCH ? 'garbage' : 'barge');
-    }
-    if (this.player.type === 'garbage') {
-      return this.ui.setPrompt(`${key('G')}Back to the barge · ${key('B')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, IS_TOUCH ? 'garbage' : 'barge');
+    if (BIG_SHIPS.includes(this.player.type)) {
+      const next = BIG_SHIPS[(BIG_SHIPS.indexOf(this.player.type) + 1) % BIG_SHIPS.length];
+      return this.ui.setPrompt(`${key('B')}${PLAYER_BOATS[next].name} · ${key('V')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
     }
     if (this.player.spec.sail && this.player.throttle > 0.4 && this.player.sailEff < 0.3) {
       return this.ui.setPrompt('In irons: turn across the wind to fill the sails');
