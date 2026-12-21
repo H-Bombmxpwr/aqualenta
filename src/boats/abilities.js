@@ -40,7 +40,8 @@ export const QUIRKS = {
   duck: { name: 'Amphibious', text: 'Drives straight up any island’s beach and on across the fields, round the houses (not up the mountains, or the city’s quays). Slow on land, wobbly afloat.' },
   seaplane: { name: 'Take off', key: 'fly', text: 'E at 30 kn with clear water ahead: take off and fly anywhere, over the city and the mountains. E again to come down: it only lands on open water. Needs wide water to taxi (the wings).' },
   garbage: { name: 'Crane', key: 'crane', text: 'Stop beside floating junk (on the minimap) and press E: the crane grabs it and drops it in the hold. Paid by weight. B: the next big ship; V: back to your boat.' },
-  cruise: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. B: the next big ship; V: back to your boat.' },
+  cruise: { name: 'Ship’s horn', key: 'foghorn', text: 'E: a long blast on the horn and everything ahead gets out of the way. B: the next big ship; V: back to your boat.' },
+  liner: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. Switch to the cinematic camera for something special. O or V: back to your boat.' },
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
   yacht: { name: 'Party', text: '' },
 };

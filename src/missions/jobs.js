@@ -305,6 +305,8 @@ export class Jobs {
     this.got.add(b.id);
     this._save();
     this.audio.chime(3);
+    // now and then the message is a torn piece of a chart (lions.js)
+    if (this.onBottle && this.onBottle(b)) return;
     const msg = MESSAGES[Math.floor(Math.abs(Math.sin(b.x * 12.9 + b.z * 78.2)) * MESSAGES.length)];
     this.ui.toast(`🍾 Message in a bottle: “${msg}”`, 4200);
   }
@@ -408,6 +410,14 @@ export class Jobs {
     return best;
   }
 
+  /** pay for something (the cartographer's charts); false if there isn't enough */
+  spend(eur) {
+    if (this.earned < eur) return false;
+    this.earned = Math.round((this.earned - eur) * 100) / 100;
+    this._save();
+    return true;
+  }
+
   /** money from other work (vaporetto tickets) */
   earn(eur) {
     this.earned = Math.round((this.earned + eur) * 100) / 100;
@@ -443,6 +453,7 @@ export class Jobs {
     player.setPassenger(false);
     this.ui.jobHide();
     this.audio.fanfare(tip > 0);
+    if (this.onFare) setTimeout(() => this.onFare(player), 4800); // (a word from the passenger, after the thanks)
     if (f.kind === 'ferry') this.ui.toast(`🌊 Dry feet at last! “Grazie mille!” €${fare}${tip ? ` + €${tip}` : ''} (€${this.earned} earned)`, 3800);
     else if (f.kind === 'emergency') this.ui.toast(tip ? `Patient delivered in time! €${fare} + €${tip} bonus (€${this.earned} earned)` : `Patient delivered, but late. €${fare} (€${this.earned} earned)`, 3500);
     else if (f.pax) this.ui.toast(`💬 ${f.pax.name}: “${line}” · Fare €${fare}${tip ? ` + €${tip} tip` : ', no tip'} (€${this.earned} earned)`, 4500);

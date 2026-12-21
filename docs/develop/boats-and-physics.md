@@ -81,7 +81,7 @@ comes only on the foils, and gradually. The seaplane's air speed is rate-limited
 takes off at 34.5 m/s (67 kn). A special boat that sets its own attitude in the air sets `fixedAttitude`, which
 stops the hull's pitch and roll springs; a spec's `calm` (the duck boat's 0.4) scales down its rocking.
 
-The big ships (`BIG_SHIPS` in `playerBoats.js`: barge, garbage barge, liner) are `openWaterOnly`; {kbd}`B`
+The big ships (`BIG_SHIPS` in `playerBoats.js`: barge, garbage barge, cruise ship) are `openWaterOnly`; {kbd}`B`
 cycles them and {kbd}`V` returns to `homeBoat`. A model can place its own name plates (`plates`, with a yaw)
 or plate (`plate`) and flag (`flag`); see `paint.js`.
 

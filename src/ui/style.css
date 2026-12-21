@@ -200,7 +200,8 @@ body.touch #minimap { width: 120px; height: 120px; bottom: auto; top: calc(max(1
 }
 body:not(.touch) #minimap { bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 1.6rem); }
 body.touch #where { width: 120px; bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 60px + 124px); white-space: normal; }
-body:not(.playing) #where, body.no-minimap #where { display: none !important; }
+body:not(.playing) #where, body.no-minimap #where, body:not(.playing) #lion-badge, body.no-minimap #lion-badge { display: none !important; }
+body.touch #lion-badge { right: max(1rem, env(safe-area-inset-right)); bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 40px); }
 #bigmap-where {
   position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); left: max(1rem, env(safe-area-inset-left));
   padding: 0.45rem 0.9rem; border-radius: 14px; font-size: 0.95rem; text-align: left;
@@ -815,6 +816,16 @@ svg.medal.locked { filter: grayscale(1) brightness(0.55); opacity: 0.55; }
 .lions-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0 0.2rem; }
 .lions-row .lion { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255, 245, 230, 0.06); color: rgba(255, 245, 230, 0.25); }
 .lions-row .lion svg.ic { width: 24px; height: 24px; }
+.lions-row .lion.gold { margin-left: 0.6rem; outline: 1px dashed rgba(250, 220, 120, 0.4); }
+.lions-row .lion.gold.got { background: radial-gradient(circle at 35% 30%, #fff6c0, #e0b030); outline: none; box-shadow: 0 0 12px rgba(255, 220, 100, 0.8); }
+.charts { display: flex; gap: 0.5rem; margin: 0.4rem 0 0.8rem; }
+.chart-buy { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; text-align: left; padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid rgba(214, 178, 106, 0.5); background: rgba(255, 245, 230, 0.06); color: inherit; cursor: pointer; font: inherit; }
+.chart-buy span { font-size: 0.8rem; opacity: 0.75; }
+.chart-buy:hover:not(:disabled) { background: rgba(214, 178, 106, 0.18); }
+.chart-buy:disabled { opacity: 0.4; cursor: default; }
+.lion-badge { position: fixed; z-index: 11; right: calc(max(1.2rem, env(safe-area-inset-right)) + 128px); bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 1.6rem + 158px); display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.55); background: rgba(30, 24, 18, 0.55); color: #f3e2b8; font: 600 0.75rem Georgia, serif; cursor: pointer; pointer-events: auto; }
+.lion-badge svg.ic { width: 14px; height: 14px; }
+.lion-badge .gold { color: #ffd84a; }
 .lions-row .lion.got { background: radial-gradient(circle at 35% 30%, #fbe7a0, #b0802a); color: #4a2e0c; box-shadow: 0 0 8px rgba(230, 190, 90, 0.5); }
 
 #trophy-pop {

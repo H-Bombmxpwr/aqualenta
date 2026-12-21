@@ -29,7 +29,7 @@
           <span><kbd>B</kbd> barge (lakes)</span>
           <span><kbd>E</kbd> quirk</span>
           <span><kbd>J</kbd> fish</span>
-          <span><kbd>O</kbd> photo</span>
+          <span><kbd>I</kbd> photo</span>
           <span><kbd>R</kbd> saved boat</span>
           <span><kbd>C</kbd> camera</span>
           <span><kbd>M</kbd> map</span>
@@ -56,6 +56,7 @@
 
     <canvas id="minimap"></canvas>
     <div id="where" class="where" aria-live="polite"></div>
+    <button id="lion-badge" class="lion-badge" title="Lions of St Mark"></button>
     <div id="bigmap" class="hidden">
       <canvas id="bigmap-canvas"></canvas>
       <div id="bigmap-where" class="where"></div>
@@ -134,7 +135,7 @@
     <div id="tut-arrow" class="hidden"><i>▼</i><span></span></div>
     <div id="fishing" class="hidden" data-action="fish"><div class="fi-t"></div><div class="fi-bar"><div class="fi-zone"></div><div class="fi-mk"></div></div></div>
     <div id="photo-mode" class="hidden">
-      <div class="ph-top"><b>📷 Photo mode</b><span class="desktop-only"> · drag to look · click to focus · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Q</kbd>/<kbd>E</kbd> down/up · wheel zoom · <kbd>O</kbd> leave</span><span class="touch-only"> · drag to look</span>
+      <div class="ph-top"><b>📷 Photo mode</b><span class="desktop-only"> · drag to look · click to focus · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Q</kbd>/<kbd>E</kbd> down/up · wheel zoom · <kbd>I</kbd> leave</span><span class="touch-only"> · drag to look</span>
         <button id="ph-hide" title="Hide the controls">▾</button></div>
       <div class="ph-grid">
         <label>Time <input id="ph-hour" type="range" min="0" max="23.99" step="0.05" /></label>
@@ -288,6 +289,9 @@
         <h3>Lions of St Mark</h3>
         <div class="lions-row" id="cab-lions"></div>
         <div class="row hint" id="cab-lion-hint"></div>
+        <h3>The cartographer</h3>
+        <div class="row hint">Old charts of the city, marked with lions. Prices rise as you buy more in a Venice. <span id="cab-money"></span></div>
+        <div class="charts" id="cab-charts"></div>
         <h3>Medals</h3>
         <div class="medals" id="cab-medals"></div>
         <div class="row center"><button class="primary close-panel">Done</button></div>

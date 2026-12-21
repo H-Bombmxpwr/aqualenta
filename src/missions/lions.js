@@ -1,27 +1,37 @@
-// The lions of St Mark: twelve winged bronze lions on stone plinths, hidden on
-// the fondamenta within a kilometre or so of where each Venice starts. Pass
-// close by one (16 m) and it's found: €25, a chime, and a tick in the trophy
-// cabinet. Find all twelve for the gold-leaf paint and the golden lion flag in
-// the paint shop. Each world seed hides its own twelve; what you've found is
-// kept per seed.
+// The lions of St Mark: the game's long quest. Ten core lions stand in every
+// Venice (the same ten, each with its name); find one and it goes into your
+// collection for good. Seven wait on the fondamenta within a kilometre or so of
+// the start; the last three need the right boat: one up on an island (the
+// duck boat, ashore), one atop a tall granite column over the rooftops (the
+// seaplane, flying low past it) and one up the narrowest rio near the start
+// (only a gondolier gets close enough). Each Venice also hides a golden lion
+// of its own. Pass close (16 m) and it's yours: €25 (€100 for gold), a chime,
+// and a tick in the cabinet. All ten core lions bring the gold-leaf paint and
+// the golden lion flag.
+//
+// Help: the cartographer sells charts (a rough area or an exact pin, on both
+// maps), message bottles sometimes hold a torn chart, passengers and Radio
+// Venezia pass on rumours, and at night every lion glows, to be seen from
+// the air.
 //
 // Placement is a pure function of the seed and the start (hash-ranked
 // fondamenta sides, kept apart from each other, away from bridges and campi),
 // so the same Venice always hides them in the same places.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
-import { S, slab, toWorld, toGrid, SLAB_TOP } from '../world/layout.js';
+import { S, slab, toWorld, toGrid, SLAB_TOP, edgeHW } from '../world/layout.js';
 import { fondamenta, bridgeOnEdge, campoSide, grandPiazzaAt, squeroSide } from '../world/cell.js';
 import { hash, getSeed } from '../core/rng.js';
+import { islandAt, islandHeight, G as IG } from '../world/islandLayout.js';
 import { glowTexture } from '../environment/nightLights.js';
 
-export const N_LIONS = 12;
+export const N_LIONS = 10; // the core lions, in every Venice
 const FIND_R = 16;
-const STORE = 'acqua-lenta-lions-v1';
+const STORE = 'acqua-lenta-lions-v2', OLD_STORE = 'acqua-lenta-lions-v1';
 const NRM = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
-/** where the twelve lions stand: [{ id, x, z, yaw }] in world space */
-export function placeLions(startX, startZ) {
+/** fondamenta spots for lions, best first: [{ id, x, z, yaw, hw }] in world space (hw: the canal's half width) */
+export function placeLions(startX, startZ, want = 12) {
   const [gx, gz] = toGrid(startX, startZ);
   const c0 = Math.floor(gx / S), c1 = Math.floor(gz / S);
   const cand = [];
@@ -43,7 +53,7 @@ export function placeLions(startX, startZ) {
   cand.sort((p, q) => p.score - q.score);
   const out = [];
   for (const c of cand) {
-    if (out.length >= N_LIONS) break;
+    if (out.length >= want) break;
     if (out.some((o) => Math.hypot(o.ci - c.ci, o.cj - c.cj) < 3.2)) continue;
     const { sl, s, ci, cj, dF } = c;
     const f = [0, 1, 2, 3].map((k) => fondamenta(ci, cj, k));
@@ -59,14 +69,15 @@ export function placeLions(startX, startZ) {
     const n = NRM[s];
     const [x, z] = toWorld(g[0], g[1]);
     const [x2, z2] = toWorld(g[0] + n[0], g[1] + n[1]);
-    out.push({ id: `${ci},${cj},${s}`, ci, cj, x, z, yaw: Math.atan2(x2 - x, z2 - z) });
+    const sd = sl.sides[s];
+    out.push({ id: `${ci},${cj},${s}`, ci, cj, x, z, yaw: Math.atan2(x2 - x, z2 - z), hw: edgeHW(sd.axis, sd.i, sd.j), r: Math.hypot(ci - c0, cj - c1) });
   }
   return out;
 }
 
 /** a winged lion of St Mark on a plinth, facing +z, base at y = 0 */
-export function modelLion(b) {
-  const stone = col('#e6dcc7'), bronze = col('#b08a3e'), dark = shade(bronze, 0.75), page = col('#f2ecd8');
+export function modelLion(b, gold = false) {
+  const stone = col('#e6dcc7'), bronze = col(gold ? '#f0c540' : '#b08a3e'), dark = shade(bronze, gold ? 0.85 : 0.75), page = col('#f2ecd8');
   // the plinth: a moulded base, the die, a cornice
   b.box(-0.75, 0, -0.75, 0.75, 0.25, 0.75, shade(stone, 0.9));
   b.box(-0.6, 0.25, -0.6, 0.6, 1.35, 0.6, stone);
@@ -95,6 +106,37 @@ export function modelLion(b) {
   b.box(-0.06, y + 0.82, -1.05, 0.06, y + 0.95, -0.95, dark);
 }
 
+/** the column a lion stands on over the rooftops: granite shaft, a capital, a stepped base; top at y = h */
+export function modelColumn(b, h) {
+  const granite = col('#8f8a86'), stone = col('#e6dcc7');
+  b.box(-2.2, 0, -2.2, 2.2, 0.6, 2.2, shade(stone, 0.85));
+  b.box(-1.7, 0.6, -1.7, 1.7, 1.4, 1.7, stone);
+  b.cyl(0, 0, 1.4, h - 2.2, 0.95, 0.8, 12, granite);
+  b.cyl(0, 0, h - 2.2, h - 1.0, 0.85, 1.2, 12, stone); // the capital
+  b.box(-1.3, h - 1.0, -1.3, 1.3, h, 1.3, shade(stone, 1.05)); // its abacus
+}
+
+// The ten core lions, by name; the last three need a particular boat
+export const CORE = [
+  { name: 'Leone del Molo' }, { name: 'Leone della Pescheria' }, { name: 'Leone di Rialto' },
+  { name: 'Leone dell’Arsenale' }, { name: 'Leone di San Zaccaria' }, { name: 'Leone delle Zattere' },
+  { name: 'Leone di Cannaregio' },
+  { name: 'Leone dell’Isola', need: 'duck', how: 'up on an island’s slope: only a boat that can drive ashore reaches it' },
+  { name: 'Leone della Colonna', need: 'seaplane', how: 'atop a granite column over the rooftops: fly low past it' },
+  { name: 'Leone del Rio', need: 'gondola', how: 'up the narrowest rio: it shows itself only to a gondolier' },
+];
+const COLUMN_H = 44; // m: over the rooftops (canal fronts reach ~32 m)
+const CHART = { rough: 220 }; // a rough chart's circle, m
+
+/** what charts cost: see docs/play/activities.md (the time they save against the time to earn them) */
+export function chartPrice(kind, bought) {
+  const r5 = (v) => Math.round(v / 5) * 5;
+  return kind === 'rough' ? r5(40 + 10 * bought) : r5(120 + 25 * bought);
+}
+
+const DIRS = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'];
+const dirTo = (dx, dz) => DIRS[Math.round(((Math.atan2(dx, dz) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
+
 export class Lions {
   /** hooks: { ui, audio, jobs, onFound(n), onAll() } */
   constructor(scene, material, hooks) {
@@ -103,93 +145,261 @@ export class Lions {
     const b = new MeshBuilder(false);
     modelLion(b);
     this.geo = b.build();
+    const gb = new MeshBuilder(false);
+    modelLion(gb, true);
+    this.goldGeo = gb.build();
+    const cb = new MeshBuilder(false);
+    modelColumn(cb, COLUMN_H);
+    this.columnGeo = cb.build();
     this.mat = material;
     this.group = new THREE.Group();
     scene.add(this.group);
     // a glint off the gilt now and then, to catch the eye of anyone passing
     this.glintMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffe2a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    // and after dark a warm glow round every lion, seen from far off (and from the air)
+    this.haloMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc860, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 });
+    this.goldHaloMat = this.haloMat.clone();
+    this.goldHaloMat.color.set(0xfff0a0);
     this.list = [];
-    this.found = new Set();
     this.t = 0;
+    this.night = 0;
+    this.warned = new Set();
+    this.data = this._load();
   }
 
+  // ---- saved: the core collection (for good), the golden lions (per Venice), charts bought (per Venice) ----
   _load() {
-    try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { return {}; }
+    let d;
+    try { d = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch { d = null; }
+    if (!d) {
+      d = { core: [], gold: {}, charts: {}, bought: {}, told: {} };
+      // from the old twelve-per-Venice lions: as many core lions as you'd found in your best Venice
+      try {
+        const old = JSON.parse(localStorage.getItem(OLD_STORE) || '{}');
+        const best = old.__all ? N_LIONS : Math.max(0, ...Object.entries(old).filter(([k]) => k !== '__all').map(([, v]) => v.length));
+        d.core = Array.from({ length: Math.min(N_LIONS, best) }, (_, i) => i);
+      } catch { /* none */ }
+    }
+    return d;
+  }
+
+  _save() {
+    try { localStorage.setItem(STORE, JSON.stringify(this.data)); } catch { /* private mode */ }
   }
 
   /** hide this Venice's lions (call after the world is set up, with the start position) */
   setup(startX, startZ) {
-    for (const l of this.list) this.group.remove(l.mesh);
+    for (const l of this.list) this.group.remove(l.root);
     this.seedKey = getSeed().toString(16);
-    this.found = new Set(this._load()[this.seedKey] || []);
-    this.list = placeLions(startX, startZ).map((p) => {
-      const mesh = new THREE.Mesh(this.geo, this.mat);
+    const spots = placeLions(startX, startZ, 14);
+    const used = new Set();
+    const take = (pick) => { const s = pick(spots.filter((p) => !used.has(p.id))); if (s) used.add(s.id); return s; };
+    const lions = [];
+    // the gondola's lion: the narrowest canal among the spots
+    const rio = take((c) => c.slice().sort((a, b) => a.hw - b.hw)[0]);
+    // the column: the farthest spot out (it's seen from far off anyway)
+    const colSpot = take((c) => c.slice().sort((a, b) => b.r - a.r)[0]);
+    // the seven fondamenta lions, then the golden one
+    for (let i = 0; i < 7; i++) { const s = take((c) => c[0]); if (s) lions.push({ ...s, core: i }); }
+    const gold = take((c) => c[0]);
+    // the island lion: up the slope of the nearest island big enough
+    const isl = this._island(startX, startZ);
+    if (isl) lions.push({ id: 'island', core: 7, x: isl.x, z: isl.z, y: isl.y, yaw: isl.yaw, island: true });
+    else { const sp = take((c) => c[0]); if (sp) lions.push({ ...sp, core: 7 }); } // (no island near: on the fondamenta instead)
+    if (colSpot) lions.push({ ...colSpot, core: 8, column: true, y: SLAB_TOP + COLUMN_H });
+    if (rio) lions.push({ ...rio, core: 9 });
+    if (gold) lions.push({ ...gold, id: `gold:${gold.id}`, gold: true });
+    this.list = lions.filter((l) => l && l.x != null).map((p) => {
+      const root = new THREE.Group();
+      const y = p.y ?? SLAB_TOP;
+      root.position.set(p.x, p.column ? SLAB_TOP : y, p.z);
+      root.rotation.y = p.yaw;
+      if (p.column) {
+        const c = new THREE.Mesh(this.columnGeo, this.mat);
+        c.castShadow = true;
+        root.add(c);
+      }
+      const mesh = new THREE.Mesh(p.gold ? this.goldGeo : this.geo, this.mat);
       mesh.castShadow = true;
-      mesh.position.set(p.x, SLAB_TOP, p.z);
-      mesh.rotation.y = p.yaw;
+      mesh.position.y = p.column ? COLUMN_H : 0;
+      root.add(mesh);
       const glint = new THREE.Sprite(this.glintMat.clone());
       glint.position.set(0, 3.2, 0.3);
       glint.scale.setScalar(0.01);
       mesh.add(glint);
-      this.group.add(mesh);
-      return { ...p, mesh, glint, phase: hash(p.ci, p.cj, 9102) * 6 };
+      const halo = new THREE.Sprite(p.gold ? this.goldHaloMat : this.haloMat);
+      halo.position.set(0, 2.4, 0);
+      halo.scale.setScalar(p.column ? 16 : 11);
+      mesh.add(halo);
+      this.group.add(root);
+      return { ...p, root, mesh, glint, halo, wy: (p.column ? SLAB_TOP + COLUMN_H : y) + 2, phase: hash(p.ci || 0, p.cj || 0, 9102) * 6 };
     });
+    this.warned.clear();
+    this.charts = this.data.charts[this.seedKey] || (this.data.charts[this.seedKey] = {});
   }
 
-  get count() {
-    return this.found.size;
+  /** a spot up the slope of the nearest big island, facing the start (null: none near enough) */
+  _island(sx, sz) {
+    const [gx, gz] = toGrid(sx, sz);
+    const I0 = Math.floor(gx / IG), J0 = Math.floor(gz / IG);
+    let best = null;
+    for (let a = -11; a <= 11; a++) for (let b = -11; b <= 11; b++) {
+      const isl = islandAt(I0 + a, J0 + b);
+      if (!isl || (isl.kind !== 'medium' && isl.kind !== 'large')) continue;
+      const d = Math.hypot(isl.cx - gx, isl.cz - gz);
+      if (d < 250 || (best && d >= best.d)) continue;
+      best = { d, isl };
+    }
+    if (!best) return null;
+    // up the slope on the side facing the start, a few metres above the beach (where wheels can reach)
+    const { isl } = best, a = Math.atan2(gx - isl.cx, gz - isl.cz);
+    for (let r = isl.R * 1.1; r > 2; r -= 1.5) {
+      const qx = isl.cx + Math.sin(a) * r, qz = isl.cz + Math.cos(a) * r, h = islandHeight(isl, qx, qz);
+      if (h < 3.5) continue;
+      const [x, z] = toWorld(qx, qz);
+      return { x, z, y: h, yaw: a };
+    }
+    return null;
   }
 
-  get total() {
-    return this.list.length || N_LIONS;
+  _got(l) { return l.gold ? !!this.data.gold[this.seedKey] : this.data.core.includes(l.core); }
+
+  /** core lions in your collection (of N_LIONS) */
+  get count() { return this.data.core.length; }
+  get total() { return N_LIONS; }
+  /** this Venice's golden lion found? and how many Venices' golden lions in all */
+  get goldHere() { return !!this.data.gold[this.seedKey]; }
+  get goldCount() { return Object.keys(this.data.gold).length; }
+  /** every core lion collected (the paint shop's rewards) */
+  get everFoundAll() { return this.data.core.length >= N_LIONS; }
+
+  /** the cabinet's list: each core lion (name, got, the boat it needs) */
+  get collection() {
+    return CORE.map((c, i) => ({ ...c, got: this.data.core.includes(i) }));
   }
 
-  /** every lion found in any Venice (for the paint shop's rewards) */
-  get everFoundAll() {
-    const all = this._load();
-    return Object.values(all).some((ids) => ids.length >= N_LIONS) || !!all.__all;
+  /** the nearest lion still to find here (optionally: one with no chart of the given kind yet) */
+  _nearest(px, pz, skip = null) {
+    let best = null;
+    for (const l of this.list) {
+      if (this._got(l)) continue;
+      if (skip && skip(l)) continue;
+      const d = Math.hypot(l.x - px, l.z - pz);
+      if (!best || d < best.d) best = { d, l };
+    }
+    return best;
   }
 
   /** a hint: how far and which way to the nearest one not yet found */
   hint(px, pz) {
-    let best = null;
+    const b = this._nearest(px, pz);
+    return b ? { d: b.d, dir: dirTo(b.l.x - px, b.l.z - pz) } : null;
+  }
+
+  /** a rumour about one (for passengers and the radio); null when they're all found */
+  rumour(px, pz) {
+    const b = this._nearest(px, pz);
+    if (!b) return null;
+    const l = b.l, d = Math.max(100, Math.round(b.d / 100) * 100), dir = dirTo(l.x - px, l.z - pz);
+    const what = l.gold ? 'a golden lion' : 'a winged lion';
+    const need = l.core != null && CORE[l.core].need ? ` They say it’s ${CORE[l.core].how}.` : '';
+    const lines = [
+      `I swear I saw ${what} glinting, maybe ${d} m to the ${dir} of here.${need}`,
+      `My grandmother always said ${what} watches the water, ${d} m or so ${dir}.${need}`,
+      `Somewhere ${dir} of here, ${d} m perhaps: ${what} of St Mark. Go and look!${need}`,
+    ];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+
+  // ---- the cartographer ----
+  get bought() { return this.data.bought[this.seedKey] || 0; }
+  price(kind) { return chartPrice(kind, this.bought); }
+
+  /** the lion a chart of this kind would show (nearest without one as good) */
+  chartTarget(kind, px, pz) {
+    const b = this._nearest(px, pz, (l) => this.charts[l.id] === 'exact' || (kind === 'rough' && this.charts[l.id] === 'rough'));
+    return b && b.l;
+  }
+
+  /** mark a chart; free (a bottle's torn chart) or bought. Returns the lion or null */
+  chart(kind, px, pz, bought = true) {
+    const l = this.chartTarget(kind, px, pz);
+    if (!l) return null;
+    this.charts[l.id] = kind;
+    if (bought) this.data.bought[this.seedKey] = this.bought + 1;
+    this._save();
+    return l;
+  }
+
+  /** map markers: charted lions, rough (an area) or exact (a pin) */
+  get markers() {
+    const out = [];
     for (const l of this.list) {
-      if (this.found.has(l.id)) continue;
-      const d = Math.hypot(l.x - px, l.z - pz);
-      if (!best || d < best.d) best = { d, l };
+      const c = this.charts && this.charts[l.id];
+      if (!c || this._got(l)) continue;
+      if (c === 'exact') out.push({ x: l.x, z: l.z, kind: 'lion', gold: !!l.gold });
+      else {
+        // the circle's centre is off the lion by up to half its radius (the same each time)
+        const a = hash(l.x | 0, l.z | 0, 9120) * Math.PI * 2, o = hash(l.z | 0, l.x | 0, 9121) * CHART.rough * 0.55;
+        out.push({ x: l.x + Math.cos(a) * o, z: l.z + Math.sin(a) * o, r: CHART.rough, kind: 'lionArea', gold: !!l.gold });
+      }
     }
-    if (!best) return null;
-    // on the north-up map, north is +z and west is +x
-    const ang = Math.atan2(best.l.x - px, best.l.z - pz);
-    const dirs = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'];
-    const k = Math.round(((ang + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8;
-    return { d: best.d, dir: dirs[k] };
+    return out;
+  }
+
+  /** night 0..1: the halos */
+  setNight(n) {
+    const o = Math.max(0, Math.min(1, (n - 0.15) / 0.5));
+    this.haloMat.opacity = o * 0.75;
+    this.goldHaloMat.opacity = o * 0.9;
   }
 
   update(dt, player) {
     this.t += dt;
+    const py = player.lift || 0;
     for (const l of this.list) {
       const d = Math.hypot(l.x - player.x, l.z - player.z);
-      const got = this.found.has(l.id);
-      // the glint: unfound lions within 90 m catch the light every few seconds
+      const got = this._got(l);
+      // the glint: lions still to find within 90 m catch the light every few seconds
       const ph = (this.t + l.phase) % 4.5;
       const s = !got && d < 90 && ph < 0.5 ? Math.sin((ph / 0.5) * Math.PI) * 1.6 : 0.01;
       l.glint.scale.setScalar(s);
-      if (got || d > FIND_R) continue;
-      this.found.add(l.id);
-      const all = this._load();
-      all[this.seedKey] = [...this.found];
-      if (this.found.size >= this.list.length) all.__all = true;
-      try { localStorage.setItem(STORE, JSON.stringify(all)); } catch { /* ignore */ }
-      this.h.jobs.earn(25);
-      this.h.audio.chime(3);
-      const n = this.found.size, N = this.list.length;
-      if (n >= N) {
-        this.h.audio.fanfare(true);
-        this.h.ui.toast(`🦁 All ${N} lions of St Mark found! The paint shop now has gold leaf and the golden lion flag`, 6000);
-        if (this.h.onAll) this.h.onAll();
-      } else this.h.ui.toast(`🦁 A lion of St Mark! ${n} of ${N} found · +€25`, 3200);
-      if (this.h.onFound) this.h.onFound(n);
+      l.halo.visible = !got || l.gold; // collected ones go quiet (gold keeps its shine)
+      // the halo keeps a size on screen far off, so a lion is seen from the air
+      if (l.halo.visible && this.haloMat.opacity > 0) {
+        const dc = Math.hypot(d, (player.lift || 0) + 2 - l.wy);
+        l.halo.scale.setScalar(Math.max(l.column ? 16 : 11, dc * 0.09));
+      }
+      if (got || d > (l.column ? 26 : 16)) continue;
+      // the ones that need the right boat
+      if (l.column && Math.abs(py - (l.wy - 2)) > 22) continue; // fly past it, near the top
+      if (l.island && !(player.type === 'duck' && py > 0.4)) { // ashore, beside it
+        if (d < 60 && !this.warned.has(l.id)) { this.warned.add(l.id); this.h.ui.toast('🦁 A lion up on the island! You’ll need wheels to reach it: the duck boat drives ashore', 4200); }
+        continue;
+      }
+      if (l.core === 9 && player.type !== 'gondola') {
+        if (!this.warned.has(l.id)) { this.warned.add(l.id); this.h.ui.toast('🦁 A lion… but it hides from motorboats. Only a gondolier gets close enough (V to the gondola)', 4200); }
+        continue;
+      }
+      this._found(l);
     }
+  }
+
+  _found(l) {
+    if (l.gold) this.data.gold[this.seedKey] = true;
+    else if (!this.data.core.includes(l.core)) this.data.core.push(l.core);
+    this._save();
+    this.h.jobs.earn(l.gold ? 100 : 25);
+    this.h.audio.chime(3);
+    const n = this.count, N = N_LIONS;
+    if (l.gold) {
+      this.h.audio.fanfare(true);
+      this.h.ui.toast(`✨ This Venice’s golden lion! ${this.goldCount} golden lion${this.goldCount > 1 ? 's' : ''} in your collection · +€100`, 4500);
+    } else if (n >= N) {
+      this.h.audio.fanfare(true);
+      this.h.ui.toast(`🦁 ${CORE[l.core].name}: all ${N} lions of St Mark collected! The paint shop now has gold leaf and the golden lion flag`, 6000);
+      if (this.h.onAll) this.h.onAll();
+    } else this.h.ui.toast(`🦁 ${CORE[l.core].name}! ${n} of ${N} in your collection · +€25`, 3600);
+    if (this.h.onFound) this.h.onFound(n);
   }
 }

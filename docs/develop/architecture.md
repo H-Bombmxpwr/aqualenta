@@ -27,19 +27,20 @@ src/
   world/             the city: layout, cells, islands, giant islands, landmarks, streaming,
                      far LOD, lagoon channels, finder (teleport spots), showcase (teleport shots)
   world/regions/     the ten region kinds, one file each, plus kit.js, index.js and riverWorks.js
-  boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint,
+  boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint, funnel smoke,
                      and one file each for the boats with a mechanism of their own (hydrofoil,
-                     fireboat, duckboat, seaplane, garbageBarge) plus the ocean liner's model (traffic, and drivable)
+                     fireboat, duckboat, seaplane, garbageBarge) plus the cruise ship's and the hidden ocean liner's models
   navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot
   physics/           capsule collisions and momentum, masses
   missions/          trials, regatta, jobs (taxi, bottles, viewpoints), deliveries, parking, police,
-                     fires (the fireboat's call-outs), salvage (junk for the garbage barge), fishing, ghosts, lions, trophies, daily challenge, leaderboard client
+                     fires (the fireboat's call-outs), salvage (junk for the garbage barge), fishing, ghosts, lions (the quest, the
+                     cartographer's charts, rumours for the radio and passengers), trophies, daily challenge, leaderboard client
   environment/       sky and atmosphere, time of day, weather, wind, tides, water, night lights
   life/              pedestrians, birds, wildlife, quay life, dock workers, festival, radio, schedule
   audio/             synthesized sound, hull sounds, soundscape, music, the adaptive score
   camera/            the camera rig (chase, cockpit, cinematic)
-  easter/            the hidden party yacht, and maidenVoyage.js: the liner's iceberg scene (cinematic camera in
-                     the liner); while it plays it drives the ship and the camera, and V ends it
+  easter/            the hidden boats' extras: the party yacht's model and music, and maidenVoyage.js, the hidden
+                     liner's iceberg scene (cinematic camera in the liner, with public/easter/boat-crash.mp3); while it plays it drives the ship and the camera, and V ends it
   input/             keyboard, gamepad and touch, key bindings
   ui/                HUD, menus, minimap, photo mode, album, hints, tutorial, styles
   dev/               development-only tools (thumbnails.js)
@@ -120,7 +121,9 @@ Everything the player keeps lives in `localStorage`, under keys starting `acqua-
 - settings and key bindings
 - best times and ghosts
 - the postcard album and catch log
-- trophies, lions found and the daily streak
+- trophies and the daily streak
+- the lion collection (`acqua-lenta-lions-v2`): the core lions for good, golden lions and charts per
+  seed. An old v1 save (twelve lions per Venice) becomes as many core lions as your best Venice had
 - paint jobs
 
 The only server state is the daily leaderboard (see {doc}`../operate/leaderboard-api`).

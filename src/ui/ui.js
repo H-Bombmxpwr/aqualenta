@@ -93,6 +93,7 @@ export class UI {
     }));
     document.querySelectorAll('.close-panel').forEach((b) => b.addEventListener('click', () => this.closeMenu()));
     document.querySelectorAll('.panel-nav [data-action]').forEach((b) => b.addEventListener('click', () => { this.closeMenu(); this.h.onAction(b.dataset.action); }));
+    $('lion-badge').addEventListener('click', () => this.openMenu('cabinet-menu'));
     document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => this.openMenu(b.dataset.goto)));
     document.querySelectorAll('.menu-panel').forEach((el) => el.addEventListener('click', (e) => { if (e.target === el) this.closeMenu(); }));
     $('rescue').addEventListener('click', (e) => { e.stopPropagation(); this.h.onRescue(); });
@@ -495,18 +496,27 @@ export class UI {
   }
 
   /** the trophy cabinet: medals won and to win, and the lions */
-  renderCabinet(list, lions) {
+  renderCabinet(list, lions, onChart) {
     const won = list.filter((a) => a.won).length;
     $('cab-sum').textContent = `${won} of ${list.length} medals`;
     $('cab-medals').innerHTML = list.map((a) => {
       const name = a.secret && !a.won ? a.name : a.real || a.name, text = a.secret && !a.won ? a.text : a.realText || a.text;
       return `<div class="medal-card${a.won ? ' won' : ''}">${medalSVG(a, a.won)}<b>${name}</b><span>${text}</span>${a.won ? `<em>${new Date(a.at).toLocaleDateString()}</em>` : ''}</div>`;
     }).join('');
-    $('cab-lions').innerHTML = Array.from({ length: lions.total }, (_, i) => `<span class="lion${i < lions.count ? ' got' : ''}"><svg class="ic"><use href="#i-lion"/></svg></span>`).join('');
-    $('cab-lion-hint').textContent = lions.count >= lions.total
-      ? 'All twelve found in this Venice. Gold leaf and the golden lion flag are in the paint shop.'
-      : `${lions.count} of ${lions.total} found in this Venice. Winged bronze lions on stone plinths, on the fondamenta within a kilometre or so of the start; they catch the light as you pass.` +
-        (lions.hint ? ` The nearest one you haven’t found is about ${Math.round(lions.hint.d / 50) * 50} m to the ${lions.hint.dir}.` : '');
+    const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
+    $('cab-lions').innerHTML = lions.collection.map((c) =>
+      `<span class="lion${c.got ? ' got' : ''}" title="${c.got ? c.name : c.need ? `Still to find: ${c.how}` : 'Still to find'}">${icon}</span>`).join('') +
+      `<span class="lion gold${lions.goldHere ? ' got' : ''}" title="${lions.goldHere ? 'This Venice’s golden lion: found' : 'This Venice’s golden lion: every Venice hides one'}">${icon}</span>`;
+    const got = lions.collection.filter((c) => c.got).map((c) => c.name);
+    $('cab-lion-hint').textContent = (lions.count >= lions.total
+      ? `All ${lions.total} lions of St Mark are in your collection: gold leaf and the golden lion flag are in the paint shop.`
+      : `${lions.count} of ${lions.total} in your collection${got.length ? ` (${got.join(', ')})` : ''}. The same ten stand in every Venice: seven on the fondamenta near the start, one up on an island, one on a column above the rooftops, one up the narrowest rio.`) +
+      ` Golden lions: ${lions.goldCount} (one per Venice).` +
+      (lions.hint ? ` The nearest one you haven’t found is about ${Math.round(lions.hint.d / 50) * 50} m to the ${lions.hint.dir}.` : '');
+    $('cab-money').textContent = `You have €${Math.floor(lions.money)}.`;
+    $('cab-charts').innerHTML = lions.charts.map((c) =>
+      `<button class="chart-buy" data-k="${c.kind}"${c.any ? '' : ' disabled'}><b>${c.kind === 'rough' ? 'Rough chart' : 'Exact chart'} · €${c.price}</b><span>${c.kind === 'rough' ? 'A circle on your maps that the nearest uncharted lion is somewhere inside' : 'A pin on your maps, right on the nearest lion'}</span></button>`).join('');
+    for (const b of $('cab-charts').querySelectorAll('button')) b.onclick = () => onChart && onChart(b.dataset.k);
   }
 
   /** Trials panel: best per trial in this Venice ({ sprint: s, …, timeattack: gates }) */

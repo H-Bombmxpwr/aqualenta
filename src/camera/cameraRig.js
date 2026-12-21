@@ -225,7 +225,11 @@ export class CameraRig {
         lx = boat.x; lz = boat.z; ly = 1.0 * m;
         break;
       default: // low: water-level chase (raised for big boats so it clears the hull)
-        tx = boat.x - fx * 4.5 * m + rx * s.side * 0.8 * m; tz = boat.z - fz * 4.5 * m + rz * s.side * 0.8 * m; ty = 0.55 * m;
+        // (out past the beam of a wide ship, not tucked in against its side)
+        const lo = Math.max(0.8 * m, (boat.spec?.halfBeam || 0) * 2.4);
+        // (and on whichever side has water: never inside a building on the shore)
+        if (!boat.noWalls && sdfWorld(boat.x - fx * 4.5 * m + rx * s.side * lo, boat.z - fz * 4.5 * m + rz * s.side * lo) < 1) s.side = -s.side;
+        tx = boat.x - fx * 4.5 * m + rx * s.side * lo; tz = boat.z - fz * 4.5 * m + rz * s.side * lo; ty = 0.55 * m;
         lx = boat.x + fx * 6 * m; lz = boat.z + fz * 6 * m; ly = 0.9 * m;
         k = Math.min(1, dt * 5);
     }

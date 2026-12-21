@@ -65,7 +65,7 @@ Logbook
 
 ## Photo mode
 
-Press {kbd}`O`.
+Press {kbd}`I`.
 - **Camera:** a free camera with depth of field (tap to focus), exposure and vignette.
 - **Looks:** a handful of film looks.
 - **Saving:** a full-size image, plus a copy in the postcard album.

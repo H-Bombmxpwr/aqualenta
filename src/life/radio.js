@@ -77,7 +77,10 @@ export class Radio {
       this.chatter = CHATTER[0] + Math.random() * (CHATTER[1] - CHATTER[0]);
       const pool = ctx.clock >= 22 || ctx.clock < 5 ? [...FILLER, ...LATE, ...LATE] : FILLER;
       const place = this.h.placeName(p.x, p.z) || 'the Rialto';
-      this.say(pool[Math.floor(Math.random() * pool.length)].replace('{place}', place).replace('{time}', fmtClock(ctx.clock)));
+      // a third of the time: a listener's tip about a lion of St Mark
+      const tip = Math.random() < 0.35 && this.h.lionRumour ? this.h.lionRumour(p.x, p.z) : null;
+      if (tip) this.say(`Lion watch on Radio Venezia: a listener near ${place} writes, “${tip}”`);
+      else this.say(pool[Math.floor(Math.random() * pool.length)].replace('{place}', place).replace('{time}', fmtClock(ctx.clock)));
     }
     // the line on screen
     this.quiet -= dt;

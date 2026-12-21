@@ -23,7 +23,7 @@ export const BINDINGS = [
   ['garbage', 'KeyG', null, 'In the barge: straight to the garbage barge and back', 'drive'],
   ['fish', 'KeyJ', null, 'Fish: cast, strike, reel', 'do'],
   ['trial', 'KeyT', null, 'Speed trial / cancel a job', 'do'],
-  ['photo', 'KeyO', null, 'Photo mode', 'do'],
+  ['photo', 'KeyI', null, 'Photo mode', 'do'],
   ['camera', 'KeyC', null, 'Change camera', 'screen'],
   ['map', 'KeyM', null, 'Map', 'screen'],
   ['minimap', 'KeyN', null, 'Minimap on/off', 'screen'],
@@ -35,7 +35,8 @@ export const BINDINGS = [
   ['windRight', 'BracketRight', null, 'Sailboat: wind round right', 'sail'],
   ['windSlower', 'Minus', null, 'Sailboat: less wind', 'sail'],
   ['windFaster', 'Equal', null, 'Sailboat: more wind', 'sail'],
-  ['party', 'KeyL', null, null, 'hidden'], // the easter egg: not listed
+  ['party', 'KeyL', null, null, 'hidden'], // the easter eggs: not listed
+  ['ocean', 'KeyO', null, null, 'hidden'],
 ];
 const HELD = new Set(['throttleUp', 'throttleDown', 'steerLeft', 'steerRight', 'cut', 'boost']);
 // actions that fire once (for game.js to listen to)

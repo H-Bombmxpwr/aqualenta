@@ -2,13 +2,13 @@
 // own colours. Size decides where it may go:
 //  - up to 10 m long and 2.5 m of beam: every canal and the open water
 //  - the 22 m vaporetto: wide canals and open water only (wideOnly)
-//  - sailboats (the mast), the 104 m freighter and the 228 m ocean liner (also drivable from the barge: B): open water only (lakeOnly)
+//  - sailboats (the mast), the 104 m freighter, the garbage barge and the 190 m cruise ship (all three drivable: B on a lake): open water only (lakeOnly)
 //  - the rowed gondola keeps to the canals (canalOnly)
 import { modelDinghy, modelSmallSkiff, modelRunabout, modelGondola, modelSailboat, modelBarge, modelOutboard, modelSeatedDriver, DINGHY_PALETTES, bakedRig } from './models.js';
 import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } from './workboats.js';
 import { modelMarketBoat, modelRubbishBoat } from './cityBoats.js';
 import { PLAYER_BOATS } from './playerBoats.js';
-import { modelCruiseShip, CRUISE, linerGlow } from './cruiseShip.js';
+import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelGarbageBarge } from './garbageBarge.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
@@ -74,8 +74,8 @@ export const TRAFFIC_SPECS = {
   barge: { L: 104, beam: 37.2, speed: 9, turn: 0.07, model: modelBarge, scale: 8, wake: { life: 26, spread: 0.32, scale: 6, churn: 1 }, lakeOnly: true },
   // the 100 m garbage barge, crane and all, working the lakes like the freighter
   garbage: { L: 100, beam: 30, speed: 6, turn: 0.07, model: modelGarbageBarge, wake: { life: 24, spread: 0.32, scale: 5.5, churn: 1 }, lakeOnly: true },
-  // the 228 m ocean liner: rarer still, only on the roomiest lakes
-  cruise: { ...CRUISE, speed: 6.5, turn: 0.04, model: modelCruiseShip, glow: linerGlow, wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 }, lakeOnly: true },
+  // the 190 m cruise ship: rarer still, only on the roomiest lakes
+  cruise: { ...CRUISE, speed: 6.5, turn: 0.04, model: modelCruiseShip, glow: cruiseGlow, wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 }, lakeOnly: true },
 };
 
 // Each traffic boat is a player boat underneath: it shares that boat's build

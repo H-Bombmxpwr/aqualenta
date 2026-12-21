@@ -13,7 +13,8 @@ import { modelFireboat } from './fireboat.js';
 import { modelDuckboat } from './duckboat.js';
 import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
 import { modelGarbageBarge } from './garbageBarge.js';
-import { modelCruiseShip, CRUISE, linerGlow } from './cruiseShip.js';
+import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
+import { modelLiner, LINER, linerGlow } from './liner.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
@@ -201,7 +202,8 @@ export const PLAYER_BOATS = {
     blurb: 'boost it past 40 kn on open water and it lifts onto its foils and flies',
     model: (b) => modelHydrofoil(b),
     // ~37 kn in the water (~52 kn boosting); up on the foils (hydrofoil.js) the drag falls away: ~115 kn
-    thrust: 8, linDrag: 0.05, quadDrag: dragFor(19, 8, 0.05), latDrag: 2.2, turn: 0.95, response: 3, speedDamp: 0.3,
+    // nimble off the foils (quick helm, good grip); hydrofoil.js takes that away once it's flying
+    thrust: 8, linDrag: 0.05, quadDrag: dragFor(19, 8, 0.05), latDrag: 2.8, turn: 1.2, response: 4.2, speedDamp: 0.3,
     hull: hullPts(4.2, 1.13), halfBeam: 1.13, length: 8.4, camDist: 12.5, camHeight: 4,
     pitchHz: 0.85, rollHz: 0.95, damp: 0.42, trim: 0.9, bank: 0.8,
     engineSound: { pitch: 1.15, tone: 1.1, gain: 1.1 },
@@ -255,18 +257,35 @@ PLAYER_BOATS.garbage = {
 };
 
 
-// from the barge (B again): the 228 m ocean liner, the same ship that steams
-// across the lakes as traffic. Not in BOAT_ORDER.
+// from the barge (B, after the garbage barge): the 190 m cruise ship, the same
+// one that steams across the lakes as traffic. Not in BOAT_ORDER.
 PLAYER_BOATS.cruise = {
-  name: 'Ocean liner',
-  blurb: 'a four-funnelled liner of the old school: majestic, slow to answer the helm',
+  name: 'Cruise ship',
+  blurb: 'a floating hotel: eight decks of cabins, two pools and a water slide',
   model: (b) => modelCruiseShip(b),
+  glow: cruiseGlow, // lit windows after dark
+  // ~22 kn flat out, slow to get there; turns like a city block
+  thrust: 0.85, linDrag: 0.01, quadDrag: dragFor(11.5, 0.85, 0.01), latDrag: 0.3, turn: 0.1, response: 0.24,
+  spool: 0.15, coastDrag: 0.03, reverse: 0.5,
+  hull: boxPts(CRUISE.L / 2, CRUISE.beam / 2), halfBeam: CRUISE.beam / 2, length: CRUISE.L, camDist: 210, camHeight: 75, build: 1.4,
+  heavy: true, openWaterOnly: true,
+  pitchHz: 0.18, rollHz: 0.22, damp: 0.65, trim: 0.08, bank: 0.15,
+  wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 },
+  engineSound: { pitch: 0.32, tone: 0.28, gain: 2.3, rumble: 1 },
+};
+
+// hidden (O on a big lake): the 228 m four-funnelled ocean liner, with a movie
+// scene of its own (easter/maidenVoyage.js). Not in BOAT_ORDER or the menu.
+PLAYER_BOATS.liner = {
+  name: 'Ocean liner',
+  blurb: '',
+  model: (b) => modelLiner(b),
   glow: linerGlow, // lit windows after dark
-  // ~25 kn flat out, a long time getting there; turns like a city block
+  // ~25 kn flat out, a long time getting there
   thrust: 0.85, linDrag: 0.01, quadDrag: dragFor(13, 0.85, 0.01), latDrag: 0.3, turn: 0.09, response: 0.22,
   spool: 0.15, coastDrag: 0.03, reverse: 0.5,
-  hull: boxPts(CRUISE.L / 2, CRUISE.beam / 2), halfBeam: CRUISE.beam / 2, length: CRUISE.L, camDist: 240, camHeight: 80, build: 1.4,
-  heavy: true, openWaterOnly: true,
+  hull: boxPts(LINER.L / 2, LINER.beam / 2), halfBeam: LINER.beam / 2, length: LINER.L, camDist: 240, camHeight: 80, build: 1.4,
+  heavy: true, openWaterOnly: true, hidden: true,
   pitchHz: 0.18, rollHz: 0.22, damp: 0.65, trim: 0.08, bank: 0.15,
   wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 },
   engineSound: { pitch: 0.3, tone: 0.25, gain: 2.4, rumble: 1 },

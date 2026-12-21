@@ -1,7 +1,7 @@
 // Wires every module together and runs the main loop.
 import * as THREE from 'three';
 import { settings, saveSettings, preset, qualityLevel, session, CAMERA_MODES } from './settings.js';
-import { setSeed, getSeed, seedFromHash, seedToHex, randomSeed } from './rng.js';
+import { setSeed, getSeed, seedFromHash, seedToHex, randomSeed, hash } from './rng.js';
 import * as layout from '../world/layout.js';
 import { findStart, resetLayoutCache, sdfWorld, toGrid, cellOpen, S } from '../world/layout.js';
 import { World } from '../world/world.js';
@@ -47,6 +47,7 @@ import { Regatta } from '../missions/regatta.js';
 import { Pursuit } from '../missions/pursuit.js';
 import { PhotoMode } from '../ui/photoMode.js';
 import { MaidenVoyage } from '../easter/maidenVoyage.js';
+import { FunnelSmoke } from '../boats/funnelSmoke.js';
 import { Fishing } from '../missions/fishing.js';
 import { Wildlife } from '../life/wildlife.js';
 import { Festival } from '../life/festival.js';
@@ -134,6 +135,8 @@ export class Game {
     this.audio.onCaption = (text, pan) => this.ui && this.ui.caption(text, pan);
     this.hull = new HullSounds(this.audio);
     this.partyMusic = new PartyMusic(this.audio);
+    // the liner's movie scene: public/easter/boat-crash.mp3, from 3:23 in
+    this.crashMusic = new PartyMusic(this.audio, { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false });
     // the background playlist; a quiet note names each track as it starts
     this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`♪ ${t.by} · ${t.title}`, 3200); });
     this.score = new Score(this.audio); // the adaptive score (Settings: Music style)
@@ -199,7 +202,7 @@ export class Game {
         if (id === 'daily-menu') this._renderDaily();
         if (id === 'boats-menu') this.ui.renderPaint(this.player.type, this.lions.everFoundAll);
         if (id === 'tides-menu') this._renderTides();
-        if (id === 'cabinet-menu') this.ui.renderCabinet(this.achievements.list(), { count: this.lions.count, total: this.lions.total, hint: this.lions.hint(this.player.x, this.player.z) });
+        if (id === 'cabinet-menu') this._renderCabinet();
         if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));
         this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
         this._boatRoom();
@@ -257,7 +260,7 @@ export class Game {
         return {
           fares: st.fares, deliveries: st.deliveries, postcards: st.postcards, bottles: st.bottles,
           parked: this.parking.total, species: this.fishing.entries.filter((e) => !e.boot).length,
-          streak: this.daily.streak, lions: this.lions.count, lionsAll: this.lions.list.length > 0 && this.lions.count >= this.lions.list.length,
+          streak: this.daily.streak, lions: this.lions.count, lionsAll: this.lions.everFoundAll, goldLions: this.lions.goldCount,
           rowCombo: this.rowing.combo || 0, festa: !!(this.festival.rewarded), hour: this.clock, chop: p.chop || 0,
           kn: p.speed * 1.944, tide: TIDE.h, boat: p.type,
           painted: Object.values(settings.paint || {}).some((x) => x && (x.hull || x.trim || x.uph)), named: !!(settings.boatName || '').trim(),
@@ -300,13 +303,28 @@ export class Game {
       audio: this.audio,
       setLine: (t, urgent) => this.ui.setRadio(t, urgent),
       placeName: (x, z) => { const st = this.jobs.nearStand(x, z, 160); return st ? st.name : null; },
+      lionRumour: (x, z) => this.lions.rumour(x, z),
     });
+    // the lions' clues: a passenger's rumour after some fares, a torn chart in some bottles
+    this.jobs.onFare = (p) => {
+      if (Math.random() > 0.35) return;
+      const r = this.lions.rumour(p.x, p.z);
+      if (r) this.ui.toast(`💬 Your passenger, leaving: “${r}”`, 6000);
+    };
+    this.jobs.onBottle = (b) => {
+      if (hash(b.x | 0, b.z | 0, 9130) > 0.34) return false; // a third of the bottles
+      const l = this.lions.chart('rough', this.player.x, this.player.z, false);
+      if (!l) return false;
+      this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A golden lion' : 'A lion of St Mark'} is somewhere in the circle it marks on your map`, 5500);
+      return true;
+    };
     this.radio.setOn(settings.radio !== false);
     this.festival.h.onTonight = () => this.radio.festaTonight();
     this.festival.h.onJoined = () => this.achievements.unlock('festa');
     this.festival.h.onStart = () => this.radio.festaNow();
     this.daily = new Daily();
     this.tutorial = new Tutorial(this);
+    this.funnelSmoke = new FunnelSmoke(this.scene); // the big ships' funnels
     this.voyage = new MaidenVoyage(this); // the liner's movie scene (cinematic camera, in the liner)
     this.abilities = new Abilities(this);
     this.abilities.onBoat(this.player);
@@ -500,8 +518,8 @@ export class Game {
 
   /** everything the maps should show: jobs, plus fires and floating junk */
   _markers() {
-    const a = this.jobs.markers, f = this.fires.markers, j = this.salvage.markers;
-    return f.length || j.length ? a.concat(f, j) : a;
+    const a = this.jobs.markers, f = this.fires.markers, j = this.salvage.markers, l = this.lions.markers;
+    return f.length || j.length || l.length ? a.concat(f, j, l) : a;
   }
 
   // the kind of place the boat is in, under the minimap and on the big map
@@ -872,6 +890,12 @@ export class Game {
         if (this.player.type === 'yacht') this.setBoat(this.homeBoat);
         else if (this._openWater && sdfWorld(this.player.x, this.player.z) > 45) this.setBoat('yacht');
         break;
+      case 'ocean':
+        // hidden: the four-funnelled ocean liner, out on a big lake; O again to go back
+        if (!this.started || this.player.lift > 2) break;
+        if (this.player.type === 'liner') this.setBoat(this.homeBoat);
+        else if (this._inLake && sdfWorld(this.player.x, this.player.z) > 55) { this.setBoat('liner'); this.crashMusic.preload(); }
+        break;
       case 'cycleBoat': {
         if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
         // in a big ship, V just takes you back to your own boat
@@ -916,7 +940,7 @@ export class Game {
           // B cycles the big ships; V takes you back to your own boat
           const next = BIG_SHIPS[(BIG_SHIPS.indexOf(this.player.type) + 1) % BIG_SHIPS.length];
           this.setBoat(next);
-          this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The ocean liner: E for the whistle' : 'Back in the barge', 3000);
+          this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The cruise ship: E for the horn' : 'Back in the barge', 3000);
         } else if (this._inLake) {
           this.setBoat('barge');
           this.ui.toast('All aboard the barge');
@@ -985,8 +1009,39 @@ export class Game {
     }
   }
 
+  /** the trophy cabinet, with the lions and the cartographer's charts */
+  _renderCabinet() {
+    const L = this.lions, p = this.player;
+    this.ui.renderCabinet(this.achievements.list(), {
+      count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount,
+      hint: L.hint(p.x, p.z), money: this.jobs.earned,
+      charts: ['rough', 'exact'].map((k) => ({ kind: k, price: L.price(k), any: !!L.chartTarget(k, p.x, p.z) })),
+    }, (kind) => {
+      const price = L.price(kind);
+      if (!L.chartTarget(kind, p.x, p.z)) return this.ui.toast('Nothing left to chart in this Venice');
+      if (!this.jobs.spend(price)) return this.ui.toast(`Not enough money: a chart costs €${price} (you have €${Math.floor(this.jobs.earned)})`);
+      const l = L.chart(kind, p.x, p.z);
+      this.audio.chime(2);
+      const need = l.core != null && l.core >= 7 && ['the duck boat', 'the seaplane', 'a gondola'][l.core - 7];
+      this.ui.toast(`🗺 ${kind === 'rough' ? 'A rough chart: the lion is somewhere in the circle on your map' : 'An exact chart: the lion is pinned on your map'}${need ? `. You’ll need ${need}` : ''} (−€${price})`, 4500);
+      this._renderCabinet();
+      this._updateLionBadge();
+    });
+  }
+
+  /** the lion badge by the minimap: your collection, and this Venice's golden lion */
+  _updateLionBadge() {
+    const L = this.lions, el = document.getElementById('lion-badge');
+    if (!el) return;
+    const key = `${L.count}/${L.total}/${L.goldHere}`;
+    if (key === this._lionKey) return;
+    this._lionKey = key;
+    el.innerHTML = `<svg class="ic"><use href="#i-lion"/></svg> ${L.count}/${L.total}${L.goldHere ? ' <b class="gold">✦</b>' : ''}`;
+    el.title = `Lions of St Mark: ${L.count} of ${L.total} collected${L.goldHere ? ', and this Venice’s golden lion' : ''}. Click for the cartographer`;
+  }
+
   _onTabHidden(hidden) {
-    const els = [this.music.el, this.partyMusic.el].filter(Boolean);
+    const els = [this.music.el, this.partyMusic.el, this.crashMusic.el].filter(Boolean);
     if (hidden) {
       const p = this.player;
       if (p && !(p.lift > 2)) { // (a seaplane in the air keeps flying: stopping dead would drop it)
@@ -1014,7 +1069,7 @@ export class Game {
     this.ui.setSeg('m-camera', mode);
     if (!silent) this.ui.cameraToast(mode);
     // at the liner's helm, the cinematic camera asks whether to recreate the movie
-    if (mode === 'cinematic' && this.player.type === 'cruise' && !silent) this.voyage.offer();
+    if (mode === 'cinematic' && this.player.type === 'liner' && !silent) this.voyage.offer();
     else this.voyage.hideOffer();
   }
 
@@ -1168,6 +1223,7 @@ export class Game {
     const n = a.night;
     this.renderer.toneMappingExposure = a.exposure;
     this.world.setNight(n);
+    this.lions.setNight(n);
     this.water.setNight(n);
     setLampNight(n);
     FOAM_LIGHT.value = 1 - 0.72 * n; // white wake and spray would glow in the dark
@@ -1476,6 +1532,7 @@ export class Game {
       }
       if (this.started) {
         this.lions.update(dt, this.player);
+        this._updateLionBadge();
         this.quayLife.update(dt, { world: this.world, player: this.player, hour: this.clock, lv: this.weather.lv, night: this.atmosphere.night || 0 });
         this.riverWorks.update(dt, this.player);
         this._regionToast(dt);
@@ -1541,6 +1598,15 @@ export class Game {
     // in the cockpit you are the driver: hide their body so it never blocks the view
     this.player.driver.visible = this.rig.mode !== 'cockpit';
     this.player.root.updateMatrixWorld(true);
+    // smoke from the cruise ship's and the liner's funnels: a plume when you
+    // open the throttle and she's gathering way, a wisp at a steady speed
+    {
+      const p = this.player, fn = p.info?.funnels;
+      const acc = dt > 0 ? (p.speed - (this._smokeSp ?? p.speed)) / dt : 0;
+      this._smokeSp = p.speed;
+      if (fn && !this.voyage.active && !paused && p.throttle > 0.1) this.funnelSmoke.emit(p.tilt, fn, acc > 0.03 ? 2 + 4 * p.throttle : 0.5, dt, p.vx, p.vz);
+      this.funnelSmoke.update(paused ? 0 : dt);
+    }
     // fishing: keep the view you've turned to (to see the float past the boat) until you drive off
     if (this.fishing.active) this._fishHold = true;
     else if (this.player.speed > 1.2) this._fishHold = false;
@@ -1615,9 +1681,9 @@ export class Game {
         gondolas: this.traffic.boats.filter((b) => b.type === 'gondola'), cafes: this._cafes || [],
       });
     }
-    this.music.duck(this.player.type === 'yacht' ? 0 : 1); // the yacht brings its own song
+    this.music.duck(this.player.type === 'yacht' || this.voyage.active ? 0 : 1); // the yacht (and the liner's scene) bring their own song
     this.music.tick(dt);
-    this.score.duck(this.player.type === 'yacht' ? 0 : 1);
+    this.score.duck(this.player.type === 'yacht' || this.voyage.active ? 0 : 1);
     const pl = this.player, F = this.festival;
     const nearFesta = F.on && F.site && Math.hypot(F.site.x - pl.x, F.site.z - pl.z) < 700;
     this.score.setMood({ speed: pl.speed / Math.max(3, pl.vTop || 10), chase: this.pursuit.stars, festa: nearFesta ? 1 : 0, night: this.atmosphere.night || 0 });

@@ -7,13 +7,13 @@
 // it early.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { modelCruiseShip, CRUISE, linerGlow } from '../boats/cruiseShip.js';
+import { modelLiner, LINER, linerGlow } from '../boats/liner.js';
 import { WINDOW_GLOW } from '../environment/nightLights.js';
 import { sdfWorld } from '../world/layout.js';
 import { vnoise } from '../core/rng.js';
 import { settings, saveSettings } from '../core/settings.js';
 
-const L = CRUISE.L, HB = CRUISE.beam / 2;
+const L = LINER.L, HB = LINER.beam / 2;
 const SPLIT = -L * 0.12; // the break: between the third and fourth funnels
 const SPEED = 12.5; // m/s at the collision (~24 kn)
 const BERG_AHEAD = L / 2 + 90; // from the ship's centre at the start (~6 s to the ice)
@@ -44,12 +44,12 @@ function key(frames, t) {
  * sides, decks and the mast wire end there instead of trailing whole). */
 function splitShip() {
   const b = new MeshBuilder(false);
-  modelCruiseShip(b);
+  const info = modelLiner(b);
   const g = b.build();
   const hull = splitGeo(g);
   g.dispose();
   // the lit windows too (built from the model just made; that geometry is shared, so it's kept)
-  return { hull, glow: splitGeo(linerGlow().geometry) };
+  return { hull, glow: splitGeo(linerGlow().geometry), funnels: info.funnels };
 }
 
 function splitGeo(g) {
@@ -135,7 +135,7 @@ export class MaidenVoyage {
 
   start() {
     const g = this.g, p = g.player;
-    if (p.type !== 'cruise' || this.active) return;
+    if (p.type !== 'liner' || this.active) return;
     // a straight run of open water to steam down, with open water off one side
     // too, for the camera to watch from (the side the berg is on)
     let best = -1, bh = p.heading, bs = 1;
@@ -167,7 +167,8 @@ export class MaidenVoyage {
     const fx = Math.sin(bh), fz = Math.cos(bh), rx = fz * bs, rz = -fx * bs; // r: toward the berg's side
     this.f = [fx, fz]; this.r = [rx, rz]; this.side = bs;
     // the ship, in two halves that start as one
-    const { hull, glow } = splitShip();
+    const { hull, glow, funnels } = splitShip();
+    this.funnels = funnels; this._fn = null;
     this.root = new THREE.Group();
     this.bow = new THREE.Group(); this.stern = new THREE.Group();
     this.mats = [p.material.clone(), p.material.clone()];
@@ -193,6 +194,9 @@ export class MaidenVoyage {
     p.root.visible = false;
     if (g.autopilot.enabled) { g.autopilot.disable(); g.ui.setAutopilot(false); }
     g.audio.horn(true);
+    // the music, over everything else
+    g.music.duck(0); g.score.duck(0);
+    g.crashMusic.start(); g.crashMusic.setLevel(0.9);
     this.hit = false; this.split = false; this.slam = false; this.along = 0; this.v = SPEED;
     this.cam = new THREE.Vector3(); this.look = new THREE.Vector3(); this.camSet = false;
   }
@@ -228,6 +232,12 @@ export class MaidenVoyage {
       }
       if (Math.random() < dt * 4) g.rig.addShake(0.08);
     }
+    // full ahead: the three working funnels pour smoke (the fourth was a dummy), less once she's struck
+    if (!this.split) {
+      const fn = (this._fn ||= this.funnels.map(([fx0, fy, fz0]) => [fx0, fy, fz0 - SPLIT]));
+      this.root.updateMatrixWorld(true);
+      g.funnelSmoke.emit(this.bow, fn, t < 0 ? 4 : 1.5, dt, fx * this.v, fz * this.v);
+    }
     const [, by, bp] = key(BOW, t), [, sy, sp] = key(STERN, t);
     this.bow.position.y = by; this.bow.rotation.x = bp;
     this.stern.position.y = sy; this.stern.rotation.x = sp;
@@ -251,6 +261,7 @@ export class MaidenVoyage {
       const lz = SPLIT + (Math.random() - 0.3) * 40;
       g.spray.burst(x + fx * lz + rx * (Math.random() - 0.5) * HB * 2, z + fz * lz + rz * (Math.random() - 0.5) * HB * 2, 0, 0, 1.5);
     }
+    g.crashMusic.update(dt);
     if (t >= END) this.finish(true);
   }
 
@@ -304,6 +315,8 @@ export class MaidenVoyage {
     this.mats.forEach((m) => m.dispose());
     this.berg.geometry.dispose(); this.berg.material.dispose();
     p.root.visible = true;
+    g.crashMusic.stop();
+    g.music.duck(1); g.score.duck(1);
     const st = this.savedTime;
     if (st) {
       g.clock = st.clock;

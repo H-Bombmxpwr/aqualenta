@@ -8,8 +8,12 @@
 const CLIP = '/easter/boat-party.mp3';
 
 export class PartyMusic {
-  constructor(audio) {
+  /** clip: the file; startAt: where in it to start (s); loop: round again at the end */
+  constructor(audio, { clip = CLIP, startAt = 0, loop = true } = {}) {
     this.audio = audio;
+    this.clip = clip;
+    this.startAt = startAt;
+    this.loopIt = loop;
     this.el = null;
     this.out = null;
     this.playing = false;
@@ -23,14 +27,14 @@ export class PartyMusic {
     const ctx = this.audio.ctx;
     if (!ctx) return false;
     if (!this.el) {
-      this.el = new Audio(CLIP);
-      this.el.loop = true;
+      this.el = new Audio(this.clip);
+      this.el.loop = this.loopIt;
       this.el.preload = 'auto';
       // belt and braces: if looping ever ends playback, start it again
-      this.el.addEventListener('ended', () => { if (this.playing) { this.el.currentTime = 0; this._play(); } });
+      this.el.addEventListener('ended', () => { if (this.playing && this.loopIt) { this.el.currentTime = this.startAt; this._play(); } });
       // still loading when the yacht appeared: start the moment it can play
       this.el.addEventListener('canplay', () => { if (this.playing && this.el.paused) this._play(); });
-      this.el.addEventListener('error', () => console.warn(`Party yacht: couldn't load ${CLIP}, so the party is silent.`));
+      this.el.addEventListener('error', () => console.warn(`Easter egg music: couldn't load ${this.clip}, so it's silent.`));
       this.out = ctx.createGain();
       this.out.gain.value = 0;
       ctx.createMediaElementSource(this.el).connect(this.out);
@@ -54,9 +58,9 @@ export class PartyMusic {
   start() {
     if (!this._ensure()) return;
     clearTimeout(this._stopTimer);
-    if (!this.playing) this.el.currentTime = 0;
+    if (!this.playing) this.el.currentTime = this.startAt;
     this.playing = true;
-    this.el.loop = true;
+    this.el.loop = this.loopIt;
     this._play();
     this.out.gain.cancelScheduledValues(this.audio.ctx.currentTime);
     this.out.gain.setTargetAtTime(this.level, this.audio.ctx.currentTime, 0.3);

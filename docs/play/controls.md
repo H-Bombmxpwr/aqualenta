@@ -35,7 +35,7 @@ The sailboat goes with the wind. Change the wind with {kbd}`[` {kbd}`]` (directi
 | --- | --- | --- |
 | Fish: cast, strike, reel (stopped on open water) | {kbd}`J` | tap the prompt |
 | Speed trial / cancel a trial or fare | {kbd}`T` | *Trials* panel |
-| Photo mode | {kbd}`O` | gear → Photo |
+| Photo mode | {kbd}`I` | gear → Photo |
 
 ## Screen
 

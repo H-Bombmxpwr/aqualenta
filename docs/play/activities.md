@@ -73,9 +73,42 @@ The *Pescatore* trophy asks for five different kinds.
 
 ## Lions of St Mark
 
-Twelve winged bronze lions on stone plinths are hidden along the fondamenta around the start of each
-Venice. They glint as you pass. Each one pays €25, and the trophy cabinet points you to the nearest one
-you haven't found.
+Collecting the lions is the game's long quest. The badge at the corner of the minimap shows your
+collection (3/10, say); click it to open the trophy cabinet and the cartographer.
+
+- **The ten core lions:** the same ten stand in every Venice, each with a name. Find one and it goes
+  into your collection for good, whichever Venice you found it in. Each pays €25.
+  - Seven are winged bronze lions on stone plinths, on the fondamenta within a kilometre or so of the start.
+  - *Leone dell'Isola* is up on the slope of the nearest big island. Only the duck boat, driving ashore,
+    reaches it.
+  - *Leone della Colonna* stands on a granite column high above the rooftops. Fly the seaplane low past it.
+  - *Leone del Rio* is up the narrowest canal near the start. It shows itself only to a gondolier.
+- **The golden lion:** every Venice hides one golden lion of its own, worth €100. Find it and it's
+  marked in your cabinet; golden lions from different Venices add up (there are trophies for one and
+  for five).
+- **Seeing them:** lions glint in the daylight as you pass. After dark each one glows warm gold, and
+  the glow stays visible from far off, so you can spot them from the air. Collected lions go dark;
+  the golden one keeps shining.
+- **The cartographer** (in the trophy cabinet) sells charts with the money you earn from fares,
+  deliveries and other work:
+  - A *rough chart* (from €40) draws a dashed circle on the minimap and big map. The nearest
+    uncharted lion is somewhere inside it.
+  - An *exact chart* (from €120) puts a gold pin right on the nearest lion.
+  - Each chart you buy in a Venice raises the next one's price (+€10 rough, +€25 exact).
+- **Free clues:**
+  - About a third of message bottles hold a torn piece of a chart: a free rough chart.
+  - Passengers sometimes tell you a rumour as they leave ("maybe 400 m to the north-east…").
+  - Radio Venezia's listeners phone in lion sightings now and then.
+  - The cabinet always tells you how far, and which way, the nearest lion is.
+
+All ten core lions unlock gold leaf and the golden lion flag in the paint shop.
+
+```{note}
+Chart prices follow your earnings. A taxi fare pays roughly €10–30 and takes two or three minutes,
+so a rough chart costs about two fares and an exact one five or six. Finding a lion yourself is worth
+€25 and is meant to stay the better deal; charts are for when you'd rather spend time earning than
+searching. Prices rise with each purchase so that charts can't replace exploring.
+```
 
 ## The police
 

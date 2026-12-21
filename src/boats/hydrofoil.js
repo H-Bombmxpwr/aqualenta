@@ -98,8 +98,11 @@ export class Hydrofoil {
     // ~37 kn boat (52 kn boosting) that needs the boost to reach the 40 kn it takes to lift.
     m.drag *= 1 - 0.9205 * k;
     m.thrust *= 1 + 0.05 * k;
-    m.latDrag *= 1 + 0.8 * k; // and the foils bite in the turns
-    m.turn *= 1 - 0.3 * k;
+    // in the water it handles well (see its spec); up on the foils it's a
+    // different animal: slow to answer the helm, slow to turn, and it slides
+    m.turn *= 1 - 0.5 * k;
+    m.response *= 1 - 0.5 * k;
+    m.latDrag *= 1 - 0.35 * k;
   }
 
   update(dt, p) {
