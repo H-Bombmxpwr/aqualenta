@@ -1,0 +1,102 @@
+// Trophies: brass, silver and gold medals for things done around Venice, kept
+// in the trophy cabinet (Log → the cup). Most are counted from the game's own
+// tallies (checked once a second); the rest are noted as they happen (a medal
+// in a trial, an escape from the police, a long drift). Saved in this browser.
+const STORE = 'acqua-lenta-trophies-v1';
+
+// tier: bronze / silver / gold; icon: a symbol in index.html (i-…); secret ones
+// show as a question mark until they're won
+export const TROPHIES = [
+  { id: 'fare1', name: 'Prima corsa', text: 'Carry your first taxi fare', tier: 'bronze', icon: 'gondola', test: (c) => c.fares >= 1 },
+  { id: 'fare25', name: 'Tassista', text: 'Carry 25 taxi fares', tier: 'silver', icon: 'gondola', test: (c) => c.fares >= 25 },
+  { id: 'fare100', name: 'Re del Canal Grande', text: 'Carry 100 taxi fares', tier: 'gold', icon: 'gondola', test: (c) => c.fares >= 100 },
+  { id: 'deliv10', name: 'Topo di fiducia', text: 'Make 10 deliveries', tier: 'silver', icon: 'crate', test: (c) => c.deliveries >= 10 },
+  { id: 'post10', name: 'Cartoline', text: 'Take 10 postcards', tier: 'bronze', icon: 'postcard', test: (c) => c.postcards >= 10 },
+  { id: 'bottle5', name: 'Messaggi in bottiglia', text: 'Fish 5 message bottles out of the water', tier: 'bronze', icon: 'bottle', test: (c) => c.bottles >= 5 },
+  { id: 'park1', name: 'Ormeggio', text: 'Park in a marked berth', tier: 'bronze', icon: 'anchor', test: (c) => c.parked >= 1 },
+  { id: 'park3', name: 'Ormeggio perfetto', text: 'Park with three stars', tier: 'silver', icon: 'anchor' },
+  { id: 'fish5', name: 'Pescatore', text: 'Catch 5 different kinds of fish', tier: 'silver', icon: 'fish', test: (c) => c.species >= 5 },
+  { id: 'trialGold', name: 'Medaglia d’oro', text: 'Win gold in a speed trial', tier: 'gold', icon: 'watch' },
+  { id: 'regatta', name: 'Regata storica', text: 'Win a regatta', tier: 'gold', icon: 'flag' },
+  { id: 'escape', name: 'Fuga', text: 'Shake off a police chase', tier: 'silver', icon: 'siren' },
+  { id: 'escape3', name: 'Latitante', text: 'Escape the police at three stars', tier: 'gold', icon: 'siren' },
+  { id: 'daily3', name: 'Abitudine', text: 'Play the daily challenge three days running', tier: 'bronze', icon: 'calendar', test: (c) => c.streak >= 3 },
+  { id: 'daily7', name: 'Ogni giorno', text: 'Play the daily challenge seven days running', tier: 'gold', icon: 'calendar', test: (c) => c.streak >= 7 },
+  { id: 'lion1', name: 'Il leone', text: 'Find a lion of St Mark', tier: 'bronze', icon: 'lion', test: (c) => c.lions >= 1 },
+  { id: 'lions', name: 'Pax tibi Marce', text: 'Find all twelve lions of St Mark in one Venice', tier: 'gold', icon: 'lion', test: (c) => c.lionsAll },
+  { id: 'km10', name: 'Dieci chilometri', text: 'Travel 10 km on the water', tier: 'bronze', icon: 'map', test: (c) => c.km >= 10 },
+  { id: 'km100', name: 'Cento chilometri', text: 'Travel 100 km on the water', tier: 'gold', icon: 'map', test: (c) => c.km >= 100 },
+  { id: 'fleet', name: 'La flotta', text: 'Take out every boat in the fleet', tier: 'gold', icon: 'wheel', test: (c) => c.allBoats },
+  { id: 'drift', name: 'Pattinatore', text: 'Hold a 50 m drift in the fan boat', tier: 'silver', icon: 'spark' },
+  { id: 'row', name: 'Gondoliere', text: 'Row the gondola ten strokes in perfect time', tier: 'silver', icon: 'oar', test: (c) => c.rowCombo >= 10 },
+  { id: 'festa', name: 'Festa!', text: 'Keep with a lantern procession to the end', tier: 'silver', icon: 'firework', test: (c) => c.festa },
+  { id: 'night', name: 'Nottambulo', text: 'Be out on the water at three in the morning', tier: 'bronze', icon: 'moon', test: (c) => c.hour >= 2.75 && c.hour < 3.5 },
+  { id: 'storm', name: 'Burrasca', text: 'Run at 20 knots through a thunderstorm', tier: 'silver', icon: 'storm', test: (c) => c.chop > 0.5 && c.kn >= 20 },
+  { id: 'alta', name: 'Acqua alta', text: 'Be out when the water floods the fondamenta', tier: 'bronze', icon: 'wave', test: (c) => c.tide > 0.85 },
+  { id: 'paint', name: 'Bottega', text: 'Paint a boat your own colours and give it a name', tier: 'bronze', icon: 'brush', test: (c) => c.painted && c.named },
+  { id: 'yacht', name: '???', real: 'La festa in barca', text: 'Some boats aren’t on the list…', realText: 'Find the party yacht', tier: 'gold', icon: 'spark', secret: true, test: (c) => c.boat === 'yacht' },
+];
+
+export class Achievements {
+  /** hooks: { ui, audio, stats() -> the tallies for the tests } */
+  constructor(hooks) {
+    this.h = hooks;
+    let d = {};
+    try { d = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch { /* ignore */ }
+    this.got = d.got || {};
+    this.km = d.km || 0;
+    this.boats = new Set(d.boats || []);
+    this.t = 0;
+    this._m = 0;
+  }
+
+  _save() {
+    try { localStorage.setItem(STORE, JSON.stringify({ got: this.got, km: this.km, boats: [...this.boats] })); } catch { /* ignore */ }
+  }
+
+  get count() {
+    return Object.keys(this.got).length;
+  }
+
+  /** distance travelled (m) and the boat it was in */
+  travel(m, boat) {
+    this._m += m;
+    if (boat && !this.boats.has(boat)) { this.boats.add(boat); this._save(); }
+    if (this._m > 100) { this.km += this._m / 1000; this._m = 0; this._save(); }
+  }
+
+  /** something happened: 'trial' {medal, place}, 'escape' {stars}, 'drift' {dist}, 'park' {stars} */
+  note(what, d = {}) {
+    if (what === 'trial' && d.medal === 'Gold' && !d.race) this.unlock('trialGold');
+    if (what === 'trial' && d.race && d.place === 1) this.unlock('regatta');
+    if (what === 'escape') { this.unlock('escape'); if (d.stars >= 3) this.unlock('escape3'); }
+    if (what === 'drift' && d.dist >= 50) this.unlock('drift');
+    if (what === 'park' && d.stars >= 3) this.unlock('park3');
+  }
+
+  /** once a second: the counted ones */
+  update(dt) {
+    this.t -= dt;
+    if (this.t > 0) return;
+    this.t = 1;
+    const c = this.h.stats();
+    c.km = this.km + this._m / 1000;
+    c.allBoats = this.h.fleet.every((b) => this.boats.has(b));
+    for (const a of TROPHIES) if (a.test && !this.got[a.id] && a.test(c)) this.unlock(a.id);
+  }
+
+  unlock(id) {
+    if (this.got[id]) return;
+    const a = TROPHIES.find((x) => x.id === id);
+    if (!a) return;
+    this.got[id] = Date.now();
+    this._save();
+    this.h.audio.fanfare(true);
+    this.h.ui.trophy(a);
+  }
+
+  /** for the cabinet: every trophy with whether it's won */
+  list() {
+    return TROPHIES.map((a) => ({ ...a, won: !!this.got[a.id], at: this.got[a.id] || 0 }));
+  }
+}

@@ -740,3 +740,56 @@ body:not(.touch) #radio { top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.9r
 .trials-list .trial-btn em.has { color: var(--accent); font-weight: 600; opacity: 1; }
 
 #radio .rd-ic svg.ic { color: var(--brass); width: 1.2rem; height: 1.2rem; }
+
+/* ---- medals (trophy cabinet, trophy pop-up) ---- */
+svg.medal { width: 52px; height: 62px; flex: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
+svg.medal .rib.r1 { fill: #a3161f; }
+svg.medal .rib.r2 { fill: #c9a24a; }
+svg.medal .disc { stroke: rgba(40, 24, 8, 0.55); stroke-width: 1; }
+svg.medal.t-gold .disc { fill: url(#g-gold); }
+svg.medal.t-silver .disc { fill: url(#g-silver); }
+svg.medal.t-bronze .disc { fill: url(#g-bronze); }
+svg.medal .ring { fill: none; stroke: rgba(40, 24, 8, 0.4); stroke-width: 1.2; stroke-dasharray: 1.5 2; }
+svg.medal .mi { color: rgba(48, 28, 8, 0.85); }
+svg.medal .q { font: 700 22px var(--serif); fill: rgba(40, 30, 20, 0.6); }
+svg.medal.locked { filter: grayscale(1) brightness(0.55); opacity: 0.55; }
+
+.medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; margin: 0.5rem 0 0.8rem; }
+.medal-card { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto auto; column-gap: 0.55rem; align-items: start; padding: 0.45rem; border-radius: 10px; background: rgba(255, 245, 230, 0.05); }
+.medal-card svg.medal { grid-row: 1 / span 3; }
+.medal-card b { font-size: 0.88rem; line-height: 1.15; }
+.medal-card span { font-size: 0.74rem; opacity: 0.75; line-height: 1.25; }
+.medal-card em { font-size: 0.68rem; font-style: normal; color: var(--brass); opacity: 0.85; }
+.medal-card:not(.won) b { opacity: 0.6; }
+
+.lions-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0 0.2rem; }
+.lions-row .lion { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255, 245, 230, 0.06); color: rgba(255, 245, 230, 0.25); }
+.lions-row .lion svg.ic { width: 24px; height: 24px; }
+.lions-row .lion.got { background: radial-gradient(circle at 35% 30%, #fbe7a0, #b0802a); color: #4a2e0c; box-shadow: 0 0 8px rgba(230, 190, 90, 0.5); }
+
+#trophy-pop {
+  position: fixed; left: 50%; top: 22%; z-index: 40; transform: translate(-50%, -12px);
+  display: flex; gap: 0.8rem; align-items: center; padding: 0.7rem 1.1rem 0.7rem 0.8rem; border-radius: 14px;
+  background: rgba(24, 30, 33, 0.92); box-shadow: inset 0 0 0 1px rgba(230, 201, 142, 0.5), 0 8px 30px rgba(0, 0, 0, 0.4);
+  opacity: 0; pointer-events: none; transition: opacity 0.35s, transform 0.35s; max-width: min(440px, 92vw);
+}
+#trophy-pop.show { opacity: 1; transform: translate(-50%, 0); }
+#trophy-pop.hidden { display: none; }
+#trophy-pop div { display: flex; flex-direction: column; }
+#trophy-pop small { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); }
+#trophy-pop b { font-size: 1.1rem; }
+#trophy-pop span { font-size: 0.85rem; opacity: 0.8; }
+
+/* ---- paint shop (Boats panel) ---- */
+.panel h3 svg.ic { color: var(--brass); }
+#paint-shop .paint-row { display: flex; align-items: center; gap: 0.6rem; margin: 0.35rem 0; flex-wrap: wrap; }
+#paint-shop .paint-row > label { width: 3.6rem; font-size: 0.88rem; opacity: 0.8; }
+#paint-shop .swatches { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+#paint-shop .sw { width: 26px; height: 26px; padding: 0; border-radius: 50%; background: var(--c, transparent); box-shadow: inset 0 0 0 1px rgba(255, 245, 230, 0.35); border: none; }
+#paint-shop .sw.orig { background: repeating-linear-gradient(45deg, rgba(255, 245, 230, 0.25) 0 4px, transparent 4px 8px); }
+#paint-shop .sw.on { box-shadow: 0 0 0 2px var(--cream), 0 0 0 4px var(--accent); }
+#paint-shop .sw:disabled { opacity: 0.3; cursor: not-allowed; }
+#paint-shop .flags button { font-size: 0.8rem; padding: 0.3rem 0.6rem; }
+#paint-shop .flags button:disabled { opacity: 0.35; cursor: not-allowed; }
+#paint-shop input { flex: 1; min-width: 10rem; font: italic 1rem var(--serif); padding: 0.35rem 0.6rem; border-radius: 8px; border: 1px solid rgba(255, 245, 230, 0.3); background: rgba(0, 0, 0, 0.25); color: #e6c35c; }
+#paint-shop.off .paint-row { opacity: 0.4; pointer-events: none; }

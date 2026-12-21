@@ -6,6 +6,7 @@
 //  - the rowed gondola keeps to the canals (canalOnly)
 import { modelDinghy, modelSmallSkiff, modelRunabout, modelGondola, modelSailboat, modelBarge, modelOutboard, modelSeatedDriver, DINGHY_PALETTES, bakedRig } from './models.js';
 import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } from './workboats.js';
+import { modelMarketBoat, modelRubbishBoat } from './cityBoats.js';
 import { PLAYER_BOATS } from './playerBoats.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
@@ -48,6 +49,9 @@ export const TRAFFIC_SPECS = {
   gondola: { canalOnly: true, L: 10.8, beam: 1.4, speed: 1.5, turn: 0.45, model: modelGondola, wake: false },
   taxi: { L: 9, beam: 2.4, speed: 5.0, turn: 0.8, model: crewed(modelTaxi), wake: true },
   topo: { L: 8, beam: 2.1, speed: 3.0, turn: 0.7, model: crewed(modelTopo), wake: true },
+  // the timetabled working boats (life/schedule.js): out at their hours only
+  market: { L: 8, beam: 2.1, speed: 2.4, turn: 0.7, model: crewed(modelMarketBoat), wake: true },
+  rubbish: { L: 8.5, beam: 2.24, speed: 2.6, turn: 0.65, model: crewed(modelRubbishBoat), wake: true },
   speedboat: { L: 7, beam: 2.2, speed: 10.5, narrowSpeed: 5.5, turn: 1.1, wake: true, spray: true,
     model: (b) => { const i = modelSpeedboat(b); for (const d of [i.driver, i.passenger]) b.withPlacement(...d, 0, () => modelSeatedDriver(b)); } },
   police: { L: 9, beam: 2.4, speed: 8, narrowSpeed: 5, turn: 0.9, model: (b) => modelService(b, 'police'), wake: true, spray: true },
@@ -70,7 +74,7 @@ export const TRAFFIC_SPECS = {
 
 // Each traffic boat is a player boat underneath: it shares that boat's build
 // (for its mass), helm response and grip.
-const BASE = { skiff1: 'skiff', skiff2: 'skiff', dinghy1: 'dinghy', dinghy2: 'dinghy', dinghy3: 'dinghy', runabout1: 'runabout', runabout2: 'runabout' };
+const BASE = { market: 'topo', rubbish: 'topo', skiff1: 'skiff', skiff2: 'skiff', dinghy1: 'dinghy', dinghy2: 'dinghy', dinghy3: 'dinghy', runabout1: 'runabout', runabout2: 'runabout' };
 for (const [k, s] of Object.entries(TRAFFIC_SPECS)) {
   s.base = PLAYER_BOATS[BASE[k] || k];
   s.mass = hullMass(s.L, s.beam, s.base.build ?? 1);
@@ -81,6 +85,7 @@ for (const [k, s] of Object.entries(TRAFFIC_SPECS)) {
 // plus the small boats and runabouts)
 export const TRAFFIC_WEIGHTS = {
   gondola: [0.12, 0.38], taxi: [0.16, 0.08], topo: [0.1, 0.14], speedboat: [0.16, 0.04],
+  market: [0.03, 0.04], rubbish: [0.03, 0.04], // scaled by the hour (life/schedule.js): 0 outside it
   police: [0.05, 0.03], ambulance: [0.03, 0.02], vaporetto: [0.13, 0],
   dinghy1: [0.06, 0.08], dinghy2: [0.06, 0.08], dinghy3: [0.06, 0.08],
   skiff1: [0.04, 0.06], skiff2: [0.04, 0.06],

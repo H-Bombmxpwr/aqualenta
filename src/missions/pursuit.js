@@ -219,6 +219,7 @@ export class Pursuit {
 
   _escaped(why) {
     this.lastEnd = 'escaped';
+    if (this.h.onEscape) this.h.onEscape(this.stars);
     const bounty = BOUNTY[this.stars];
     this.h.jobs.earn(bounty);
     this.h.audio.chime(3);

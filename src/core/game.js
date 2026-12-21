@@ -50,6 +50,11 @@ import { nearestEdge, edgeBetween, edgeHW } from '../world/layout.js';
 import { LampPool, setNavNight, setLampNight, FOAM_LIGHT } from '../environment/nightLights.js';
 import { Radio } from '../life/radio.js';
 import { Score } from '../audio/score.js';
+import { WakeWaves } from '../environment/wakeWaves.js';
+import { cityPhase } from '../life/schedule.js';
+import { Lions } from '../missions/lions.js';
+import { Achievements } from '../missions/achievements.js';
+import { setPaint } from '../boats/paint.js';
 import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
 import { Rowing } from '../boats/rowing.js';
 import { Tutorial } from '../ui/tutorial.js';
@@ -153,6 +158,10 @@ export class Game {
       onAutoQuality: (on) => { if (on) this._fpsGrace = 5; },
       onMusicStyle: (v) => { settings.musicStyle = v; saveSettings(); this._musicStyle(); },
       onTutorial: () => this.tutorial.start(),
+      // the paint shop
+      onPaint: (part, v) => { setPaint(this.player.type, part, v); this._repaint(); },
+      onFlag: (v) => { settings.flag = v; saveSettings(); this._repaint(); },
+      onBoatName: (v) => { settings.boatName = v; saveSettings(); this._repaint(); },
       onDaily: (ev) => this.startDaily(ev, this._dailyKey || dayKey()),
       onDailyLink: () => this.copyDailyLink(),
       onDailyToday: () => { this._dailyKey = dayKey(); this._renderDaily(); },
@@ -163,6 +172,8 @@ export class Game {
       onMenuOpen: (id) => {
         if (id === 'album-menu') { this.ui.renderAlbum(this.album.cards, (at) => { this.album.remove(at); this.ui.renderAlbum(this.album.cards); }); this.ui.renderCatch(this.fishing.entries); }
         if (id === 'daily-menu') this._renderDaily();
+        if (id === 'boats-menu') this.ui.renderPaint(this.player.type, this.lions.everFoundAll);
+        if (id === 'cabinet-menu') this.ui.renderCabinet(this.achievements.list(), { count: this.lions.count, total: this.lions.total, hint: this.lions.hint(this.player.x, this.player.z) });
         if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));
         this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
         this._boatRoom();
@@ -205,13 +216,37 @@ export class Game {
       onRaceEnd: () => this.regatta.clear(),
     });
     this.parking = new Parking(this.scene, { ui: this.ui, audio: this.audio });
+    this.parking.onPark = (stars) => this.achievements.note('park', { stars });
+    this.wakeWaves = new WakeWaves();
+    // the lions of St Mark hidden about the city, and the trophy cabinet
+    this.lions = new Lions(this.scene, this.boatMat, { ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) } });
+    this.achievements = new Achievements({
+      ui: this.ui, audio: this.audio, fleet: BOAT_ORDER,
+      stats: () => {
+        const st = this.jobs.stats, p = this.player;
+        return {
+          fares: st.fares, deliveries: st.deliveries, postcards: st.postcards, bottles: st.bottles,
+          parked: this.parking.total, species: this.fishing.entries.filter((e) => !e.boot).length,
+          streak: this.daily.streak, lions: this.lions.count, lionsAll: this.lions.list.length > 0 && this.lions.count >= this.lions.list.length,
+          rowCombo: this.rowing.combo || 0, festa: !!(this.festival.rewarded), hour: this.clock, chop: p.chop || 0,
+          kn: p.speed * 1.944, tide: TIDE.h, boat: p.type,
+          painted: Object.values(settings.paint || {}).some((x) => x && (x.hull || x.trim || x.uph)), named: !!(settings.boatName || '').trim(),
+        };
+      },
+    });
+    // the trial results: gold medals and regatta wins
+    const showResult = this.ui.trialResult.bind(this.ui);
+    this.ui.trialResult = (r) => {
+      showResult(r);
+      this.achievements.note('trial', { medal: r.medal, race: this.trials.type === 'regatta', place: this.trials.place });
+    };
     this.album = new Album();
     this.photo = new PhotoMode(this.renderer, this.scene, this.camera, {
       onEnter: () => { if (this.ui.menuOpen) this.ui.closeMenu(); },
       onExit: (hour) => { this.clock = hour; this.rig.snap(this.player); },
       setHour: (h) => { this.clock = h; },
       getHour: () => this.clock,
-      onCapture: (img) => { this.album.add({ img, name: 'Photo mode', hour: this.clock, boat: this.player.type, seed: seedToHex(getSeed()) }); this.ui.toast('📷 Saved: full size to your downloads, a copy in the album', 3200); },
+      onCapture: (img) => { this.album.add({ img, name: 'Photo mode', hour: this.clock, boat: this.player.type, vessel: (settings.boatName || '').trim(), seed: seedToHex(getSeed()) }); this.ui.toast('📷 Saved: full size to your downloads, a copy in the album', 3200); },
       toast: (m) => this.ui.toast(m, 1200),
       clean: () => this.jobs.hideMarkers(),
     });
@@ -219,9 +254,9 @@ export class Game {
     this.jobs = new Jobs(this.scene, {
       ui: this.ui, audio: this.audio,
       snap: (cb) => { this._snapCb = cb; },
-      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, seed: seedToHex(getSeed()) }),
+      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (settings.boatName || '').trim(), seed: seedToHex(getSeed()) }),
     });
-    this.pursuit = new Pursuit(this.scene, this.traffic, { ui: this.ui, audio: this.audio, jobs: this.jobs });
+    this.pursuit = new Pursuit(this.scene, this.traffic, { ui: this.ui, audio: this.audio, jobs: this.jobs, onEscape: (stars) => this.achievements.note('escape', { stars }) });
     this.traffic.pursuit = this.pursuit;
     this.deliveries = new Deliveries(this.jobs, { ui: this.ui, audio: this.audio });
     this.deliveries.onDelivered = (j) => { if (j.daily && this.dailyRun) this._dailyDone('delivery', j.t + KNOCK_S * (j.knocks || 0)); };
@@ -273,8 +308,19 @@ export class Game {
     history.replaceState(null, '', `#${seedToHex(getSeed())}`);
   }
 
+  /** rebuild the boat in its new paint (the paint shop) */
+  _repaint() {
+    const p = this.player;
+    p.setType(p.type, true);
+    this.abilities.onBoat(p);
+    p.updateVisual(0);
+    this.ui.renderPaint(p.type, this.lions.everFoundAll);
+  }
+
   spawn() {
     const s = findStart();
+    // each Venice hides its own lions, round where it starts
+    if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this.lions.setup(s.x, s.z); }
     this.player.place(s.x, s.z, s.heading);
     this.player.updateVisual(0);
     this.player.root.updateMatrixWorld(true);
@@ -391,6 +437,7 @@ export class Game {
     else { this.partyMusic.stop(); this.music.duck(1); this.score.duck(1); }
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
+    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(type, this.lions.everFoundAll);
     this.rowing.reset();
     if (type === 'gondola' && this.started) this.ui.toast(IS_TOUCH ? '🚣 Tap Row each time the oar comes forward (the marker in the green)' : '🚣 You row: tap W each time the oar comes forward (the marker in the green). S is a back stroke', 4500);
   }
@@ -881,7 +928,17 @@ export class Game {
     this._crowdT = (this._crowdT || 0) - dt;
     if (this._crowdT <= 0 && this._walkers !== undefined) {
       this._crowdT = 2;
-      this.pedestrians.setMax(Math.round(this._walkers * (1 - 0.75 * W.lv.rain) * (1 - 0.5 * a.night) * (TIDE.h > 0.85 ? 0.45 : 1)));
+      // the city's day: who is out on the water, and how many people on the quays
+      const ph = cityPhase(this.clock);
+      if (ph !== this._phase) {
+        const first = !this._phase;
+        this._phase = ph;
+        this.traffic.setSchedule(ph);
+        if (!first && this.started && this.radio && settings.radio !== false) this.radio.say(`City desk: ${ph.line}.`);
+        const el = document.getElementById('m-city');
+        if (el) el.textContent = ph.line;
+      }
+      this.pedestrians.setMax(Math.round(this._walkers * (1 - 0.75 * W.lv.rain) * ph.people * (TIDE.h > 0.85 ? 0.45 : 1)));
     }
     const n = a.night;
     this.renderer.toneMappingExposure = a.exposure;
@@ -997,6 +1054,7 @@ export class Game {
     // stopped out on open water: a line over the side
     this._fishT = this._openWater && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
     this._canFish = this._fishT > 1.5;
+    if (this.abilities.driftMsg) return this.ui.setPrompt(this.abilities.driftMsg);
     if (this.trials.active) return this.ui.setPrompt(null);
     // first-run shortcut hints come first: nothing else bumps them off the pill
     if (this.input.boost) this.hints.done('boost');
@@ -1086,6 +1144,10 @@ export class Game {
     }
 
     if (!paused) {
+      // rough water: storms, worse out in the open (handling, swell, slams; see player.js)
+      const lv = this.weather.lv;
+      this.player.chop = Math.min(1, (lv.storm || 0) * (0.45 + 0.55 * this.player.sea) + (lv.rain || 0) * 0.1);
+      this.traffic.chop = this.player.chop;
       this.acc += dt;
       while (this.acc >= STEP) {
         this.acc -= STEP;
@@ -1105,6 +1167,14 @@ export class Game {
           this.spray.burst(pl.x - nx * pl.beam * 0.5, pl.z - nz * pl.beam * 0.5, nx, nz, Math.min(3, pl.bump * 0.6));
         }
       }
+      if (pl.slam) {
+        // the bow slamming into a storm wave
+        const fx = Math.sin(pl.heading), fz = Math.cos(pl.heading);
+        this.spray.burst(pl.x + fx * pl.L * 0.4, pl.z + fz * pl.L * 0.4, fx, fz, Math.min(2.5, 0.8 + pl.slam * 2));
+        this.rig.addShake(Math.min(0.35, pl.slam * 0.3));
+        this.audio.bump(0.8 + pl.slam * 1.5);
+        pl.slam = 0;
+      }
       if (pl.boosting && !this._wasBoosting) this.audio.whoosh();
       this._wasBoosting = pl.boosting;
       this.spray.emitBoat('player', dt, {
@@ -1116,11 +1186,24 @@ export class Game {
       this.regatta.updateVisual(dt, !!this._navOn);
       for (const w of this.wakes) if (w.mesh.visible) w.update(dt, this.player);
       this.traffic.update(dt, this.player);
+      {
+        // wakes reaching the moored boats, the traffic and you
+        const P = this.player, src = (this._waveSrc ||= []);
+        src.length = 0;
+        src.push({ x: P.x, z: P.z, vx: P.vx, vz: P.vz, speed: P.speed, L: P.L, id: 'player' });
+        for (const b of this.traffic.boats) if (Math.abs(b.x - P.x) + Math.abs(b.z - P.z) < 160) src.push({ x: b.x, z: b.z, vx: b.vx, vz: b.vz, speed: Math.abs(b.speed), L: b.spec.L, id: b.id });
+        this.wakeWaves.update(dt, { sources: src, moored: this._moor || [], traffic: this.traffic.boats, player: P, fleet: this.world.fleet, chop: P.chop });
+      }
       this.pursuit.update(dt, this.player);
       this.fishing.update(dt, this.player);
       this.wildlife.update(dt, this.player, !!this._openWater, (this.atmosphere.night || 0) > 0.6);
       if (this.started) this._festMsg = this.festival.update(dt, this.clock, this.atmosphere.night || 0, this.player, this.camera);
       if (this.started) this.abilities.update(dt, this.player);
+      if (this.started) {
+        this.lions.update(dt, this.player);
+        this.achievements.travel(this.player.speed * dt, this.player.type);
+        this.achievements.update(dt);
+      }
       if (this.started) {
         this.radio.update({ dt, player: this.player, traffic: this.traffic, pursuit: this.pursuit, tide: this.tide, weatherLv: this.weather.lv, clock: this.clock });
         this.tutorial.update(dt, this.camera);
@@ -1175,7 +1258,7 @@ export class Game {
       if (this._cullT <= 0) { this._cullT = 0.25; this.world.cull(this.camera.position, fog); }
       this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.radius - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0);
     }
-    this.water.update(dt, this.camera.position, this.player.sea);
+    this.water.update(dt, this.camera.position, Math.min(1, this.player.sea + this.player.chop * 0.9));
     this.partyMusic.update(dt);
     if (this.bigMap) this._drawBigMap(dt);
 

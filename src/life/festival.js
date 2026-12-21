@@ -1,5 +1,6 @@
 // Festival nights (a festa). Some nights, from nine o'clock, fireworks go up
-// over the lagoon (or high over the rooftops, out toward the water), and a
+// from a fireworks barge moored out on the nearest open water (or on a wide
+// canal if there's no open water near), and a
 // procession of gondolas strung with lanterns rows slowly along a canal near
 // you. Fall in with it, slowly, and keep with it for a minute: the crowd on
 // the quays cheers you along, and there's a little something for it.
@@ -8,8 +9,10 @@
 import * as THREE from 'three';
 import { glowTexture } from '../environment/nightLights.js';
 import { PathFollower } from '../navigation/pathFollower.js';
-import { sdfWorld } from '../world/layout.js';
+import { sdfWorld, sdfNormal } from '../world/layout.js';
 import { TIDE } from '../environment/tide.js';
+import { MeshBuilder } from '../world/meshbuilder.js';
+import { modelFireworksBarge, bargeTubes, BARGE } from './fireworksBarge.js';
 
 const MAXP = 2400; // firework sparks
 const COLORS = [0xff4a3a, 0xffd23b, 0x4fd07a, 0x4aa8ff, 0xd26bff, 0xffffff, 0xff8ad8];
@@ -50,23 +53,75 @@ export class Festival {
     this.joined = false;
     this.rewarded = false;
     this.pts.visible = true;
-    // where the show goes up: out over the nearest open water, or 300 m off over the roofs
-    let best = null;
-    for (let k = 0; k < 24; k++) {
-      const a = (k / 24) * Math.PI * 2, r = 220 + (k % 3) * 80;
-      const x = player.x + Math.sin(a) * r, z = player.z + Math.cos(a) * r;
-      const d = sdfWorld(x, z);
-      if (!best || d > best.d) best = { x, z, d };
-    }
-    this.site = best;
+    this.site = this._moor(player);
+    this._showBarge();
     this._procession(player);
     if (this.h.onStart) this.h.onStart();
-    this.h.ui.toast(why || '🎆 Festa tonight! Fireworks over the water, and a lantern procession nearby: fall in behind it', 5000);
+    this.h.ui.toast(why || '🎆 Festa tonight! Fireworks from the barge out on the water, and a lantern procession nearby: fall in behind it', 5000);
+  }
+
+  // Where the barge moors: open water with room round it (best a couple of
+  // hundred metres off, a good distance to watch from); failing that, the
+  // middle of a wide canal, lying along it; failing that, the widest water found.
+  _moor(player) {
+    let open = null, canal = null, any = null;
+    for (const r of [180, 240, 300, 380, 470, 580, 700]) {
+      for (let k = 0; k < 32; k++) {
+        const a = (k / 32) * Math.PI * 2;
+        const x = player.x + Math.sin(a) * r, z = player.z + Math.cos(a) * r;
+        const d = sdfWorld(x, z);
+        if (!any || d > any.d) any = { x, z, d };
+        const score = Math.abs(r - 260);
+        if (d >= 15 && (!open || score < open.score)) open = { x, z, d, score };
+        else if (d >= 5 && d < 15 && (!canal || score < canal.score)) canal = { x, z, d, score };
+      }
+      if (open) break;
+    }
+    const s = open || canal || any;
+    if (open || !canal) {
+      // broadside on to you, so you see the whole deck
+      s.h = Math.atan2(player.x - s.x, player.z - s.z) + Math.PI / 2;
+    } else {
+      // along the canal: across the direction to the nearest wall
+      const [nx, nz] = sdfNormal(s.x, s.z);
+      s.h = Math.atan2(-nz, nx);
+    }
+    return s;
+  }
+
+  _showBarge() {
+    if (!this.barge) {
+      const b = new MeshBuilder(false);
+      modelFireworksBarge(b);
+      const root = new THREE.Group();
+      const m = new THREE.Mesh(b.build(), this.h.traffic.material);
+      m.castShadow = m.receiveShadow = true;
+      root.add(m);
+      // strings of coloured lights from the bow post to the stern post, down each side
+      for (const x of [-BARGE.W / 2 + 0.2, BARGE.W / 2 - 0.2])
+        for (let k = 0; k <= 14; k++) {
+          const t = k / 14, z = -BARGE.L / 2 + 0.6 + t * (BARGE.L - 1.2);
+          const sp = new THREE.Sprite(this.lanternMats[k % this.lanternMats.length]);
+          sp.position.set(x * (0.35 + 0.65 * Math.sin(t * Math.PI)), BARGE.deck + 4.1 - 2.4 * Math.sin(t * Math.PI), z);
+          sp.scale.setScalar(0.8);
+          root.add(sp);
+        }
+      // the muzzle flash at whichever tube just fired
+      this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      this.flash.scale.setScalar(5);
+      root.add(this.flash);
+      this.tubes = bargeTubes();
+      this.barge = root;
+    }
+    this.barge.position.set(this.site.x, TIDE.h, this.site.z);
+    this.barge.rotation.y = this.site.h;
+    this.scene.add(this.barge);
   }
 
   stop() {
     if (!this.on) return;
     this.on = false;
+    if (this.barge) this.scene.remove(this.barge);
     this.pts.visible = false;
     this.sp = [];
     this.rockets = [];
@@ -120,10 +175,15 @@ export class Festival {
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, h: Math.atan2(b.x - a.x, b.z - a.z) };
   }
 
+  // a shell goes up from one of the barge's tubes, fanning out a little so the bursts spread over the sky
   _shell() {
-    const S = this.site;
-    const x = S.x + (Math.random() - 0.5) * 120, z = S.z + (Math.random() - 0.5) * 120;
-    this.rockets.push({ x, y: TIDE.h + 2, z, vy: 55 + Math.random() * 20, top: 70 + Math.random() * 60, c: new THREE.Color(COLORS[Math.floor(Math.random() * COLORS.length)]) });
+    const S = this.site, tb = this.tubes[Math.floor(Math.random() * this.tubes.length)];
+    const c = Math.cos(S.h), s = Math.sin(S.h);
+    const x = S.x + tb[0] * c + tb[2] * s, z = S.z - tb[0] * s + tb[2] * c, y = TIDE.h + tb[1];
+    const a = Math.random() * Math.PI * 2, out = 3 + Math.random() * 7;
+    this.rockets.push({ x, y, z, vx: Math.sin(a) * out, vz: Math.cos(a) * out, vy: 55 + Math.random() * 20, top: 70 + Math.random() * 60, c: new THREE.Color(COLORS[Math.floor(Math.random() * COLORS.length)]) });
+    this.flash.position.set(tb[0], tb[1] + 0.4, tb[2]);
+    this.flash.material.opacity = 1;
   }
 
   _burst(r, camPos) {
@@ -170,6 +230,8 @@ export class Festival {
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const r = this.rockets[i];
       r.y += r.vy * dt;
+      r.x += r.vx * dt;
+      r.z += r.vz * dt;
       r.vy -= 9.8 * dt;
       if (this.sp.length < MAXP) this.sp.push({ x: r.x, y: r.y, z: r.z, vx: 0, vy: -2, vz: 0, c: new THREE.Color(1, 0.8, 0.5), life: 0, max: 0.4 });
       if (r.y >= r.top || r.vy < 5) { this._burst(r, camera.position); this.rockets.splice(i, 1); }
@@ -193,6 +255,21 @@ export class Festival {
     g.setDrawRange(0, n);
     g.attributes.position.needsUpdate = true;
     g.attributes.color.needsUpdate = true;
+
+    // ---- the barge: bobbing at its mooring, the flash dying away, and solid to you ----
+    if (this.barge) {
+      this.barge.position.y = TIDE.h + Math.sin(this.t * 0.8) * 0.05;
+      this.flash.material.opacity = Math.max(0, this.flash.material.opacity - dt * 5);
+      const S = this.site, fx = Math.sin(S.h), fz = Math.cos(S.h), half = BARGE.L / 2 - BARGE.W / 2;
+      const u = Math.max(-half, Math.min(half, (player.x - S.x) * fx + (player.z - S.z) * fz));
+      const cx = S.x + fx * u, cz = S.z + fz * u, dx = player.x - cx, dz = player.z - cz, d = Math.hypot(dx, dz) || 0.01;
+      const R = BARGE.W / 2 + player.beam * 0.5;
+      if (d < R) {
+        const nx = dx / d, nz = dz / d, vn = player.vx * nx + player.vz * nz;
+        player.x = cx + nx * R; player.z = cz + nz * R;
+        if (vn < 0) { player.vx -= vn * nx * 1.3; player.vz -= vn * nz * 1.3; player.bump = Math.max(player.bump, -vn); }
+      }
+    }
 
     // ---- the procession ----
     if (!this.boats.length) return null;

@@ -17,6 +17,7 @@ export const QUIRKS = {
   skiff: { name: 'Snap turn', text: 'Tap boost while steering hard to flick round in a sliding 180°.' },
   dinghy: { name: 'Rubber fender', key: 'hop', text: 'Bounces off walls without losing speed and hops off other boats’ wakes. E: hop.' },
   runabout: { name: 'Rooster tail', text: 'Boost throws a huge plume of spray that rocks the boats around you. Hard knocks cost it more speed.' },
+  fanboat: { name: 'Air rudder', text: 'Nothing under the water: it slides like it’s on ice. The rudders steer the propeller’s blast, so keep the throttle on to turn; let go and it glides on sideways. Hold a long drift for a score.' },
   speedboat: { name: 'Water-skier', key: 'skier', text: 'E: send a water-skier out on the tow line. They swing wide in the turns, so mind the walls.' },
   taxi: { name: 'Radio dispatch', key: 'radio', text: 'E: radio for a fare from wherever you are. Fares pay 1.5×.' },
   topo: { name: 'Cargo hold', key: 'cargo', text: 'E: unload the hold to run light and quick. Stop by a quay and press E to load up: loaded, nothing knocks you about.' },
@@ -56,6 +57,8 @@ export class Abilities {
     this.riders = 0;
     this.served = new Map(); // stand id -> time it was last served
     this.spin = 0;
+    this.drift = null;
+    this.driftMsg = null;
     if (this.g.pedestrians) this.g.pedestrians.listen = null;
   }
 
@@ -213,12 +216,60 @@ export class Abilities {
         break;
       }
       case 'vaporetto': this._busStop(p); break;
+      case 'fanboat': this._fan(dt, p); break;
     }
     if (this.siren) {
       // alternate the two light pods; boats ahead keep pulling over
       const on = Math.floor(this.t * 6) % 2;
       this.lights.forEach((l, k) => { l.material.opacity = (k % 2) === on ? 1 : 0.1; });
       g.traffic.clearWay(p, { radius: 90, cone: true, hold: 1.2, shift: 1.8 });
+    }
+  }
+
+  // ---- fan boat: prop wash, and drifts (sliding sideways) scored as you hold them ----
+  _fan(dt, p) {
+    const g = this.g;
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
+    // the propeller blows a mist off the water behind it
+    if (p.throttle > 0.35) {
+      const n = Math.round(40 * p.throttle * dt + Math.random() * 0.6);
+      for (let i = 0; i < n; i++) {
+        const r = (Math.random() - 0.5) * 2.2;
+        g.spray.spawn(p.x - fx * 3.2 + rx * r, 0.25, p.z - fz * 3.2 + rz * r,
+          -fx * (4 + p.throttle * 6) + rx * r, 0.8 + Math.random() * 1.2, -fz * (4 + p.throttle * 6) + rz * r, 0.7 + Math.random() * 0.5, 0.5 + Math.random() * 0.3);
+      }
+    }
+    const sideways = p.speed > 4.5 && (p.slip || 0) > 0.38;
+    if (sideways) {
+      const D = (this.drift ||= { t: 0, d: 0, max: 0, calm: 0 });
+      D.t += dt; D.d += p.speed * dt; D.max = Math.max(D.max, p.slip); D.calm = 0;
+      // a sheet of spray off the edge it's sliding into
+      const sg = Math.sign(p.vl || 1);
+      const n = Math.round(70 * dt * Math.min(1.5, p.speed / 10));
+      for (let i = 0; i < n; i++) {
+        const u = (Math.random() - 0.5) * 4.4;
+        g.spray.spawn(p.x + rx * sg * 1.25 + fx * u, 0.2, p.z + rz * sg * 1.25 + fz * u,
+          rx * sg * (2 + Math.random() * 3) + p.vx * 0.3, 1.8 + Math.random() * 2.2, rz * sg * (2 + Math.random() * 3) + p.vz * 0.3, 0.6 + Math.random() * 0.5, 0.45 + Math.random() * 0.3);
+      }
+      this.driftMsg = D.t > 0.6 ? `🌀 Drift ${Math.round(D.d)} m · ${Math.round((D.max * 180) / Math.PI)}°` : null;
+    } else if (this.drift) {
+      const D = this.drift;
+      D.calm += dt;
+      if (D.calm > 0.35) {
+        this.drift = null;
+        this.driftMsg = null;
+        if (D.d > 14) {
+          const deg = Math.round((D.max * 180) / Math.PI);
+          const score = Math.round(D.d * (1 + D.max));
+          let best = 0;
+          try { best = Number(localStorage.getItem('acqua-lenta-drift-v1')) || 0; } catch { /* ignore */ }
+          const record = score > best;
+          if (record) try { localStorage.setItem('acqua-lenta-drift-v1', String(score)); } catch { /* ignore */ }
+          g.audio.chime(record ? 3 : 1);
+          g.ui.toast(`🌀 Drift! ${Math.round(D.d)} m sideways at up to ${deg}° · ${score} points${record ? ' · your best yet' : ` (best ${best})`}`, 2600);
+          if (g.achievements) g.achievements.note('drift', { dist: D.d, score });
+        }
+      }
     }
   }
 

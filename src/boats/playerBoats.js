@@ -7,6 +7,7 @@
 import { modelDinghy, modelSmallSkiff, modelRunabout, modelBarge, modelGondola, modelSailboat } from './models.js';
 import { modelTaxi, modelTopo, modelSpeedboat, modelService, modelVaporetto } from './workboats.js';
 import { buildYacht } from '../easter/yachtModel.js';
+import { modelFanboat } from './fanboat.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
@@ -162,6 +163,22 @@ export const PLAYER_BOATS = {
     hull: hullPts(4.5, 1.23), halfBeam: 1.23, length: 9, camDist: 13, camHeight: 4.4, build: 1.1,
     pitchHz: 0.9, rollHz: 1.0, damp: 0.42, trim: 0.9, bank: 0.85,
   },
+  fanboat: {
+    name: 'Fan boat',
+    blurb: 'an Everglades airboat in Venetian lacquer: nothing under the water, so it slides and glides',
+    model: (b) => modelFanboat(b),
+    // ~38 kn. A flat bottom with no keel or rudder: the hull swings and the boat
+    // keeps going where it was going (slide), the sideways speed bleeding off
+    // slowly and bending round into the new heading (glide). It steers with air
+    // rudders in the propeller's blast, so the throttle steers as much as speed does.
+    thrust: 9.4, linDrag: 0.04, quadDrag: dragFor(19.5, 9.4, 0.04), latDrag: 0.38, turn: 1.6, response: 2.4, speedDamp: 0.12,
+    slide: { glide: 0.42, keep: 0.8, grip: 1.1 }, airRudder: true, reverse: 0.18, spool: 0.8,
+    hull: boxPts(2.8, 1.18), halfBeam: 1.18, length: 5.6, camDist: 9.5, camHeight: 3.6,
+    pitchHz: 1.1, rollHz: 1.0, damp: 0.42, trim: 0.55, bank: -0.35, // flat: it leans out of a slide, not into it
+    build: 0.8, shallowOK: true, // aluminium; skims over the shallows
+    // an aircraft engine and an open propeller: loud, buzzing, high
+    engineSound: { pitch: 1.25, tone: 1.6, gain: 1.35, prop: 1 },
+  },
   vaporetto: {
     name: 'Vaporetto',
     blurb: 'the 22 m water bus: stop at the stands to pick up riders',
@@ -197,4 +214,4 @@ for (const s of Object.values(PLAYER_BOATS)) {
   s.inertia = yawInertia(s.mass, s.length, s.halfBeam * 2);
 }
 
-export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'taxi', 'topo', 'police', 'ambulance', 'gondola', 'sailboat', 'vaporetto'];
+export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'fanboat', 'taxi', 'topo', 'police', 'ambulance', 'gondola', 'sailboat', 'vaporetto'];

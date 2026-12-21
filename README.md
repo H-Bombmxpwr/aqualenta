@@ -40,13 +40,29 @@ npm run preview    # production build + server.js, http://localhost:3000
 
 - **Boats:** skiff (tiny and yellow, ~27 kn), dinghy (sky blue, ~40 kn), twin-engine runabout (racing red, ~62 kn), sailboat
   (wind-driven, ~14 kn on a reach), gondola (rowed, ~4.5 kn), and a 104 m barge on the lakes.
+- **Fan boat:** a flat-bottomed airboat in oxblood and gold leaf, ~38 kn. A caged propeller pushes it and three
+  air rudders in the blast steer it, so there's nothing in the water to grip: throttle up to turn hard, and in a
+  turn at speed it slews sideways and glides. Drifts are scored (`🌀 Drift`), with a best kept.
+- **Paint shop** (Boats panel): hull, trim and upholstery colours per boat, a flag at the stern (Serenissima,
+  tricolore, regatta, pennant) and a name painted across the transom; they show in photos. Gold leaf and the golden
+  lion flag unlock once you find every lion.
+- **Lions of St Mark:** twelve winged bronze lions on stone plinths, hidden on the fondamenta round the start of
+  each Venice. They glint as you pass; each one pays €25. The trophy cabinet counts them and points to the nearest.
+- **Trophy cabinet** (Log → cup): 28 bronze, silver and gold medals (fares, deliveries, three-star parking, a
+  trial gold, a regatta win, escaping the police, daily streaks, lions, distance, the whole fleet, a storm run,
+  a long drift, a secret one…). A medal pops up when you win one.
+- **Living city:** the day has a timetable. Rubbish boats at dawn, market boats and rush-hour vaporetti in the
+  morning, a quieter afternoon, an evening rush, empty water at night; the quays fill and empty with it
+  (Time menu shows the hour's line).
+- **Water:** wakes travel out and rock the moored boats, the traffic and you; drawn wakes fold back off the quay
+  walls. Storms make the water choppy: the bow slams, small boats get knocked about and lose speed.
 - **Things to do** (all on the minimap): speed trials, a regatta against three rival crews, water-taxi fares, deliveries
   from the loading docks (bigger boats carry more, knocks break the goods), parking berths, message bottles, postcard
   viewpoints (kept in the postcard album).
 - **Police:** ram a police boat, or hit any boat with one watching, and it chases you with lights and siren.
   Ram a police boat and several more are called in. Keep crashing and the wanted level climbs to 3 stars (a
   roadblock under a bridge ahead too). Get 220 m from the nearest police boat for a bounty; stop with one on your
-  stern and you're fined.
+  stern and you're fined. The chasing boats flash red and blue on the minimap (on its rim when they're further off).
 - **Taxi passengers** have names and requests (a train to catch, seasick, carrying a cake, sightseeing, thrill-seeking)
   that set the clock and the tip.
 - **Ghosts:** after a Sprint, Grand Tour or Regatta, race your best run on that same course, or copy a challenge
@@ -54,7 +70,8 @@ npm run preview    # production build + server.js, http://localhost:3000
 - **Tides:** the water rises and falls; storms bring acqua alta (flooded fondamenta, low bridges too low for tall
   boats); at low water the deep boats scrape in the narrow rii. Pick a level in Time & weather.
 - **Lagoon:** fishing (catch log in the album, sold at the market), herons, cormorants and jumping fish.
-- **Festa nights:** fireworks and a lantern procession you can join (some nights, or from the Time menu).
+- **Festa nights:** fireworks launched from a fireworks barge moored out on open water (or in a wide canal), and a
+  lantern procession you can join (some nights, or from the Time menu).
 - **Daily challenge:** a new Venice every day (its seed comes from the date), the same boat for everyone, a time
   trial and a delivery run. Best times and a day streak stay on the device; a result link
   (`?daily=2026-12-20&beat=sprint.41.3#seed`) lets a friend race your times.
@@ -76,7 +93,7 @@ npm run preview    # production build + server.js, http://localhost:3000
 - **Performance:** city blocks beyond ~220 m are built without facade detail, blocks lost in the fog aren't
   drawn, and Auto quality (on by default) steps the graphics down if the frame rate stays under 45.
 - **Menus:** one bar across the top, icons only (hover for the name). Left, *Voyage*: Boats, Teleport, Trials,
-  Daily, Time, Photo. Right, *Helm*: autopilot, boat quirk, camera view; *Log*: postcard album, controls,
+  Daily, Time, Photo. Right, *Helm*: autopilot, boat quirk, camera view; *Log*: postcard album, trophy cabinet, controls,
   Settings. The middle stays free for the trial and job panels. On phones: the gear, then the links at the top.
   Settings has the seed, graphics (incl. water reflections), sound and the logbook. Icons are brass line drawings
   (`index.html`, `<symbol id="i-…">`) shared by the bar, the touch buttons and the menus.

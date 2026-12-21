@@ -2,8 +2,38 @@
 // then spread outward and fade. Rebuilt into one dynamic strip mesh per frame.
 import * as THREE from 'three';
 import { FOAM_LIGHT } from '../environment/nightLights.js';
+import { sdfWorld } from '../world/layout.js';
 
 const MAX = 120;
+const FAR = 45; // beyond this a wall is too far off to send the wake back
+
+// how far the water reaches from (x, z) along (dx, dz) before a quay wall
+// (sphere-traced through the distance field: a handful of steps)
+function reach(x, z, dx, dz) {
+  let t = 0;
+  for (let k = 0; k < 14 && t < FAR; k++) {
+    const d = sdfWorld(x + dx * t, z + dz * t);
+    if (d < 0.15) return t;
+    t += Math.max(0.4, d);
+  }
+  return Infinity;
+}
+// an arm spreading out to c (m across the wake) between walls at -lo and +hi
+// bounces back and forth between them, losing a little each time
+function fold(c, lo, hi) {
+  if (c <= hi && c >= -lo) return [c, 1];
+  if (!isFinite(lo) && !isFinite(hi)) return [c, 1];
+  if (!isFinite(lo) || !isFinite(hi)) {
+    // one wall: a single bounce off it
+    return c > hi ? [hi - (c - hi), 0.7] : [-lo + (-lo - c), 0.7];
+  }
+  const span = lo + hi;
+  if (!(span > 0.5)) return [Math.max(-lo, Math.min(hi, c)), 0.5]; // wedged against a wall
+  let u = (c + lo) % (2 * span);
+  if (u < 0) u += 2 * span;
+  const n = Math.floor(Math.abs(c + lo) / span);
+  return [-lo + (u <= span ? u : 2 * span - u), 0.7 ** n];
+}
 
 export class Wake {
   constructor(scene, opts = {}) {
@@ -101,6 +131,9 @@ export class Wake {
       this.samples.unshift({
         x: boat.x + fx * this.sternOffset + fz * this.lateral, z: boat.z + fz * this.sternOffset - fx * this.lateral,
         rx: fz, rz: -fx, age: 0,
+        // room to either side before the quay walls (the arms bounce back off them)
+        wr: reach(boat.x + fx * this.sternOffset, boat.z + fz * this.sternOffset, fz, -fx),
+        wl: reach(boat.x + fx * this.sternOffset, boat.z + fz * this.sternOffset, -fz, fx),
         str: Math.min(1, speed / (6 + this.churn * 4)), v: speed,
       });
       if (this.samples.length > MAX) this.samples.pop();
@@ -119,7 +152,8 @@ export class Wake {
         let c, hw, a;
         if (strip < 2) {
           const sg = strip === 0 ? -1 : 1;
-          c = sg * spread; hw = w; a = fade;
+          const [fc, keep] = fold(sg * spread + this.lateral, s.wl, s.wr);
+          c = fc - this.lateral; hw = w; a = fade * keep;
         } else {
           const cl = 0.3 + this.churn * 0.4;
           c = 0; hw = this.halfBeam * (0.45 + this.churn * 0.25 + s.age * 0.5 / this.scale);

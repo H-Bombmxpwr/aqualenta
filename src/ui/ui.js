@@ -5,6 +5,16 @@ import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
 import { QUIRKS } from '../boats/abilities.js';
 import { boatStats } from '../boats/boatStats.js';
 import { fmtClock } from '../environment/timeOfDay.js';
+import { PAINTS, FLAGS, paintFor, paintable } from '../boats/paint.js';
+
+/** a medal: a ribbon in the Venetian colours and a disc of brass, silver or gold with its emblem */
+export function medalSVG(a, won = true) {
+  const icon = a.secret && !won ? '' : `<svg x="20" y="36" width="24" height="24" class="mi"><use href="#i-${a.icon}"/></svg>`;
+  return `<svg viewBox="0 0 64 76" class="medal t-${a.tier}${won ? '' : ' locked'}" aria-hidden="true">
+    <path d="M17 0h12l8 26H25z" class="rib r1"/><path d="M35 0h12l-8 26H27z" class="rib r2"/>
+    <circle cx="32" cy="48" r="24" class="disc"/><circle cx="32" cy="48" r="19.5" class="ring"/>
+    ${icon}${a.secret && !won ? '<text x="32" y="56" text-anchor="middle" class="q">?</text>' : ''}</svg>`;
+}
 
 const $ = (id) => document.getElementById(id);
 const UNIT = { kn: ['kn', 1.94384], kmh: ['km/h', 3.6], mph: ['mph', 2.23694] };
@@ -74,6 +84,16 @@ export class UI {
     document.querySelectorAll('.menu-panel').forEach((el) => el.addEventListener('click', (e) => { if (e.target === el) this.closeMenu(); }));
     $('rescue').addEventListener('click', (e) => { e.stopPropagation(); this.h.onRescue(); });
     this.setBoatBlurb(settings.boat);
+    // the paint shop
+    $('paint-flag').innerHTML = FLAGS.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('');
+    $('paint-flag').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) this.h.onFlag(b.dataset.v); });
+    document.querySelectorAll('#paint-shop .swatches').forEach((el) => el.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b && !b.disabled) this.h.onPaint(el.dataset.part, b.dataset.v);
+    }));
+    $('paint-name').value = settings.boatName || '';
+    $('paint-name').addEventListener('change', () => this.h.onBoatName($('paint-name').value.trim().slice(0, 18)));
+    $('paint-name').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('paint-name').blur(); });
 
     document.querySelectorAll('[data-trial]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -307,6 +327,57 @@ export class UI {
     document.querySelectorAll('[data-action="autopilot"]').forEach((x) => x.classList.toggle('on', on));
   }
 
+  /** the paint shop for this boat: swatches (locked ones need all the lions), flag, name */
+  renderPaint(type, lionsDone) {
+    const shop = $('paint-shop');
+    const ok = paintable(type);
+    shop.classList.toggle('off', !ok);
+    $('paint-note').textContent = ok ? 'Colours are kept for each boat; the flag and the name go on all of them.' : 'This one can’t be repainted.';
+    const p = paintFor(type);
+    shop.querySelectorAll('.swatches').forEach((el) => {
+      const part = el.dataset.part;
+      el.innerHTML = PAINTS[part].map(([v, n, lock]) => {
+        const locked = lock === 'lions' && !lionsDone;
+        const on = (p[part] || '') === v;
+        return `<button data-v="${v}" title="${n}${locked ? ' (find all twelve lions of St Mark)' : ''}" class="sw${on ? ' on' : ''}${v ? '' : ' orig'}"${locked || !ok ? ' disabled' : ''} style="${v ? `--c:${v}` : ''}"></button>`;
+      }).join('');
+    });
+    $('paint-flag').querySelectorAll('button').forEach((b) => {
+      const lock = FLAGS.find(([v]) => v === b.dataset.v)[2];
+      b.disabled = lock === 'lions' && !lionsDone;
+      b.title = b.disabled ? 'Find all twelve lions of St Mark' : '';
+      b.classList.toggle('on', (settings.flag || '') === b.dataset.v);
+    });
+    $('paint-name').value = settings.boatName || '';
+  }
+
+  /** a trophy won: the medal and its name, for a few seconds */
+  trophy(a) {
+    const el = $('trophy-pop');
+    el.innerHTML = `${medalSVG(a)}<div><small>Trophy won</small><b>${a.real || a.name}</b><span>${a.realText || a.text}</span></div>`;
+    el.classList.remove('hidden');
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(this._trophyT);
+    this._trophyT = setTimeout(() => el.classList.remove('show'), 5200);
+  }
+
+  /** the trophy cabinet: medals won and to win, and the lions */
+  renderCabinet(list, lions) {
+    const won = list.filter((a) => a.won).length;
+    $('cab-sum').textContent = `${won} of ${list.length} medals`;
+    $('cab-medals').innerHTML = list.map((a) => {
+      const name = a.secret && !a.won ? a.name : a.real || a.name, text = a.secret && !a.won ? a.text : a.realText || a.text;
+      return `<div class="medal-card${a.won ? ' won' : ''}">${medalSVG(a, a.won)}<b>${name}</b><span>${text}</span>${a.won ? `<em>${new Date(a.at).toLocaleDateString()}</em>` : ''}</div>`;
+    }).join('');
+    $('cab-lions').innerHTML = Array.from({ length: lions.total }, (_, i) => `<span class="lion${i < lions.count ? ' got' : ''}"><svg class="ic"><use href="#i-lion"/></svg></span>`).join('');
+    $('cab-lion-hint').textContent = lions.count >= lions.total
+      ? 'All twelve found in this Venice. Gold leaf and the golden lion flag are in the paint shop.'
+      : `${lions.count} of ${lions.total} found in this Venice. Winged bronze lions on stone plinths, on the fondamenta within a kilometre or so of the start; they catch the light as you pass.` +
+        (lions.hint ? ` The nearest one you haven’t found is about ${Math.round(lions.hint.d / 50) * 50} m to the ${lions.hint.dir}.` : '');
+  }
+
   /** Trials panel: best per trial in this Venice ({ sprint: s, …, timeattack: gates }) */
   renderTrials(bests) {
     for (const t of ['sprint', 'tour', 'timeattack', 'regatta']) {
@@ -431,7 +502,7 @@ export class UI {
     grid.innerHTML = '';
     $('album-empty').classList.toggle('hidden', cards.length > 0);
     $('album-view').classList.add('hidden');
-    const label = (c) => `${c.name} · ${fmtClock(c.hour ?? 12)} · ${PLAYER_BOATS[c.boat]?.name || ''}`;
+    const label = (c) => `${c.name} · ${fmtClock(c.hour ?? 12)} · ${PLAYER_BOATS[c.boat]?.name || ''}${c.vessel ? ` “${c.vessel}”` : ''}`;
     for (const c of cards) {
       const b = document.createElement('button');
       b.className = 'card';

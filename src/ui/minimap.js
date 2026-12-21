@@ -314,12 +314,32 @@ export class Minimap {
       });
     }
 
-    // traffic
+    // traffic (police on your tail are drawn last, flashing)
     for (const b of traffic.boats) {
+      if (b.chase) continue;
       const [x, y] = tx(b.x, b.z);
       if (!onMap(x, y)) continue;
       g.fillStyle = b.type === 'vaporetto' ? '#f2c14e' : b.type === 'police' ? '#6fb4ff' : b.type === 'gondola' ? '#1c1c1c' : '#ffffff';
       g.beginPath(); g.arc(x, y, b.type === 'vaporetto' || b.type === 'barge' ? 3.5 : 2.2, 0, Math.PI * 2); g.fill();
+    }
+
+    // the police chasing you: flashing red and blue, pinned to the rim when off the map
+    const now = performance.now() / 1000;
+    for (const b of traffic.boats) {
+      if (!b.chase) continue;
+      let [x, y] = tx(b.x, b.z);
+      if (!onMap(x, y, -6)) {
+        if (o.round) { const a = Math.atan2(y - R, x - R); x = R + Math.cos(a) * (R - 7); y = R + Math.sin(a) * (R - 7); }
+        else { x = Math.max(7, Math.min(W - 7, x)); y = Math.max(7, Math.min(W - 7, y)); }
+      }
+      const ph = (now * 3 + (b.x * 0.013 % 1)) % 1, red = ph < 0.5;
+      const pulse = 1 + 0.6 * Math.sin(now * Math.PI * 6);
+      g.fillStyle = red ? 'rgba(255,60,60,0.35)' : 'rgba(70,140,255,0.35)';
+      g.beginPath(); g.arc(x, y, 6.5 * pulse, 0, Math.PI * 2); g.fill();
+      g.fillStyle = red ? '#ff3b3b' : '#3d8bff';
+      g.beginPath(); g.arc(x, y, 3.4, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1;
+      g.stroke();
     }
 
     g.restore();

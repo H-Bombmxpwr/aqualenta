@@ -37,6 +37,8 @@ export class MeshBuilder {
       const w = toWorld(p[0], p[2]);
       this.pos.push(w[0], p[1], w[1]);
     } else this.pos.push(p[0], p[1], p[2]);
+    // the paint shop: a model's own colour swapped for the player's (boats/paint.js)
+    if (this.remap) c = this.remap.get(c) || c;
     this.colr.push(c[0], c[1], c[2]);
     this.uv.push(uv ? uv[0] : 0, uv ? uv[1] : 0);
   }

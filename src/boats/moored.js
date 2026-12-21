@@ -25,6 +25,8 @@ const LINE_PERIOD = 4; // s: how fast a boat swings back on its lines
 const LINE_SLACK = 1.4; // m it can drift before the lines come tight
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
 const _up = new THREE.Vector3(0, 1, 0), _zero = new THREE.Matrix4().makeScale(0, 0, 0);
+const _rq = new THREE.Quaternion(), _zAxis = new THREE.Vector3(0, 0, 1);
+const ROLL_W = 2 * Math.PI * 0.55, ROLL_Z = 0.12; // a hull rocks for a good while after a wave
 
 class Pool {
   constructor(scene, geo, mask, material, cap) {
@@ -105,7 +107,7 @@ export class MooredFleet {
       const b = {
         moored: true, type: mb.type,
         x, z, heading, rx: x, rz: z, rh: heading,
-        vx: 0, vz: 0, yawRate: 0,
+        vx: 0, vz: 0, yawRate: 0, roll: 0, rollVel: 0, heave: 0, heaveVel: 0,
         mass, inertia: yawInertia(mass, kind.L, kind.beam),
         radius: kind.beam / 2, segHalf: Math.max(0, kind.L / 2 - kind.beam / 2), L: kind.L, e: 0.3,
         slot: -1, ignore: null, floor: null,
@@ -151,6 +153,15 @@ export class MooredFleet {
     this.awake.add(b);
   }
 
+  /** a wave reaches it (a passing wake, a storm): amp in rad of roll, plus a lift */
+  rock(b, amp) {
+    if (b.slot < 0) return;
+    const k = 6 / Math.max(5, b.L); // the big ones barely notice
+    b.rollVel += amp * k * 2.2;
+    b.heaveVel += Math.abs(amp) * k * 0.9;
+    this.awake.add(b);
+  }
+
   /** float every moored boat at water level h (the tide) */
   setTide(h) {
     for (const p of Object.values(this.pools)) {
@@ -162,10 +173,11 @@ export class MooredFleet {
   _draw(b) {
     const pool = this.pools[b.type] || this.pools.skiff;
     if (!pool || b.slot < 0) return;
-    _p.set(b.x, 0, b.z);
+    _p.set(b.x, b.heave || 0, b.z);
     _q.setFromAxisAngle(_up, b.heading);
-    // a little list when it is swinging on its lines
-    if (b.yawRate) _q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.max(-0.15, Math.min(0.15, b.yawRate * 0.3))));
+    // a little list when it is swinging on its lines, and rolling in a passing wave
+    const roll = Math.max(-0.15, Math.min(0.15, (b.yawRate || 0) * 0.3)) + (b.roll || 0);
+    if (roll) _q.multiply(_rq.setFromAxisAngle(_zAxis, roll));
     _m.compose(_p, _q, _s);
     pool.set(b.slot, _m);
   }
@@ -196,9 +208,16 @@ export class MooredFleet {
       b.yawRate += (-w * w * 1.5 * dh - 2 * 0.6 * w * b.yawRate) * dt;
       b.x += b.vx * dt; b.z += b.vz * dt; b.heading += b.yawRate * dt;
       collideWalls(b, b.floor);
+      // rocking and bobbing in the waves, dying away
+      b.rollVel += (-ROLL_W * ROLL_W * b.roll - 2 * ROLL_Z * ROLL_W * b.rollVel) * dt;
+      b.roll = Math.max(-0.3, Math.min(0.3, b.roll + b.rollVel * dt));
+      b.heaveVel += (-ROLL_W * ROLL_W * 1.6 * b.heave - 2 * 0.25 * ROLL_W * b.heaveVel) * dt;
+      b.heave += b.heaveVel * dt;
       dx = b.x - b.rx; dz = b.z - b.rz;
-      if (dx * dx + dz * dz < 0.0004 && b.vx * b.vx + b.vz * b.vz < 0.0004 && Math.abs(dh) < 0.003 && Math.abs(b.yawRate) < 0.01) {
+      const still = Math.abs(b.roll) < 0.003 && Math.abs(b.rollVel) < 0.01 && Math.abs(b.heave) < 0.004 && Math.abs(b.heaveVel) < 0.01;
+      if (still && dx * dx + dz * dz < 0.0004 && b.vx * b.vx + b.vz * b.vz < 0.0004 && Math.abs(dh) < 0.003 && Math.abs(b.yawRate) < 0.01) {
         b.x = b.rx; b.z = b.rz; b.heading = b.rh; b.vx = b.vz = b.yawRate = 0;
+        b.roll = b.rollVel = b.heave = b.heaveVel = 0;
         this.awake.delete(b);
       }
       this._draw(b);

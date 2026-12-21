@@ -126,6 +126,21 @@ export class AudioEngine {
     this.eRumbleG = ctx.createGain(); this.eRumbleG.gain.value = 0;
     this.eRumble.connect(rlp).connect(this.eRumbleG).connect(this.engineBus);
     this.eOsc.start(); this.eSub.start(); this.eRumble.start();
+    // an open propeller (the fan boat): a broad whoosh chopped at the blade rate, plus its buzz
+    const pn = this._loop(this.white);
+    const pbp = ctx.createBiquadFilter(); pbp.type = 'bandpass'; pbp.frequency.value = 700; pbp.Q.value = 0.6;
+    this.ePropAM = ctx.createGain(); this.ePropAM.gain.value = 0.5;
+    this.ePropLFO = ctx.createOscillator(); this.ePropLFO.type = 'sine'; this.ePropLFO.frequency.value = 20;
+    const lfoDepth = ctx.createGain(); lfoDepth.gain.value = 0.5;
+    this.ePropLFO.connect(lfoDepth).connect(this.ePropAM.gain);
+    this.ePropBuzz = ctx.createOscillator(); this.ePropBuzz.type = 'sawtooth';
+    const bz = ctx.createGain(); bz.gain.value = 0.12;
+    const blp = ctx.createBiquadFilter(); blp.type = 'lowpass'; blp.frequency.value = 900;
+    this.ePropG = ctx.createGain(); this.ePropG.gain.value = 0;
+    pn.connect(pbp).connect(this.ePropAM).connect(this.ePropG);
+    this.ePropBuzz.connect(blp).connect(bz).connect(this.ePropG);
+    this.ePropG.connect(this.engineBus);
+    this.ePropLFO.start(); this.ePropBuzz.start();
   }
 
   _buildWater() {
@@ -170,6 +185,12 @@ export class AudioEngine {
     this.eGain.gain.setTargetAtTime(off ? 0 : (0.1 + rpm * 0.32) * (es.gain ?? 1), t, 0.15);
     this.eRumble.frequency.setTargetAtTime(26 + rpm * 20, t, 0.1);
     this.eRumbleG.gain.setTargetAtTime(off || !es.rumble ? 0 : (0.3 + rpm * 0.4) * es.rumble, t, 0.2);
+    if (this.ePropG) {
+      const blade = 12 + rpm * 70; // two blades: the chop rises with the engine
+      this.ePropLFO.frequency.setTargetAtTime(blade, t, 0.1);
+      this.ePropBuzz.frequency.setTargetAtTime(blade * 2, t, 0.1);
+      this.ePropG.gain.setTargetAtTime(es.prop ? (0.08 + rpm * 0.5) * es.prop : 0, t, 0.15);
+    }
 
     const s = boat.speed;
     this.splashGain.gain.setTargetAtTime(Math.min(0.35, s * s * 0.006), t, 0.15);

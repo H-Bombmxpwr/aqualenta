@@ -59,7 +59,7 @@ export class Radio {
 
   // ---- events the game reports ----
   weather(label) { this.say(`Weather desk: ${label.toLowerCase()} over the city now.`); }
-  festaTonight() { this.say('Tonight: a festa! Fireworks over the water from nine, and a lantern procession you can join.'); }
+  festaTonight() { this.say('Tonight: a festa! The fireworks barge is moored out on the water for nine o’clock, and there’s a lantern procession you can join.'); }
   festaNow() { this.say('The festa has begun: follow the lanterns, and look up.', true); }
 
   /** ctx: { dt, player, traffic, pursuit, tide, weatherLv, clock } */

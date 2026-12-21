@@ -44,12 +44,14 @@ function openEdge(axis, i, j) {
   return cellOpen(ca[0], ca[1]) && cellOpen(cb[0], cb[1]);
 }
 
-function pickType(wide) {
+// mix: the hour's multipliers on the weights (life/schedule.js)
+function pickType(wide, mix = {}) {
   const col = wide ? 0 : 1;
   const entries = Object.entries(TRAFFIC_WEIGHTS);
-  let r = Math.random() * entries.reduce((s, [, w]) => s + w[col], 0);
+  const wt = (k, w) => w[col] * (mix[k] ?? 1);
+  let r = Math.random() * entries.reduce((s, [k, w]) => s + wt(k, w), 0);
   for (const [k, w] of entries) {
-    r -= w[col];
+    r -= wt(k, w);
     if (r <= 0) return k;
   }
   return 'gondola';
@@ -62,6 +64,8 @@ export class Traffic {
     this.spray = spray;
     this.boats = [];
     this.max = 12;
+    this.density = 1;
+    this.mix = {};
     this.geo = {};
     this.maskGeo = {};
     for (const [k, spec] of Object.entries(TRAFFIC_SPECS)) {
@@ -96,6 +100,12 @@ export class Traffic {
     this.max = n;
   }
 
+  /** the hour's traffic (life/schedule.js): density scales how many, mix which kinds */
+  setSchedule(phase) {
+    this.density = phase.density;
+    this.mix = phase.mix;
+  }
+
   clear() {
     for (const b of this.boats) this._remove(b);
     this.boats = [];
@@ -127,7 +137,7 @@ export class Traffic {
       const dp = Math.hypot(x - player.x, z - player.z);
       if (dp < 70 || dp > 330) continue;
       const wide = isWide(axis, ci, cj);
-      let type = pickType(wide);
+      let type = pickType(wide, this.mix);
       if (TRAFFIC_SPECS[type].wideOnly && !wide) type = 'gondola';
       const lake = lakeEdge(axis, ci, cj);
       if (lake && Math.random() < this.bargeChance && !this.boats.some((o) => o.type === 'barge')) {
@@ -140,7 +150,7 @@ export class Traffic {
         // no gondolas out on open water: a sailboat, or a motorboat
         if (lake && this.boats.filter((o) => o.type === 'sailboat').length < 4) type = 'sailboat';
         else {
-          for (let k = 0; k < 12 && (TRAFFIC_SPECS[type].canalOnly || TRAFFIC_SPECS[type].lakeOnly); k++) type = pickType(true);
+          for (let k = 0; k < 12 && (TRAFFIC_SPECS[type].canalOnly || TRAFFIC_SPECS[type].lakeOnly); k++) type = pickType(true, this.mix);
           if (TRAFFIC_SPECS[type].canalOnly || TRAFFIC_SPECS[type].lakeOnly) continue;
         }
       }
@@ -296,7 +306,8 @@ export class Traffic {
     this.spawnTimer -= dt;
     // open water feels crowded fast: fewer boats out there (60%)
     const [pgx, pgz] = toGrid(player.x, player.z);
-    const lim = cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(this.max * 0.6) : this.max;
+    const max = Math.max(2, Math.round(this.max * (this.density ?? 1)));
+    const lim = cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(max * 0.6) : max;
     if (this.boats.length < lim && this.spawnTimer <= 0) {
       this._spawn(player);
       this.spawnTimer = 0.4;
@@ -317,7 +328,8 @@ export class Traffic {
       // rocked by a runabout's rooster tail or a barge's shove
       let rock = 0;
       if (b.rock > 0) { b.rock = Math.max(0, b.rock - dt * 0.6); rock = Math.sin(b.phase * 5) * 0.16 * b.rock; }
-      b.root.rotation.set(pitch + Math.sin(b.phase * 0.9) * 0.01, b.heading, heel + rock + Math.sin(b.phase * 1.1) * 0.015 - b.yawRate * 0.08, 'YXZ');
+      const rough = 1 + 6 * (this.chop || 0); // storms toss them about
+      b.root.rotation.set(pitch + Math.sin(b.phase * 0.9) * 0.01 * rough, b.heading, heel + rock + Math.sin(b.phase * 1.1) * 0.015 * rough - b.yawRate * 0.08, 'YXZ');
       if (b.gondolier) {
         const stroke = Math.sin(b.phase * 1.6);
         b.gondolier.rotation.x = stroke * 0.12;

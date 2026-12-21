@@ -10,6 +10,8 @@ import { partyCrew, danceCrew } from '../easter/yachtModel.js';
 import { PLAYER_BOATS } from './playerBoats.js';
 import { sdfWorld, sdfNormal } from '../world/layout.js';
 import { makeNavLights } from '../environment/nightLights.js';
+import { modelFanProp, modelFanRudder, FAN } from './fanboat.js';
+import { applyPaint, buildDecor } from './paint.js';
 
 const REVERSE = 0.45;
 const BOOST_THRUST = 1.6; // thrust multiplier while boosting
@@ -62,6 +64,7 @@ export class PlayerBoat {
     this.pitch = 0; this.roll = 0; this.heave = 0;
     this.pitchVel = 0; this.rollVel = 0; this.accel = 0; this.prevVf = 0;
     this.sea = 0.2; // 0 sheltered canal .. 1 open lagoon (set by the game)
+    this.chop = 0; // 0 calm .. 1 storm-tossed (set by the game from the weather)
     this.boostLatch = false;
     this.bump = 0; // last impact strength, consumed by audio/camera
     this.time = 0;
@@ -82,7 +85,9 @@ export class PlayerBoat {
       m.traverse((o) => o.geometry && o.geometry.dispose()); // parts may be groups (sail pivots)
     }
     const hb = new MeshBuilder(false);
+    applyPaint(hb, this.type);
     const info = this.spec.model(hb);
+    hb.remap = null;
     const sc = this.spec.scale || 1;
     this.tilt.scale.setScalar(sc);
     if (!keepMomentum) {
@@ -164,6 +169,34 @@ export class PlayerBoat {
       this.cargo.castShadow = true;
       this.tilt.add(this.cargo);
     }
+    // the fan boat's propeller (with a blur disc at speed) and its three air rudders
+    this.prop = this.propDisc = null;
+    this.rudders = [];
+    if (info.fan) {
+      const pb = new MeshBuilder(false);
+      modelFanProp(pb);
+      this.prop = new THREE.Mesh(pb.build(), this.material);
+      this.prop.castShadow = true;
+      this.prop.position.set(...FAN.hub);
+      this.tilt.add(this.prop);
+      this.propDisc = new THREE.Mesh(new THREE.CircleGeometry(FAN.R, 28), new THREE.MeshBasicMaterial({ color: 0xcfc6b0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      this.propDisc.position.set(FAN.hub[0], FAN.hub[1], FAN.hub[2] + 0.01);
+      this.tilt.add(this.propDisc);
+      const rb = new MeshBuilder(false);
+      modelFanRudder(rb);
+      const rg = rb.build();
+      for (const x of FAN.rudderX) {
+        const r = new THREE.Mesh(rg, this.material);
+        r.castShadow = true;
+        r.position.set(x, FAN.hub[1], FAN.rudderZ);
+        this.tilt.add(r);
+        this.rudders.push(r);
+      }
+      this.propSpin = 0;
+    }
+    // your flag and your boat's name (the paint shop)
+    this.decor = buildDecor(this.type, info, this.spec.halfBeam / sc, hull.geometry);
+    if (this.decor) this.tilt.add(this.decor);
     this.info = info;
     // navigation lights, shown from dusk (see setNight)
     this.nav = makeNavLights({ length: this.spec.length, halfBeam: this.spec.halfBeam, scale: sc, deckY: info.deckY ?? info.gunwale ?? 0.6 });
@@ -308,22 +341,51 @@ export class PlayerBoat {
       vl += (tx * rx + tz * rz) * 0.9 * k * k * dt;
     }
     vl -= vl * Math.min(1, sp.latDrag * md.latDrag * dt);
+    // rough water (storms): gusts and cross-seas shove you about, and each wave
+    // you pound into takes speed off; small boats get the worst of it
+    if (this.chop > 0.02) {
+      const k = this.chop * Math.min(1.3, 6 / sp.length) * (sp.heavy ? 0.1 : 1);
+      const t = this.time;
+      this.yawRate += Math.sin(t * 0.9 + 1.3) * Math.sin(t * 0.37) * 0.55 * k * dt;
+      vl += Math.sin(t * 1.3 + 4) * Math.sin(t * 0.53 + 2) * 1.3 * k * dt;
+      vf -= vf * 0.07 * k * Math.min(1, Math.abs(vf) / 8) * dt;
+    }
     // heavy hulls slow down when you come off the throttle
     if (sp.coastDrag && this.throttle < 0.1) vf -= vf * sp.coastDrag * (1 - Math.max(0, this.throttle) * 10) * dt;
 
     // outboard steering: works with thrust even at low speed; right input = turn right
-    const authority = 0.35 + 0.85 * Math.min(1, Math.abs(vf) / 3.5) + 0.35 * Math.abs(this.throttle);
+    // air rudders (the fan boat) only work in the propeller's blast: the throttle
+    // steers, and with it closed there's next to nothing to turn with
+    const authority = sp.airRudder
+      ? 0.22 + 1.05 * Math.min(1, Math.abs(this.throttle) * 1.15 + (this.boosting ? 0.25 : 0)) + 0.18 * Math.min(1, Math.abs(vf) / 8)
+      : 0.35 + 0.85 * Math.min(1, Math.abs(vf) / 3.5) + 0.35 * Math.abs(this.throttle);
     const highSpeedDamp = 1 - (sp.speedDamp ?? 0.35) * Math.min(1, Math.max(0, vf - 6) / 10);
-    const dir = vf < -0.3 ? -1 : 1;
+    const dir = vf < -0.3 && !sp.airRudder ? -1 : 1;
     const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn * md.turn;
     this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response * md.response);
     this.heading += this.yawRate * dt;
 
-    // carving: some forward speed slides sideways in hard turns
-    vl += this.yawRate * vf * (sp.carve ?? 0.1) * dt;
-
     const nfx = Math.sin(this.heading), nfz = Math.cos(this.heading);
     const nrx = nfz, nrz = -nfx;
+    if (sp.slide) {
+      // nothing under the water: the hull swings but the boat keeps going where
+      // it was going (the speed is kept in the world, not turned with the hull)
+      const wx = fx * vf + rx * vl, wz = fz * vf + rz * vl;
+      vf = wx * nfx + wz * nfz;
+      vl = wx * nrx + wz * nrz;
+      // ...then glides round: some of the sideways speed bends into the new heading
+      const g = vl * Math.min(1, sp.slide.glide * dt);
+      vl -= g;
+      if (vf > 0) vf += Math.abs(g) * sp.slide.keep;
+      // the flat bottom digs in the more it goes sideways, so a spin dies away
+      const slip = Math.abs(vl) / (Math.abs(vf) + Math.abs(vl) + 0.5);
+      vl -= vl * Math.min(1, sp.slide.grip * slip * slip * dt);
+    } else {
+      // carving: some forward speed slides sideways in hard turns
+      vl += this.yawRate * vf * (sp.carve ?? 0.1) * dt;
+    }
+    this.vl = vl;
+    this.slip = Math.atan2(Math.abs(vl), Math.max(0.5, Math.abs(vf)));
     this.vx = nfx * vf + nrx * vl;
     this.vz = nfz * vf + nrz * vl;
     this.x += this.vx * dt;
@@ -377,8 +439,16 @@ export class PlayerBoat {
     const run = 0.03 * plane;
     let pitchT = -sp.trim * (hump + run + (this.boosting ? 0.035 : 0));
     pitchT -= sp.trim * Math.max(-0.07, Math.min(0.09, this.accel * 0.014));
-    // swell
-    const amp = 0.035 + 0.26 * this.sea;
+    // swell (rougher in a storm), and at speed in a storm the bow slams into the waves
+    const amp = (0.035 + 0.26 * this.sea) * (1 + 2.4 * (this.chop || 0));
+    this._slamT = (this._slamT || 0) - dt;
+    if (this.chop > 0.2 && s > 6 && this._slamT <= 0 && !sp.heavy) {
+      this._slamT = 0.7 + Math.random() * 1.1 - Math.min(0.4, s * 0.015);
+      const k = this.chop * Math.min(1.3, 6 / sp.length);
+      this.pitchVel += 0.35 + k * Math.min(1.4, s * 0.08);
+      this.rollVel += (Math.random() - 0.5) * k * 1.2;
+      this.slam = k * Math.min(1, s / 12); // for the spray and the camera
+    }
     const hl = sp.length * 0.42, hb = sp.halfBeam;
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading), rx = fz, rz = -fx;
     const hBow = swell(this.x + fx * hl, this.z + fz * hl, t) * amp;
@@ -475,6 +545,16 @@ export class PlayerBoat {
     this.tilt.position.y = this.heave + 0.02 + this.air;
     this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll, 'YXZ');
     if (this.crew) danceCrew(this.crew, this.time);
+    if (this.decor) this.decor.userData.update(dt, this.speed);
+    if (this.prop) {
+      // the propeller spins up with the engine; past a point it's just a blur
+      this.propSpin += dt * (6 + this.rpm * 75);
+      this.prop.rotation.z = this.propSpin;
+      this.propDisc.material.opacity = Math.max(0, Math.min(0.32, (this.rpm - 0.25) * 0.55));
+      for (const r of this.rudders) r.rotation.y += (this.steer * 0.6 - r.rotation.y) * Math.min(1, dt * 8);
+      this.driver.rotation.y = -this.steer * 0.15;
+      return;
+    }
     if (this.main) {
       // the boom swings out to the side away from the wind (gybing across smoothly)
       const w = windRel(this.heading);

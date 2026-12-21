@@ -111,6 +111,7 @@ export class Parking {
     this.hold = 0;
     this.outline.visible = this.fill.visible = false;
     this.audio.fanfare(stars >= 2);
+    if (this.onPark) this.onPark(stars);
     this.ui.toast(`Parked! ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  (${this.total} total)`);
     return null;
   }
