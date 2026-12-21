@@ -34,6 +34,7 @@ export const TROPHIES = [
   { id: 'storm', name: 'Burrasca', text: 'Run at 20 knots through a thunderstorm', tier: 'silver', icon: 'storm', test: (c) => c.chop > 0.5 && c.kn >= 20 },
   { id: 'alta', name: 'Acqua alta', text: 'Be out when the water floods the fondamenta', tier: 'bronze', icon: 'wave', test: (c) => c.tide > 0.85 },
   { id: 'paint', name: 'Bottega', text: 'Paint a boat your own colours and give it a name', tier: 'bronze', icon: 'brush', test: (c) => c.painted && c.named },
+  { id: 'titanic', name: '???', real: 'Inaffondabile', text: 'The biggest ship has a story to tell…', realText: 'Recreate the movie at the liner’s helm (the cinematic camera)', tier: 'gold', icon: 'anchor', secret: true },
   { id: 'yacht', name: '???', real: 'La festa in barca', text: 'Some boats aren’t on the list…', realText: 'Find the party yacht', tier: 'gold', icon: 'spark', secret: true, test: (c) => c.boat === 'yacht' },
 ];
 

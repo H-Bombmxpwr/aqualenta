@@ -10,6 +10,7 @@ import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelCruiseShip, CRUISE } from '../boats/cruiseShip.js';
 import { sdfWorld } from '../world/layout.js';
 import { vnoise } from '../core/rng.js';
+import { settings, saveSettings } from '../core/settings.js';
 
 const L = CRUISE.L, HB = CRUISE.beam / 2;
 const SPLIT = -L * 0.12; // the break: between the third and fourth funnels
@@ -37,27 +38,46 @@ function key(frames, t) {
   return frames[frames.length - 1];
 }
 
-/** the liner's geometry cut in two at local z = at: [bow, stern] (whole triangles, by their centres) */
+/** the liner's geometry cut in two at local z = SPLIT: [bow, stern]. A clean
+ * cut: triangles that cross the break are clipped at it (so the long hull
+ * sides, decks and the mast wire end there instead of trailing whole). */
 function splitShip() {
   const b = new MeshBuilder(false);
   modelCruiseShip(b);
   const g = b.build();
   const names = ['position', 'color', 'uv', 'normal'].filter((n) => g.attributes[n]);
-  const out = [{}, {}];
-  for (const o of out) for (const n of names) o[n] = [];
+  const sizes = names.map((n) => g.attributes[n].itemSize);
+  const out = [names.map(() => []), names.map(() => [])];
   const P = g.attributes.position;
+  // a vertex: every attribute's values, flattened in the order of names
+  const vert = (i) => names.flatMap((n, k) => Array.from(g.attributes[n].array.slice(i * sizes[k], (i + 1) * sizes[k])));
+  const lerp = (a, c, t) => a.map((x, i) => x + (c[i] - x) * t);
+  const emit = (o, poly) => {
+    for (let i = 1; i + 1 < poly.length; i++) for (const v of [poly[0], poly[i], poly[i + 1]]) {
+      let off = 0;
+      names.forEach((_, k) => { for (let c = 0; c < sizes[k]; c++) o[k].push(v[off + c]); off += sizes[k]; });
+    }
+  };
   for (let t = 0; t < P.count; t += 3) {
-    const zc = (P.getZ(t) + P.getZ(t + 1) + P.getZ(t + 2)) / 3;
-    const o = out[zc >= SPLIT ? 0 : 1];
-    for (const n of names) {
-      const a = g.attributes[n];
-      for (let v = t; v < t + 3; v++) for (let c = 0; c < a.itemSize; c++) o[n].push(a.array[v * a.itemSize + c]);
+    const vs = [vert(t), vert(t + 1), vert(t + 2)];
+    const d = [0, 1, 2].map((i) => P.getZ(t + i) - SPLIT);
+    if (d.every((x) => x >= 0)) { emit(out[0], vs); continue; }
+    if (d.every((x) => x < 0)) { emit(out[1], vs); continue; }
+    // clip against each side of the plane (Sutherland-Hodgman, one plane)
+    for (const [side, sg] of [[0, 1], [1, -1]]) {
+      const poly = [];
+      for (let i = 0; i < 3; i++) {
+        const j = (i + 1) % 3, di = d[i] * sg, dj = d[j] * sg;
+        if (di >= 0) poly.push(vs[i]);
+        if ((di >= 0) !== (dj >= 0)) poly.push(lerp(vs[i], vs[j], di / (di - dj)));
+      }
+      if (poly.length >= 3) emit(out[side], poly);
     }
   }
   g.dispose();
   return out.map((o) => {
     const h = new THREE.BufferGeometry();
-    for (const n of names) h.setAttribute(n, new THREE.Float32BufferAttribute(o[n], g.attributes[n].itemSize));
+    names.forEach((n, k) => h.setAttribute(n, new THREE.Float32BufferAttribute(o[k], sizes[k])));
     h.translate(0, 0, -SPLIT); // pivot at the break
     h.computeBoundingSphere();
     return h;
@@ -131,6 +151,9 @@ export class MaidenVoyage {
     }
     if (best < 0) { g.ui.toast('Not enough open water here: find a bigger lake'); return; }
     this.active = true;
+    // it happened at night: make it night for the scene, and put the clock back after
+    this.savedTime = { clock: g.clock, mode: settings.timeMode, hour: settings.hour };
+    if ((g.atmosphere.night || 0) < 0.6) { g.clock = 23.2; g.setTimeMode('custom', true); g._timeOfDay(0); }
     this.t = -BERG_AHEAD / SPEED + (L / 2 + 6) / SPEED; // the bow meets the berg at t = 0
     this.h = bh;
     this.x0 = p.x; this.z0 = p.z;
@@ -208,7 +231,7 @@ export class MaidenVoyage {
       const lz = SPLIT + (Math.random() - 0.3) * 40;
       g.spray.burst(x + fx * lz + rx * (Math.random() - 0.5) * HB * 2, z + fz * lz + rz * (Math.random() - 0.5) * HB * 2, 0, 0, 1.5);
     }
-    if (t >= END) this.finish();
+    if (t >= END) this.finish(true);
   }
 
   /** the scene's own camera (instead of the cinematic rig's) */
@@ -252,7 +275,7 @@ export class MaidenVoyage {
   }
 
   /** over: back in your own boat, as if you'd pressed V */
-  finish() {
+  finish(played = false) {
     if (!this.active) return;
     const g = this.g, p = g.player;
     this.active = false;
@@ -261,7 +284,18 @@ export class MaidenVoyage {
     this.mats.forEach((m) => m.dispose());
     this.berg.geometry.dispose(); this.berg.material.dispose();
     p.root.visible = true;
+    const st = this.savedTime;
+    if (st) {
+      g.clock = st.clock;
+      g.setTimeMode(st.mode, true);
+      if (st.mode !== 'custom') { settings.hour = st.hour; saveSettings(); }
+      g.clock = st.clock; // (a preset mode would snap the clock: keep the time it was)
+      g._timeOfDay(0);
+      this.savedTime = null;
+    }
     g.setBoat(g.homeBoat);
+    if (played) g.achievements.unlock('titanic'); // (seen through to the end, not cut short with V)
+    this.backToChase = true; // the camera goes back to the chase view once you open the throttle (game.js)
     p.place(this.root.position.x, this.root.position.z, this.h);
     p.updateVisual(0);
     g.rig.snap(p);

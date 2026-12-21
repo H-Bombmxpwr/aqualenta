@@ -198,10 +198,10 @@ export const PLAYER_BOATS = {
   },
   hydrofoil: {
     name: 'Hydrofoil',
-    blurb: 'a hard push to 40 kn on open water, then it lifts onto its foils and flies',
+    blurb: 'boost it past 40 kn on open water and it lifts onto its foils and flies',
     model: (b) => modelHydrofoil(b),
-    // ~45 kn in the water; up on the foils (hydrofoil.js) the drag falls away: ~115 kn
-    thrust: 8, linDrag: 0.05, quadDrag: dragFor(23, 8, 0.05), latDrag: 2.2, turn: 0.95, response: 3, speedDamp: 0.3,
+    // ~37 kn in the water (~52 kn boosting); up on the foils (hydrofoil.js) the drag falls away: ~115 kn
+    thrust: 8, linDrag: 0.05, quadDrag: dragFor(19, 8, 0.05), latDrag: 2.2, turn: 0.95, response: 3, speedDamp: 0.3,
     hull: hullPts(4.2, 1.13), halfBeam: 1.13, length: 8.4, camDist: 12.5, camHeight: 4,
     pitchHz: 0.85, rollHz: 0.95, damp: 0.42, trim: 0.9, bank: 0.8,
     engineSound: { pitch: 1.15, tone: 1.1, gain: 1.1 },

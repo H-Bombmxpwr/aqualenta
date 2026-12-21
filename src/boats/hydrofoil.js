@@ -6,7 +6,9 @@ import { hull } from './models.js';
 import { col, shade } from '../world/meshbuilder.js';
 
 const L = 8.4;
-const TAKEOFF = 20.6, LAND = 17; // m/s: up on the foils above the first (40 kn), off below the second (33 kn)
+// m/s: up on the foils above the first (40 kn: past what it makes on W alone, so it takes the boost,
+// Shift, to get there), off below the second (33 kn)
+const TAKEOFF = 20.6, LAND = 17;
 const LIFT = 1.15; // m the hull rises when it's flying
 
 export function modelHydrofoil(b) {
@@ -87,14 +89,14 @@ export class Hydrofoil {
     const v = p.forwardSpeed;
     const open = (p.sea || 0) > 0.45;
     const up = this.foil > 0.5;
-    const want = open && this.knock <= 0 && (up ? v > LAND : v > TAKEOFF) && (p.chop || 0) < 0.5;
+    const want = open && this.knock <= 0 && (up ? v > LAND : v > TAKEOFF && p.boosting) && (p.chop || 0) < 0.5;
     this.foil += ((want ? 1 : 0) - this.foil) * Math.min(1, dt * (want ? 0.9 : 2.6));
     const k = this.foil;
     // the hull's out of the water: the drag all but vanishes, and it keeps on
     // gathering speed, steadily, to ~115 kn (a touch quicker than the
     // speedboat). Only up on the foils (k is how far up); in the water it's a
-    // ~45 kn boat that has to work to reach the 40 kn it takes to lift.
-    m.drag *= 1 - 0.8801 * k;
+    // ~37 kn boat (52 kn boosting) that needs the boost to reach the 40 kn it takes to lift.
+    m.drag *= 1 - 0.9205 * k;
     m.thrust *= 1 + 0.05 * k;
     m.latDrag *= 1 + 0.8 * k; // and the foils bite in the turns
     m.turn *= 1 - 0.3 * k;

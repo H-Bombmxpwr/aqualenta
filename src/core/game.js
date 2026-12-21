@@ -982,6 +982,7 @@ export class Game {
   }
 
   setCamera(mode, silent = false) {
+    this.voyage.backToChase = false; // (you picked a camera yourself)
     settings.camera = mode;
     saveSettings();
     this.rig.setMode(mode);
@@ -1388,6 +1389,11 @@ export class Game {
       }
       this._blend(this.acc / STEP);
       this.voyage.update(dt);
+      // after the liner's scene, the first touch of the throttle brings back the chase camera
+      if (this.voyage.backToChase && this.input.throttle > 0.1) {
+        this.voyage.backToChase = false;
+        if (this.rig.mode === 'cinematic') this.setCamera('chase');
+      }
       const pl = this.player;
       this._bumped = this._bumped || pl.bump > 0.6;
       if (pl.bump > 0.6) {

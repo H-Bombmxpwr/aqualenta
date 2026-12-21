@@ -35,7 +35,7 @@ export const QUIRKS = {
   gondola: { name: 'Serenade', key: 'sing', text: 'E: your gondolier sings and people on the quays stop to listen. Fares pay double; boost rows hard.' },
   sailboat: { name: 'Spinnaker', key: 'tack', text: 'Boost hoists a spinnaker that pulls hard with the wind behind you. E: quick tack.' },
   vaporetto: { name: 'Water bus', key: 'horn', text: 'Stop at a yellow taxi stand and riders get on and off (€1.50 a ticket). E: horn.' },
-  hydrofoil: { name: 'Foils', text: 'Over 20 kn on open water it rises onto its foils and flies: the drag all but vanishes and it gathers speed to about 115 kn. Another boat’s wake across the foils, or a knock, drops it back in.' },
+  hydrofoil: { name: 'Foils', text: 'Boost (Shift) past 40 kn on open water and it rises onto its foils and flies: the drag all but vanishes and it gathers speed to about 115 kn. Another boat’s wake across the foils, or a knock, drops it back in.' },
   fireboat: { name: 'Water cannons', key: 'cannons', text: 'Fires break out about the city while you’re aboard: follow the smoke. E: both cannons on and off, the bow one ahead and the stern one astern, blue lights flashing; each swings onto a fire within 45 m (and they soak anyone else in the way).' },
   duck: { name: 'Amphibious', text: 'Drives straight up any island’s beach and on across the fields, round the houses (not up the mountains, or the city’s quays). Slow on land, wobbly afloat.' },
   seaplane: { name: 'Take off', key: 'fly', text: 'E at 30 kn with clear water ahead: take off and fly anywhere, over the city and the mountains. E again to come down: it only lands on open water. Needs wide water to taxi (the wings).' },
