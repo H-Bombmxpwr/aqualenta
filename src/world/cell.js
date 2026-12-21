@@ -386,7 +386,7 @@ export function buildCell(ci, cj, quality) {
       if (!parked && (!side.openBeyond || rng() < 0.5)) {
         const gapM = town && town.mooredStep ? town.mooredStep : 0;
         for (let u = ua + 4; u < ub - 8 - gapM * 0.5; u += gapM ? gapM + rng() * 4 : 9 + rng() * 14) {
-          if (gapM || rng() < 0.55) {
+          if (rng() < (gapM ? 0.45 : 0.55)) {
             const p = P(s, u + (gapM ? 6 : 4), gapM ? -1.9 : -1.1);
             const q = P(s, u + (gapM ? 7 : 5), gapM ? -1.9 : -1.1);
             out.moored.push({ g: p, dir: [q[0] - p[0], q[1] - p[1]], type: town && town.moored ? town.moored(rng, side.major) : rng() < 0.6 ? 'gondola' : 'skiff' });
@@ -647,7 +647,14 @@ function towerHouses(out, rng, x0, x1, z0, z1, quality) {
 // ---------------------------------------------------------------------------
 // Building: corners c0..c3 in grid space (c0->c1 is the front facade, front
 // normal nf). Floors are textured quads; roof, cornice, chimneys in plain.
-function building(out, rng, c, nf, o) {
+function building(out, _rng, c, nf, o) {
+  // Its own random streams, seeded from where it stands, so a building comes
+  // out the same at every level of detail (and draws nothing from the cell's
+  // stream): `rng` for its shape and colours, `drng` only for the details a
+  // plainer build leaves out. Otherwise a cell rebuilt in more detail as you
+  // come closer would re-roll its houses in front of you.
+  const k0 = Math.round(c[0][0] * 8), k1 = Math.round(c[0][1] * 8), k2 = Math.round(c[2][0] * 8), k3 = Math.round(c[2][1] * 8);
+  const rng = rngFrom(k0, k1, k2, k3), drng = rngFrom(k0 + 1, k1, k2, k3 ^ 0x5bd1);
   const { facade, plain, glow } = out;
   const tint = o.color;
   const base = o.base;
@@ -688,8 +695,8 @@ function building(out, rng, c, nf, o) {
       facadeRelief(plain, A, B, nf, {
         floorLines: lines, base, top, style: o.style, bays,
         stone: mix(tint, CORNICE, 0.65),
-        rusticated: !!o.rusticated, pilasters: o.pilasters ?? rng() < 0.35,
-        deepCornice: o.roof !== 'crenel' && (o.deepCornice ?? rng() < 0.5),
+        rusticated: !!o.rusticated, pilasters: o.pilasters ?? drng() < 0.35,
+        deepCornice: o.roof !== 'crenel' && (o.deepCornice ?? drng() < 0.5),
       });
     }
     if (isFront && o.frontDetails && o.quality > 0) {
@@ -707,12 +714,12 @@ function building(out, rng, c, nf, o) {
       for (let fl = 1; fl < o.floors; fl++) {
         const yb = SLAB_TOP + GROUND_H + (fl - 1) * FLOOR_H;
         for (let k = 0; k < bays; k++) {
-          const r = rng();
+          const r = drng();
           const along = ((k + 0.5) / bays) * len;
           const px = A[0] + ux * along + nx * 0.22, pz = A[1] + uz * along + nz * 0.22;
           if (r < 0.14) {
             plain.obox(px, pz, ux, uz, 0.6, 0.2, yb + 0.25, yb + 0.55, col('#b0553a'));
-            const fc = col(rng() < 0.5 ? '#d8344f' : rng() < 0.5 ? '#f08fb0' : '#e9e27a');
+            const fc = col(drng() < 0.5 ? '#d8344f' : drng() < 0.5 ? '#f08fb0' : '#e9e27a');
             plain.obox(px + nx * 0.02, pz + nz * 0.02, ux, uz, 0.55, 0.22, yb + 0.55, yb + 0.85, mix(fc, col('#4e7d3a'), 0.35));
           } else if (r < 0.17 && o.style !== 2) {
             // small iron balcony
@@ -767,17 +774,17 @@ function building(out, rng, c, nf, o) {
 
   // Venetian funnel chimneys
   if (o.quality > 0) {
-    const nCh = rng() < 0.75 ? 1 + Math.floor(rng() * 2) : 0;
+    const nCh = drng() < 0.75 ? 1 + Math.floor(drng() * 2) : 0;
     for (let k = 0; k < nCh; k++) {
-      const t1 = 0.2 + rng() * 0.6, t2 = 0.2 + rng() * 0.6;
+      const t1 = 0.2 + drng() * 0.6, t2 = 0.2 + drng() * 0.6;
       const p = lerp2(lerp2(c[0], c[1], t1), lerp2(c[3], c[2], t1), t2);
-      const cc = rng() < 0.5 ? shade(tint, 0.9) : col('#b8644a');
+      const cc = drng() < 0.5 ? shade(tint, 0.9) : col('#b8644a');
       plain.box(p[0] - 0.25, top, p[1] - 0.25, p[0] + 0.25, ry + 1.4, p[1] + 0.25, cc);
       plain.cyl(p[0], p[1], ry + 1.4, ry + 2.3, 0.25, 0.62, 6, cc);
       plain.cyl(p[0], p[1], ry + 2.3, ry + 2.55, 0.62, 0.55, 6, shade(cc, 0.8));
     }
     // altana (rooftop wooden terrace)
-    if (rng() < 0.26) {
+    if (drng() < 0.26) {
       const p = lerp2(lerp2(c[0], c[1], 0.5), lerp2(c[3], c[2], 0.5), 0.5);
       const py = ry + 0.4;
       plain.box(p[0] - 1.6, py, p[1] - 1.6, p[0] + 1.6, py + 0.18, p[1] + 1.6, WOOD);
@@ -789,11 +796,11 @@ function building(out, rng, c, nf, o) {
       // potted plants, and sometimes washing drying on a line
       for (const [a, b2] of [[-1.1, -1.1], [1.1, 1.1]]) {
         plain.box(p[0] + a - 0.25, py + 0.18, p[1] + b2 - 0.25, p[0] + a + 0.25, py + 0.55, p[1] + b2 + 0.25, col('#a0583a'));
-        plain.cyl(p[0] + a, p[1] + b2, py + 0.55, py + 1.25, 0.4, 0.15, 6, col(rng() < 0.5 ? '#5d8a3e' : '#7a9a4a'));
+        plain.cyl(p[0] + a, p[1] + b2, py + 0.55, py + 1.25, 0.4, 0.15, 6, col(drng() < 0.5 ? '#5d8a3e' : '#7a9a4a'));
       }
-      if (rng() < 0.5) for (let k = 0; k < 3; k++) {
+      if (drng() < 0.5) for (let k = 0; k < 3; k++) {
         const x = p[0] - 1.2 + k * 0.9;
-        (out.cloth || plain).quad([x, py + 1.05, p[1] - 1.55], [x + 0.6, py + 1.05, p[1] - 1.55], [x + 0.6, py + 0.5, p[1] - 1.55], [x, py + 0.5, p[1] - 1.55], CLOTH[Math.floor(rng() * CLOTH.length)], [0, 0, -1], [[k, 0], [k, 0], [k, 0.55], [k, 0.55]]);
+        (out.cloth || plain).quad([x, py + 1.05, p[1] - 1.55], [x + 0.6, py + 1.05, p[1] - 1.55], [x + 0.6, py + 0.5, p[1] - 1.55], [x, py + 0.5, p[1] - 1.55], CLOTH[Math.floor(drng() * CLOTH.length)], [0, 0, -1], [[k, 0], [k, 0], [k, 0.55], [k, 0.55]]);
       }
     }
   }

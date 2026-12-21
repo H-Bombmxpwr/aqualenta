@@ -83,17 +83,21 @@ function plan(r) {
     if (isl.ruin === 'monastery') {
       // the cloister: four ranges round a square, the church along one side
       for (const [a, b] of [[[-sz, -sz], [sz, -sz]], [[sz, -sz], [sz, sz]], [[sz, sz], [-sz, sz]], [[-sz, sz], [-sz, -sz]]]) {
-        wall(a, b, 2, 7, RUIN);
-        wall([a[0] * 0.6, a[1] * 0.6], [b[0] * 0.6, b[1] * 0.6], 1, 4.5, RUIN, 0.7);
+        wall(a, b, 1.2, 5.5, RUIN);
+        wall([a[0] * 0.6, a[1] * 0.6], [b[0] * 0.6, b[1] * 0.6], 0.6, 3.2, RUIN, 0.6); // the cloister arcade
       }
-      wall([-sz, sz + 12], [sz, sz + 12], 4, 11, RUIN_BRICK, 1.1);
-      wall([-sz, sz], [-sz, sz + 12], 4, 10, RUIN_BRICK, 1.1);
-      wall([sz, sz], [sz, sz + 12], 4, 10, RUIN_BRICK, 1.1);
+      wall([-sz, sz + 12], [sz, sz + 12], 2.5, 8.5, RUIN_BRICK, 1.1);
+      wall([-sz, sz], [-sz, sz + 12], 2, 7.5, RUIN_BRICK, 1.1);
+      wall([sz, sz], [sz, sz + 12], 1.5, 6, RUIN_BRICK, 1.1);
       add(sz + 5, sz + 6, (out, x, z) => {
-        // the broken campanile: a stump with a jagged top
-        out.plain.box(x - 3, y0 - 0.5, z - 3, x + 3, y0 + 17, z + 3, RUIN_BRICK);
-        out.plain.box(x - 3, y0 + 17, z - 3, x + 0.5, y0 + 20.5, z + 3, RUIN_BRICK);
-        out.plain.box(x - 3, y0 + 17, z - 3, x + 3, y0 + 19, z - 1, RUIN_BRICK);
+        // the broken campanile: a stump with a jagged top, a belfry opening, ivy up one side
+        const B = out.plain;
+        B.box(x - 3.2, y0 - 0.5, z - 3.2, x + 3.2, y0 + 1.2, z + 3.2, shade(RUIN, 0.8));
+        B.box(x - 2.8, y0 + 1.2, z - 2.8, x + 2.8, y0 + 11, z + 2.8, RUIN_BRICK);
+        B.box(x - 2.8, y0 + 11, z - 2.8, x - 0.6, y0 + 13.5, z + 2.8, RUIN_BRICK);
+        B.box(x - 0.6, y0 + 11, z - 2.8, x + 2.8, y0 + 12.2, z - 1.4, RUIN_BRICK);
+        B.box(x - 2.86, y0 + 8, z - 0.7, x - 2.8, y0 + 10.2, z + 0.7, col('#2a211b'), { noTop: true });
+        B.box(x + 2.8, y0 + 1.5, z - 1.8, x + 2.92, y0 + 9.5, z + 0.6, col('#3d5a2a'));
         out.obstacles.push({ g: [x, z], r: 3.5, a: 'stone' });
       });
       add(0, 0, (out, x, z) => cypress(out.plain, x, z, y0, 1.1));
@@ -101,51 +105,54 @@ function plan(r) {
       add(0, 0, (out, x, z) => {
         const R = Math.min(isl.R * 0.55, 24), b = out.plain;
         // octagonal walls, battered, with embrasures on top; a gun platform within
-        b.cyl(x, z, y0 - 0.6, y0 + 5.5, R + 1.2, R, 8, RUIN, { noTop: true });
-        b.cyl(x, z, y0 + 5.5, y0 + 5.6, R, R - 3, 8, shade(RUIN, 0.85), { noTop: true });
+        b.cyl(x, z, y0 - 0.6, y0 + 4.2, R + 1.6, R, 8, shade(RUIN, 0.92), { noTop: true });
+        b.cyl(x, z, y0 + 4.2, y0 + 4.4, R, R - 3, 8, mix(BRAMBLE, GRASS, 0.5), { noTop: true });
         b.cyl(x, z, y0 - 0.3, y0 + 2.2, R - 3, R - 3.5, 8, shade(RUIN, 0.75), { top: mix(BRAMBLE, RUBBLE, 0.4) });
         for (let k = 0; k < 16; k++) {
           if (hash(seed, k, 9883) < 0.3) continue; // fallen
           const a = (k / 16) * Math.PI * 2 + Math.PI / 16;
-          b.box(x + Math.cos(a) * (R - 1.4) - 1.1, y0 + 5.5, z + Math.sin(a) * (R - 1.4) - 1.1, x + Math.cos(a) * (R - 1.4) + 1.1, y0 + 6.9, z + Math.sin(a) * (R - 1.4) + 1.1, RUIN);
+          b.box(x + Math.cos(a) * (R - 1.4) - 1.1, y0 + 4.2, z + Math.sin(a) * (R - 1.4) - 1.1, x + Math.cos(a) * (R - 1.4) + 1.1, y0 + 5.3, z + Math.sin(a) * (R - 1.4) + 1.1, RUIN);
         }
         b.box(x - 3, y0 + 2.2, z - 2, x + 3, y0 + 5, z + 2, RUIN_BRICK); // the powder house
         olive(b, x + 6, z - 4, y0 + 2.2, 0.8);
       });
     } else if (isl.ruin === 'lazzaretto') {
       const L = Math.min(isl.R * 0.7, 42), W = 6;
-      wall([-L, -W], [L, -W], 3, 8, RUIN, 0.8);
-      wall([-L, W], [L, W], 3, 8, RUIN, 0.8);
-      wall([-L, -W], [-L, W], 6, 9, RUIN, 0.8);
-      wall([L, -W], [L, W], 2, 8, RUIN, 0.8);
+      wall([-L, -W], [L, -W], 1.5, 6, RUIN, 0.8);
+      wall([-L, W], [L, W], 1, 5.5, RUIN, 0.8);
+      wall([-L, -W], [-L, W], 4.5, 7.5, RUIN, 0.8);
+      wall([L, -W], [L, W], 0.8, 4, RUIN, 0.8);
       add(-L * 0.5, 0, (out, x, z) => {
         // what's left of the roof: a few rafters and a sagging section of tiles
         const b = out.plain;
         for (let k = -3; k <= 3; k++) {
           const [a1, a2] = [P(-L * 0.5 + k * 4, -W), P(-L * 0.5 + k * 4, W)];
           if (hash(seed, k, 9884) < 0.4) continue;
-          b.rod([a1[0], y0 + 7.6, a1[1]], [(a1[0] + a2[0]) / 2, y0 + 10, (a1[1] + a2[1]) / 2], 0.15, col('#4a3322'));
+          b.rod([a1[0], y0 + 5, a1[1]], [(a1[0] + a2[0]) / 2, y0 + 7, (a1[1] + a2[1]) / 2], 0.15, col('#4a3322'));
         }
         const q = [P(-L * 0.9, -W), P(-L * 0.25, -W), P(-L * 0.25, 0), P(-L * 0.9, 0)];
-        b.quad([q[0][0], y0 + 7.8, q[0][1]], [q[1][0], y0 + 7.2, q[1][1]], [q[2][0], y0 + 9.4, q[2][1]], [q[3][0], y0 + 10, q[3][1]], col('#9c4a34'), [0, 1, 0]);
+        b.quad([q[0][0], y0 + 5.2, q[0][1]], [q[1][0], y0 + 4.6, q[1][1]], [q[2][0], y0 + 6.4, q[2][1]], [q[3][0], y0 + 7, q[3][1]], col('#9c4a34'), [0, 1, 0]);
       });
       add(L * 0.4, 0, (out, x, z) => umbrellaPine(out.plain, x, z, y0, 0.9, [0.3, 0.2]));
     } else {
       // a lone chapel, walls and the gable end standing
-      wall([-6, -10], [6, -10], 6, 9, RUIN, 1);
-      wall([-6, -10], [-6, 10], 3, 7, RUIN, 1);
-      wall([6, -10], [6, 10], 4, 7, RUIN, 1);
+      wall([-6, -10], [6, -10], 4.5, 7.5, RUIN, 1);
+      wall([-6, -10], [-6, 10], 1.5, 5, RUIN, 1);
+      wall([6, -10], [6, 10], 1, 4, RUIN, 1);
       add(0, 12, (out, x, z) => cypress(out.plain, x, z, y0, 0.8));
     }
     // brambles and trees gone wild round the ruin
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < 22; k++) {
       const rng = rngFor(r, n * 50 + k);
       const a = rng() * 6.28, d = (0.45 + rng() * 0.4) * isl.R;
       const x = isl.cx + Math.cos(a) * d, z = isl.cz + Math.sin(a) * d;
       if (H(x, z) < 0.7) continue;
       T.push({ x, z, build(out) {
         const y = H(x, z) - 0.1;
-        if (rng() < 0.5) cypress(out.plain, x, z, y, 0.4 + rng() * 0.6);
+        const q = rng();
+        if (q < 0.3) cypress(out.plain, x, z, y, 0.4 + rng() * 0.6);
+        else if (q < 0.45) umbrellaPine(out.plain, x, z, y, 0.5 + rng() * 0.5, [rng() - 0.5, rng() - 0.5]);
+        else if (q < 0.55) olive(out.plain, x, z, y, 0.6 + rng() * 0.4);
         else out.plain.dome(x, z, y - 0.3, 1.6 + rng() * 1.6, shade(BRAMBLE, 0.85 + rng() * 0.3), 7, 3, 0.7);
       } });
     }

@@ -6,10 +6,16 @@ import { islandsNear, shoreRadius } from '../world/islandLayout.js';
 import { lighthouseCell } from '../world/layout.js';
 import { bridgeOnEdge } from '../world/cell.js';
 import { settings } from '../core/settings.js';
-import { regionsNear, regionLand } from '../world/regions/index.js';
+import { regionsNear, regionStyle } from '../world/regions/index.js';
 
 const RANGE = 180; // metres from centre to edge
-const TILE = 192, TPX = 48; // region land: world-space raster tiles (m, px)
+const TILE = 192, STEP = 4; // region land: contoured in world-space tiles (m), sampled every STEP m
+// each region kind has its own colour on the map (no labels)
+const KIND_COL = {
+  fishingTown: '#ecb98a', paintedVillage: '#eaa6bd', glassworks: '#cf8f74',
+  marsh: '#a9b47c', fishFarms: '#8fae73', ruins: '#bfb08c', lido: '#eadca8',
+  arsenale: '#c47c64', port: '#b8b5ad', riverLocks: '#b3c47a',
+};
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
 // two palettes: the usual one, and one that keeps its colours apart for
 // red-green colour blindness (blues, oranges, yellow, white; Okabe-Ito based)
@@ -46,8 +52,9 @@ export class Minimap {
     this.tiles = null;
   }
 
-  // The regions' land (world/regions/): marsh, dikes, docks, beaches. Sampled
-  // into small raster tiles in world space (a few a frame), then drawn as images.
+  // The regions' land (world/regions/): contoured from each region's distance
+  // field with marching squares, so the shores come out smooth like the
+  // islands'. Done in world-space tiles, a few new ones a frame.
   _regionTile(tx, tz, budget) {
     const tiles = (this.tiles ||= new Map());
     const k = `${tx},${tz}`;
@@ -56,22 +63,45 @@ export class Minimap {
     budget.n--;
     t = null;
     const [cgx, cgz] = toGrid((tx + 0.5) * TILE, (tz + 0.5) * TILE);
-    if (regionsNear(cgx, cgz, TILE).some((r) => r.type === 'lagoon')) {
-      const c = document.createElement('canvas');
-      c.width = c.height = TPX;
-      const g = c.getContext('2d'), img = g.createImageData(TPX, TPX);
-      const cols = [null, [184, 196, 127], [214, 205, 184]]; // 1 land, 2 works (stone, concrete)
+    const N = TILE / STEP, x0 = tx * TILE, z0 = tz * TILE;
+    for (const r of regionsNear(cgx, cgz, TILE)) {
+      if (r.type !== 'lagoon') continue;
+      const v = new Float32Array((N + 1) * (N + 1));
       let any = false;
-      for (let y = 0; y < TPX; y++)
-        for (let x = 0; x < TPX; x++) {
-          const [gx, gz] = toGrid(tx * TILE + ((x + 0.5) * TILE) / TPX, tz * TILE + ((y + 0.5) * TILE) / TPX);
-          const v = regionLand(gx, gz);
-          if (!v) continue;
-          any = true;
-          const i = (y * TPX + x) * 4, cc = cols[v];
-          img.data[i] = cc[0]; img.data[i + 1] = cc[1]; img.data[i + 2] = cc[2]; img.data[i + 3] = 255;
+      for (let b = 0; b <= N; b++)
+        for (let a = 0; a <= N; a++) {
+          const [gx, gz] = toGrid(x0 + a * STEP, z0 + b * STEP);
+          const d = r.K.sdf(r, gx, gz);
+          v[b * (N + 1) + a] = d;
+          if (d < 0) any = true;
         }
-      if (any) { g.putImageData(img, 0, 0); t = c; }
+      if (!any) continue;
+      const fill = [], edge = [];
+      const V = (a, b) => v[b * (N + 1) + a];
+      for (let b = 0; b < N; b++) {
+        let run = -1; // a run of squares wholly inside: one rectangle
+        for (let a = 0; a <= N; a++) {
+          const full = a < N && V(a, b) < 0 && V(a + 1, b) < 0 && V(a + 1, b + 1) < 0 && V(a, b + 1) < 0;
+          if (full) { if (run < 0) run = a; continue; }
+          if (run >= 0) { fill.push([run * STEP, b * STEP, a * STEP, b * STEP, a * STEP, (b + 1) * STEP, run * STEP, (b + 1) * STEP]); run = -1; }
+          if (a === N) break;
+          const c = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]], cv = c.map(([p, q]) => V(p, q));
+          if (cv.every((d) => d >= 0)) continue;
+          const poly = [], cross = [];
+          for (let e = 0; e < 4; e++) {
+            const f = (e + 1) % 4, d0 = cv[e], d1 = cv[f];
+            if (d0 < 0) poly.push(c[e][0] * STEP, c[e][1] * STEP);
+            if ((d0 < 0) !== (d1 < 0)) {
+              const u = d0 / (d0 - d1);
+              const px = (c[e][0] + (c[f][0] - c[e][0]) * u) * STEP, pz = (c[e][1] + (c[f][1] - c[e][1]) * u) * STEP;
+              poly.push(px, pz); cross.push(px, pz);
+            }
+          }
+          fill.push(poly);
+          for (let q = 0; q + 3 < cross.length; q += 4) edge.push(cross.slice(q, q + 4));
+        }
+      }
+      (t ||= []).push({ col: KIND_COL[r.kind] || '#c9c19a', fill, edge, x0, z0 });
     }
     if (tiles.size > 3000) tiles.delete(tiles.keys().next().value);
     tiles.set(k, t);
@@ -130,6 +160,8 @@ export class Minimap {
         }
       }
     }
+    // a town of one of the regions: its own colour
+    if (poly) { const st = regionStyle(ci, cj); if (st) poly.fill = KIND_COL[st.reg.kind]; }
     if (this.cache.size > 30000) this.cache.clear();
     this.cache.set(k, poly);
     return poly;
@@ -194,41 +226,43 @@ export class Minimap {
         const poly = this._poly(ci + a, cj + b);
         if (!poly) continue;
         path(poly);
+        g.fillStyle = poly.fill || PAL.land;
         g.fill();
         if (!o.big || k > 0.25) g.stroke();
       }
 
-    // the regions' land, from raster tiles (a few new ones a frame)
+    // the regions' land, contoured (a few new tiles a frame)
     {
-      const budget = { n: o.big ? 12 : 3 };
+      const budget = { n: o.big ? 10 : 3 };
       const span = o.range * 1.42;
       const t0x = Math.floor((player.x - span) / TILE), t1x = Math.floor((player.x + span) / TILE);
       const t0z = Math.floor((player.z - span) / TILE), t1z = Math.floor((player.z + span) / TILE);
-      g.save();
-      // world -> map as a canvas transform: x' = R - left k, y' = R - fwd k
       const m0 = g.getTransform();
+      // world (relative to the boat) -> map, as a canvas transform
       g.transform(-ch * k, -sh * k, sh * k, -ch * k, R, R);
-      g.imageSmoothingEnabled = true;
+      g.lineJoin = g.lineCap = 'round';
       for (let a = t0x; a <= t1x; a++)
         for (let b = t0z; b <= t1z; b++) {
           const t = this._regionTile(a, b, budget);
-          if (t) g.drawImage(t, a * TILE - player.x, b * TILE - player.z, TILE, TILE);
+          if (!t) continue;
+          for (const part of t) {
+            const ox = part.x0 - player.x, oz = part.z0 - player.z;
+            g.beginPath();
+            for (const p of part.fill) {
+              g.moveTo(ox + p[0], oz + p[1]);
+              for (let q = 2; q < p.length; q += 2) g.lineTo(ox + p[q], oz + p[q + 1]);
+              g.closePath();
+            }
+            g.fillStyle = part.col;
+            g.fill();
+            // fill seams: the same colour, a hair wide, then the shore line
+            g.strokeStyle = part.col; g.lineWidth = 0.6 / k; g.stroke();
+            g.beginPath();
+            for (const e of part.edge) { g.moveTo(ox + e[0], oz + e[1]); g.lineTo(ox + e[2], oz + e[3]); }
+            g.strokeStyle = 'rgba(90,100,50,0.6)'; g.lineWidth = 1 / k; g.stroke();
+          }
         }
       g.setTransform(m0);
-      g.restore();
-      // the big map names them
-      if (o.big) {
-        g.font = 'italic 13px Georgia, serif';
-        g.textAlign = 'center';
-        for (const r of regionsNear(gx, gz, o.range * 1.42)) {
-          const [x, y] = tx(...toWorld(r.cx, r.cz));
-          if (!onMap(x, y, -20)) continue;
-          g.fillStyle = 'rgba(30,24,16,0.55)';
-          g.fillText(r.name, x + 1, y + 1);
-          g.fillStyle = '#fff3d8';
-          g.fillText(r.name, x, y);
-        }
-      }
     }
 
     // islands, with their rivers cut through

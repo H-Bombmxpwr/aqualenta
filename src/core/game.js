@@ -507,7 +507,7 @@ export class Game {
     const id = r ? r.id : null;
     if (id === this._regionHere) return;
     this._regionHere = id;
-    if (r) this.ui.toast(`${r.K.label} · ${r.name}`, 2600);
+    if (r) this.ui.toast(r.K.label, 2200);
   }
 
   teleport(kind) {
@@ -554,7 +554,7 @@ export class Game {
     this.spray.clear();
     this.world.buildAllNow(spot.x, spot.z);
     this.rig.snap(p);
-    if (spot.name) { this._regionHere = spot.region && spot.region.id; return this.ui.toast(`${REGION_KINDS[kind].label}: ${spot.name}`, 3000); }
+    if (spot.name) { this._regionHere = spot.region && spot.region.id; return this.ui.toast(REGION_KINDS[kind].label, 2600); }
     this.ui.toast({ lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
   }
 
@@ -1390,7 +1390,7 @@ export class Game {
       }
     }
 
-    this.world.update(this.player.x, this.player.z, this.started ? 5 : 12);
+    this.world.update(this.player.x, this.player.z, this.started ? 5 : 12, this.player.vx, this.player.vz);
     if (!this.started) {
       const pct = this.world.loading;
       this.ui.setLoading(pct ? `Building the city… ${pct}` : '');

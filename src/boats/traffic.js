@@ -20,6 +20,7 @@ import { collideWalls } from '../physics/collide.js';
 import { makeSternLight } from '../environment/nightLights.js';
 import { Wake } from './wake.js';
 import { windRel } from '../environment/wind.js';
+import { regionAtPoint } from '../world/regions/index.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const isWide = (axis, i, j) => edgeMajor(axis, i, j) || edgeHW(axis, i, j) >= 7;
@@ -136,6 +137,14 @@ export class Traffic {
       const [x, z] = toWorld((na[0] + (nb[0] - na[0]) * t) * S, (na[1] + (nb[1] - na[1]) * t) * S);
       const dp = Math.hypot(x - player.x, z - player.z);
       if (dp < 70 || dp > 330) continue;
+      // not in the reeds, on a dike or against a quay: clear water all along
+      // the edge (the regions' lagoons are full of land the canal graph can't see)
+      let clear = true;
+      for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        const [qx, qz] = toWorld((na[0] + (nb[0] - na[0]) * f) * S, (na[1] + (nb[1] - na[1]) * f) * S);
+        if (sdfWorld(qx, qz) < 7) { clear = false; break; }
+      }
+      if (!clear) continue;
       const wide = isWide(axis, ci, cj);
       let type = pickType(wide, this.mix);
       if (TRAFFIC_SPECS[type].wideOnly && !wide) type = 'gondola';
@@ -307,7 +316,11 @@ export class Traffic {
     // open water feels crowded fast: fewer boats out there (60%)
     const [pgx, pgz] = toGrid(player.x, player.z);
     const max = Math.max(2, Math.round(this.max * (this.density ?? 1)));
-    const lim = cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(max * 0.6) : max;
+    // and the regions are quiet places: a few boats in the towns, fewer still
+    // out in the marshes, fish farms, ruins and the rest
+    const reg = regionAtPoint(pgx, pgz);
+    const lim = reg ? Math.max(1, Math.ceil(max * (reg.type === 'town' ? 0.45 : 0.25)))
+      : cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(max * 0.6) : max;
     if (this.boats.length < lim && this.spawnTimer <= 0) {
       this._spawn(player);
       this.spawnTimer = 0.4;

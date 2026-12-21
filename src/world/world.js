@@ -13,6 +13,13 @@ import { DockWorkers } from '../life/dockWorkers.js';
 // no facade relief, window frames or balconies. You can't make those out that far
 // (and the fog's thickening), and it roughly halves what each far cell draws.
 const LOD_R = 2.9;
+// ...and once built in detail a cell keeps it until it's this much further out,
+// so cells on the edge don't flip back and forth as you weave about
+const LOD_KEEP = 1.3;
+// streaming looks ahead: it centres on where the boat will be this many
+// seconds from now (up to LEAD_MAX m), so at speed the city ahead is built
+// (and in full detail) before you get there
+const LEAD_T = 2.6, LEAD_MAX = 2.2 * 72;
 // a cell this much past the fog's far edge (m) is drawn as solid fog colour anyway: skip it
 const FOG_SLACK = 25;
 
@@ -298,15 +305,21 @@ export class World {
     this.update(x, z, Infinity);
   }
 
-  update(x, z, budgetMs = 6) {
-    const [gx, gz] = toGrid(x, z);
-    const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
+  update(x, z, budgetMs = 6, vx = 0, vz = 0) {
+    // where the boat will be shortly, in grid cells (fractional)
+    let lx = vx * LEAD_T, lz = vz * LEAD_T;
+    const ll = Math.hypot(lx, lz);
+    if (ll > LEAD_MAX) { lx *= LEAD_MAX / ll; lz *= LEAD_MAX / ll; }
+    const [gx, gz] = toGrid(x, z), [hx, hz] = toGrid(x + lx, z + lz);
+    const pc = [gx / S - 0.5, gz / S - 0.5], lc = [hx / S - 0.5, hz / S - 0.5];
+    this._pc = pc; this._lc = lc;
+    const ci = Math.round(lc[0]), cj = Math.round(lc[1]);
     const R = this.radius;
     if (ci !== this.center[0] || cj !== this.center[1]) {
       this.center = [ci, cj];
-      // unload far cells
+      // unload cells far from both the boat and where it's heading
       for (const [k, c] of this.cells) {
-        if (Math.hypot(c.ci - ci, c.cj - cj) > R + 1.5) {
+        if (Math.hypot(c.ci - ci, c.cj - cj) > R + 1.5 && Math.hypot(c.ci - pc[0], c.cj - pc[1]) > R + 1.5) {
           this._dispose(c);
           this.cells.delete(k);
           this._wide = null;
@@ -320,20 +333,26 @@ export class World {
           const d = Math.hypot(a, b);
           if (d > R + 0.5) continue;
           const k = `${ci + a},${cj + b}`;
-          const c = this.cells.get(k), want = this._detailAt(d);
-          if (!c) q.push([d, ci + a, cj + b]);
-          else if (c.detail < want) q.push([d + 0.25, ci + a, cj + b]);
-          else if (c.detail > want) q.push([d + 100, ci + a, cj + b]);
+          const c = this.cells.get(k), want = this._want(ci + a, cj + b, c);
+          // order: by distance from the lead point, the boat's own surroundings first
+          const pd = Math.min(d, Math.hypot(ci + a - pc[0], cj + b - pc[1]));
+          if (!c) q.push([pd, ci + a, cj + b]);
+          else if (c.detail < want) q.push([pd + 0.25, ci + a, cj + b]);
+          else if (c.detail > want) q.push([pd + 100, ci + a, cj + b]);
         }
       q.sort((p, r) => p[0] - r[0]);
       this.queue = q;
     }
+    // more time when something close by is still missing or plain: better a
+    // slightly longer frame than a street popping in in front of the bow
+    const urgent = this.queue.length && this.queue[0][0] < 2.2;
+    const budget = urgent ? budgetMs * 2.4 : budgetMs;
     const t0 = performance.now();
-    while (this.queue.length && performance.now() - t0 < budgetMs) {
+    while (this.queue.length && performance.now() - t0 < budget) {
       const [, a, b] = this.queue.shift();
       const k = `${a},${b}`;
-      const want = this._detailAt(Math.hypot(a - this.center[0], b - this.center[1]));
       const old = this.cells.get(k);
+      const want = this._want(a, b, old);
       if (old && old.detail === want) continue;
       if (old) this._dispose(old);
       const c = this._build(a, b, want);
@@ -341,6 +360,14 @@ export class World {
       this.cells.set(k, c);
       this._wide = null;
     }
+  }
+
+  /** the detail cell (a, b) should have: full near the boat or where it's heading */
+  _want(a, b, c) {
+    const pc = this._pc || this.center, lc = this._lc || this.center;
+    const d = Math.min(Math.hypot(a - pc[0], b - pc[1]), Math.hypot(a - lc[0], b - lc[1]));
+    if (c && c.detail > 0 && d <= LOD_R + LOD_KEEP) return c.detail; // keep what it has
+    return this._detailAt(d);
   }
 
   _setShown(c, on) {

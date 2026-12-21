@@ -160,15 +160,61 @@ export function pile(out, x, z, y1 = 2.6, r = 0.16) {
  * wanders between lo and hi, with gaps. Gaps are where hash says so.
  */
 export function ruinWall(b, a, bb, y, lo, hi, th, color, seed) {
+  // A ruined wall: one masonry course along its whole length, broken down
+  // to a ragged top that rises and falls smoothly (not a row of pillars), with
+  // arched window gaps where it still stands tall, a damp dark plinth, ivy
+  // over parts of it and rubble heaped at its foot.
   const len = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
-  const n = Math.max(1, Math.round(len / 2.4));
-  const dx = (bb[0] - a[0]) / len, dz = (bb[1] - a[1]) / len;
-  for (let k = 0; k < n; k++) {
-    const r = hash(seed, k, 7700);
-    if (r < 0.12) continue; // fallen
-    const h = lo + (hi - lo) * hash(seed, k, 7701) * (r < 0.3 ? 0.35 : 1);
-    const t = (k + 0.5) * (len / n);
-    b.obox(a[0] + dx * t, a[1] + dz * t, dx, dz, len / n / 2 + 0.02, th / 2, y - 0.4, y + h, shade(color, 0.9 + 0.2 * hash(seed, k, 7702)));
+  if (len < 0.5) return;
+  const dx = (bb[0] - a[0]) / len, dz = (bb[1] - a[1]) / len, px = -dz, pz = dx;
+  const W = 0.8, n = Math.max(1, Math.round(len / W)), w = len / n;
+  const ph = hash(seed, 0, 7703) * 6.28, ph2 = hash(seed, 1, 7703) * 6.28;
+  const top = (t) => {
+    // a long swell, a shorter one, and the odd collapse
+    const f = 0.5 + 0.32 * Math.sin(t * 0.09 + ph) + 0.18 * Math.sin(t * 0.31 + ph2);
+    const gap = hash(seed, Math.floor(t / 5), 7704) < 0.14 ? 0.25 : 1;
+    return Math.round((lo + (hi - lo) * f * gap) / 0.5) * 0.5;
+  };
+  const damp = shade(mix(color, col('#5f6150'), 0.35), 0.9), ivy = col('#3d5a2a'), ivy2 = col('#4f6e34');
+  const winEvery = 4.8, sill = 1.8, lintel = 3.8;
+  const seg = (t0, t1, y0, y1, c) => {
+    if (y1 - y0 < 0.05) return;
+    const tm = (t0 + t1) / 2;
+    b.obox(a[0] + dx * tm, a[1] + dz * tm, dx, dz, (t1 - t0) / 2 + 0.01, th / 2, y + y0, y + y1, c);
+  };
+  // the plinth: full length, damp-stained
+  seg(0, len, -0.4, Math.min(lo, 1), damp);
+  // the wall above, in runs of equal height; windows cut where it's tall
+  let k0 = 0;
+  const colTop = (k) => top((k + 0.5) * w);
+  const inWin = (k) => { const t = (k + 0.5) * w, m = t % winEvery; return m > 1.6 && m < 3.0 && t > 1.5 && t < len - 1.5; };
+  for (let k = 1; k <= n; k++) {
+    if (k < n && colTop(k) === colTop(k0) && inWin(k) === inWin(k0)) continue;
+    const h = colTop(k0), t0 = k0 * w, t1 = k * w, c = shade(color, 0.9 + 0.18 * hash(seed, k0, 7702));
+    if (inWin(k0) && h > lintel + 0.8) {
+      seg(t0, t1, Math.min(lo, 1), sill, c);
+      seg(t0, t1, lintel, h, c);
+      // a round arch head: a little block in from each side of the opening
+      seg(t0, t1, lintel - 0.35, lintel, c);
+    } else seg(t0, t1, Math.min(lo, 1), h, c);
+    k0 = k;
+  }
+  // ivy: hanging sheets on both faces, here and there
+  for (let k = 0; k < len / 6; k++) {
+    if (hash(seed, k, 7705) < 0.45) continue;
+    const hw = Math.min(0.9 + hash(seed, k, 7707) * 1.4, len / 2 - 0.3);
+    const t = Math.min(len - hw - 0.2, Math.max(hw + 0.2, (k + 0.2 + hash(seed, k, 7706) * 0.6) * 6)), h = top(t);
+    if (h < 1.5 || hw < 0.4) continue;
+    const side = hash(seed, k, 7708) < 0.5 ? -1 : 1;
+    const cx = a[0] + dx * t + px * side * (th / 2 + 0.06), cz = a[1] + dz * t + pz * side * (th / 2 + 0.06);
+    b.obox(cx, cz, dx, dz, hw, 0.08, y + h * (0.15 + hash(seed, k, 7709) * 0.3), y + h + 0.15, hash(seed, k, 7710) < 0.5 ? ivy : ivy2);
+  }
+  // rubble at its foot
+  for (let k = 0; k < len / 3; k++) {
+    if (hash(seed, k, 7711) < 0.5) continue;
+    const t = (k + hash(seed, k, 7712)) * 3, side = hash(seed, k, 7713) < 0.5 ? -1 : 1, off = th / 2 + 0.4 + hash(seed, k, 7714) * 1.3;
+    const cx = a[0] + dx * t + px * side * off, cz = a[1] + dz * t + pz * side * off, r = 0.3 + hash(seed, k, 7715) * 0.45;
+    b.obox(cx, cz, dx * 0.8 + px * 0.6, dz * 0.8 + pz * 0.6, r, r * 0.8, y - 0.3, y + r * 0.9, shade(color, 0.75 + 0.2 * hash(seed, k, 7716)));
   }
 }
 

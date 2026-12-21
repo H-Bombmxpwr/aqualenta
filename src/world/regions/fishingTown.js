@@ -34,7 +34,7 @@ export default {
       floors: (rng, grand) => (grand ? 3 : 2) + Math.floor(rng() * 2),
       noSpecial: true,
       moored: (rng, major) => (major || rng() < 0.35 ? BRAGOZZI[Math.floor(rng() * 3)] : 'skiff'),
-      mooredStep: 13,
+      mooredStep: 20,
       heart: centreCell(r, ci, cj),
     };
   },

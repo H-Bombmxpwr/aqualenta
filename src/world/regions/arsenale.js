@@ -17,9 +17,19 @@ function shape(r, u, v) {
   d = Math.max(d, -boxSdf(u - (r.A - T + 22), v - r.dock, 24, 11)); // the dry dock, cut into the +u wall
   return d;
 }
+// the ships fitting out: [u, v, half length, half beam, masts], along the +v
+// quay and one in the dry dock; each solid to boats
+function ships(r) {
+  if (r._ships) return r._ships;
+  const out = [], q = r.B - T - 12, span = (r.A - T) * 2 - 120;
+  for (let k = 0; k < 3; k++) out.push([-(r.A - T) + 80 + (k + 0.5) * (span / 3), q, 34 + r.h(20 + k) * 6, 6.5, 3]);
+  out.push([r.A - T + 18, r.dock, 19, 5, 2]);
+  return (r._ships = out);
+}
 function ship(r, u, v) {
-  // the ship fitting out, along the inner quay on the +v side
-  return boxSdf(u - r.shipU, v - (r.B - T - 9), 26, 5.5);
+  let d = 1e3;
+  for (const [su, sv, hl, hb] of ships(r)) d = Math.min(d, boxSdf(u - su, v - sv, hl, hb));
+  return d;
 }
 function sdf(r, gx, gz) {
   const [u, v] = r.f.local(gx, gz);
@@ -34,7 +44,6 @@ export default {
     r.A = 270 + r.h(3) * 60; r.B = 190 + r.h(4) * 40;
     r.f = frame(r.cx, r.cz, r.yaw);
     r.dock = (r.h(5) - 0.5) * (r.B - T) * 0.8;
-    r.shipU = (r.h(6) - 0.5) * (r.A - T) * 0.6;
   },
   sdf,
   blocksEdge(r, gx, gz) {
@@ -126,22 +135,39 @@ function plan(r) {
       }
     } });
   }
-  // hulls on the slipways along the -v quay: keel, stem, ribs
-  for (let k = 0; k < 4; k++) {
-    const u = -A + T + 60 + k * 55;
-    const [x, z] = f.grid(u, -B + T + 14);
+  // hulls on the slipways along the -v quay, bows to the water: keel, stem
+  // and ribs, some half planked, in cradles of timber shores
+  const nSlip = 6, slipSpan = (A - T) * 2 - 90;
+  for (let k = 0; k < nSlip; k++) {
+    const u = -A + T + 60 + (k + 0.5) * (slipSpan / nSlip);
+    const rr = rngFor(r, 20 + k), Lh = 40 + rr() * 14, Bh = 5 + rr() * 1.5, done = rr();
+    const [x, z] = f.grid(u, -B + T + Lh / 2 - 6);
     S.push({ x, z, build(out) {
-      const b = out.plain, rr = rngFor(r, 20 + k), Lh = 30 + rr() * 10, done = rr();
+      const b = out.plain;
       b.withPlacement(x, 0, z, yawV, () => {
-        b.box(-0.3, -0.5, -Lh / 2, 0.3, 0.9, Lh / 2, WOOD_DARK); // keel on the slip
-        for (let a = -Lh / 2 + 2; a < Lh / 2 - 1; a += 1.8) {
-          const w = 3.6 * Math.sqrt(Math.max(0.1, 1 - (a / (Lh / 2)) ** 2));
-          for (const sg of [-1, 1]) b.rod([0, 0.6, a], [sg * w, 3.8, a], 0.12, RIB);
-          if (done > 0.5 && a < 0) for (const sg of [-1, 1]) b.quad([sg * w * 0.5, 2.2, a], [sg * w * 0.5, 2.2, a + 1.8], [sg * w, 3.8, a + 1.8], [sg * w, 3.8, a], HULL, [sg, 0.3, 0]);
+        b.box(-3, -0.6, -Lh / 2 - 2, 3, 0.7, Lh / 2 + 4, shade(STONE, 0.85)); // the slip
+        b.box(-0.35, 0.7, -Lh / 2, 0.35, 1.6, Lh / 2, WOOD_DARK); // keel
+        for (let a = -Lh / 2 + 2; a < Lh / 2 - 1; a += 1.6) {
+          const t = a / (Lh / 2), w = Bh * Math.sqrt(Math.max(0.06, 1 - t * t)), hh = 6.5 + Math.abs(t) * 1.6;
+          for (const sg of [-1, 1]) {
+            b.rod([0, 1.4, a], [sg * w, 3.2, a], 0.14, RIB);
+            b.rod([sg * w, 3.2, a], [sg * w * 1.05, hh, a], 0.13, RIB);
+          }
+          // planking from the stern forward as far as it's got
+          if (t < done * 2 - 1) for (const sg of [-1, 1]) {
+            b.quad([sg * w * 0.45, 1.6, a], [sg * w * 0.45, 1.6, a + 1.6], [sg * w, 3.3, a + 1.6], [sg * w, 3.3, a], HULL, [sg, -0.4, 0]);
+            b.quad([sg * w, 3.3, a], [sg * w, 3.3, a + 1.6], [sg * w * 1.05, hh, a + 1.6], [sg * w * 1.05, hh, a], shade(HULL, 0.9), [sg, 0, 0]);
+          }
+          if (Math.round(a) % 6 === 0) for (const sg of [-1, 1]) b.rod([sg * (w + 3), 0.7, a], [sg * w, 3.6, a], 0.16, WOOD); // shores
         }
-        b.rod([0, 0.6, Lh / 2 - 1], [0, 6.5, Lh / 2 + 2], 0.25, WOOD_DARK); // the stem
+        b.rod([0, 1.4, Lh / 2 - 1], [0, 9.5, Lh / 2 + 3], 0.3, WOOD_DARK); // stem
+        b.rod([0, 1.4, -Lh / 2 + 1], [0, 9, -Lh / 2 - 0.5], 0.3, WOOD_DARK); // sternpost
+        // scaffolding along one side
+        for (let a = -Lh / 2 + 4; a < Lh / 2 - 4; a += 6) b.cyl(Bh + 2.4, a, 0.7, 9, 0.1, 0.1, 4, WOOD);
+        b.box(Bh + 1.6, 5.2, -Lh / 2 + 4, Bh + 3, 5.4, Lh / 2 - 4, WOOD);
       });
-      out.obstacles.push({ g: [x, z], r: 4 });
+      out.obstacles.push({ g: [x, z], r: Bh + 1 });
+      for (const sg of [-1, 1]) { const [ox, oz] = f.grid(u, -B + T + Lh / 2 - 6 + sg * Lh * 0.3); out.obstacles.push({ g: [ox, oz], r: Bh + 1 }); }
     } });
   }
   // the crane by the dry dock: a brick tower, a timber jib
@@ -159,23 +185,55 @@ function plan(r) {
       out.obstacles.push({ g: [x, z], r: 3.4, a: 'stone' });
     } });
   }
-  // the ship fitting out: a black hull, three masts, no sails yet
-  {
-    const [x, z] = f.grid(r.shipU, B - T - 9);
+  // the ships fitting out: big three-masters at the quay, a smaller one in
+  // the dry dock. A tapered black hull with a gilt band and gun ports, a high
+  // stern castle, masts with their yards crossed and sails furled, shrouds.
+  ships(r).forEach(([su, sv, hl, hb, masts], k) => {
+    const [x, z] = f.grid(su, sv);
     S.push({ x, z, build(out) {
       const b = out.plain;
+      const body = k % 2 ? col('#2a2420') : col('#3a2a20'), band = col('#c9a54a'), deck = col('#9a7a52');
       b.withPlacement(x, 0, z, yawU, () => {
-        b.box(-5, -1.5, -26, 5, 4.2, 26, col('#23201e'), { top: col('#8a6a48') });
-        b.box(-5.05, 2.6, -26.05, 5.05, 3.0, 26.05, col('#d9c07a'), { noTop: true });
-        b.box(-4.5, 4.2, -25, 4.5, 6.4, -16, col('#5e4430'));
-        for (const [z2, H] of [[-12, 30], [4, 34], [17, 26]]) {
-          b.cyl(0, z2, 4.2, H, 0.45, 0.3, 6, WOOD_DARK);
-          b.rod([-6, H * 0.6, z2], [6, H * 0.6, z2], 0.18, WOOD_DARK);
-          b.rod([-5, H * 0.85, z2], [5, H * 0.85, z2], 0.14, WOOD_DARK);
+        const n = 14, top = 6.5;
+        for (let i = 0; i < n; i++) {
+          const t0 = -1 + (2 * i) / n, t1 = -1 + (2 * (i + 1)) / n;
+          // the beam along the hull: full amidships, a fine bow (+), a broad stern (-)
+          const wid = (t) => hb * (t > 0 ? Math.sqrt(Math.max(0, 1 - t ** 2.2)) : Math.sqrt(Math.max(0.35, 1 - Math.abs(t) ** 4)));
+          const z0 = t0 * hl, z1 = t1 * hl, w0 = wid(t0), w1 = wid(t1);
+          for (const sg of [-1, 1]) {
+            b.quad([sg * w0 * 0.55, -2, z0], [sg * w1 * 0.55, -2, z1], [sg * w1, 2.2, z1], [sg * w0, 2.2, z0], body, [sg, -0.3, 0]);
+            b.quad([sg * w0, 2.2, z0], [sg * w1, 2.2, z1], [sg * w1, top, z1], [sg * w0, top, z0], body, [sg, 0, 0]);
+            b.quad([sg * (w0 + 0.03), 3.6, z0], [sg * (w1 + 0.03), 3.6, z1], [sg * (w1 + 0.03), 4.1, z1], [sg * (w0 + 0.03), 4.1, z0], band, [sg, 0, 0]);
+            if (i > 1 && i < n - 2) for (let g = 0; g < 2; g++) { const gz = z0 + (g + 0.5) * (z1 - z0) / 2; b.box(sg * (w0 + 0.02) - 0.02, 4.6, gz - 0.45, sg * (w0 + 0.02) + 0.02, 5.4, gz + 0.45, col('#141110'), { noTop: true }); }
+          }
+          b.quad([-w0, top, z0], [w0, top, z0], [w1, top, z1], [-w1, top, z1], deck, [0, 1, 0]);
         }
-        b.rod([0, 4.5, 26], [0, 12, 36], 0.25, WOOD_DARK); // bowsprit
+        // the stern castle and its lantern
+        b.box(-hb * 0.62, top, -hl, hb * 0.62, top + 4.2, -hl + hl * 0.22, body, { top: deck });
+        b.box(-hb * 0.65, top + 2.6, -hl - 0.05, hb * 0.65, top + 3.1, -hl + hl * 0.22, band, { noTop: true });
+        b.rod([0, top + 4.2, -hl + 1], [0, top + 7, -hl - 0.5], 0.12, IRON);
+        // the bowsprit
+        b.rod([0, top, hl - 1], [0, top + 6, hl + 14], 0.32, WOOD_DARK);
+        // masts, yards, furled sails, shrouds
+        const mz = masts === 3 ? [-0.42, 0.05, 0.5] : [-0.25, 0.35];
+        mz.forEach((m, j) => {
+          const H = (masts === 3 ? [36, 44, 34] : [26, 30])[j] * (hl / 36), zz = m * hl;
+          b.cyl(0, zz, top, H, 0.55, 0.28, 6, WOOD_DARK);
+          b.box(-1.4, H * 0.62, zz - 1.4, 1.4, H * 0.62 + 0.4, zz + 1.4, WOOD_DARK); // the top
+          for (const [hgt, yw] of [[0.45, 0.6], [0.7, 0.45], [0.9, 0.3]]) {
+            const Y = top + (H - top) * hgt, half = hb * 2.2 * yw * 1.5;
+            b.rod([-half, Y, zz], [half, Y, zz], 0.16, WOOD_DARK);
+            b.cyl(0, zz, Y - 0.55, Y - 0.05, 0.4, 0.4, 4, col('#e2d6bc'), { noTop: true });
+            b.obox(0, zz, 1, 0, half * 0.92, 0.4, Y - 0.6, Y - 0.05, col('#e2d6bc')); // furled sail
+          }
+          for (const sg of [-1, 1]) for (let q = -1; q <= 1; q++) b.rod([sg * hb, top, zz + q * 1.6], [0, H * 0.62, zz], 0.04, col('#2a2520'));
+        });
+        // gangway to the quay
+        b.obox(hb + 3, 0, 1, 0, 3.2, 0.9, top - 0.3, top - 0.1, WOOD);
       });
+      const [lx, lz] = f.grid(su, sv);
+      out.glow.box(lx - 0.25, 10.8, lz - 0.25, lx + 0.25, 11.2, lz + 0.25, GLOW);
     } });
-  }
+  });
   return S;
 }
