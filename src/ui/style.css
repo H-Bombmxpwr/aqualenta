@@ -154,8 +154,10 @@ input[type='range'] { flex: 1; accent-color: var(--accent); min-width: 120px; }
 
 /* Touch */
 #touch-joystick { display: none; position: fixed; left: 0; bottom: 0; width: 45vw; height: 60vh; z-index: 15; }
-#touch-buttons { display: none; position: fixed; right: max(1rem, env(safe-area-inset-right)); top: max(1rem, env(safe-area-inset-top)); z-index: 16; display: flex; gap: 0.5rem; }
-#touch-buttons button { width: 48px; height: 48px; padding: 0; font-size: 1.3rem; background: var(--glass); }
+#touch-buttons { display: none; position: fixed; right: max(1rem, env(safe-area-inset-right)); top: max(1rem, env(safe-area-inset-top)); z-index: 16; gap: 0.5rem; }
+#touch-buttons button { width: 48px; height: 48px; padding: 0; font-size: 1.3rem; background: var(--lacquer, rgba(24, 30, 33, 0.66)); color: #e6c98e; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px rgba(230, 201, 142, 0.3); }
+#touch-buttons button svg.ic { width: 26px; height: 26px; }
+#touch-buttons button.on { background: var(--accent); color: var(--cream); }
 
 .touch-only { display: none; }
 body.touch .touch-only, body.touch #touch-buttons { display: flex; }
@@ -394,36 +396,94 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
 .boat-card .fav-btn.on { background: var(--accent); }
 .seg.boats button:disabled { opacity: 0.32; cursor: not-allowed; }
 
-/* ---- toolbar: Boats / Teleport / Time / Settings, each its own panel ---- */
+/* ---- icons: brass line drawings (index.html <symbol id="i-…">) ---- */
+svg.ic {
+  width: 1.25em; height: 1.25em; flex: none; vertical-align: -0.24em;
+  fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.ctl svg.ic { color: var(--brass); }
+
+/* ---- the top bar: Voyage on the left, Helm and Log on the right ---- */
+:root { --brass: #e6c98e; --lacquer: rgba(24, 30, 33, 0.66); }
 #topbar {
   position: fixed;
-  top: calc(max(1rem, env(safe-area-inset-top)) + 56px); /* under the round quick buttons */
+  top: max(0.8rem, env(safe-area-inset-top));
+  left: max(1rem, env(safe-area-inset-left));
   right: max(1rem, env(safe-area-inset-right));
   z-index: 16;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.45rem;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none; /* the gap in the middle lets clicks through */
 }
-#topbar .tb-row { display: flex; gap: 0.45rem; }
-#topbar .tb-col { display: flex; flex-direction: column; align-items: stretch; gap: 0.4rem; }
-#topbar .tb-col button { justify-content: flex-start; }
-#topbar button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.4rem 0.8rem;
-  background: var(--glass);
+#topbar .tb-right { display: flex; gap: 0.7rem; }
+#topbar .tb-group {
+  position: relative;
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.3rem;
+  border-radius: 999px;
+  background: var(--lacquer);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  font-size: 0.9rem;
+  box-shadow: inset 0 0 0 1px rgba(230, 201, 142, 0.28), 0 4px 14px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+  margin-bottom: 1.1rem; /* room for the label */
 }
-#topbar button.on { background: var(--accent); }
-#topbar .ic { font-size: 1.05rem; line-height: 1; }
-/* narrower screens: icons only, so it clears the trial/job panel in the middle */
-@media (max-width: 1400px) { #topbar .tb-row .lb { display: none; } #topbar .tb-row button { padding-left: 0.65rem; padding-right: 0.65rem; } }
+/* the group's name, engraved under it */
+#topbar .tb-group::after {
+  content: attr(data-label);
+  position: absolute; left: 0; right: 0; top: calc(100% + 0.2rem);
+  text-align: center;
+  font-size: 0.66rem; font-style: italic; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--brass); opacity: 0.75;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+#topbar button {
+  position: relative;
+  width: 40px; height: 40px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--brass);
+  border: none;
+  box-shadow: none;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+#topbar button svg.ic { width: 24px; height: 24px; }
+#topbar button:hover { background: rgba(230, 201, 142, 0.16); color: #fff2d2; transform: translateY(-1px); }
+#topbar button.on { background: var(--accent); color: var(--cream); box-shadow: inset 0 0 0 1px rgba(255, 230, 190, 0.5); }
+#topbar button:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+/* hover names: a small brass-edged label under the button */
+#topbar button[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute; top: calc(100% + 1.55rem); left: 50%;
+  transform: translate(-50%, -3px);
+  white-space: nowrap;
+  padding: 0.28rem 0.6rem;
+  border-radius: 6px;
+  background: rgba(24, 30, 33, 0.94);
+  box-shadow: inset 0 0 0 1px rgba(230, 201, 142, 0.45);
+  color: var(--cream);
+  font: 0.82rem var(--serif);
+  letter-spacing: 0.02em;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.12s, transform 0.12s;
+  z-index: 2;
+}
+#topbar button[data-tip]:hover::after, #topbar button[data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 0.15s; }
+/* the outermost buttons keep their labels on screen */
+#topbar > .tb-group button:first-child::after { left: 0; transform: translate(0, -3px); }
+#topbar > .tb-group button:first-child:hover::after { transform: translate(0, 0); }
+#topbar .tb-right .tb-group:last-child button:last-child::after { left: auto; right: 0; transform: translate(0, -3px); }
+#topbar .tb-right .tb-group:last-child button:last-child:hover::after { transform: translate(0, 0); }
+@media (max-width: 1050px) {
+  #topbar button { width: 34px; height: 34px; }
+  #topbar button svg.ic { width: 21px; height: 21px; }
+}
 body:not(.playing) #topbar { display: none; }
-/* touch: no toolbar (the minimap lives up there); ☰ opens Settings, which links to the rest */
+/* touch: no top bar (the minimap lives up there); the gear opens Settings, which links to the rest */
 body.touch #topbar { display: none; }
 .panel-nav { display: none; }
 body.touch .panel-nav { display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin: -0.4rem 0 0.6rem; }
@@ -659,3 +719,24 @@ body.menu-open #tut-arrow, body.photo-mode #tut-arrow { visibility: hidden; }
 /* ---- the daily challenge ---- */
 #daily-menu .streak { font-size: 1.05rem; font-weight: 600; }
 #daily-menu .trial-btn small { display: block; }
+
+/* the radio sits under the top bar's Voyage group on desktop */
+body:not(.touch) #radio { top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.9rem); }
+
+/* settings links on touch: icon + name */
+.panel-nav button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.panel-nav button svg.ic { color: var(--brass); }
+
+/* ---- Trials panel ---- */
+.trials-list { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.6rem 0; }
+.trials-list .trial-btn {
+  display: grid; grid-template-columns: 2rem 1fr auto; grid-template-rows: auto auto; align-items: center;
+  column-gap: 0.6rem; text-align: left; padding: 0.55rem 0.9rem; width: 100%;
+}
+.trials-list .trial-btn svg.ic { grid-row: 1 / span 2; width: 26px; height: 26px; color: var(--accent); }
+.trials-list .trial-btn b { font-weight: 600; font-size: 1rem; }
+.trials-list .trial-btn small { grid-column: 2; font-size: 0.76rem; opacity: 0.7; }
+.trials-list .trial-btn em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-size: 0.85rem; opacity: 0.85; white-space: nowrap; }
+.trials-list .trial-btn em.has { color: var(--accent); font-weight: 600; opacity: 1; }
+
+#radio .rd-ic svg.ic { color: var(--brass); width: 1.2rem; height: 1.2rem; }

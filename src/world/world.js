@@ -181,6 +181,7 @@ export class World {
   reset() {
     for (const c of this.cells.values()) this._dispose(c);
     this.cells.clear();
+    this._wide = null;
     this.center = [Infinity, Infinity];
     this.queue = [];
   }
@@ -231,6 +232,14 @@ export class World {
       const w = toWorld(l.g[0], l.g[1]);
       return this._makeBeam(w[0], l.y, w[1], (ci * 1.7 + cj * 2.3 + k) % 6.28);
     });
+    // how many cells past its own this cell's things reach: an island is built
+    // in the cell holding its centre, but its pier (berth, piles) can stand a
+    // cell or two away. near() looks that far for such cells.
+    let over = 0;
+    const reach = (g) => { over = Math.max(over, ci * S - g[0], g[0] - (ci + 1) * S, cj * S - g[1], g[1] - (cj + 1) * S); };
+    for (const o of data.obstacles) reach(o.g);
+    for (const p of data.parking) { reach(p.a); reach(p.b); }
+    data.reach = over > 0 ? Math.ceil(over / S) : 0;
     // parking spots in world space: centre, unit direction along the berth, size
     data.parkingW = data.parking.map((p, k) => {
       const a = toWorld(p.a[0], p.a[1]), b = toWorld(p.b[0], p.b[1]);
@@ -266,6 +275,7 @@ export class World {
         if (Math.hypot(c.ci - ci, c.cj - cj) > R + 1.5) {
           this._dispose(c);
           this.cells.delete(k);
+          this._wide = null;
         }
       }
       // queue missing cells, nearest first; then cells to rebuild at another
@@ -295,6 +305,7 @@ export class World {
       const c = this._build(a, b, want);
       if (old && !old.shown) this._setShown(c, false);
       this.cells.set(k, c);
+      this._wide = null;
     }
   }
 
@@ -326,6 +337,13 @@ export class World {
         const c = this.cells.get(`${ci + a},${cj + b}`);
         if (c) fn(c.data, c);
       }
+    // cells whose things spill over into this neighbourhood (big islands' piers)
+    if (!this._wide) this._wide = [...this.cells.values()].filter((c) => c.data.reach);
+    for (const c of this._wide) {
+      const r = c.data.reach;
+      const a = Math.abs(c.ci - ci), b = Math.abs(c.cj - cj);
+      if (Math.max(a, b) > rangeCells && Math.max(a, b) <= rangeCells + r) fn(c.data, c);
+    }
   }
 }
 

@@ -266,7 +266,11 @@ export function buildCell(ci, cj, quality) {
         // mooring poles in front of water doors
         if (side.canal && !side.openBeyond && !squero && rng() < 0.38) {
           const pal = POLE_STRIPES[Math.floor(rng() * POLE_STRIPES.length)];
-          for (const k of [-1, 1]) {
+          // most are left out (they choked the narrow rii): a third survive on
+          // wider canals, about one in nine on narrow ones. Hash-picked, so the
+          // rng, and with it the rest of the block, stays as it was.
+          const keep = side.hw < 4.4 ? 0.11 : 0.33;
+          if (hash(ci * 17 + s, cj * 3 + Math.round(u), 7300) < keep) for (const k of [-1, 1]) {
             const [px, pz] = P(s, u + w / 2 + k * 1.3, -1.0);
             pole(plain, px, pz, 0.13, -1, 3.6, pal);
             out.obstacles.push({ g: [px, pz], r: 0.35 });

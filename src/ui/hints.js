@@ -6,13 +6,14 @@ const KEY = 'acqua-lenta-hints-v1';
 const k = (key) => `<kbd>${key}</kbd> `;
 
 // id is marked done by Hints.done(id); action makes the pill clickable
+const ic = (i) => `<svg class="ic"><use href="#i-${i}"/></svg>`;
 const HINTS = IS_TOUCH
   ? [
     { id: 'drive', text: 'Drag the left stick to drive and steer' },
     { id: 'boost', text: 'Hold Boost for a burst of speed' },
-    { id: 'camera', text: 'Tap ◉ to change the camera', action: 'camera' },
-    { id: 'autopilot', text: 'Tap ⛵ to let the boat drive itself', action: 'autopilot' },
-    { id: 'menu', text: 'Tap ☰ for boats, speed trials and teleports', action: 'menu' },
+    { id: 'camera', text: `Tap ${ic('spyglass')} to change the camera`, action: 'camera' },
+    { id: 'autopilot', text: `Tap ${ic('wheel')} to let the boat drive itself`, action: 'autopilot' },
+    { id: 'menu', text: `Tap ${ic('gear')} for boats, trials and teleports`, action: 'menu' },
     { id: 'map', text: 'Tap the minimap for the big map', action: 'map' },
   ]
   : [

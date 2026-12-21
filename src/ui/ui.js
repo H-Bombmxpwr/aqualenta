@@ -75,7 +75,7 @@ export class UI {
     $('rescue').addEventListener('click', (e) => { e.stopPropagation(); this.h.onRescue(); });
     this.setBoatBlurb(settings.boat);
 
-    document.querySelectorAll('.trial-btn').forEach((b) => {
+    document.querySelectorAll('[data-trial]').forEach((b) => {
       b.addEventListener('click', () => {
         this.closeMenu();
         this.h.onTrial(b.dataset.trial);
@@ -248,14 +248,14 @@ export class UI {
     this.menuOpen = true;
     $(id).classList.remove('hidden');
     document.body.classList.add('menu-open');
-    document.querySelectorAll('#topbar button').forEach((b) => b.classList.toggle('on', b.dataset.panel === id));
+    document.querySelectorAll('#topbar button[data-panel]').forEach((b) => b.classList.toggle('on', b.dataset.panel === id));
   }
   closeMenu() {
     if (this.openPanel) $(this.openPanel).classList.add('hidden');
     this.openPanel = null;
     this.menuOpen = false;
     document.body.classList.remove('menu-open');
-    document.querySelectorAll('#topbar button').forEach((b) => b.classList.remove('on'));
+    document.querySelectorAll('#topbar button[data-panel]').forEach((b) => b.classList.remove('on'));
   }
   toggleMenu() {
     if (this.menuOpen) this.closeMenu();
@@ -277,7 +277,7 @@ export class UI {
     this._clock = c;
     $('m-clock').textContent = c;
     if (document.activeElement !== $('m-hour')) $('m-hour').value = h;
-    $('tb-time-ic').textContent = h > 6.5 && h < 19.5 ? '☀' : '☾';
+    $('tb-time-ic').setAttribute('href', h > 6.5 && h < 19.5 ? '#i-sun' : '#i-moon');
   }
 
   setReflectEnabled(on) {
@@ -304,6 +304,16 @@ export class UI {
     const b = $('m-auto');
     b.textContent = on ? 'On' : 'Off';
     b.classList.toggle('on', on);
+    document.querySelectorAll('[data-action="autopilot"]').forEach((x) => x.classList.toggle('on', on));
+  }
+
+  /** Trials panel: best per trial in this Venice ({ sprint: s, …, timeattack: gates }) */
+  renderTrials(bests) {
+    for (const t of ['sprint', 'tour', 'timeattack', 'regatta']) {
+      const el = $(`tr-${t}`), b = bests[t];
+      el.textContent = b === undefined ? 'not run yet' : t === 'timeattack' ? `best ${b} gates` : `best ${fmtTime(b)}`;
+      el.classList.toggle('has', b !== undefined);
+    }
   }
 
   cameraToast(mode) {

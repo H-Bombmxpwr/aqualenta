@@ -25,16 +25,16 @@ npm run preview    # production build + server.js, http://localhost:3000
 | Steer | `A` / `D` | left stick | left stick |
 | Gondola: row a stroke (in time with the oar) / back stroke | tap `W` / `S` | RT / LT | Row button |
 | Fishing: cast / strike / reel (stopped on open water) | `J` | | tap prompt / panel |
-| Photo mode (free camera, focus, filters) | `O` | | ☰ → Photo |
+| Photo mode (free camera, focus, filters) | `O` | | gear → Photo |
 | Boost | `Shift` | A | Boost button |
-| Autopilot | `P` | X | ⛵ |
-| Camera (chase / cockpit / cinematic) | `C` | Y | ◉ |
-| Speed trial / cancel trial or fare | `T` | | menu |
+| Autopilot | `P` | X | ship's wheel |
+| Camera (chase / cockpit / cinematic) | `C` | Y | spyglass |
+| Speed trial / cancel trial or fare | `T` | | gear → Trials |
 | Cycle boats | `V` | | menu |
 | Wind direction / strength (sailboat) | `[` `]` / `-` `=` | | wind panel |
 | Barge (on a big lake) | `B` | | tap prompt |
 | Map, minimap, HUD, mute, fullscreen | `M`, `N`, `H`, `K`, `F` | tap the minimap | |
-| Menu | `Esc` | Start | ☰ |
+| Menu | `Esc` | Start | gear |
 
 ## What's in it
 
@@ -75,9 +75,11 @@ npm run preview    # production build + server.js, http://localhost:3000
   a tarantella on festa nights) or the classical playlist. Settings → Music style; its own volume slider.
 - **Performance:** city blocks beyond ~220 m are built without facade detail, blocks lost in the fog aren't
   drawn, and Auto quality (on by default) steps the graphics down if the frame rate stays under 45.
-- **Menus:** Boats, Teleport, Photo and Time along the top, Album and Controls down the side, ☰ for Settings (on
-  phones: ☰, then the links at the top).
-  Settings has the seed, graphics (incl. water reflections), sound, trials and the logbook.
+- **Menus:** one bar across the top, icons only (hover for the name). Left, *Voyage*: Boats, Teleport, Trials,
+  Daily, Time, Photo. Right, *Helm*: autopilot, boat quirk, camera view; *Log*: postcard album, controls,
+  Settings. The middle stays free for the trial and job panels. On phones: the gear, then the links at the top.
+  Settings has the seed, graphics (incl. water reflections), sound and the logbook. Icons are brass line drawings
+  (`index.html`, `<symbol id="i-…">`) shared by the bar, the touch buttons and the menus.
 - **Seeds:** the city comes from the hex seed in the URL (`/#715b8c74`). Share the link to share the city.
 
 ## Code layout

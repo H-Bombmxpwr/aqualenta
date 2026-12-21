@@ -79,16 +79,18 @@ export class Score {
     this.apply();
   }
 
-  apply() {
+  apply(tc = 0.5) {
     if (!this.bus) return;
     const v = (this.audio.vol.music ?? 0.45) * this.level * 0.9;
-    this.bus.gain.setTargetAtTime(this.on ? v : 0, this.audio.ctx.currentTime, 0.5);
+    const t = this.audio.ctx.currentTime;
+    this.bus.gain.cancelScheduledValues(t);
+    this.bus.gain.setTargetAtTime(this.on ? v : 0, t, tc);
   }
 
   duck(level) {
     if (level === this.level) return;
     this.level = level;
-    this.apply();
+    this.apply(level === 0 ? 0.05 : 0.5); // out of the way at once for the yacht's song
   }
 
   /** what's going on: speed 0..1 (of top speed), chase 0..3 stars, festa 0/1, night 0..1 */
@@ -97,9 +99,12 @@ export class Score {
   }
 
   tick(dt) {
-    if (!this.on || !this.bus || this.audio.vol.music * this.level <= 0.001) return;
+    if (!this.on || !this.bus) return;
     const ctx = this.audio.ctx;
-    if (ctx.state !== 'running') return;
+    // silent (ducked under the yacht's song, muted, suspended): don't let
+    // missed notes pile up, or they'd all play at once when it comes back
+    if (this.audio.vol.music * this.level <= 0.001 || ctx.state !== 'running') { this.next = ctx.currentTime + 0.15; return; }
+    if (this.next < ctx.currentTime) this.next = ctx.currentTime + 0.05;
     // the mix follows the mood, smoothly
     const m = this.mood, chase = Math.min(1, m.chase), festa = chase ? 0 : m.festa;
     const fast = Math.min(1, Math.max(0, (m.speed - 0.25) / 0.6));

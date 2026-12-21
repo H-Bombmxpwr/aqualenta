@@ -27,7 +27,7 @@ import { Minimap } from '../ui/minimap.js';
 import { Spray } from '../boats/spray.js';
 import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
 import { Abilities, QUIRKS } from '../boats/abilities.js';
-import { Trials, TRIALS } from '../missions/trials.js';
+import { Trials, TRIALS, TRIAL_ORDER } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
 import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal } from '../world/finder.js';
@@ -163,6 +163,7 @@ export class Game {
       onMenuOpen: (id) => {
         if (id === 'album-menu') { this.ui.renderAlbum(this.album.cards, (at) => { this.album.remove(at); this.ui.renderAlbum(this.album.cards); }); this.ui.renderCatch(this.fishing.entries); }
         if (id === 'daily-menu') this._renderDaily();
+        if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));
         this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
         this._boatRoom();
       },
@@ -386,8 +387,8 @@ export class Game {
     this.player.updateVisual(0);
     this._configureWakes(PLAYER_BOATS[type]);
     // the yacht's song replaces whatever is playing, right away, and loops until you leave it
-    if (type === 'yacht') { this.music.duck(0); this.partyMusic.start(); this.partyMusic.setLevel(0.9); }
-    else { this.partyMusic.stop(); this.music.duck(1); }
+    if (type === 'yacht') { this.music.duck(0); this.score.duck(0); this.partyMusic.start(); this.partyMusic.setLevel(0.9); }
+    else { this.partyMusic.stop(); this.music.duck(1); this.score.duck(1); }
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
     this.rowing.reset();
@@ -834,6 +835,7 @@ export class Game {
     this.audio.vol.music = settings.musicOn === false ? 0 : settings.music ?? 0.45;
     this.audio.applyVolumes();
     this.music.apply();
+    this.score.apply();
   }
 
   resize() {

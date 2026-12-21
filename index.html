@@ -109,7 +109,7 @@
     </div>
     <div id="flash"></div>
     <!-- Radio Venezia: one line at a time -->
-    <div id="radio" class="hidden"><span class="rd-ic">📻</span><span id="radio-t"></span></div>
+    <div id="radio" class="hidden"><span class="rd-ic"><svg class="ic"><use href="#i-radio"/></svg></span><span id="radio-t"></span></div>
     <!-- the gondola's rhythm bar: stroke when the marker is in the green -->
     <div id="row-meter" class="hidden"><div class="rm-l">Row in time<span class="desktop-only">: tap <kbd>W</kbd></span></div><div class="rm-bar"><div class="rm-zone"></div><div class="rm-mk"></div></div><div class="rm-g" id="rm-g"></div></div>
     <!-- the tour -->
@@ -157,34 +157,77 @@
 
     <div id="touch-joystick"></div>
     <div id="touch-buttons" class="touch-only">
-      <button data-action="autopilot" aria-label="Autopilot">⛵</button>
-      <button data-action="ability" aria-label="Quirk">★</button>
-      <button data-action="camera" aria-label="Camera">◉</button>
-      <button data-action="menu" aria-label="Menu">☰</button>
+      <button data-action="autopilot" aria-label="Autopilot"><svg class="ic"><use href="#i-wheel"/></svg></button>
+      <button data-action="ability" aria-label="Quirk"><svg class="ic"><use href="#i-spark"/></svg></button>
+      <button data-action="camera" aria-label="Camera"><svg class="ic"><use href="#i-spyglass"/></svg></button>
+      <button data-action="menu" aria-label="Menu"><svg class="ic"><use href="#i-gear"/></svg></button>
     </div>
     <button id="touch-boost" class="touch-only" aria-label="Boost">Boost</button>
     <button id="touch-row" class="touch-only hidden" aria-label="Row a stroke">Row</button>
     <div id="touch-lever" aria-label="Throttle"><div class="notch"></div><div class="knob">N</div></div>
 
 
-    <!-- top-right toolbar: each opens its own panel -->
+    <!-- icons: brass line drawings, used by the toolbar and the touch buttons -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-gondola" viewBox="0 0 24 24"><path d="M1.6 13.4c5 4.6 13.6 4.4 19.6-1.4-5.6 2.6-13.6 3.2-19.6 1.4z" fill="currentColor"/><path d="M1.6 13.4c-.7-1.5-.1-2.8 1.3-2.9"/><path d="M21.2 12l.5-4.6M20.2 8.6h2.4M20.4 10.2h2"/><path d="M8 15V9.4"/><circle cx="8" cy="7.6" r="1.2" fill="currentColor"/><path d="M5.4 5.2l5.2 13.6"/></symbol>
+        <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.4l5.4-2 7.2 2.4 5.4-2v13.4l-5.4 2-7.2-2.4-5.4 2z"/><path d="M8.4 4.4v13.4M15.6 6.8v6"/><path d="M15.6 21.4s-3.4-3.6-3.4-6a3.4 3.4 0 0 1 6.8 0c0 2.4-3.4 6-3.4 6z" fill="currentColor" stroke="none"/><circle cx="15.6" cy="15.2" r="1.2" fill="#1a1f22" stroke="none"/></symbol>
+        <symbol id="i-watch" viewBox="0 0 24 24"><circle cx="12" cy="13.6" r="7.6"/><path d="M10.2 3.2h3.6M12 3.2v2.8M18 6.6l1.3-1.3"/><path d="M12 13.6V9.4M12 13.6l3 2"/><path d="M12 7.2v.6M18.4 13.6h-.6M12 20v-.6M5.6 13.6h.6"/></symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.8" y="5.2" width="16.4" height="15.2" rx="1.8"/><path d="M3.8 9.6h16.4M8.2 3v4.2M15.8 3v4.2"/><path d="M12 11.6l1 2.3 2.4.2-1.8 1.6.6 2.4L12 16.8l-2.2 1.3.6-2.4-1.8-1.6 2.4-.2z" fill="currentColor"/></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2.4v3M12 18.6v3M2.4 12h3M18.6 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M15.2 3.6a8.6 8.6 0 1 0 5.4 13.2A7 7 0 0 1 15.2 3.6z" fill="currentColor"/><path d="M18.6 4.2l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z"/></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><rect x="2.8" y="7.6" width="18.4" height="12" rx="1.6"/><path d="M8 7.6l1.6-2.8h4.8L16 7.6"/><circle cx="12" cy="13.6" r="3.6"/><circle cx="12" cy="13.6" r="1.3" fill="currentColor"/><path d="M5.4 10.2h1.8"/></symbol>
+        <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.4"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><path d="M12 1.8v4.2M12 18v4.2M1.8 12H6M18 12h4.2M4.8 4.8l3 3M16.2 16.2l3 3M19.2 4.8l-3 3M7.8 16.2l-3 3M12 10.3V6M12 13.7V18M10.3 12H6M13.7 12H18"/></symbol>
+        <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 3.4c.6 4.6 2 6 6.6 6.6-4.6.6-6 2-6.6 6.6-.6-4.6-2-6-6.6-6.6 4.6-.6 6-2 6.6-6.6z" fill="currentColor" fill-opacity=".35"/><path d="M18.2 13.6c.3 2.1.9 2.7 3 3-2.1.3-2.7.9-3 3-.3-2.1-.9-2.7-3-3 2.1-.3 2.7-.9 3-3zM18.4 2.6v3M16.9 4.1h3"/></symbol>
+        <symbol id="i-spyglass" viewBox="0 0 24 24"><g transform="rotate(-32 12 12)"><rect x="1.8" y="10.4" width="5" height="3.2" rx=".5"/><rect x="6.8" y="9.6" width="6.6" height="4.8" rx=".5"/><rect x="13.4" y="8.6" width="8.4" height="6.8" rx=".7"/></g><path d="M9 17.6l-2.4 4M12.4 16.4l2.4 5.2"/></symbol>
+        <symbol id="i-postcard" viewBox="0 0 24 24"><rect x="2.4" y="5.2" width="19.2" height="13.6" rx="1.2"/><path d="M11.4 7.8v8.4M13.6 13.4h5.6M13.6 15.8h4"/><rect x="15.6" y="7.6" width="3.6" height="3.8" stroke-dasharray="1 .8"/><path d="M4.4 15.4c1.4-3.6 3.6-3.6 5 0M5.4 15.4V13M8.4 15.4V13"/></symbol>
+        <symbol id="i-radio" viewBox="0 0 24 24"><rect x="2.6" y="7.6" width="18.8" height="12.4" rx="2"/><path d="M6 7.6l11-4.4"/><circle cx="15.6" cy="13.8" r="3.2"/><path d="M5.6 11.4h5.2M5.6 14h5.2M5.6 16.6h5.2"/></symbol>
+        <symbol id="i-key" viewBox="0 0 24 24"><circle cx="6.4" cy="12" r="3.6"/><circle cx="6.4" cy="12" r="1.2"/><path d="M10 12h11.4M17.6 12v3.4M20.2 12v2.4"/></symbol>
+        <symbol id="i-gear" viewBox="0 0 24 24"><path d="M18.24 9.86L21.2 10.09v3.82l-2.96.23-.31.76 1.93 2.26-2.7 2.7-2.26-1.93-.76.31-.23 2.96h-3.82l-.23-2.96-.76-.31-2.26 1.93-2.7-2.7 1.93-2.26-.31-.76-2.96-.23v-3.82l2.96-.23.31-.76-1.93-2.26 2.7-2.7 2.26 1.93.76-.31.23-2.96h3.82l.23 2.96.76.31 2.26-1.93 2.7 2.7-1.93 2.26z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+      </defs>
+    </svg>
+
+    <!-- the top bar: Voyage (things to do) on the left, Helm and Log on the right;
+         the middle is left free for the trial / job panels. Icons only: hover for names -->
     <div id="topbar">
-      <!-- things you do: along the top -->
-      <div class="tb-row">
-        <button data-panel="boats-menu" title="Boats"><span class="ic">⛵</span><span class="lb">Boats</span></button>
-        <button data-panel="teleport-menu" title="Teleport"><span class="ic">✦</span><span class="lb">Teleport</span></button>
-        <button data-action="photo" title="Photo mode (O)"><span class="ic">📷</span><span class="lb">Photo</span></button>
-        <button data-panel="time-menu" title="Time of day"><span class="ic" id="tb-time-ic">☀</span><span class="lb">Time</span></button>
-        <button data-panel="daily-menu" title="Daily challenge"><span class="ic">📅</span><span class="lb">Daily</span></button>
+      <div class="tb-group" data-label="Voyage">
+        <button data-panel="boats-menu" data-tip="Boats"><svg class="ic"><use href="#i-gondola"/></svg></button>
+        <button data-panel="teleport-menu" data-tip="Teleport"><svg class="ic"><use href="#i-map"/></svg></button>
+        <button data-panel="trials-menu" data-tip="Trials · T"><svg class="ic"><use href="#i-watch"/></svg></button>
+        <button data-panel="daily-menu" data-tip="Daily challenge"><svg class="ic"><use href="#i-calendar"/></svg></button>
+        <button data-panel="time-menu" data-tip="Time &amp; weather"><svg class="ic"><use id="tb-time-ic" href="#i-sun"/></svg></button>
+        <button data-action="photo" data-tip="Photo mode · O"><svg class="ic"><use href="#i-camera"/></svg></button>
       </div>
-      <!-- things to look at: a column down the side -->
-      <div class="tb-col">
-        <button data-panel="album-menu" title="Postcard album"><span class="ic">🖼</span><span class="lb">Album</span></button>
-        <button data-panel="controls-menu" title="Controls"><span class="ic">⌨</span><span class="lb">Controls</span></button>
+      <div class="tb-right">
+        <div class="tb-group" data-label="Helm">
+          <button data-action="autopilot" data-tip="Autopilot · P"><svg class="ic"><use href="#i-wheel"/></svg></button>
+          <button data-action="ability" data-tip="Boat quirk · E"><svg class="ic"><use href="#i-spark"/></svg></button>
+          <button data-action="camera" data-tip="Camera view · C"><svg class="ic"><use href="#i-spyglass"/></svg></button>
+        </div>
+        <div class="tb-group" data-label="Log">
+          <button data-panel="album-menu" data-tip="Postcard album"><svg class="ic"><use href="#i-postcard"/></svg></button>
+          <button data-panel="controls-menu" data-tip="Controls"><svg class="ic"><use href="#i-key"/></svg></button>
+          <button data-panel="menu" data-tip="Settings · Esc"><svg class="ic"><use href="#i-gear"/></svg></button>
+        </div>
       </div>
     </div>
 
     <button id="rescue" class="hidden">Stuck? <b>Teleport to safety</b></button>
+
+    <div id="trials-menu" class="overlay menu-panel hidden">
+      <div class="panel">
+        <h2>Trials</h2>
+        <div class="row hint"><span>Gates float along the canals from wherever you are. Follow the light beam through each one. <kbd>T</kbd> starts a sprint, or cancels a run.</span></div>
+        <div class="trials-list">
+          <button class="trial-btn" data-trial="sprint"><svg class="ic"><use href="#i-watch"/></svg><b>Sprint</b><small>~0.6 km</small><em id="tr-sprint"></em></button>
+          <button class="trial-btn" data-trial="tour"><svg class="ic"><use href="#i-map"/></svg><b>Grand Tour</b><small>~1.5 km</small><em id="tr-tour"></em></button>
+          <button class="trial-btn" data-trial="timeattack"><svg class="ic"><use href="#i-spark"/></svg><b>Time Attack</b><small>endless: each gate adds time</small><em id="tr-timeattack"></em></button>
+          <button class="trial-btn" data-trial="regatta"><svg class="ic"><use href="#i-gondola"/></svg><b>Regatta</b><small>race 3 crews</small><em id="tr-regatta"></em></button>
+        </div>
+        <div class="row hint">Best times are kept for each Venice (world seed).</div>
+        <div class="row center"><button class="primary close-panel">Done</button></div>
+      </div>
+    </div>
 
     <div id="boats-menu" class="overlay menu-panel hidden">
       <div class="panel">
@@ -220,7 +263,7 @@
 
     <div id="daily-menu" class="overlay menu-panel hidden">
       <div class="panel">
-        <h2>📅 Daily challenge</h2>
+        <h2>Daily challenge</h2>
         <div class="row center hint" id="dl-day"></div>
         <div class="row center"><span class="streak" id="dl-streak"></span></div>
         <div class="row center">
@@ -247,26 +290,26 @@
           <tr><td>Cut the throttle</td><td><kbd>Space</kbd></td><td></td><td>double-tap the lever</td></tr>
           <tr><td>Steer</td><td><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd></td><td>left stick</td><td>joystick (left side)</td></tr>
           <tr><td>Boost</td><td><kbd>Shift</kbd></td><td>A</td><td>Boost button</td></tr>
-          <tr><td>Autopilot</td><td><kbd>P</kbd></td><td>X</td><td>⛵</td></tr>
-          <tr><td>Your boat's quirk</td><td><kbd>E</kbd></td><td></td><td>★</td></tr>
+          <tr><td>Autopilot</td><td><kbd>P</kbd></td><td>X</td><td><svg class="ic"><use href="#i-wheel"/></svg></td></tr>
+          <tr><td>Your boat's quirk</td><td><kbd>E</kbd></td><td></td><td><svg class="ic"><use href="#i-spark"/></svg></td></tr>
           <tr><td>Cycle boats / your saved boat</td><td><kbd>V</kbd> / <kbd>R</kbd></td><td></td><td>Boats menu</td></tr>
           <tr><td>Gondola: row a stroke (in time with the oar) / back stroke</td><td>tap <kbd>W</kbd> / <kbd>S</kbd></td><td>RT / LT</td><td>Row button</td></tr>
           <tr><td>Barge (on a big lake) / back</td><td><kbd>B</kbd></td><td></td><td>tap the prompt</td></tr>
           <tr class="grp"><th colspan="4">Things to do</th></tr>
           <tr><td>Fish: cast, strike, reel (stopped on open water)</td><td><kbd>J</kbd></td><td></td><td>tap the prompt / panel</td></tr>
-          <tr><td>Speed trial / cancel a trial, fare or delivery</td><td><kbd>T</kbd></td><td></td><td>Settings → trials</td></tr>
-          <tr><td>Photo mode</td><td><kbd>O</kbd></td><td></td><td>Settings → 📷 Photo</td></tr>
-          <tr><td>Daily challenge</td><td>📅 in the toolbar</td><td></td><td>☰ → 📅 Daily</td></tr>
+          <tr><td>Speed trial / cancel a trial, fare or delivery</td><td><kbd>T</kbd> · <svg class="ic"><use href="#i-watch"/></svg></td><td></td><td><svg class="ic"><use href="#i-gear"/></svg> → Trials</td></tr>
+          <tr><td>Photo mode</td><td><kbd>O</kbd> · <svg class="ic"><use href="#i-camera"/></svg></td><td></td><td><svg class="ic"><use href="#i-gear"/></svg> → Photo</td></tr>
+          <tr><td>Daily challenge</td><td><svg class="ic"><use href="#i-calendar"/></svg></td><td></td><td><svg class="ic"><use href="#i-gear"/></svg> → Daily</td></tr>
           <tr><td colspan="4" class="note">Taxi: stop by a yellow passenger, take them to the yellow beam</td></tr>
           <tr><td colspan="4" class="note">Deliveries: stop at a crate dock, take the load to the beam</td></tr>
           <tr><td colspan="4" class="note">Bottles: drive through them. Postcards: stop in the orange ring</td></tr>
           <tr><td colspan="4" class="note">Parking: stop inside a berth with blue poles and a P</td></tr>
           <tr class="grp"><th colspan="4">Camera & screen</th></tr>
-          <tr><td>Camera: chase, cockpit, cinematic</td><td><kbd>C</kbd></td><td>Y</td><td>◉</td></tr>
+          <tr><td>Camera: chase, cockpit, cinematic</td><td><kbd>C</kbd></td><td>Y</td><td><svg class="ic"><use href="#i-spyglass"/></svg></td></tr>
           <tr><td>Look around</td><td>drag the mouse</td><td>right stick</td><td>drag (right side)</td></tr>
           <tr><td>Map / minimap</td><td><kbd>M</kbd> / <kbd>N</kbd></td><td></td><td>tap the minimap</td></tr>
           <tr><td>Hide the HUD / mute / fullscreen</td><td><kbd>H</kbd> / <kbd>K</kbd> / <kbd>F</kbd></td><td></td><td></td></tr>
-          <tr><td>Menu / leave photo mode</td><td><kbd>Esc</kbd></td><td>Start</td><td>☰</td></tr>
+          <tr><td>Menu / leave photo mode</td><td><kbd>Esc</kbd></td><td>Start</td><td><svg class="ic"><use href="#i-gear"/></svg></td></tr>
           <tr><td>Sailboat: wind direction / strength</td><td><kbd>[</kbd><kbd>]</kbd> / <kbd>-</kbd><kbd>=</kbd></td><td></td><td>wind panel</td></tr>
         </table>
         <div class="row center"><button class="primary close-panel">Done</button></div>
@@ -321,11 +364,11 @@
       <div class="panel">
         <h2>Settings</h2>
         <div class="panel-nav">
-          <button data-goto="boats-menu">⛵ Boats</button><button data-goto="teleport-menu">✦ Teleport</button><button data-goto="album-menu">🖼 Album</button><button data-goto="time-menu">☀ Time</button><button data-goto="daily-menu">📅 Daily</button><button data-action="photo">📷 Photo</button><button data-goto="controls-menu">⌨ Controls</button>
+          <button data-goto="boats-menu"><svg class="ic"><use href="#i-gondola"/></svg> Boats</button><button data-goto="teleport-menu"><svg class="ic"><use href="#i-map"/></svg> Teleport</button><button data-goto="trials-menu"><svg class="ic"><use href="#i-watch"/></svg> Trials</button><button data-goto="daily-menu"><svg class="ic"><use href="#i-calendar"/></svg> Daily</button><button data-goto="time-menu"><svg class="ic"><use href="#i-sun"/></svg> Time</button><button data-action="photo"><svg class="ic"><use href="#i-camera"/></svg> Photo</button><button data-goto="album-menu"><svg class="ic"><use href="#i-postcard"/></svg> Album</button><button data-goto="controls-menu"><svg class="ic"><use href="#i-key"/></svg> Controls</button>
         </div>
         <div class="row center">
           <button id="m-resume" class="primary">Resume</button>
-          <button data-goto="controls-menu">⌨ Controls</button>
+          <button data-goto="controls-menu">Controls</button>
         </div>
 
         <h3>Drive</h3>
@@ -343,15 +386,6 @@
             <button data-v="chase">Chase</button><button data-v="cockpit">Cockpit</button><button data-v="cinematic">Cinematic</button>
           </div>
         </div>
-
-        <h3>Speed trials</h3>
-        <div class="row">
-          <button class="trial-btn" data-trial="sprint">Sprint<small>~0.6 km</small></button>
-          <button class="trial-btn" data-trial="tour">Grand Tour<small>~1.5 km</small></button>
-          <button class="trial-btn" data-trial="timeattack">Time Attack<small>endless</small></button>
-          <button class="trial-btn" data-trial="regatta">Regatta<small>race 3 crews</small></button>
-        </div>
-        <div class="row hint">Gates float along the canals from where you are. Follow the light beam. Press <kbd>T</kbd> to start a sprint or cancel.</div>
 
         <h3>Logbook</h3>
         <div class="row hint" id="m-log"></div>
