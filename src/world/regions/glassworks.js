@@ -7,9 +7,9 @@
 // heaps of broken coloured glass (cullet) wait by the furnace doors.
 import { hash, rngFrom } from '../../core/rng.js';
 import * as LM from '../landmarks.js';
-import { CELL, col, shade, mix, STONE } from './kit.js';
+import { CELL, col, shade, mix, shades, STONE } from './kit.js';
 
-const BRICKY = ['#b5523b', '#a8442f', '#c8603f', '#d9a55b', '#bf6a4a', '#e9c97a', '#c97b63', '#9c4a34', '#d98c5f'].map(col);
+const BRICKY = shades(['#b5523b', '#a8442f', '#c8603f', '#d9a55b', '#bf6a4a', '#e9c97a', '#c97b63', '#9c4a34', '#d98c5f']);
 const GLASS = ['#3fb0e8', '#e8445a', '#5fd07a', '#f2c230', '#b06ae0', '#ff8c3a'].map(col);
 const FIRE = col('#ff9a3c'), HALL = col('#9c4a34'), ROOF = col('#7a4030');
 

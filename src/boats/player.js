@@ -85,6 +85,7 @@ export class PlayerBoat {
     this.boostIdle = 0;
     this.mods = NO_MODS;
     this.air = 0; this.airVel = 0; // height of a hop off the water
+    this.hitHeat = 0; // recent wall hits, fading: damps the next bounce so you can't ping-pong down a narrow canal
     this.tumble = 0; // 0..1 after a hard knock: the helm loses its grip and the hull spins, skids and rocks free
     this.setType(type);
   }
@@ -112,6 +113,7 @@ export class PlayerBoat {
     this.mods = NO_MODS;
     this.air = this.airVel = 0;
     this.tumble = 0;
+    this.hitHeat = 0;
     // the special boats (see hydrofoil.js, duckboat.js, seaplane.js): height above
     // the water (foils, dry land, flight), their own walls, or none at all
     this.lift = 0;
@@ -411,7 +413,7 @@ export class PlayerBoat {
       vf += (tx * fx + tz * fz) * 0.3 * k * k * dt;
       vl += (tx * rx + tz * rz) * 0.9 * k * k * dt;
     }
-    vl -= vl * Math.min(1, sp.latDrag * md.latDrag * (1 - 0.75 * this.tumble) * dt); // (a knocked hull skids)
+    vl -= vl * Math.min(1, sp.latDrag * md.latDrag * (1 - 0.75 * this.tumble / (1 + 2 * this.hitHeat)) * dt); // (a knocked hull skids, unless it keeps hitting things)
     // rough water (storms): gusts and cross-seas shove you about, and each wave
     // you pound into takes speed off; small boats get the worst of it
     const riding = (this.lift || 0) > 0.6; // (up on foils, or flying: clear of the waves)
@@ -440,6 +442,7 @@ export class PlayerBoat {
     this.revBlend = (this.revBlend ?? 1) + ((backing ? -1 : 1) - (this.revBlend ?? 1)) * Math.min(1, dt * 4);
     const dir = this.revBlend;
     const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn * md.turn;
+    this.hitHeat = Math.max(0, this.hitHeat - dt * 1.1);
     // knocked silly: the helm barely holds the spin, which the water slows down by itself
     const tum = this.tumble;
     this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response * md.response * (1 - 0.92 * tum));
@@ -612,7 +615,10 @@ export class PlayerBoat {
         }
       }
     }
-    if (this._kHit) this._knock(...this._kHit);
+    if (this._kHit) {
+      this._knock(...this._kHit);
+      if (this._kHit[2] > 1) this.hitHeat = Math.min(2, this.hitHeat + 0.8);
+    }
     this.yawRate = Math.max(-3.2, Math.min(3.2, this.yawRate));
   }
 
@@ -631,7 +637,8 @@ export class PlayerBoat {
     const hit = -vn, m = this.mass, I = this.inertia;
     // quirks: rubber fenders bounce back; faster hits bounce a touch more than gentle ones; a slow push just stops
     const e0 = this.mods.bounce ?? sp.bounce ?? 0.25;
-    const e = hit < 0.5 ? 0 : Math.min(0.8, e0 + 0.15 * Math.max(0, Math.min(1, (hit - 4) / 8)));
+    // ...and a hit straight after another hardly bounces at all, so the walls of a narrow canal can't bat you back and forth
+    const e = hit < 0.5 ? 0 : Math.min(0.8, e0 + 0.15 * Math.max(0, Math.min(1, (hit - 4) / 8))) / (1 + 2.5 * this.hitHeat);
     const cn = cz * nx - cx * nz;
     const j = ((1 + e) * hit) / (1 / m + (cn * cn) / I);
     this.vx += (j * nx) / m;
@@ -668,7 +675,7 @@ export class PlayerBoat {
     const rag = Math.max(0, Math.min(1, (hit - 5) / 9));
     this.rollVel += -lat * Math.min(1.6 + 2.2 * rag, hit * 0.35);
     this.pitchVel += Math.sign(along) * Math.min(0.8 + 1.2 * rag, hit * 0.15);
-    if (rag > 0) {
+    if (rag > 0 && this.hitHeat < 0.5) {
       this.tumble = Math.max(this.tumble, 0.35 + 0.65 * rag);
       // a little more swing than the impulse alone (it reads), for an off-centre hit; a square one just stops
       this.yawRate += Math.max(-1, Math.min(1, spin)) * rag * 0.9;

@@ -13,6 +13,7 @@ import { modelMarketBoat, modelRubbishBoat } from './cityBoats.js';
 import { modelFireboat } from './fireboat.js';
 import { modelDuckboat } from './duckboat.js';
 import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
+import { modelSeaHeli, SEAHELI_HULL } from './seaHeli.js';
 import { modelGarbageBarge } from './garbageBarge.js';
 import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelLiner, LINER, linerGlow } from './liner.js';
@@ -258,11 +259,23 @@ export const PLAYER_BOATS = {
     name: 'Seaplane',
     blurb: 'taxi it about the lagoon, then take off (E) and fly anywhere: lands on open water only',
     model: (b) => modelSeaplane(b),
-    // up to ~100 kn on the water, built gradually (take-off at 67 kn); up to 211 kn in the air (seaplane.js)
+    // up to ~100 kn on the water, built gradually (take-off at 58 kn); up to 211 kn in the air (seaplane.js)
     thrust: 5.4, linDrag: 0.04, quadDrag: dragFor(51.4, 5.4, 0.04), spool: 0.55, latDrag: 1.6, turn: 0.9, response: 2.2,
     hull: SEAPLANE_HULL, halfBeam: 1.6, length: 9.6, camDist: 17, camHeight: 5.5, build: 0.7,
     pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
     engineSound: { pitch: 1.3, tone: 1.5, gain: 1.3, prop: 1 },
+  },
+  heli: {
+    noFigurehead: true, // (no bow to speak of: the glass nose)
+    name: 'Sea helicopter',
+    blurb: 'a rescue helicopter on a boat hull: lifts off anywhere (E), lands on water, quays, squares or roofs',
+    model: (b) => modelSeaHeli(b),
+    // only ~7 kn on the water (the rotor's downwash is all it has to push with), but it turns on the spot;
+    // up to 140 kn in the air (seaHeli.js)
+    thrust: 0.9, linDrag: 0.12, quadDrag: dragFor(3.6, 0.9, 0.12), spool: 0.6, latDrag: 2.2, turn: 1.0, response: 2.0,
+    hull: SEAHELI_HULL, halfBeam: 2.25, length: 9.6, camDist: 19, camHeight: 6.5, build: 0.8,
+    pitchHz: 0.8, rollHz: 0.7, damp: 0.45, trim: 0.15, bank: 0.1,
+    engineSound: { pitch: 0.75, tone: 0.9, gain: 1.35, prop: 1 },
   },
 };
 
@@ -343,4 +356,11 @@ for (const s of Object.values(PLAYER_BOATS)) {
   s.inertia = yawInertia(s.mass, s.length, s.halfBeam * 2);
 }
 
-export const BOAT_ORDER = ['skiff', 'dinghy', 'runabout', 'speedboat', 'hydrofoil', 'fanboat', 'taxi', 'topo', 'market', 'rubbish', 'police', 'ambulance', 'fireboat', 'duck', 'gondola', 'sailboat', 'seaplane', 'vaporetto'];
+/** the Boats panel's groups, in order (every boat in BOAT_ORDER is in one) */
+export const BOAT_GROUPS = [
+  ['Small & fast', ['skiff', 'dinghy', 'runabout', 'speedboat', 'hydrofoil', 'fanboat']],
+  ['Classic', ['gondola', 'sailboat', 'duck']],
+  ['Working boats', ['taxi', 'vaporetto', 'topo', 'market', 'rubbish', 'police', 'ambulance', 'fireboat']],
+  ['Flying', ['seaplane', 'heli']],
+];
+export const BOAT_ORDER = BOAT_GROUPS.flatMap(([, ks]) => ks); // (V goes round them in the panel's order)

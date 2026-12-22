@@ -13,19 +13,20 @@ import { Hydrofoil } from './hydrofoil.js';
 import { Fireboat } from './fireboat.js';
 import { Duck } from './duckboat.js';
 import { Seaplane } from './seaplane.js';
+import { SeaHeli } from './seaHeli.js';
 import { CruiseHeli } from './cruiseHeli.js';
 import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** name + one-line description of each boat's quirk (key: what E does, if anything) */
 export const QUIRKS = {
-  skiff: { name: 'Snap turn', text: 'Tap boost while steering hard to flick round in a sliding 180°.' },
+  skiff: { name: 'Snap turn', key: 'snap', text: 'E at speed: flick round in a sliding 180°, the way you’re steering (left if you aren’t). Boost is just boost.' },
   dinghy: { name: 'Rubber fender', key: 'hop', text: 'Bounces off walls without losing speed and hops off other boats’ wakes. E: hop.' },
   runabout: { name: 'Rooster tail', text: 'Boost throws a huge plume of spray that rocks the boats around you. Hard knocks cost it more speed.' },
   fanboat: { name: 'Air rudder', text: 'Nothing under the water: it slides like it’s on ice. The rudders steer the propeller’s blast, so keep the throttle on to turn; let go and it glides on sideways. Hold a long drift for a score.' },
@@ -43,6 +44,7 @@ export const QUIRKS = {
   fireboat: { name: 'Water cannons', key: 'cannons', text: 'Fires break out about the city while you’re aboard: follow the smoke. E: both cannons on and off, the bow one ahead and the stern one astern, blue lights flashing; each swings onto a fire within 45 m (and they soak anyone else in the way).' },
   duck: { name: 'Amphibious', text: 'Drives straight up any island’s beach and on across the fields, round the houses (not up the mountains, or the city’s quays). Slow on land, wobbly afloat.' },
   seaplane: { name: 'Take off', key: 'fly', text: 'E at 30 kn with clear water ahead: take off and fly anywhere, over the city and the mountains. E again to come down: it only lands on open water. Needs wide water to taxi (the wings).' },
+  heli: { name: 'Lift off', key: 'fly', text: 'E: straight up to cruising height from anywhere, and fly at up to 140 kn. E again to come straight down onto whatever is below: water, a quay, a square or a roof. On the water the rotor pushes it along slowly; on land it stays put until you lift off. V in the air: swap to the seaplane.' },
   garbage: { name: 'Crane', key: 'crane', text: 'Stop beside floating junk (on the minimap) and press E: the crane grabs it and drops it in the hold. Paid by weight. B: the next big ship; V: back to your boat.' },
   cruise: { name: 'Helicopter', key: 'heli', text: 'E: the helicopter on the foredeck lifts off, flies a lap round the ship and lands again. E while it’s up: the ship’s horn, and everything ahead gets out of the way. B: the next big ship; V: back to your boat.' },
   liner: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. Switch to the cinematic camera for something special. O or V: back to your boat.' },
@@ -114,7 +116,8 @@ export class Abilities {
     if (prev && prev.dispose) prev.dispose(p);
     const K = SPECIAL[p.type];
     // (the same boat rebuilt, say in new paint: it carries on where it was)
-    this.special = K ? new K(this.g, p, prev instanceof K ? prev : null) : null;
+    // (one flier to the other in mid-air, V: the new one carries on flying)
+    this.special = K ? new K(this.g, p, prev instanceof K || (K.flier && prev && prev.constructor.flier) ? prev : null) : null;
     this.g.jobs.cancelCargo(null);
     this.g.jobs.onCargoLoaded = () => this._load(this.g.player);
     if (p.cargo) { p.loaded = true; p.cargo.visible = true; }
@@ -138,6 +141,10 @@ export class Abilities {
       case 'hop':
         if (p.speed > 3 && p.hop(2.4 + Math.min(1.5, p.speed * 0.08))) { g.audio.whoosh(); ui.toast('Hop!', 900); }
         else ui.toast(`${q.name}: ${q.text} (get moving to hop)`, 3600);
+        return;
+      case 'snap':
+        if (p.forwardSpeed > 4 && this.snapCool <= 0) this.wantSnap = true;
+        else if (p.forwardSpeed <= 4) ui.toast('Get moving to snap round', 1400);
         return;
       case 'skier':
         if (this.skier) { this._skierOff(); ui.toast('Skier back aboard'); } else this._skierOn(p);
@@ -260,12 +267,15 @@ export class Abilities {
     this.snapCool -= dt;
     switch (p.type) {
       case 'skiff':
-        // snap turn: a fresh boost press while steering hard at speed
-        if (boostEdge && Math.abs(ctrl.steer) > 0.7 && p.forwardSpeed > 4 && this.snapCool <= 0) {
-          this.snap = 0.62;
-          this.snapCool = 1;
-          p.yawRate = -Math.sign(ctrl.steer) * 5;
-          this.g.audio.whoosh();
+        // snap turn: E at speed (see trigger), the way you're steering, or to the left if you aren't
+        if (this.wantSnap) {
+          this.wantSnap = false;
+          if (p.forwardSpeed > 4 && this.snapCool <= 0) {
+            this.snap = 0.62;
+            this.snapCool = 1;
+            p.yawRate = -(Math.abs(ctrl.steer) > 0.15 ? Math.sign(ctrl.steer) : -1) * 5;
+            this.g.audio.whoosh();
+          }
         }
         if (this.snap > 0) {
           this.snap -= dt;
@@ -531,8 +541,8 @@ export class Abilities {
       } });
       if (!c.length) return;
       const [st, d] = c[Math.floor(Math.random() * c.length)];
-      // the timetable: the run at ~20 kn plus a little slack
-      this.line = { st, name: this._stopName(st), t: d / 9.5 + 20, horned: false, dwell: 0 };
+      // the timetable: the run at ~16 kn plus some slack
+      this.line = { st, name: this._stopName(st), t: d / 8 + 28, horned: false, dwell: 0 };
       g.ui.jobShow();
       g.ui.toast(`🚤 Line ${1 + (Math.abs(st.id.length * 7) % 9)}: next stop ${this.line.name}, ${Math.round(d)} m`, 3200);
     }

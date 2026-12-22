@@ -2,7 +2,7 @@
 // in islandLayout.js.
 import { hash, rngFrom, vnoise } from '../core/rng.js';
 import { S } from './layout.js';
-import { col, shade, mix } from './meshbuilder.js';
+import { col, shade, mix, shades } from './meshbuilder.js';
 import { G, islandAt, shoreRadius, islandHeight, islandSdf, forestAt } from './islandLayout.js';
 
 export { islandSdf, islandsNear, shoreRadius } from './islandLayout.js';
@@ -15,7 +15,7 @@ const FOREST_FLOOR = col('#4f6234');
 const GRASS = col('#8c9f4e'), GRASS2 = col('#7d8f45'), WHEAT = col('#cdb56a'), OLIVE_GROUND = col('#97a068'), HILLTOP = col('#738540');
 const CYPRESS = col('#2f4a2c'), PINE = col('#45603a'), OLIVE = col('#8a9a72'), TRUNK = col('#6b513a'), VINE = col('#5f7d36');
 const WALL_STONE = col('#bfb39a'), PLINTH = col('#a99a80');
-const VILLA_COLORS = ['#efe2c6', '#e8cf9f', '#e9c98f', '#f1e6d2', '#e2b98a'].map(col);
+const VILLA_COLORS = shades(['#efe2c6', '#e8cf9f', '#e9c98f', '#f1e6d2', '#e2b98a']);
 
 export function cypress(b, x, z, y, s = 1) {
   const h = (7 + s * 4), r = 0.75 * (0.8 + s * 0.4);

@@ -13,7 +13,7 @@ import { regionAtPoint } from '../world/regions/index.js';
 
 // how high the roofs (or the ground) are where there's no water: below this
 // over land, a plane coming down has hit something
-function roofAt(x, z) {
+export function roofAt(x, z) {
   const ground = terrainAt(x, z);
   const [gx, gz] = toGrid(x, z);
   const r = regionAtPoint(gx, gz);
@@ -23,7 +23,7 @@ function roofAt(x, z) {
   return 24; // the city's palazzi
 }
 const SPAN = 11.2, CRUISE = 105; // wingspan m, cruising height m
-const TAKEOFF = 15, LIFTOFF = 34.5; // m/s: the least it flies at once up (29 kn), and what it needs to take off (67 kn)
+const TAKEOFF = 15, LIFTOFF = 30; // m/s: the least it flies at once up (29 kn), and what it needs to take off (58 kn)
 const FLY = 108.5, APPROACH = 30; // top speed in the air (211 kn), and slowed for the landing (58 kn)
 const PROP = [0, 2.05, 3.55]; // propeller hub (model space)
 
@@ -81,7 +81,7 @@ export const SEAPLANE_HULL = [
 // flying into something: a short ray ahead along the flight path, against the
 // world's own meshes (towers, palazzi, mountains: whatever's really there)
 const ray = new THREE.Raycaster(), FROM = new THREE.Vector3(), DIR = new THREE.Vector3();
-function hitAhead(world, x, y, z, dx, dy, dz, len) {
+export function hitAhead(world, x, y, z, dx, dy, dz, len) {
   FROM.set(x, y, z);
   DIR.set(dx, dy, dz).normalize();
   ray.set(FROM, DIR);
@@ -93,18 +93,18 @@ function hitAhead(world, x, y, z, dx, dy, dz, len) {
 }
 
 /** the nearest open water to (x, z): a spiral out until there's room for the plane to sit */
-function waterNear(x, z) {
+export function waterNear(x, z, room = SPAN) {
   for (let r = 0; r <= 1500; r += 25) {
     const n = Math.max(1, Math.round((r * Math.PI * 2) / 40));
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2, wx = x + Math.cos(a) * r, wz = z + Math.sin(a) * r;
-      if (sdfWorld(wx, wz) > SPAN) return [wx, wz];
+      if (sdfWorld(wx, wz) > room) return [wx, wz];
     }
   }
   return null;
 }
 
-function terrainAt(x, z) {
+export function terrainAt(x, z) {
   const [gx, gz] = toGrid(x, z);
   let h = 0;
   for (const isl of islandsNear(gx, gz, 1)) h = Math.max(h, islandHeight(isl, gx, gz));
@@ -115,6 +115,8 @@ function terrainAt(x, z) {
 
 /** the seaplane's own behaviour (see abilities.js) */
 export class Seaplane {
+  static flier = true;
+
   constructor(g, p, prev = null) {
     this.g = g;
     this.flying = prev ? prev.flying : false;
@@ -142,11 +144,12 @@ export class Seaplane {
       return;
     }
     if (p.forwardSpeed < LIFTOFF) return g.ui.toast(`Too slow to fly: get up to ${Math.round(LIFTOFF * 1.944)} kn first`, 2200);
-    // a clear run ahead: open water for a hundred metres
+    // a clear run ahead: 70 m of water at least a wingspan wide, so a straight stretch of a wide canal will do
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-    for (let d = 0; d <= 100; d += 20) if (sdfWorld(p.x + fx * d, p.z + fz * d) < 9) return g.ui.toast('Not enough clear water ahead to take off', 2200);
+    for (let d = 0; d <= 70; d += 10) if (sdfWorld(p.x + fx * d, p.z + fz * d) < 5) return g.ui.toast('Not enough clear water ahead to take off: line up on a straight, wide stretch', 2200);
     this.flying = true;
     this.landing = false;
+    this.climbBoost = 18; // m/s: a steep first climb, up out of the canal before the buildings close in
     this.nose = p.pitch; this.bank = p.roll; // ease on from the water's attitude, no snap
     g.audio.whoosh();
     g.ui.toast('✈ Airborne! E to come down again (onto open water)', 2600);

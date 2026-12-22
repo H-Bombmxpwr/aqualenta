@@ -28,6 +28,8 @@ function impulse(ctx, seconds, decay) {
   return buf;
 }
 
+export const ENGINE_TRIM = 0.55, AMB_TRIM = 0.85, SCORE_TRIM = 3.2, PLAYLIST_TRIM = 1.25;
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -171,8 +173,10 @@ export class AudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol.master, t, 0.1);
-    this.engineBus.gain.setTargetAtTime(this.vol.engine, t, 0.1);
-    this.ambBus.gain.setTargetAtTime(this.vol.ambience, t, 0.1);
+    // the mix, balanced by measurement: the engine sat ~20 dB over the score, so it's trimmed ~5 dB here and
+    // the score brought up (score.js, music.js), the sliders still scaling each from there
+    this.engineBus.gain.setTargetAtTime(this.vol.engine * ENGINE_TRIM, t, 0.1);
+    this.ambBus.gain.setTargetAtTime(this.vol.ambience * AMB_TRIM, t, 0.1);
   }
 
   setMuted(m) {

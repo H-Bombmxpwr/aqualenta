@@ -5,6 +5,7 @@
 // cell.js decides where they go; these just draw them.
 import { col, shade, mix } from './meshbuilder.js';
 import { SLAB_TOP } from './layout.js';
+import { hash } from '../core/rng.js';
 
 const STONE = col('#ece6da'), STONE2 = col('#d9d1c2'), DARK = col('#22201d'), IRON = col('#2b2b2b');
 const BRICK = col('#a8573f'), LEAD = col('#7f8a8e'), TERRA = col('#b05c40'), WOOD = col('#6b4a30');
@@ -221,7 +222,7 @@ export function campo(b, rng, x0, z0, x1, z1, tree) {
   for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const r = Math.min(x1 - x0, z1 - z0) * 0.3;
     const bx = cx + a * r, bz = cz + c * r;
-    if (rng() < 0.6) tree(b, rng, bx, bz);
+    if (rng() < 0.6 || hash(Math.round(bx), Math.round(bz), 7130) < 0.75) tree(b, rng, bx, bz);
     else b.box(bx - (c ? 1.1 : 0.3), SLAB_TOP + 0.35, bz - (a ? 1.1 : 0.3), bx + (c ? 1.1 : 0.3), SLAB_TOP + 0.45, bz + (a ? 1.1 : 0.3), WOOD);
   }
 }

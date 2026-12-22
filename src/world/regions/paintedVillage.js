@@ -5,9 +5,9 @@
 // true. Along the fondamenta: striped curtains and awnings over the doors,
 // pots of geraniums, benches, and the odd lace-maker's stall.
 import { hash } from '../../core/rng.js';
-import { CELL, col, shade, mix, STONE, WOOD, WOOD_DARK, canalFronts } from './kit.js';
+import { CELL, col, shade, mix, shades, STONE, WOOD, WOOD_DARK, canalFronts } from './kit.js';
 
-const BRIGHT = ['#e8445a', '#3b7fd1', '#3fa86a', '#f2c230', '#e07a2e', '#9b5bc0', '#e86fa8', '#2fb5b5', '#d8463a', '#5aa0e0', '#8fc94a', '#f08a5d'].map(col);
+const BRIGHT = shades(['#e8445a', '#3b7fd1', '#3fa86a', '#f2c230', '#e07a2e', '#9b5bc0', '#e86fa8', '#2fb5b5', '#d8463a', '#5aa0e0', '#8fc94a', '#f08a5d']);
 
 export default {
   kind: 'paintedVillage', type: 'town', label: 'Painted village', group: 'Towns',
@@ -100,7 +100,7 @@ function fondamentaLife(b, sl, fond, ci, cj) {
         const p = out(P(u + 1.2, 0, w), 1.1);
         b.cyl(p[0], p[2], 0.8, 1.6, 0.7, 0.7, 6, WHITE);
         b.cyl(p[0], p[2], 1.6, 3.0, 0.04, 0.04, 4, WOOD_DARK);
-        b.cyl(p[0], p[2], 2.9, 3.4, 1.3, 0.05, 8, BRIGHT[k % BRIGHT.length]);
+        b.cyl(p[0], p[2], 2.9, 3.4, 1.3, 0.05, 8, BRIGHT[(k * 15) % BRIGHT.length]);
       }
     }
   });

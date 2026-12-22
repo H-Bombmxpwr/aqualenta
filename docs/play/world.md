@@ -14,6 +14,11 @@ and cut by narrow calli.
   canals.
 - **Moorings:** there are vaporetto stops, taxi stands, loading docks and blue parking berths, and gondolas and
   skiffs are moored along the quays.
+- **Greenery:** trees in stone planters line the wider quays, little gardens with lawns, hedges and shrubs
+  fill the courtyards, ivy climbs the walls here and there, window boxes flower, and roof gardens with
+  pergolas and small trees dot the rooftops.
+- **Colours:** each place has its own family of plaster colours, and every colour comes in about fifteen close
+  shades, so no two streets look alike while each town still reads as itself.
 
 **People.** Pedestrians walk the fondamenta and pigeons gather in the squares. Washing lines sway in the wind.
 Fishermen cast from the quay and go home after dark or when it rains. Cats sit on moored boats and watch you
@@ -105,7 +110,8 @@ Barrier beach (after the Lido)
 Walled shipyard (after the Arsenale)
 : A rectangle of brick walls and long sheds round an inner basin. You enter through a water gate between two
   crenellated towers. Inside, big three-masted ships are fitting out at the quay, hulls stand in their ribs
-  on the slipways, and there's a dry dock and a crane.
+  on the slipways, and there's a dry dock and a crane. Down the middle of the basin, lengthwise, lies one
+  giant old ship of the line, three gun decks high, its masts towering over the sheds; steer round it.
 
 Mainland port
 : A long industrial waterfront with deep docks. Gantry cranes stand over stacks of containers, with oil

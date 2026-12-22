@@ -32,9 +32,12 @@ Graphics
   - **Water reflections** and **spray**.
   - **Auto quality** (on by default): eases the graphics down a level while the frame rate stays under
     about 42, for that visit only, and back up when there's room again. Your own preset is kept.
+  - **Button notices** (on by default): the little notice that answers a key or button ("Searchlight on",
+    the camera's name, a boat's name). Switch it off to keep the screen quiet; jobs, lions and news still show.
 
 Sound
-: - **Volumes:** master, engine, ambience and music.
+: - **Volumes:** master, engine, ambience and music. The defaults are balanced so the music sits just under
+    the engine at full throttle.
   - **Music style:**
     - *Adaptive:* a synthesized score. Accordion and strings when idling, a pulse at speed, drums in a chase,
       a tarantella on festa nights.

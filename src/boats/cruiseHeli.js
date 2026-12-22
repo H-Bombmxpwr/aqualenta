@@ -7,11 +7,13 @@
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { HELI } from './cruiseShip.js';
+import { navLights } from './navLights.js';
 
 /** a small white-and-red helicopter, nose +z, skids at y = 0; the main rotor hub at ROTOR */
-const ROTOR = [0, 3.15, 0.3], TAIL = [-0.32, 2.3, -7.6];
-function modelHeli(b) {
-  const white = col('#f2f0ea'), red = col('#c0302a'), glass = col('#2a3f55'), dark = col('#222428'), grey = col('#8a8f96');
+export const ROTOR = [0, 3.15, 0.3], TAIL = [-0.32, 2.3, -7.6];
+/** pal: { body, trim } for another livery (the sea helicopter's escorts) */
+export function modelHeli(b, pal = null) {
+  const white = col(pal ? pal.body : '#f2f0ea'), red = col(pal ? pal.trim : '#c0302a'), glass = col('#2a3f55'), dark = col('#222428'), grey = col('#8a8f96');
   // the cabin: a box with a rounded glass nose
   b.box(-1, 0.75, -1.6, 1, 2.55, 1.6, white, { top: shade(white, 0.95) });
   b.box(-1.01, 1.25, -1.2, 1.01, 1.55, 1.4, red); // the stripe
@@ -30,7 +32,7 @@ function modelHeli(b) {
   }
   b.cyl(ROTOR[0], ROTOR[2], 3.05, ROTOR[1], 0.18, 0.18, 8, dark); // the mast
 }
-function modelRotor(b, r, w) {
+export function modelRotor(b, r, w) {
   const dark = col('#2a2c30');
   b.box(-r, -0.04, -w, r, 0.04, w, dark);
   b.box(-w, -0.04, -r, w, 0.04, r, dark);
@@ -65,6 +67,11 @@ export class CruiseHeli {
     for (const m of [body, this.main, this.tail]) m.userData.shared = true; // (cached: never disposed with the ship)
     this.root.add(body, this.main, this.tail);
     p.tilt.add(this.root);
+    // its lights: red to port, green to starboard, white at the tail, a red beacon on top and a strobe below
+    this.lights = navLights(this.root, [
+      { kind: 'red', at: [1.05, 1.45, 0.6] }, { kind: 'green', at: [-1.05, 1.45, 0.6] },
+      { kind: 'white', at: [0, 2.3, -7.95] }, { kind: 'beacon', at: [0, 3.1, -1.0], size: 0.14 }, { kind: 'strobe', at: [0, 0.7, -0.4] },
+    ]);
     this.pad = new THREE.Vector3(0, HELI.y, HELI.z - 1);
     this.phase = -1; // parked
     this.t = 0;
@@ -135,6 +142,7 @@ export class CruiseHeli {
       }
     }
     this._place(dt);
+    this.lights.update(dt, this.g.atmosphere ? this.g.atmosphere.night || 0 : 0);
   }
 
   _place(dt) {
@@ -156,6 +164,7 @@ export class CruiseHeli {
   }
 
   dispose(p) {
+    this.lights.dispose();
     if (this.root.parent) this.root.parent.remove(this.root);
   }
 }

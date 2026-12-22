@@ -473,8 +473,11 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
 }
 
 /* boat picker: wrapping buttons, quirk and stat bars */
-.seg.boats { display: flex; flex-wrap: wrap; border-radius: 14px; max-width: 30rem; }
-.seg.boats button { flex: 1 0 auto; }
+.seg.boats { display: flex; flex-direction: column; gap: 0.5rem; border-radius: 14px; max-width: 32rem; padding: 0.45rem; }
+.seg.boats .boat-group { display: flex; flex-direction: column; gap: 0.2rem; }
+.seg.boats .bg-label { font: italic 0.74rem var(--serif, Georgia, serif); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(230, 201, 142, 0.85); padding-left: 0.35rem; }
+.seg.boats .bg-row { display: flex; flex-wrap: wrap; gap: 2px; }
+.seg.boats button { flex: 1 0 auto; border-radius: 999px; }
 .boat-card { margin: 0.2rem 0 0.8rem; font-size: 0.85rem; }
 .boat-card .quirk { margin-bottom: 0.45rem; line-height: 1.35; }
 .boat-card .quirk strong { color: var(--accent); margin-right: 0.25rem; }

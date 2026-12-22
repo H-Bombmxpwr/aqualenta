@@ -69,6 +69,7 @@ import { cityPhase } from '../life/schedule.js';
 import { Lions, SILVER_FIGURE } from '../missions/lions.js';
 import { Guide } from '../navigation/guide.js';
 import { AirTraffic } from '../life/airTraffic.js';
+import { HeliEscorts } from '../life/heliEscorts.js';
 import { Achievements } from '../missions/achievements.js';
 import { setPaint, FLAGS, PAINTS, lionsNeeded } from '../boats/paint.js';
 import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
@@ -242,6 +243,7 @@ export class Game {
     this.ghosts = new Ghosts(this.scene, this.boatMat);
     this.fishing = new Fishing(this.scene, { ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) } });
     this.air = new AirTraffic(this.scene, this.boatMat);
+    this.heliEscorts = new HeliEscorts(this.scene, this.boatMat);
     this.festival = new Festival(this.scene, { ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) }, traffic: this.traffic });
     this.trials = new Trials(this.scene, {
       ui: this.ui, audio: this.audio,
@@ -544,6 +546,51 @@ export class Game {
   /** would boat `type` fit where the player is now? Its hull outline (plus the
    *  midpoints between hull points, for long boats) must be clear of quay walls,
    *  moorings and other boats. */
+  /**
+   * Room for a big ship here? Not a matter of what region you're in, only of space: its hull must fit with a
+   * margin all round and with a ship's length of clear water ahead to get going. Tries headings all the way
+   * round, starting with yours, centred on you first and then on open water up to ~250 m away. Returns
+   * { x, z, h } for the first that works, or null.
+   */
+  roomFor(type, here = false) {
+    const spec = PLAYER_BOATS[type];
+    if (!spec || this.player.lift > 2) return null;
+    const p = this.player, hl = spec.length / 2, need = spec.halfBeam + 6, step = Math.min(15, Math.max(6, hl / 5));
+    const fits = (x, z) => {
+      if (sdfWorld(x, z) < need) return null;
+      for (let k = 0; k < 16; k++) {
+        const h = p.heading + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+        const fx = Math.sin(h), fz = Math.cos(h);
+        let ok = true;
+        for (let d = -hl; d <= hl + spec.length && ok; d += step) if (sdfWorld(x + fx * d, z + fz * d) < need) ok = false;
+        // and the beam's width at the bow and stern
+        for (const d of [-hl * 0.8, hl * 0.8]) for (const sg of [-1, 1]) if (ok && sdfWorld(x + fx * d + fz * sg * spec.halfBeam, z + fz * d - fx * sg * spec.halfBeam) < 6) ok = false;
+        if (ok) return h;
+      }
+      return null;
+    };
+    let h = fits(p.x, p.z);
+    if (h != null) return { x: p.x, z: p.z, h };
+    if (here) return null;
+    for (const r of [60, 120, 180, 250]) for (let a = 0; a < 12; a++) {
+      const x = p.x + Math.sin(p.heading + (a * Math.PI) / 6) * r, z = p.z + Math.cos(p.heading + (a * Math.PI) / 6) * r;
+      if ((h = fits(x, z)) != null) return { x, z, h };
+    }
+    return null;
+  }
+
+  /** become a big ship if there's room for it nearby: set where the room is, turned the way that has room */
+  _bigShip(type) {
+    const at = this.roomFor(type);
+    if (!at) return false;
+    this.setBoat(type);
+    const moved = Math.hypot(at.x - this.player.x, at.z - this.player.z) > 1;
+    this.player.place(at.x, at.z, at.h);
+    this.player.updateVisual(0);
+    if (moved) { this.world.buildAllNow(at.x, at.z); this.rig.snap(this.player); }
+    return true;
+  }
+
   boatFits(type) {
     const spec = PLAYER_BOATS[type];
     if (!spec) return false;
@@ -773,8 +820,8 @@ export class Game {
     this.trials.cancel(null);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
     const S = this.abilities.special;
-    if (S && S.flying) { // (the seaplane: set down on the water, not left hanging in the sky)
-      S.flying = S.landing = false; S.alt = S.climb = 0;
+    if (S && (S.flying || S.onLand)) { // (a flier: set down on the water, not left hanging in the sky or up on a roof)
+      S.flying = S.landing = S.onLand = false; S.alt = S.climb = 0;
       p.lift = 0; p.noWalls = false; p.fixedAttitude = false; p.camExtra = 0; p.pitch = p.roll = 0;
     }
     p.place(spot[0], spot[1], Math.atan2(tx - spot[0], tz - spot[1]));
@@ -1064,6 +1111,12 @@ export class Game {
   }
 
   action(a) {
+    // the notices this press raises are 'button notices' (Settings can switch them off; see ui.toast)
+    this.ui.pressing = true;
+    try { return this._action(a); } finally { this.ui.pressing = false; }
+  }
+
+  _action(a) {
     this.hints.done(a);
     if (!this.started && a !== 'fullscreen') return;
     // the liner's movie scene owns the ship: V ends it, little else gets through
@@ -1114,15 +1167,24 @@ export class Game {
         // Never announced anywhere.
         if (!this.started) break;
         if (this.player.type === 'yacht') this.setBoat(this.homeBoat);
-        else if (this._openWater && sdfWorld(this.player.x, this.player.z) > 45) this.setBoat('yacht');
+        else this._bigShip('yacht');
         break;
       case 'ocean':
         // hidden: the four-funnelled ocean liner, out on a big lake; O again to go back
         if (!this.started || this.player.lift > 2) break;
         if (this.player.type === 'liner') this.setBoat(this.homeBoat);
-        else if (this._inLake && sdfWorld(this.player.x, this.player.z) > 55) { this.setBoat('liner'); this.crashMusic.preload(); }
+        else if (this._bigShip('liner')) this.crashMusic.preload();
         break;
       case 'cycleBoat': {
+        // in the air, V swaps between the two fliers, still flying
+        const S = this.abilities.special, flyer = this.player.type === 'seaplane' || this.player.type === 'heli';
+        if (flyer && S && S.flying) {
+          const next = this.player.type === 'seaplane' ? 'heli' : 'seaplane';
+          this.setBoat(next);
+          this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name} (E)`);
+          break;
+        }
+        if (S && S.onLand) { this.ui.toast('Lift off first: you can only switch on the water, or between fliers in the air'); break; }
         if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
         // in a big ship, V just takes you back to your own boat
         if (this.player.spec.openWaterOnly && this.player.type !== 'yacht') {
@@ -1158,14 +1220,16 @@ export class Game {
         if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
         if (BIG_SHIPS.includes(this.player.type)) {
           // B cycles the big ships; V takes you back to your own boat
-          const next = BIG_SHIPS[(BIG_SHIPS.indexOf(this.player.type) + 1) % BIG_SHIPS.length];
-          this.setBoat(next);
+          // (the next one with room to move here: the cruise ship needs far more than the barges)
+          const i0 = BIG_SHIPS.indexOf(this.player.type);
+          let next = null;
+          for (let k = 1; k < BIG_SHIPS.length && !next; k++) { const t = BIG_SHIPS[(i0 + k) % BIG_SHIPS.length]; if (this._bigShip(t)) next = t; }
+          if (!next) { this.ui.toast('No room here for the other big ships: find wider water'); break; }
           this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The cruise ship: E for the helicopter' : 'Back in the barge', 3000, null, false);
-        } else if (this._inLake) {
-          this.setBoat('barge');
+        } else if (this._bigShip('barge')) {
           this.ui.toast('All aboard the barge');
         } else {
-          this.ui.toast('The barge is only out on the big lakes');
+          this.ui.toast('No room for the barge near here: it needs open water about 50 m wide with room ahead to get going');
         }
         break;
       case 'minimap':
@@ -1838,6 +1902,7 @@ export class Game {
       for (const w of this.wakes) if (w.mesh.visible) w.update(dt, dry ? { x: pl.x, z: pl.z, heading: pl.heading, speed: 0 } : this.player);
       this.traffic.update(dt, this.player);
       this.air.update(dt, this.player, this.atmosphere.sunDir);
+      this.heliEscorts.update(dt, this.player, this.abilities.special && this.abilities.special.flying, this.atmosphere.night || 0);
       {
         // wakes reaching the moored boats, the traffic and you
         const P = this.player, src = (this._waveSrc ||= []);
@@ -1861,7 +1926,7 @@ export class Game {
           // the minimap's route: to the fare's stand or the delivery, else the next trial gate
           const dest = this.jobs.markers.find((m) => m.kind === 'dest'), gate = this.trials.upcoming[0];
           const lead = this.marketLead || (this.lions.lead && this.lions.lead.kind === 'exact' ? this.lions.lead : null);
-          const goal = dest || (gate ? { x: gate.x, z: gate.z } : null) || lead;
+          const goal = dest || this.abilities.lineMarker || (gate ? { x: gate.x, z: gate.z } : null) || lead;
           this.guide.update(dt, this.player, settings.guideRoute === false ? null : goal);
         }
         this._updateLionBadge();
@@ -1985,14 +2050,16 @@ export class Game {
     // how open is the water around us: drives swell; a "lake" = open cell with all 8 neighbours open
     let openN = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (cellOpen(pci + a, pcj + b)) openN++;
-    this._inLake = openN === 9 && sdfWorld(this.player.x, this.player.z) > 40; // room for the barge
+    // room for the barge (anywhere with the space: see roomFor), checked a few times a second
+    this._roomT = (this._roomT || 0) - dt;
+    if (this._roomT <= 0) { this._roomT = 0.8; this._inLake = sdfWorld(this.player.x, this.player.z) > 25 && this.roomFor('barge', true) != null; } // (just here: B searches round about)
     this._openWater = openN === 9;
     const seaT = Math.min(1, 0.12 + openN / 9);
     this.player.sea += ((nearOpen ? seaT : 0.12) - this.player.sea) * Math.min(1, dt * 0.5);
     if (this.started && !paused) { this._prompts(dt); this._watchStuck(dt); }
     // seaplane flight panel (only in the seaplane), a few times a second
     {
-      const sp = this.started && this.player.type === 'seaplane' && this.abilities.special;
+      const sp = this.started && (this.player.type === 'seaplane' || this.player.type === 'heli') && this.abilities.special;
       const now = performance.now();
       if (sp && sp.instruments) {
         if (!(now - (this._flT || 0) < 120)) { this._flT = now; this.ui.setFlight(sp.instruments(this.player)); }

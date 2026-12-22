@@ -9,7 +9,7 @@ import { S, toGrid, toWorld } from '../world/layout.js';
 import { taxiStands } from './places.js';
 
 const FIRST = 14, GAP = [35, 70]; // s before the first fire, then between fires
-const LIMIT = 150; // s before the mainland brigade gets there first
+const LIMIT = 190; // s before the mainland brigade gets there first
 const HP = 1; // how much hosing a fresh fire takes (it grows while it burns)
 
 function glowTexture(inner, outer) {

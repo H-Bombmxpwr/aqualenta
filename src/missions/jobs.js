@@ -360,7 +360,7 @@ export class Jobs {
     if (!this._book(st, player, 'ferry')) return;
     this.cooldown.set(st.id, 120);
     const f = this.taxi;
-    f.time = f.total = Math.round(f.dist * 2.2 / 10 + 45);
+    f.time = f.total = Math.round(f.dist * 2.7 / 10 + 55);
     const who = FERRY_LINES[Math.floor(Math.random() * FERRY_LINES.length)];
     this.ui.toast(`🌊 “${who}” To the passerelle at ${f.dest.name}`, 4200);
     this.ferries = (this.ferries || 0) + 1;
@@ -381,7 +381,7 @@ export class Jobs {
     if (!cands.length) return false;
     const [dist, dest] = cands[Math.floor(Math.abs(Math.sin(from.quay[0] * 3.1 + this.t)) * cands.length) % cands.length];
     const emergency = kind === 'emergency';
-    const time = emergency ? Math.round(dist * 1.05 / 10 + 12) : Math.round(dist * 1.4 / 10 + 20);
+    const time = emergency ? Math.round(dist * 1.3 / 10 + 16) : Math.round(dist * 1.75 / 10 + 25);
     this.taxi = { kind, from, dest, dist, time, total: time, fare: emergency ? Math.round(18 + dist / 22) : kind === 'ferry' ? Math.round(12 + dist / 22) : Math.round(6 + dist / 40) };
     player.setPassenger(true);
     this.audio.chime(1);

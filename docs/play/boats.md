@@ -39,9 +39,12 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 
 ## The fleet
 
+The Boats panel sorts them into groups: **Small & fast**, **Classic**, **Working boats** and **Flying**
+(the seaplane and the sea helicopter). {kbd}`V` steps through them in that order.
+
 | Boat | Character | Quirk |
 | --- | --- | --- |
-| **Skiff** | Tiny and yellow, with painted eyes on the bow and oars stowed inside; the sharpest in the narrow canals (~27 kn). | *Snap turn:* tap boost while steering hard to flick round in a sliding 180°. |
+| **Skiff** | Tiny and yellow, with painted eyes on the bow and oars stowed inside; the sharpest in the narrow canals (~27 kn). | *Snap turn:* {kbd}`E` at speed flicks you round in a sliding 180°, the way you're steering (left if you aren't). Boost is plain boost. |
 | **Dinghy** | Sky blue and hung with fat blue fenders, with a lifebuoy and an anchor aboard; quick and handy anywhere (~40 kn). | *Rubber fender:* bounces off walls without losing speed and hops off wakes. {kbd}`E` hops, and the light rubber hull hangs in the air. |
 | **Runabout** | Racing red twin-engine with racing roundels, pinstriped mahogany and a chrome stern rail; the fastest of the small boats (~62 kn), heavy in the turns. | *Rooster tail:* boost throws a plume of spray that rocks the boats around you. |
 | **Speedboat** | A long, low tow boat. | *Water-skier:* {kbd}`E` sends a skier out on the tow line. They swing wide in the turns. |
@@ -57,8 +60,9 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Hydrofoil** | A Venetian runabout on foils: an ivory hull with a burgundy stripe, a varnished mahogany deck, leather seats and brass fittings. | *Foils:* it handles nimbly in the water; it rises onto its foils once you boost ({kbd}`Shift`) past about 40 kn on open water (it makes only about 37 kn on {kbd}`W` alone), and only up there does it get fast, building speed gradually to about 115 kn, a little quicker than the speedboat. Up there it's fast but slow to answer the helm, and it slides in the turns. Drop below about 33 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
 | **Fireboat** | The fire brigade's red launch with two roof cannons. | *Water cannons:* {kbd}`E` turns both on, the bow one firing ahead and the stern one astern, with the blue lights flashing. Each swings onto a burning building in its reach. Fires break out around the city while you're aboard; put them out for pay. |
 | **Duck boat** | A yellow amphibious tour bus (~16 kn), steady in the water. | *Amphibious:* drive up a gentle beach and keep going on land, faster than afloat. Its wheels turn as it goes, and spin and throw up grass if you floor it from a standstill. Walls and houses still stop it. |
-| **Seaplane** | A high-wing floatplane. | *Fly:* it reaches about 100 kn on the water, and with 67 kn on and clear water ahead {kbd}`E` takes off. Speed builds and falls slowly, and it stays up down to about 29 kn. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. Each time you take off, between three and eight other seaplanes, each in its own colours, join you one after another and fly in company (keeping a respectful distance). What happens when you land depends on what's below. On open water about a quarter of them come down with you and potter about on the water nearby, and the rest fly off into the sunset; take off again and the ones on the water rejoin you. Land in the city and they all just fly on. On the water you'll see one or a pair cross high overhead now and then. It climbs over the islands' mountains by itself; fly into a tower, a building or a mountainside anyway and you crash, and it's set down on the nearest open water, stopped. |
-| **Vaporetto** | The 22 m water bus (~27 kn). | *Water bus line:* the panel up top names the next stop, its distance and the timetable. Pull up there and stop, and riders get on and off (€2 a ticket). Arrive on time for a bonus that grows with your streak. {kbd}`E` sounds the horn; sound it coming in and more riders come down to the stop. |
+| **Seaplane** | A high-wing floatplane. | *Fly:* it reaches about 100 kn on the water, and with 58 kn on and a straight run of water ahead (a wide canal will do) {kbd}`E` takes off. Speed builds and falls slowly, and it stays up down to about 29 kn. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. Each time you take off, between three and eight other seaplanes, each in its own colours, join you one after another and fly in company (keeping a respectful distance). What happens when you land depends on what's below. On open water about a quarter of them come down with you and potter about on the water nearby, and the rest fly off into the sunset; take off again and the ones on the water rejoin you. Land in the city and they all just fly on. On the water you'll see one or a pair cross high overhead now and then. It climbs over the islands' mountains by itself; fly into a tower, a building or a mountainside anyway and you crash, and it's set down on the nearest open water, stopped. |
+| **Sea helicopter** | A navy-and-orange rescue helicopter on a boat hull with float sponsons. | *Lift off:* on the water its rotor pushes it along slowly (about 6 kn), turning on the spot. {kbd}`E` lifts it straight up from anywhere to about 85 m, where it flies at up to 140 kn, hovers when you ease off, and climbs over whatever's ahead by itself. {kbd}`E` again brings it straight down, slowing so you can pick your spot, onto whatever is below: the water, a quay, a square or a roof. On land it stays put until {kbd}`E` lifts it off again. Two to four smaller helicopters in their own colours join you in the air and peel away when you land. Its searchlight ({kbd}`Q`) sits under the nose and points down ahead in flight, and it carries red, green and white lights, a flashing red beacon and a strobe. In the air, {kbd}`V` swaps between it and the seaplane without landing. |
+| **Vaporetto** | The 22 m water bus (~27 kn). | *Water bus line:* the panel up top names the next stop, its distance and the timetable, and the minimap draws the way there. Pull up there and stop, and riders get on and off (€2 a ticket). Arrive on time for a bonus that grows with your streak. {kbd}`E` sounds the horn; sound it coming in and more riders come down to the stop. |
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
@@ -70,8 +74,11 @@ their business as traffic, but only one big ship at a time (the port's own worki
 There is also a boat that isn't on the list. Finding it is one of the trophies.
 
 :::{note}
-The big ships can't go up a canal. On a big lake, {kbd}`B` takes the barge, and each {kbd}`B` after that moves
-on to the next big ship: barge, garbage barge, cruise ship, and round again. {kbd}`V` takes you straight back
+The big ships can't go up a canal. Anywhere with the room for one, whatever the region, {kbd}`B` takes the
+barge: it needs open water about 50 m wide with a ship's length clear ahead, and if that isn't right where you
+are it's set down on the nearest water within about 250 m that has it, turned the way there's room. Each
+{kbd}`B` after that moves on to the next big ship that fits: barge, garbage barge, cruise ship, and round
+again (the cruise ship needs a lot more room). {kbd}`V` takes you straight back
 to your usual boat. If you teleport to a city place
 while aboard, you're put back in your usual boat.
 :::
@@ -84,7 +91,8 @@ a runabout hitting a moored gondola moves it, and a barge hitting anything moves
 the same way: clip a quay with the bow and the boat swings round about its middle, hit it square and you
 stop, graze it and you scrape along, keeping most of your speed. A hard, fast hit knocks the boat silly for
 a second: the helm loses its grip, the hull spins and skids on, rolls hard and, on a big one, hops clear of
-the water. Gentle bumps stay gentle. See
+the water. Gentle bumps stay gentle, and a hit straight after another hardly bounces at all, so you can't be
+batted back and forth between the walls of a narrow canal. See
 {doc}`../develop/boats-and-physics` for the details.
 
 Storms make the water choppy: the bow kicks up off the waves, small boats lose a little speed, and spray flies.
@@ -93,7 +101,8 @@ everyone else's, travel outwards, fold back off the quay walls, and rock whateve
 
 ## The V rotation and your skipper
 
-{kbd}`V` steps through the fleet. In the Boats panel, each boat's card has an **In the V rotation**
+{kbd}`V` steps through the fleet. In the air it swaps between the seaplane and the sea helicopter, still
+flying; sat on a roof in the helicopter, lift off first. In the Boats panel, each boat's card has an **In the V rotation**
 button: switch it off and {kbd}`V` passes that boat by (it's struck through in the list). You can still
 pick it from the list. At least one boat always stays in.
 

@@ -3,7 +3,8 @@
 // planning, and the small props several regions use (reeds, thatched huts,
 // poplars, piles, ruined walls).
 import { hash, rngFrom, vnoise } from '../../core/rng.js';
-import { col, shade, mix } from '../meshbuilder.js';
+import { col, shade, mix, shades } from '../meshbuilder.js';
+export { shades };
 
 export const CELL = 72; // grid cell size (layout.S, as a literal: layout imports the regions)
 export const QUAY = col('#bfb39a'), STONE = col('#e9e3d6'), BRICK = col('#a5634a'), ALGAE = col('#4a5a40');

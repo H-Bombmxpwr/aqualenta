@@ -2,7 +2,8 @@
 // and long gabled sheds (tese) round an inner basin, entered from the lagoon
 // through a water gate between two crenellated towers. Inside: hulls on the
 // slipways in their ribs, a dry dock, a tall crane, and a big ship fitting out
-// at the quay.
+// at the quay. Down the middle of the basin, lengthwise, lies one giant old
+// ship of the line: three gun decks, masts taller than the gate towers.
 import { hash, rngFrom } from '../../core/rng.js';
 import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, WOOD, WOOD_DARK, IRON, GLOW, STONE, BRICK } from './kit.js';
 
@@ -24,6 +25,9 @@ function ships(r) {
   const out = [], q = r.B - T - 12, span = (r.A - T) * 2 - 120;
   for (let k = 0; k < 3; k++) out.push([-(r.A - T) + 80 + (k + 0.5) * (span / 3), q, 34 + r.h(20 + k) * 6, 6.5, 3]);
   out.push([r.A - T + 18, r.dock, 19, 5, 2]);
+  // the giant, in the middle of the open water between the quay ships and the slipways, along the basin
+  const free0 = -(r.B - T) + 56, free1 = r.B - T - 26;
+  out.push([0, (free0 + free1) / 2, (r.A - T) * 0.6, 21, 3, 3.1]);
   return (r._ships = out);
 }
 function ship(r, u, v) {
@@ -188,51 +192,58 @@ function plan(r) {
   // the ships fitting out: big three-masters at the quay, a smaller one in
   // the dry dock. A tapered black hull with a gilt band and gun ports, a high
   // stern castle, masts with their yards crossed and sails furled, shrouds.
-  ships(r).forEach(([su, sv, hl, hb, masts], k) => {
+  ships(r).forEach(([su, sv, hl, hb, masts, vs = 1], k) => {
+    const giant = vs > 1.5;
     const [x, z] = f.grid(su, sv);
     S.push({ x, z, build(out) {
       const b = out.plain;
       const body = k % 2 ? col('#2a2420') : col('#3a2a20'), band = col('#c9a54a'), deck = col('#9a7a52');
       b.withPlacement(x, 0, z, yawU, () => {
-        const n = 14, top = 6.5;
+        // (vs scales its heights: the giant's hull stands three times as tall)
+        const n = giant ? 48 : 14, top = 6.5 * vs, Y = (y) => y * vs;
         for (let i = 0; i < n; i++) {
           const t0 = -1 + (2 * i) / n, t1 = -1 + (2 * (i + 1)) / n;
           // the beam along the hull: full amidships, a fine bow (+), a broad stern (-)
           const wid = (t) => hb * (t > 0 ? Math.sqrt(Math.max(0, 1 - t ** 2.2)) : Math.sqrt(Math.max(0.35, 1 - Math.abs(t) ** 4)));
           const z0 = t0 * hl, z1 = t1 * hl, w0 = wid(t0), w1 = wid(t1);
           for (const sg of [-1, 1]) {
-            b.quad([sg * w0 * 0.55, -2, z0], [sg * w1 * 0.55, -2, z1], [sg * w1, 2.2, z1], [sg * w0, 2.2, z0], body, [sg, -0.3, 0]);
-            b.quad([sg * w0, 2.2, z0], [sg * w1, 2.2, z1], [sg * w1, top, z1], [sg * w0, top, z0], body, [sg, 0, 0]);
-            b.quad([sg * (w0 + 0.03), 3.6, z0], [sg * (w1 + 0.03), 3.6, z1], [sg * (w1 + 0.03), 4.1, z1], [sg * (w0 + 0.03), 4.1, z0], band, [sg, 0, 0]);
-            if (i > 1 && i < n - 2) for (let g = 0; g < 2; g++) { const gz = z0 + (g + 0.5) * (z1 - z0) / 2; b.box(sg * (w0 + 0.02) - 0.02, 4.6, gz - 0.45, sg * (w0 + 0.02) + 0.02, 5.4, gz + 0.45, col('#141110'), { noTop: true }); }
+            b.quad([sg * w0 * 0.55, Y(-2), z0], [sg * w1 * 0.55, Y(-2), z1], [sg * w1, Y(2.2), z1], [sg * w0, Y(2.2), z0], body, [sg, -0.3, 0]);
+            b.quad([sg * w0, Y(2.2), z0], [sg * w1, Y(2.2), z1], [sg * w1, top, z1], [sg * w0, top, z0], body, [sg, 0, 0]);
+            // gilt bands, and the rows of gun ports between them (three decks of guns on the giant)
+            const decks = giant ? [0.3, 0.52, 0.74] : [0.71];
+            for (const dk of decks) {
+              const yb = top * (dk - 0.17);
+              b.quad([sg * (w0 + 0.03), yb, z0], [sg * (w1 + 0.03), yb, z1], [sg * (w1 + 0.03), yb + Y(0.5), z1], [sg * (w0 + 0.03), yb + Y(0.5), z0], band, [sg, 0, 0]);
+              if (i > 1 && i < n - 2) for (let g = 0; g < 2; g++) { const gz = z0 + (g + 0.5) * (z1 - z0) / 2; b.box(sg * (w0 + 0.02) - 0.02, top * dk - Y(0.45), gz - 0.45 * vs * 0.6, sg * (w0 + 0.02) + 0.02, top * dk + Y(0.35), gz + 0.45 * vs * 0.6, col('#141110'), { noTop: true }); }
+            }
           }
           b.quad([-w0, top, z0], [w0, top, z0], [w1, top, z1], [-w1, top, z1], deck, [0, 1, 0]);
         }
         // the stern castle and its lantern
-        b.box(-hb * 0.62, top, -hl, hb * 0.62, top + 4.2, -hl + hl * 0.22, body, { top: deck });
-        b.box(-hb * 0.65, top + 2.6, -hl - 0.05, hb * 0.65, top + 3.1, -hl + hl * 0.22, band, { noTop: true });
-        b.rod([0, top + 4.2, -hl + 1], [0, top + 7, -hl - 0.5], 0.12, IRON);
+        b.box(-hb * 0.62, top, -hl, hb * 0.62, top + Y(4.2), -hl + hl * 0.22, body, { top: deck });
+        b.box(-hb * 0.65, top + Y(2.6), -hl - 0.05, hb * 0.65, top + Y(3.1), -hl + hl * 0.22, band, { noTop: true });
+        b.rod([0, top + Y(4.2), -hl + 1], [0, top + Y(7), -hl - 0.5], 0.12 * vs, IRON);
         // the bowsprit
-        b.rod([0, top, hl - 1], [0, top + 6, hl + 14], 0.32, WOOD_DARK);
+        b.rod([0, top, hl - 1], [0, top + Y(6), hl + 14 * vs], 0.32 * vs, WOOD_DARK);
         // masts, yards, furled sails, shrouds
         const mz = masts === 3 ? [-0.42, 0.05, 0.5] : [-0.25, 0.35];
         mz.forEach((m, j) => {
-          const H = (masts === 3 ? [36, 44, 34] : [26, 30])[j] * (hl / 36), zz = m * hl;
-          b.cyl(0, zz, top, H, 0.55, 0.28, 6, WOOD_DARK);
-          b.box(-1.4, H * 0.62, zz - 1.4, 1.4, H * 0.62 + 0.4, zz + 1.4, WOOD_DARK); // the top
+          const H = (masts === 3 ? [36, 44, 34] : [26, 30])[j] * (giant ? vs * 1.15 : hl / 36), zz = m * hl, mw = giant ? vs * 0.8 : 1;
+          b.cyl(0, zz, top, H, 0.55 * mw, 0.28 * mw, 6, WOOD_DARK);
+          b.box(-1.4 * mw, H * 0.62, zz - 1.4 * mw, 1.4 * mw, H * 0.62 + 0.4 * mw, zz + 1.4 * mw, WOOD_DARK); // the top
           for (const [hgt, yw] of [[0.45, 0.6], [0.7, 0.45], [0.9, 0.3]]) {
-            const Y = top + (H - top) * hgt, half = hb * 2.2 * yw * 1.5;
-            b.rod([-half, Y, zz], [half, Y, zz], 0.16, WOOD_DARK);
-            b.cyl(0, zz, Y - 0.55, Y - 0.05, 0.4, 0.4, 4, col('#e2d6bc'), { noTop: true });
-            b.obox(0, zz, 1, 0, half * 0.92, 0.4, Y - 0.6, Y - 0.05, col('#e2d6bc')); // furled sail
+            const yy = top + (H - top) * hgt, half = hb * (giant ? 1.4 : 2.2) * yw * 1.5;
+            b.rod([-half, yy, zz], [half, yy, zz], 0.16 * mw, WOOD_DARK);
+            b.cyl(0, zz, yy - 0.55 * mw, yy - 0.05, 0.4 * mw, 0.4 * mw, 4, col('#e2d6bc'), { noTop: true });
+            b.obox(0, zz, 1, 0, half * 0.92, 0.4 * mw, yy - 0.6 * mw, yy - 0.05, col('#e2d6bc')); // furled sail
           }
-          for (const sg of [-1, 1]) for (let q = -1; q <= 1; q++) b.rod([sg * hb, top, zz + q * 1.6], [0, H * 0.62, zz], 0.04, col('#2a2520'));
+          for (const sg of [-1, 1]) for (let q = -1; q <= 1; q++) b.rod([sg * hb, top, zz + q * 1.6 * mw], [0, H * 0.62, zz], 0.04 * mw, col('#2a2520'));
         });
-        // gangway to the quay
-        b.obox(hb + 3, 0, 1, 0, 3.2, 0.9, top - 0.3, top - 0.1, WOOD);
+        // gangway to the quay (the giant's moored mid-basin: none)
+        if (!giant) b.obox(hb + 3, 0, 1, 0, 3.2, 0.9, top - 0.3, top - 0.1, WOOD);
       });
       const [lx, lz] = f.grid(su, sv);
-      out.glow.box(lx - 0.25, 10.8, lz - 0.25, lx + 0.25, 11.2, lz + 0.25, GLOW);
+      out.glow.box(lx - 0.25, 10.8 * vs, lz - 0.25, lx + 0.25, 11.2 * vs, lz + 0.25, GLOW);
     } });
   });
   return S;

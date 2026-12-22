@@ -1,4 +1,5 @@
 // Background music: a shuffled playlist of calm, freely licensed recordings of
+import { PLAYLIST_TRIM } from './audio.js';
 // Venetian and Venice-inspired pieces (gondola songs, barcarolles, Vivaldi's slow
 // movements), streamed one at a time from public/music/ (see CREDITS.md there).
 // Played through the game's audio graph so the master volume, mute, the Music
@@ -48,7 +49,7 @@ export class Music {
   /** volume from settings (0 = off) times the duck level */
   apply() {
     if (!this.bus) return;
-    const v = (this.audio.vol.music ?? 0.45) * this.level;
+    const v = (this.audio.vol.music ?? 0.45) * this.level * PLAYLIST_TRIM;
     this.bus.gain.setTargetAtTime(this.on ? v : 0, this.audio.ctx.currentTime, 0.6);
     // pause the stream while it's silent, so nothing downloads or decodes for nothing
     if (v <= 0.001) this.el.pause();

@@ -2,7 +2,7 @@ import { SHIRTS } from '../boats/models.js';
 // DOM overlay: title screen, fading HUD, toasts, settings menu, speed-trial
 // HUD and results, touch buttons.
 import { settings, saveSettings, IS_TOUCH, CAMERA_NAMES } from '../core/settings.js';
-import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
+import { PLAYER_BOATS, BOAT_ORDER, BOAT_GROUPS } from '../boats/playerBoats.js';
 import { QUIRKS } from '../boats/abilities.js';
 import { boatStats } from '../boats/boatStats.js';
 import { fmtClock } from '../environment/timeOfDay.js';
@@ -79,7 +79,8 @@ export class UI {
     this._seg('m-camera', settings.camera, (v) => this.h.onCamera(v));
     this._seg('m-quality', String(settings.quality), (v) => this.h.onQuality(Number(v)));
     this._seg('m-units', settings.units, (v) => { settings.units = v; saveSettings(); });
-    $('m-boat').innerHTML = BOAT_ORDER.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('');
+    // grouped (there are a lot of them), the fliers on their own
+    $('m-boat').innerHTML = BOAT_GROUPS.map(([label, ks]) => `<div class="boat-group"><span class="bg-label">${label}</span><div class="bg-row">${ks.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('')}</div></div>`).join('');
     this._seg('m-boat', settings.boat, (v) => this.h.onBoat(v));
     this.markRotation();
     this._seg('m-spray', String(settings.spray), (v) => this.h.onSpray(Number(v)));
@@ -141,7 +142,7 @@ export class UI {
       b.addEventListener('click', () => { settings[key] = settings[key] === false; saveSettings(); show(); this.h[fn](settings[key]); });
     }
     this._seg('m-mstyle', settings.musicStyle || 'adaptive', (v) => this.h.onMusicStyle(v));
-    for (const [id, key, def, fn] of [['m-captions', 'captions', false, 'onCaptions'], ['m-cvd', 'cvd', false, 'onCvd'], ['m-rumble', 'rumble', true, null], ['m-bigtext', 'bigText', false, null]]) {
+    for (const [id, key, def, fn] of [['m-captions', 'captions', false, 'onCaptions'], ['m-cvd', 'cvd', false, 'onCvd'], ['m-rumble', 'rumble', true, null], ['m-bigtext', 'bigText', false, null], ['m-pressnotes', 'pressNotes', true, null]]) {
       const b = $(id);
       const val = () => (settings[key] === undefined ? def : !!settings[key]);
       const show = () => { const on = val(); b.textContent = on ? 'On' : 'Off'; b.classList.toggle('on', on); };
@@ -463,6 +464,8 @@ export class UI {
   toast(msg, ms = 1800, action = null, log = ms >= 3000 || !!action) {
     msg = plain(msg);
     if (!msg) return;
+    // answering a key or button press, with button notices off: say nothing (game.action sets `pressing`)
+    if (this.pressing && settings.pressNotes === false && !action) return;
     // into Recent only the real announcements: not quick flashes (a boat's name, "Hop!", "Siren off")
     if (log) this.note('msg', msg, '', action);
     const t = $('toast');

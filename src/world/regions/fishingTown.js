@@ -7,9 +7,9 @@
 // are a working waterfront: stacked fish crates, heaps of net, orange buoys,
 // lobster pots and bollards.
 import { hash } from '../../core/rng.js';
-import { CELL, col, shade, mix, WOOD, WOOD_DARK, IRON, GLOW, canalFronts } from './kit.js';
+import { CELL, col, shade, mix, shades, WOOD, WOOD_DARK, IRON, GLOW, canalFronts } from './kit.js';
 
-const PASTEL = ['#e9c98f', '#e3a6a0', '#efdcb5', '#d9a55b', '#f0c9a0', '#c8d6c3', '#e6b8a2', '#f2e2c4', '#d98c5f', '#b9cbd9'].map(col);
+const PASTEL = shades(['#e9c98f', '#e3a6a0', '#efdcb5', '#d9a55b', '#f0c9a0', '#c8d6c3', '#e6b8a2', '#f2e2c4', '#d98c5f', '#b9cbd9']);
 const BRAGOZZI = ['bragozzo', 'bragozzo2', 'bragozzo3'];
 const mod = (a, n) => ((a % n) + n) % n;
 

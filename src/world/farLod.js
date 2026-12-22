@@ -6,12 +6,12 @@
 import * as THREE from 'three';
 import { hash } from '../core/rng.js';
 import { S, slab } from './layout.js';
-import { MeshBuilder, col, shade } from './meshbuilder.js';
+import { MeshBuilder, col, shade, shades } from './meshbuilder.js';
 import { hugeNear, islandHeight, forestAt } from './islandLayout.js';
 import { groundColour } from './islands.js';
 
 const CH = 8; // cells per chunk side
-const WALLS = ['#e2c9a0', '#d9a77f', '#e8d5b5', '#cf8f66', '#e6c08c', '#d4b28c'].map(col);
+const WALLS = shades(['#e2c9a0', '#d9a77f', '#e8d5b5', '#cf8f66', '#e6c08c', '#d4b28c']);
 const ROOF = col('#b5624a'), CANOPY = col('#34502f'), CANOPY2 = col('#2c4530'), TOWN_ROOF = col('#b8664c');
 
 export class FarLod {

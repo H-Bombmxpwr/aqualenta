@@ -29,6 +29,7 @@ const KEYS = {
   fireboat: { hull: ['#b3221c'], trim: ['#efece4'] },
   duck: { hull: ['#f2c230'], trim: ['#c8402e'] },
   seaplane: { hull: ['#efe6d0'], trim: ['#a8262b'] },
+  heli: { hull: ['#22406a'], trim: ['#e8742a'] },
 };
 
 // Venetian colours: lacquers, pigments and metals

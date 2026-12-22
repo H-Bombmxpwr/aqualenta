@@ -64,7 +64,7 @@ export class Deliveries {
     const pick = this._pickDest(player, dock);
     if (!pick) { this.ui.toast('No orders for a boat this size right now'); this.cool.set(dock.id, 20); return; }
     const [dist, dest] = pick;
-    const par = Math.round(dist * 1.5 / Math.max(4, player.vTop || 8) + 25);
+    const par = Math.round(dist * 1.85 / Math.max(4, player.vTop || 8) + 32);
     this.job = { dest, dist, crates: n, pay: Math.round(n * (5 + dist / 45)), broken: 0, t: 0, par };
     this.cool.set(dock.id, 90);
     this.audio.chime(2);
@@ -75,7 +75,7 @@ export class Deliveries {
   /** a set run (the daily): crates already aboard, a given quay. Scored by time, plus KNOCK_S per knock */
   startFixed(player, dest, dist, extra = {}) {
     const n = Math.max(1, this.capacity(player));
-    const par = Math.round(dist * 1.5 / Math.max(4, player.vTop || 8) + 25);
+    const par = Math.round(dist * 1.85 / Math.max(4, player.vTop || 8) + 32);
     this.job = { dest, dist, crates: n, pay: Math.round(n * (5 + dist / 45)), broken: 0, t: 0, par, knocks: 0, ...extra };
     this.ui.jobShow();
   }

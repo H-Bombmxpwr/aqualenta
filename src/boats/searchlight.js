@@ -232,7 +232,10 @@ export class Searchlight {
   update(dt, p, haze, tideH) {
     this.k += ((this.on ? 1 : 0) - this.k) * Math.min(1, dt * 8);
     const k = this.k;
-    this.light.intensity = 320 * k;
+    // in the air (the sea helicopter, the seaplane) it points down ahead onto the ground, and reaches that far
+    const up = Math.max(0, (p.lift || 0) - 2);
+    this.light.intensity = 320 * k * (1 + up / 25);
+    this.light.distance = 120 + up * 2.2;
     this.beam.visible = k > 0.01;
     const f = p.tilt ? this._mount(p) : null;
     if (f) {
@@ -252,13 +255,14 @@ export class Searchlight {
     }
     this.light.position.copy(this._o);
     // aim 30 m ahead, down onto the water, lifted with the bow
-    const ax = Math.sin(h), az = Math.cos(h), dip = 0.12 - (p.pitch || 0);
+    const ax = Math.sin(h), az = Math.cos(h), dip = 0.12 - (p.pitch || 0) + Math.min(1.4, up / 45);
     this._d.set(ax, -dip, az).normalize();
     this.target.position.set(this._o.x + this._d.x * 30, this._o.y + this._d.y * 30, this._o.z + this._d.z * 30);
     // the beam cone: tip at the lamp, opening along the light
     this.beam.position.copy(this._o);
     this._q.setFromUnitVectors(this._up, this._d);
     this.beam.quaternion.copy(this._q);
+    this.beam.scale.set(1, Math.max(1, (up * 1.35) / LEN), 1);
     this.beamMat.opacity = k * (0.05 + 0.22 * haze);
   }
 }

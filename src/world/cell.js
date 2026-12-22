@@ -5,7 +5,7 @@
 import { hash, rngFrom } from '../core/rng.js';
 import {
   S, SLAB_TOP, slab, cellOpen, edgeOn, edgeHW, edgeMajor, edgeAdjCells, toWorld, lighthouseCell, sdfGrid } from './layout.js';
-import { MeshBuilder, col, shade, mix } from './meshbuilder.js';
+import { MeshBuilder, col, shade, mix, shades } from './meshbuilder.js';
 import { rowV } from './textures.js';
 import * as LM from './landmarks.js';
 import * as CD from './cityDetail.js';
@@ -17,11 +17,11 @@ import { buildGiants } from './giantIslands.js';
 import { buildRegions, regionStyle, inRegionLagoon } from './regions/index.js';
 import { buildChannelMarkers } from './channels.js';
 
-const WALL_COLORS = [
+const WALL_COLORS = shades([
   '#d9a55b', '#c8603f', '#e08f6a', '#e3a6a0', '#efdcb5', '#b5523b',
   '#e9c97a', '#ece3d3', '#d98c5f', '#c97b63', '#f0c9a0', '#bf6a4a',
   '#dcb48a', '#e6b8a2', '#a8442f', '#f2e2c4',
-].map(col);
+]); // (15 close shades of each: see shades)
 const ROOF_COLORS = ['#a9543a', '#b8613f', '#9c4a34', '#c06c48', '#8f4631'].map(col);
 const STONE = col('#e9e3d6');
 const PAVE = col('#cbbfa8');
@@ -129,6 +129,7 @@ export function buildCell(ci, cj, quality) {
     cloth: new MeshBuilder(), // washing hung out to dry: sways in the wind (uv.y = how far below the line)
   };
   const rng = rngFrom(ci, cj, 9001);
+  const grng = rngFrom(ci, cj, 9777); // greenery: its own stream, so adding a tree never moves anything else
   const sl = slab(ci, cj);
   canalMouth(out, ci, cj);
 
@@ -338,8 +339,19 @@ export function buildCell(ci, cj, quality) {
           }
         }
       }
+      // trees in stone planters along the canal's edge, where the quay is wide and has no café or gondolas
+      const cafeHere = dF >= 2.4 && len > 18 && hash(ci * 11 + s, cj, 5400) < 0.35;
+      if (dF >= 2.4 && !cafeHere && !parked && grng() < 0.7) {
+        const gap = 9 + grng() * 5;
+        for (let u = ua + 3 + grng() * 4; u < ub - 3; u += gap) {
+          if (!clearOf(u - 1.5, 3) || inCampo(u - 1.5, 3) || grng() < 0.2) continue;
+          const p = P(s, u, 0.95);
+          plain.box(p[0] - 0.55, SLAB_TOP, p[1] - 0.55, p[0] + 0.55, SLAB_TOP + 0.45, p[1] + 0.55, PLANTER);
+          tree(plain, grng, p[0], p[1], SLAB_TOP + 0.45, 0.75 + grng() * 0.25);
+        }
+      }
       // café terraces under striped awnings
-      if (dF >= 2.4 && len > 18 && hash(ci * 11 + s, cj, 5400) < 0.35) {
+      if (cafeHere) {
         const L = 8 + rng() * 7;
         const u = ua + 2 + (len - L - 4) * rng();
         if (clearOf(u, L) && !inCampo(u, L)) {
@@ -473,15 +485,15 @@ export function buildCell(ci, cj, quality) {
       const mx = ix0 + (ix1 - ix0) * (0.35 + rng() * 0.3);
       const mz = iz0 + (iz1 - iz0) * (0.35 + rng() * 0.3);
       for (const [a0, a1, b0, b1] of [[ix0, mx, iz0, mz], [mx, ix1, iz0, mz], [ix0, mx, mz, iz1], [mx, ix1, mz, iz1]]) {
-        if (rng() < 0.55 && a1 - a0 > 4 && b1 - b0 > 4) {
+        if (rng() < 0.42 && a1 - a0 > 4 && b1 - b0 > 4) {
           const ins = 0.8;
           building(out, rng, [[a0 + ins, b0 + ins], [a1 - ins, b0 + ins], [a1 - ins, b1 - ins], [a0 + ins, b1 - ins]], [0, -1], {
             floors: town ? town.floors(rng, false) : 2 + Math.floor(rng() * 4), style: 3, base: SLAB_TOP,
             color: town ? town.color(rng) : WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)],
             frontDetails: false, quality,
           });
-        } else if (rng() < 0.4) {
-          tree(plain, rng, (a0 + a1) / 2, (b0 + b1) / 2);
+        } else if (rng() < 0.4 || grng() < 0.8) {
+          garden(plain, grng, a0, a1, b0, b1);
         }
       }
     }
@@ -623,8 +635,8 @@ function parkingSpot(out, P, s, u, SL, SW, nrm) {
 // Pick a building type for a frontage plot: mostly ordinary houses, with tall
 // Gothic palaces and Renaissance palazzi on grand waterfronts, and the odd
 // slender tower house on narrow canals.
-const GOTHIC_COLORS = ['#f1ebe0', '#ead2c4', '#e8dcc8', '#f0d9cf'].map(col);
-const RENAISSANCE_COLORS = ['#e6dccb', '#d9cbb5', '#efe6d6', '#e2d2bf'].map(col);
+const GOTHIC_COLORS = shades(['#f1ebe0', '#ead2c4', '#e8dcc8', '#f0d9cf']);
+const RENAISSANCE_COLORS = shades(['#e6dccb', '#d9cbb5', '#efe6d6', '#e2d2bf']);
 // a town's houses (regions/): its palette and heights, no palaces or towers
 function townFrontage(rng, side, town) {
   const r = rng();
@@ -677,7 +689,7 @@ function building(out, _rng, c, nf, o) {
   // plainer build leaves out. Otherwise a cell rebuilt in more detail as you
   // come closer would re-roll its houses in front of you.
   const k0 = Math.round(c[0][0] * 8), k1 = Math.round(c[0][1] * 8), k2 = Math.round(c[2][0] * 8), k3 = Math.round(c[2][1] * 8);
-  const rng = rngFrom(k0, k1, k2, k3), drng = rngFrom(k0 + 1, k1, k2, k3 ^ 0x5bd1);
+  const rng = rngFrom(k0, k1, k2, k3), drng = rngFrom(k0 + 1, k1, k2, k3 ^ 0x5bd1), irng = rngFrom(k0 + 3, k1, k2, k3 ^ 0x1e1e);
   const { facade, plain, glow } = out;
   const tint = o.color;
   const base = o.base;
@@ -711,6 +723,11 @@ function building(out, _rng, c, nf, o) {
         );
       }
     }
+    // ivy up a wall here and there (its own rng: the same walls at every level of detail)
+    if (irng() < 0.14 && len > 3) {
+      const nl = Math.hypot(mx, mz) || 1;
+      ivy(plain, irng, A, B, mx / nl, mz / nl, base, top);
+    }
     // High quality: real relief on the front facade
     if (isFront && o.frontDetails && o.quality >= 2) {
       const lines = [base];
@@ -740,11 +757,11 @@ function building(out, _rng, c, nf, o) {
           const r = drng();
           const along = ((k + 0.5) / bays) * len;
           const px = A[0] + ux * along + nx * 0.22, pz = A[1] + uz * along + nz * 0.22;
-          if (r < 0.14) {
+          if (r < 0.24) {
             plain.obox(px, pz, ux, uz, 0.6, 0.2, yb + 0.25, yb + 0.55, col('#b0553a'));
             const fc = col(drng() < 0.5 ? '#d8344f' : drng() < 0.5 ? '#f08fb0' : '#e9e27a');
             plain.obox(px + nx * 0.02, pz + nz * 0.02, ux, uz, 0.55, 0.22, yb + 0.55, yb + 0.85, mix(fc, col('#4e7d3a'), 0.35));
-          } else if (r < 0.17 && o.style !== 2) {
+          } else if (r < 0.27 && o.style !== 2) {
             // small iron balcony
             const bx = px + nx * 0.35, bz = pz + nz * 0.35;
             plain.obox(bx, bz, ux, uz, 0.9, 0.55, yb + 0.05, yb + 0.15, CORNICE);
@@ -824,6 +841,22 @@ function building(out, _rng, c, nf, o) {
       if (drng() < 0.5) for (let k = 0; k < 3; k++) {
         const x = p[0] - 1.2 + k * 0.9;
         (out.cloth || plain).quad([x, py + 1.05, p[1] - 1.55], [x + 0.6, py + 1.05, p[1] - 1.55], [x + 0.6, py + 0.5, p[1] - 1.55], [x, py + 0.5, p[1] - 1.55], CLOTH[Math.floor(drng() * CLOTH.length)], [0, 0, -1], [[k, 0], [k, 0], [k, 0.55], [k, 0.55]]);
+      }
+    }
+    // a roof garden: a planted terrace on posts, with a little tree, shrubs and a vine over a pergola
+    if (irng() < 0.3 && Math.min(lenA, lenB) > 6) {
+      const p = lerp2(lerp2(c[0], c[1], 0.28), lerp2(c[3], c[2], 0.28), 0.5);
+      const py = ry + 0.3, hs = Math.min(Math.min(lenA, lenB) * 0.3, 1.6 + irng() * 0.8);
+      plain.box(p[0] - hs, py, p[1] - hs, p[0] + hs, py + 0.25, p[1] + hs, PLANTER);
+      plain.box(p[0] - hs + 0.1, py + 0.25, p[1] - hs + 0.1, p[0] + hs - 0.1, py + 0.3, p[1] + hs - 0.1, LAWN);
+      for (const [a, b2] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) plain.box(p[0] + a * (hs - 0.1) - 0.07, top, p[1] + b2 * (hs - 0.1) - 0.07, p[0] + a * (hs - 0.1) + 0.07, py + 2.1, p[1] + b2 * (hs - 0.1) + 0.07, WOOD_DARK);
+      const vine = LEAVES[Math.floor(irng() * LEAVES.length)];
+      plain.box(p[0] - hs, py + 2.0, p[1] - hs, p[0] + hs, py + 2.25, p[1] + hs, shade(vine, 0.9)); // the vine over the pergola
+      if (irng() < 0.75) tree(plain, irng, p[0] + (irng() - 0.5), p[1] + (irng() - 0.5), py + 0.3, 0.55);
+      for (let k = 0; k < 4; k++) {
+        const sx = p[0] + (irng() - 0.5) * hs * 1.5, sz = p[1] + (irng() - 0.5) * hs * 1.5, r = 0.35 + irng() * 0.3;
+        const cc = irng() < 0.35 ? mix(BLOOMS[Math.floor(irng() * BLOOMS.length)], vine, 0.3) : shade(vine, 0.8 + irng() * 0.4);
+        plain.cyl(sx, sz, py + 0.3, py + 0.3 + r * 1.4, r, r * 0.35, 6, cc);
       }
     }
   }
@@ -913,12 +946,78 @@ function laundry(plain, rng, a, b, y, cloth = plain) {
   }
 }
 
-function tree(plain, rng, x, z) {
-  const h = 4 + rng() * 3;
-  plain.cyl(x, z, SLAB_TOP, SLAB_TOP + h * 0.5, 0.2, 0.15, 5, WOOD_DARK);
-  const g = col(rng() < 0.5 ? '#5d7f3e' : '#6e8f45');
-  plain.cyl(x, z, SLAB_TOP + h * 0.35, SLAB_TOP + h * 0.8, 1.6, 2.0, 7, g);
-  plain.cyl(x, z, SLAB_TOP + h * 0.8, SLAB_TOP + h * 1.15, 2.0, 0.6, 7, shade(g, 1.1));
+const LEAVES = ['#5d7f3e', '#6e8f45', '#4f7438', '#7d9a4c', '#5f8a4a', '#6b7f3a'].map(col);
+const PLANTER = col('#cfc6b4'), LAWN = col('#6f9a4a'), HEDGE = col('#4a6e36');
+const BLOOMS = ['#d8344f', '#f08fb0', '#e9e27a', '#f2f0e8', '#b07ad8'].map(col);
+
+// a city tree: a broad leafy one, a round plane tree or a slim cypress (the kind from where it stands, so the
+// rng draws the same count whichever it is)
+function tree(plain, rng, x, z, y0 = SLAB_TOP, k = 1) {
+  const h = (4 + rng() * 3) * k;
+  const g = LEAVES[Math.floor(rng() * LEAVES.length)];
+  const kind = hash(Math.round(x * 4), Math.round(z * 4), 7123);
+  if (kind < 0.18) {
+    // cypress
+    plain.cyl(x, z, y0, y0 + h * 0.2, 0.15 * k, 0.12 * k, 5, WOOD_DARK);
+    plain.cyl(x, z, y0 + h * 0.12, y0 + h * 0.9, 0.75 * k, 0.9 * k, 7, shade(g, 0.8));
+    plain.cyl(x, z, y0 + h * 0.9, y0 + h * 1.45, 0.9 * k, 0.05, 7, shade(g, 0.85));
+    return;
+  }
+  plain.cyl(x, z, y0, y0 + h * 0.5, 0.2 * k, 0.15 * k, 5, WOOD_DARK);
+  if (kind < 0.5) {
+    // a round crown
+    plain.cyl(x, z, y0 + h * 0.4, y0 + h * 0.62, 1.1 * k, 2.1 * k, 8, shade(g, 0.92));
+    plain.cyl(x, z, y0 + h * 0.62, y0 + h * 0.95, 2.1 * k, 1.8 * k, 8, g);
+    plain.cyl(x, z, y0 + h * 0.95, y0 + h * 1.15, 1.8 * k, 0.5 * k, 8, shade(g, 1.12));
+    return;
+  }
+  plain.cyl(x, z, y0 + h * 0.35, y0 + h * 0.8, 1.6 * k, 2.0 * k, 7, g);
+  plain.cyl(x, z, y0 + h * 0.8, y0 + h * 1.15, 2.0 * k, 0.6 * k, 7, shade(g, 1.1));
+}
+
+// a courtyard garden: lawn, a tree or three, shrubs, and sometimes a clipped hedge round it
+function garden(plain, rng, a0, a1, b0, b1) {
+  const ins = 0.9, x0 = a0 + ins, x1 = a1 - ins, z0 = b0 + ins, z1 = b1 - ins, y = SLAB_TOP + 0.03;
+  if (x1 - x0 < 2 || z1 - z0 < 2) return;
+  plain.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], shade(LAWN, 0.9 + rng() * 0.2), [0, 1, 0]);
+  if (rng() < 0.45) {
+    const t = 0.35, hh = 0.9;
+    plain.box(x0, y, z0, x1, y + hh, z0 + t, HEDGE);
+    plain.box(x0, y, z1 - t, x1, y + hh, z1, HEDGE);
+    plain.box(x0, y, z0, x0 + t, y + hh, z1, HEDGE);
+    plain.box(x1 - t, y, z0, x1, y + hh, z1, HEDGE);
+  }
+  const n = 1 + Math.floor(rng() * Math.min(3, ((x1 - x0) * (z1 - z0)) / 30));
+  for (let k = 0; k < n; k++) tree(plain, rng, x0 + 1.5 + rng() * Math.max(0, x1 - x0 - 3), z0 + 1.5 + rng() * Math.max(0, z1 - z0 - 3));
+  for (let k = 0; k < 4; k++) {
+    const sx = x0 + 0.8 + rng() * Math.max(0, x1 - x0 - 1.6), sz = z0 + 0.8 + rng() * Math.max(0, z1 - z0 - 1.6), r = 0.4 + rng() * 0.4;
+    const c = rng() < 0.3 ? mix(BLOOMS[Math.floor(rng() * BLOOMS.length)], HEDGE, 0.3) : shade(HEDGE, 1 + rng() * 0.3);
+    plain.cyl(sx, sz, y, y + r * 1.3, r, r * 0.4, 6, c);
+  }
+}
+
+// ivy up part of a wall: a ragged fan of narrow green strips, highest where it took root, with leafy
+// clumps standing proud of it, a hand's breadth off the plaster
+function ivy(plain, rng, A, B, nx, nz, y0, top) {
+  const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  const w = Math.min(len * 0.7, 1.8 + rng() * 3.5), t0 = rng() * (len - w), strips = Math.max(4, Math.round(w / 0.4));
+  const ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len;
+  const hMax = y0 + Math.min(top - y0, 3.5 + rng() * 5), g = LEAVES[Math.floor(rng() * LEAVES.length)];
+  const root = rng(); // where along the patch it climbs highest
+  const px = (u, o) => A[0] + ux * u + nx * o, pz = (u, o) => A[1] + uz * u + nz * o;
+  for (let k = 0; k < strips; k++) {
+    const a = t0 + (k / strips) * w, b = t0 + ((k + 1) / strips) * w;
+    const near = 1 - Math.abs((k + 0.5) / strips - root) * 1.6;
+    const h = y0 + (hMax - y0) * Math.max(0.12, near) * (0.55 + rng() * 0.45);
+    const off = 0.06 + rng() * 0.03;
+    plain.quad([px(a, off), y0, pz(a, off)], [px(b, off), y0, pz(b, off)], [px(b, off), h, pz(b, off)], [px(a, off), h, pz(a, off)], shade(g, 0.7 + rng() * 0.35), [nx, 0, nz]);
+    // a clump or two of leaves on the strip
+    for (let c = 0; c < 4; c++) {
+      if (rng() < 0.3) continue;
+      const cy = y0 + (h - y0) * (0.2 + rng() * 0.85), cu = a + (b - a) * rng(), r = 0.3 + rng() * 0.35;
+      plain.obox(px(cu, 0.1 + rng() * 0.12), pz(cu, 0.1 + rng() * 0.12), ux, uz, r, 0.08, cy - r * 0.8, cy + r * 0.7, shade(g, 0.75 + rng() * 0.5));
+    }
+  }
 }
 
 function buildBridge(b, br) {
