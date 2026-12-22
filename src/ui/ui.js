@@ -80,8 +80,23 @@ export class UI {
     this._seg('m-quality', String(settings.quality), (v) => this.h.onQuality(Number(v)));
     this._seg('m-units', settings.units, (v) => { settings.units = v; saveSettings(); });
     // grouped (there are a lot of them), the fliers on their own
-    $('m-boat').innerHTML = BOAT_GROUPS.map(([label, ks]) => `<div class="boat-group"><span class="bg-label">${label}</span><div class="bg-row">${ks.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('')}</div></div>`).join('');
+    // (each group's little V switch takes the whole group in or out of the V rotation)
+    $('m-boat').innerHTML = BOAT_GROUPS.map(([label, ks], gi) => `<div class="boat-group"><div class="bg-head"><span class="bg-label">${label}</span><button class="bg-rot" data-g="${gi}" title="Whether V stops at the boats in this group"></button></div><div class="bg-row">${ks.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('')}</div></div>`).join('');
     this._seg('m-boat', settings.boat, (v) => this.h.onBoat(v));
+    $('m-boat').addEventListener('click', (e) => {
+      const g = e.target.closest('button.bg-rot');
+      if (!g) return;
+      const ks = BOAT_GROUPS[Number(g.dataset.g)][1], L = new Set(settings.skipBoats || []);
+      if (ks.some((k) => !L.has(k))) {
+        // some of the group are in: take them all out (as long as something is left for V)
+        if (BOAT_ORDER.every((k) => L.has(k) || ks.includes(k))) return this.toast('Keep at least one boat in the V rotation');
+        ks.forEach((k) => L.add(k));
+      } else ks.forEach((k) => L.delete(k));
+      settings.skipBoats = [...L];
+      saveSettings();
+      this.markRotation();
+      if (this._blurbType) this.setBoatBlurb(this._blurbType);
+    });
     this.markRotation();
     this._seg('m-spray', String(settings.spray), (v) => this.h.onSpray(Number(v)));
     // water reflections
@@ -299,10 +314,10 @@ export class UI {
 
   _seg(id, value, onChange) {
     const root = $(id);
-    const set = (v) => root.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    const set = (v) => root.querySelectorAll('button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
     set(value);
     root.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
+      const b = e.target.closest('button[data-v]');
       if (!b) return;
       set(b.dataset.v);
       onChange(b.dataset.v);
@@ -346,7 +361,12 @@ export class UI {
   /** boats V skips get a struck-through look in the boat list */
   markRotation() {
     const L = settings.skipBoats || [];
-    $('m-boat').querySelectorAll('button').forEach((b) => b.classList.toggle('no-rot', L.includes(b.dataset.v)));
+    $('m-boat').querySelectorAll('button[data-v]').forEach((b) => b.classList.toggle('no-rot', L.includes(b.dataset.v)));
+    $('m-boat').querySelectorAll('button.bg-rot').forEach((g) => {
+      const on = BOAT_GROUPS[Number(g.dataset.g)][1].some((k) => !L.includes(k));
+      g.classList.toggle('on', on);
+      g.innerHTML = on ? '<kbd>V</kbd> on' : '<kbd>V</kbd> off';
+    });
   }
 
   /** Boats › Skipper: shirt swatches, man or woman, cap or not; onChange after each */
@@ -364,7 +384,7 @@ export class UI {
 
   /** dim and disable boat buttons for which ok(type) is false */
   setBoatRoom(ok) {
-    $('m-boat').querySelectorAll('button').forEach((b) => {
+    $('m-boat').querySelectorAll('button[data-v]').forEach((b) => {
       const fits = ok(b.dataset.v);
       b.disabled = !fits;
       b.title = fits ? '' : 'Not enough room here';
@@ -372,6 +392,7 @@ export class UI {
   }
 
   setBoatBlurb(type) {
+    this._blurbType = type;
     const b = PLAYER_BOATS[type];
     $('m-boat-blurb').textContent = b ? `${b.name}: ${b.blurb}` : '';
     const q = QUIRKS[type];

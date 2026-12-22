@@ -81,13 +81,18 @@ export const SEAPLANE_HULL = [
 // flying into something: a short ray ahead along the flight path, against the
 // world's own meshes (towers, palazzi, mountains: whatever's really there)
 const ray = new THREE.Raycaster(), FROM = new THREE.Vector3(), DIR = new THREE.Vector3();
-export function hitAhead(world, x, y, z, dx, dy, dz, len) {
+export function hitAhead(world, x, y, z, dx, dy, dz, len, traffic = null) {
   FROM.set(x, y, z);
   DIR.set(dx, dy, dz).normalize();
   ray.set(FROM, DIR);
   ray.far = len;
   const near = [];
   for (const c of world.cells.values()) for (const m of c.meshes) if (m.isMesh && m.material !== world.mats.glow && m.material !== world.mats.cloth) near.push(m);
+  // and the big ships out on the water (the cruise ship, the freighter, the liner...): not part of the city
+  if (traffic) for (const b of traffic.boats) {
+    if (b.L < 25 || Math.hypot(b.x - x, b.z - z) > len + b.L) continue;
+    b.root.traverse((o) => { if (o.isMesh && !o.isSprite && o.visible && !(o.material && o.material.transparent)) near.push(o); });
+  }
   const h = ray.intersectObjects(near, false);
   return h.length ? h[0] : null;
 }
@@ -214,7 +219,7 @@ export class Seaplane {
     // into a tower, a palazzo or a mountainside? (not touching down on the water)
     if (!(this.landing && this.alt < 3)) {
       const v = Math.max(1, p.forwardSpeed), len = v * dt * 1.5 + 6;
-      const hit = hitAhead(g.world, p.x, this.alt + 1.2, p.z, fx * v, this.climb || 0, fz * v, len);
+      const hit = hitAhead(g.world, p.x, this.alt + 1.2, p.z, fx * v, this.climb || 0, fz * v, len, g.traffic);
       if (hit) return this._crash(p, hit);
     }
     const was = this.alt;

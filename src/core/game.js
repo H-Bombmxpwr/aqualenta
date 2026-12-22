@@ -708,7 +708,7 @@ export class Game {
   }
 
   _zoomMap(f) {
-    this.mapRange = Math.max(120, Math.min(750, (this.mapRange || 600) * f)); // fully out: 750 m to each side, at full detail
+    this.mapRange = Math.max(120, Math.min(2500, (this.mapRange || 600) * f)); // fully out: 5 km across, at full detail
     this._mapT = 1;
   }
 

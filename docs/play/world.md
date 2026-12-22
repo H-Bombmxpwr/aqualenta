@@ -173,7 +173,9 @@ level at which your boat stops fitting under the low bridges.
 
 <figure class="shot narrow"><img src="../_static/shots/map-region.webp" alt="The big map round a salt marsh: smooth outlines in the region's own colour" loading="lazy" /><figcaption>The big map round a salt marsh: smooth outlines in the region's own colour</figcaption></figure>
 
-The minimap (bottom right) turns with your heading. The big map ({kbd}`M`) faces north and zooms.
+The minimap (bottom right) turns with your heading. The big map ({kbd}`M`) faces north and zooms from a few
+hundred metres across out to about 5 km, keeping every block, canal, bridge and berth sharp all the way out.
+Each town shows in its own colour, and the rest of the city in sandstone.
 
 In the seaplane the view opens out with height, to about 2 km at cruising height, so the lagoons and islands
 beyond the city come into sight.

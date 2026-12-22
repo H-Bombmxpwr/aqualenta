@@ -212,9 +212,9 @@ export class SeaHeli {
     }
     // into a tower or a mountainside at speed
     const near = this.landing && this.alt - (this.surf || 0) < 8;
-    if (!near && p.forwardSpeed > 6) {
+    if (!near && (p.forwardSpeed > 4 || (this.climb || 0) < -2)) { // (moving, or coming down: onto a ship's deck)
       const v = Math.max(1, p.forwardSpeed), len = v * dt * 1.5 + 7;
-      const hit = hitAhead(g.world, p.x, p.lift + 1.5, p.z, fx * v, this.climb || 0, fz * v, len);
+      const hit = hitAhead(g.world, p.x, p.lift + 1.5, p.z, fx * v, this.climb || 0, fz * v, len, g.traffic);
       if (hit) return this._crash(p);
     }
     const was = this.alt;

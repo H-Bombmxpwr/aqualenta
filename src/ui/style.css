@@ -460,7 +460,7 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
 }
 #bigmap.hidden { display: none; }
 #bigmap-canvas {
-  width: min(88vw, 88vh); height: min(88vw, 88vh);
+  width: min(95vw, 94vh); height: min(95vw, 94vh);
   border-radius: 18px;
   box-shadow: 0 12px 48px rgba(20, 10, 5, 0.5);
   border: 2px solid rgba(251, 243, 230, 0.7);
@@ -477,6 +477,13 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
 .seg.boats .boat-group { display: flex; flex-direction: column; gap: 0.2rem; }
 .seg.boats .bg-label { font: italic 0.74rem var(--serif, Georgia, serif); letter-spacing: 0.06em; text-transform: uppercase; color: rgba(230, 201, 142, 0.85); padding-left: 0.35rem; }
 .seg.boats .bg-row { display: flex; flex-wrap: wrap; gap: 2px; }
+.seg.boats .bg-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.seg.boats .bg-rot {
+  flex: none; padding: 0.1rem 0.5rem; font-size: 0.7rem; border-radius: 999px; line-height: 1.4;
+  background: rgba(30, 22, 16, 0.35); color: rgba(251, 243, 230, 0.6); border: 1px solid rgba(214, 178, 106, 0.35);
+}
+.seg.boats .bg-rot.on { color: var(--cream, #fbf3e6); border-color: rgba(230, 201, 142, 0.8); background: rgba(214, 178, 106, 0.22); }
+.seg.boats .bg-rot kbd { font-size: 0.65rem; padding: 0 0.25rem; }
 .seg.boats button { flex: 1 0 auto; border-radius: 999px; }
 .boat-card { margin: 0.2rem 0 0.8rem; font-size: 0.85rem; }
 .boat-card .quirk { margin-bottom: 0.45rem; line-height: 1.35; }

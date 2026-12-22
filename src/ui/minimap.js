@@ -17,6 +17,7 @@ const KIND_COL = {
   arsenale: '#c47c64', port: '#c9c4b8', riverLocks: '#b3c47a',
 };
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
+const BASE_PAD = 1.5; // the big map's cached base is this much wider than the view, so you can move before it redraws
 // two palettes: the usual one, and one that keeps its colours apart for
 // red-green colour blindness (blues, oranges, yellow, white; Okabe-Ito based)
 const STD = { water: '#3d6f78', land: '#e3c79f', isle: '#b8c47f', park: '#2f6fb3', parkDone: 'rgba(125,255,154,0.9)', bottle: '#7fe3a0', view: '#ff9a55', taxi: '#ffd24a', route: 'rgba(255,170,80,0.9)', ferry: '#ff6fb5' };
@@ -103,9 +104,21 @@ export class Minimap {
       }
       (t ||= []).push({ col: KIND_COL[r.kind] || '#c9c19a', fill, edge, x0, z0 });
     }
-    if (tiles.size > 3000) tiles.delete(tiles.keys().next().value);
+    if (tiles.size > 8000) tiles.delete(tiles.keys().next().value); // (the 5 km map holds ~1,600)
     tiles.set(k, t);
     return t;
+  }
+
+  /** work out up to n region tiles not yet done within `span` m of (p.x, p.z); true while some remain */
+  _warmTiles(p, span, n) {
+    const budget = { n };
+    const t0x = Math.floor((p.x - span) / TILE), t1x = Math.floor((p.x + span) / TILE);
+    const t0z = Math.floor((p.z - span) / TILE), t1z = Math.floor((p.z + span) / TILE);
+    for (let a = t0x; a <= t1x; a++)
+      for (let b = t0z; b <= t1z; b++) {
+        if (this._regionTile(a, b, budget) === undefined) return true;
+      }
+    return false;
   }
 
   setVisible(v) {
@@ -161,8 +174,9 @@ export class Minimap {
       }
     }
     // a town of one of the regions: its own colour
-    if (poly) { const st = regionStyle(ci, cj); if (st) poly.fill = KIND_COL[st.reg.kind]; }
-    if (this.cache.size > 30000) this.cache.clear();
+    // (not .fill: every array already has a fill() method, and a canvas handed that keeps its last colour)
+    if (poly) { const st = regionStyle(ci, cj); if (st) poly.town = KIND_COL[st.reg.kind]; }
+    if (this.cache.size > 90000) this.cache.clear(); // (5 km across is ~25,000 blocks)
     this.cache.set(k, poly);
     return poly;
   }
@@ -179,7 +193,31 @@ export class Minimap {
     if (canvas.width !== Math.round(css * dpr)) { canvas.width = canvas.height = Math.round(css * dpr); }
     const g = canvas.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this._render(g, css, state, { range, headingUp: false, round: false, big: true });
+    // The map itself (water, land, regions, islands, piers, bridges, lighthouses) is drawn into a larger canvas
+    // around where you are and only redrawn when you've moved well across it, zoomed, or more of it has loaded:
+    // zoomed right out there are tens of thousands of blocks, far too many to draw every frame. Same pixels
+    // per metre and full detail, so it looks the same as drawing it fresh.
+    const p = state.player, now = performance.now();
+    let b = this._base;
+    const BW = css * BASE_PAD, k = css / 2 / range, cvd = !!settings.cvd;
+    const off = b ? Math.max(Math.abs(p.x - b.x), Math.abs(p.z - b.z)) * k : Infinity;
+    // (far region tiles are worked out a few a frame in between, and the base redrawn once they're all in or
+    // every 1.5 s meanwhile; newly remembered detail (piers, lights, berths) every few seconds)
+    if (b && b.pending) b.pending = this._warmTiles(p, range * BASE_PAD, 6);
+    const stale = !b || b.range !== range || b.css !== css || b.cvd !== cvd || off > css * (BASE_PAD - 1) * 0.4
+      || (b.hadPending && !b.pending) || (b.pending && now - b.t > 1500)
+      || (this.features.size !== b.nFeat && now - b.t > (range > 1500 ? 6000 : 2500));
+    if (stale) {
+      if (!b) b = this._base = { canvas: document.createElement('canvas') };
+      const c = b.canvas, px = Math.round(BW * dpr);
+      if (c.width !== px) c.width = c.height = px;
+      const bg = c.getContext('2d');
+      bg.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this._pending = false;
+      this._render(bg, BW, state, { range: range * BASE_PAD, headingUp: false, round: false, big: true, layer: 'base', k });
+      Object.assign(b, { x: p.x, z: p.z, range, css, cvd, t: now, pending: this._pending, hadPending: this._pending, nFeat: this.features.size });
+    }
+    this._render(g, css, state, { range, headingUp: false, round: false, big: true, layer: 'over', base: b, dpr });
   }
 
   _render(g, W, { player, traffic, world, gates, parkingDone, markers, guide }, o) {
@@ -211,30 +249,58 @@ export class Minimap {
     g.clip();
     PAL = settings.cvd ? CVD : STD;
     WATER = PAL.water;
+    const [gx, gz] = toGrid(player.x, player.z);
+    const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
+    // how far out to look: a round map, or a north-up square one, reaches `range` along each axis (only a
+    // square turned heading-up would need its corners, 1.42 x)
+    const EX = o.headingUp && !o.round ? 1.42 : 1;
+    const rc = Math.ceil((o.range * EX) / S) + 1;
+    // remembered detail of the cells in view
+    const cells = [];
+    for (let a = -rc; a <= rc; a++)
+      for (let b = -rc; b <= rc; b++) {
+        const f = this.features.get(`${ci + a},${cj + b}`);
+        if (f) cells.push(f);
+      }
+    if (o.layer === 'over') {
+      // the cached base (see drawBig), shifted by how far you've moved since it was drawn
+      const B = o.base, BW = B.css * BASE_PAD;
+      g.drawImage(B.canvas, R - BW / 2 + (player.x - B.x) * k, R - BW / 2 + (player.z - B.z) * k, BW, BW);
+    } else {
     g.fillStyle = WATER;
     g.fillRect(0, 0, W, W);
 
     // land blocks
-    const [gx, gz] = toGrid(player.x, player.z);
-    const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
-    const rc = Math.ceil((o.range * (o.round ? 1 : 1.42)) / S) + 1;
     g.fillStyle = PAL.land;
     g.strokeStyle = 'rgba(120,80,50,0.45)';
     g.lineWidth = 1;
+    const outline = !o.big || k > 0.25;
+    // zoomed out (no outlines): every block of a colour goes in one path and is filled at once, from its
+    // corners alone when a block is only a few pixels across: tens of thousands of blocks at 5 km
+    const batch = outline ? null : new Map(), stride = k < 0.3 ? SUB : 1;
     for (let a = -rc; a <= rc; a++)
       for (let b = -rc; b <= rc; b++) {
         const poly = this._poly(ci + a, cj + b);
         if (!poly) continue;
+        if (batch) {
+          const c = poly.town || PAL.land;
+          let P = batch.get(c);
+          if (!P) batch.set(c, (P = new Path2D()));
+          for (let q = 0; q < poly.length; q += stride) { const [px, py] = tx(...poly[q]); if (q) P.lineTo(px, py); else P.moveTo(px, py); }
+          P.closePath();
+          continue;
+        }
         path(poly);
-        g.fillStyle = poly.fill || PAL.land;
+        g.fillStyle = poly.town || PAL.land;
         g.fill();
-        if (!o.big || k > 0.25) g.stroke();
+        g.stroke();
       }
+    if (batch) for (const [c, P] of batch) { g.fillStyle = c; g.fill(P); }
 
     // the regions' land, contoured (a few new tiles a frame)
     {
-      const budget = { n: o.big ? 10 : 3 };
-      const span = o.range * 1.42;
+      const budget = { n: o.layer === 'base' ? 12 : o.big ? 10 : 3 };
+      const span = o.range * EX;
       const t0x = Math.floor((player.x - span) / TILE), t1x = Math.floor((player.x + span) / TILE);
       const t0z = Math.floor((player.z - span) / TILE), t1z = Math.floor((player.z + span) / TILE);
       const m0 = g.getTransform();
@@ -244,6 +310,7 @@ export class Minimap {
       for (let a = t0x; a <= t1x; a++)
         for (let b = t0z; b <= t1z; b++) {
           const t = this._regionTile(a, b, budget);
+          if (budget.n <= 0 && t === undefined) this._pending = true;
           if (!t) continue;
           for (const part of t) {
             const ox = part.x0 - player.x, oz = part.z0 - player.z;
@@ -279,7 +346,7 @@ export class Minimap {
 
     // islands, with their rivers cut through
     g.lineJoin = g.lineCap = 'round';
-    const isles = islandsNear(gx, gz, Math.ceil((o.range * 1.42) / 144) + 1);
+    const isles = islandsNear(gx, gz, Math.ceil((o.range * EX) / 144) + 1);
     for (const isl of isles) {
       const key = `isl${isl.id}`;
       let poly = this.cache.get(key);
@@ -320,14 +387,6 @@ export class Minimap {
       }
     }
 
-    // remembered detail of the cells in view
-    const cells = [];
-    for (let a = -rc; a <= rc; a++)
-      for (let b = -rc; b <= rc; b++) {
-        const f = this.features.get(`${ci + a},${cj + b}`);
-        if (f) cells.push(f);
-      }
-
     // piers, pontoons and loading docks
     g.strokeStyle = '#a5794a';
     for (const d of cells)
@@ -350,7 +409,7 @@ export class Minimap {
         }
 
     // lighthouses: from the layout, so the big map shows ones not built yet
-    const lc = Math.ceil((o.range * 1.42) / S) + 1;
+    const lc = Math.ceil((o.range * EX) / S) + 1;
     for (let a = -lc; a <= lc; a++)
       for (let b = -lc; b <= lc; b++) {
         if (!lighthouseCell(ci + a, cj + b)) continue;
@@ -367,6 +426,8 @@ export class Minimap {
         g.fillStyle = '#fff3c8'; g.strokeStyle = '#8a3b2b'; g.lineWidth = 1.2;
         g.beginPath(); g.arc(x, y, o.big ? 4.5 : 3.2, 0, Math.PI * 2); g.fill(); g.stroke();
       }
+    }
+    if (o.layer === 'base') { g.restore(); return; }
 
     // parking berths (blue P)
     const ps = o.big ? 11 : 9;
