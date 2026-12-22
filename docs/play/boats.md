@@ -80,7 +80,11 @@ while aboard, you're put back in your usual boat.
 
 Every boat has its own mass, thrust, drag, turning rate and response. Small boats turn on a coin and get
 knocked about. The big ones carry their speed and shove other boats aside. Collisions follow momentum, so
-a runabout hitting a moored gondola moves it, and a barge hitting anything moves it a lot. See
+a runabout hitting a moored gondola moves it, and a barge hitting anything moves it a lot. Walls work
+the same way: clip a quay with the bow and the boat swings round about its middle, hit it square and you
+stop, graze it and you scrape along, keeping most of your speed. A hard, fast hit knocks the boat silly for
+a second: the helm loses its grip, the hull spins and skids on, rolls hard and, on a big one, hops clear of
+the water. Gentle bumps stay gentle. See
 {doc}`../develop/boats-and-physics` for the details.
 
 Storms make the water choppy: the bow kicks up off the waves, small boats lose a little speed, and spray flies.

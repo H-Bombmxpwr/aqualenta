@@ -72,7 +72,7 @@ button.primary {
   box-shadow: 0 6px 24px rgba(120, 40, 20, 0.35);
 }
 button.primary:hover { background: #d66e4b; }
-button:disabled { opacity: 0.5; cursor: wait; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .controls-hint { margin-top: 2.2rem; display: flex; gap: 1.2rem; justify-content: center; flex-wrap: wrap; font-size: 0.95rem; opacity: 0.85; }
 kbd {

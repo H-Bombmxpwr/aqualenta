@@ -85,6 +85,7 @@ export class PlayerBoat {
     this.boostIdle = 0;
     this.mods = NO_MODS;
     this.air = 0; this.airVel = 0; // height of a hop off the water
+    this.tumble = 0; // 0..1 after a hard knock: the helm loses its grip and the hull spins, skids and rocks free
     this.setType(type);
   }
 
@@ -110,6 +111,7 @@ export class PlayerBoat {
     this.carry = keepMomentum;
     this.mods = NO_MODS;
     this.air = this.airVel = 0;
+    this.tumble = 0;
     // the special boats (see hydrofoil.js, duckboat.js, seaplane.js): height above
     // the water (foils, dry land, flight), their own walls, or none at all
     this.lift = 0;
@@ -346,10 +348,7 @@ export class PlayerBoat {
 
   /** knocked by another boat or a pole: dv = our change of speed (m/s) */
   onImpact(nx, nz, dv, along, other, closing) {
-    const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
-    const lat = nx * fz - nz * fx; // normal in the boat's local x
-    this.rollVel += -lat * Math.min(1.6, dv * 0.35);
-    this.pitchVel += Math.sign(along) * Math.min(0.8, dv * 0.15);
+    this._knock(nx, nz, dv, along, 0);
     // what you hear and feel: our own jolt, plus some of the crunch when we hit something lighter
     const mo = other.mass < Infinity ? other.mass : this.mass;
     const hit = dv * 0.7 + closing * 0.3 * Math.min(1, mo / this.mass) ** 0.25;
@@ -412,7 +411,7 @@ export class PlayerBoat {
       vf += (tx * fx + tz * fz) * 0.3 * k * k * dt;
       vl += (tx * rx + tz * rz) * 0.9 * k * k * dt;
     }
-    vl -= vl * Math.min(1, sp.latDrag * md.latDrag * dt);
+    vl -= vl * Math.min(1, sp.latDrag * md.latDrag * (1 - 0.75 * this.tumble) * dt); // (a knocked hull skids)
     // rough water (storms): gusts and cross-seas shove you about, and each wave
     // you pound into takes speed off; small boats get the worst of it
     const riding = (this.lift || 0) > 0.6; // (up on foils, or flying: clear of the waves)
@@ -441,7 +440,14 @@ export class PlayerBoat {
     this.revBlend = (this.revBlend ?? 1) + ((backing ? -1 : 1) - (this.revBlend ?? 1)) * Math.min(1, dt * 4);
     const dir = this.revBlend;
     const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn * md.turn;
-    this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response * md.response);
+    // knocked silly: the helm barely holds the spin, which the water slows down by itself
+    const tum = this.tumble;
+    this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response * md.response * (1 - 0.92 * tum));
+    if (tum > 0) {
+      this.yawRate -= this.yawRate * Math.min(1, dt * 0.7);
+      this.tumble = Math.max(0, tum - dt * 0.75);
+    }
+    this.yawRate = Math.max(-3.2, Math.min(3.2, this.yawRate));
     this.heading += this.yawRate * dt;
 
     const nfx = Math.sin(this.heading), nfz = Math.cos(this.heading);
@@ -571,13 +577,14 @@ export class PlayerBoat {
       this.buzz = 0;
       return;
     }
-    const wp = 2 * Math.PI * sp.pitchHz, wr = 2 * Math.PI * sp.rollHz, z = sp.damp;
+    const wp = 2 * Math.PI * sp.pitchHz, wr = 2 * Math.PI * sp.rollHz, z = sp.damp * (1 - 0.45 * this.tumble);
     this.pitchVel += (wp * wp * (pitchT - this.pitch) - 2 * z * wp * this.pitchVel) * dt;
     this.rollVel += (wr * wr * (rollT - this.roll) - 2 * z * wr * this.rollVel) * dt;
     this.pitch += this.pitchVel * dt;
     this.roll += this.rollVel * dt;
     this.pitch = Math.max(-0.3, Math.min(0.2, this.pitch));
-    this.roll = Math.max(-0.4, Math.min(0.4, this.roll));
+    const rl = 0.4 + 0.25 * this.tumble;
+    this.roll = Math.max(-rl, Math.min(rl, this.roll));
 
     // heave: ride the swell, lift a little when planing, buzz at speed
     const heaveT = (hBow + hSt + hL + hR) * 0.25 + 0.05 * plane * sp.trim;
@@ -593,6 +600,7 @@ export class PlayerBoat {
     const rx = fz, rz = -fx;
     const margin = 0.05;
     this.wallPen = 0; // deepest a hull point sat in a wall this step (stuck detection)
+    this._kHit = null; // the hardest contact this step: the hull reacts to that one, once
     for (let iter = 0; iter < 2; iter++) {
       for (const [lx, lz] of this.spec.hull) {
         const px = this.x + rx * lx + fx * lz, pz = this.z + rz * lx + fz * lz;
@@ -600,35 +608,71 @@ export class PlayerBoat {
         if (d < margin) {
           const [nx, nz] = this.wallSdf ? normalOf(sdf, px, pz) : sdfNormal(px, pz);
           if (iter === 0) this.wallPen = Math.max(this.wallPen, margin - d);
-          this._resolve(nx, nz, margin - d, lz);
+          this._resolve(nx, nz, margin - d, lx, lz);
         }
       }
     }
+    if (this._kHit) this._knock(...this._kHit);
+    this.yawRate = Math.max(-3.2, Math.min(3.2, this.yawRate));
   }
 
-  _resolve(nx, nz, pen, lz) {
+  // A wall is an immovable body: the hit is an impulse at the hull point that touched, so a bow clipping a
+  // quay swings the boat round about its middle, a square hit stops it dead, and a glancing one scrapes along
+  // and keeps most of its speed. Hard, fast hits go a little rag-doll (see _knock).
+  _resolve(nx, nz, pen, lx, lz) {
     this.x += nx * pen;
     this.z += nz * pen;
-    const vn = this.vx * nx + this.vz * nz;
-    if (vn < 0) {
-      // quirks: rubber fenders bounce back and keep their speed; heavy hits cost the runabout more
-      const e = this.mods.bounce ?? this.spec.bounce ?? 0.25, keep = this.mods.keep ?? this.spec.bumpKeep ?? 0.94;
-      this.vx -= (1 + e) * vn * nx;
-      this.vz -= (1 + e) * vn * nz;
-      this.vx *= keep;
-      this.vz *= keep;
-      // glancing hits at bow/stern turn the boat away from the wall
-      const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
-      const side = fx * nz - fz * nx;
-      this.yawRate += side * Math.sign(lz) * Math.min(1.2, -vn * 0.25);
-      // knock the hull: roll away from the hit, pitch for bow/stern hits
-      const lat = nx * fz - nz * fx; // normal in the boat's local x
-      this.rollVel += -lat * Math.min(1.6, -vn * 0.35);
-      this.pitchVel += Math.sign(lz) * Math.min(0.8, -vn * 0.15);
-      if (-vn > this.bump) {
-        this.bump = -vn;
-        this.bumpNormal = [nx, nz];
-      }
+    const sp = this.spec;
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading), rx = fz, rz = -fx;
+    const cx = rx * lx + fx * lz, cz = rz * lx + fz * lz; // the contact, from the centre
+    const pvx = this.vx + this.yawRate * cz, pvz = this.vz - this.yawRate * cx; // how fast that point moves
+    const vn = pvx * nx + pvz * nz;
+    if (vn >= 0) return;
+    const hit = -vn, m = this.mass, I = this.inertia;
+    // quirks: rubber fenders bounce back; faster hits bounce a touch more than gentle ones; a slow push just stops
+    const e0 = this.mods.bounce ?? sp.bounce ?? 0.25;
+    const e = hit < 0.5 ? 0 : Math.min(0.8, e0 + 0.15 * Math.max(0, Math.min(1, (hit - 4) / 8)));
+    const cn = cz * nx - cx * nz;
+    const j = ((1 + e) * hit) / (1 / m + (cn * cn) / I);
+    this.vx += (j * nx) / m;
+    this.vz += (j * nz) / m;
+    this.yawRate += (cn * j) / I;
+    // friction along the wall: a scrape slows the contact point, never reverses it
+    let tx = pvx + hit * nx, tz = pvz + hit * nz;
+    const tl = Math.hypot(tx, tz);
+    if (tl > 1e-3) {
+      tx /= tl; tz /= tl;
+      const ct = cz * tx - cx * tz;
+      const jt = Math.min(0.22 * j, tl / (1 / m + (ct * ct) / I));
+      this.vx -= (jt * tx) / m;
+      this.vz -= (jt * tz) / m;
+      this.yawRate -= (ct * jt) / I;
+    }
+    // what a hard hit costs on top (the runabout's quirk), scaled down for little knocks
+    const keep = this.mods.keep ?? sp.bumpKeep ?? 0.94, lose = Math.pow(keep, Math.min(1, hit / 3));
+    this.vx *= lose;
+    this.vz *= lose;
+    if (!this._kHit || hit > this._kHit[2]) this._kHit = [nx, nz, hit, lz, cn / Math.max(1, this.spec.length * 0.25)];
+    if (hit > this.bump) {
+      this.bump = hit;
+      this.bumpNormal = [nx, nz];
+    }
+  }
+
+  // the hull's reaction to a knock of `hit` m/s: rock away from it, and past ~5 m/s go rag-doll: the
+  // helm lets go for a moment, the boat spins and skids on, rolls hard and, on a big one, hops clear
+  _knock(nx, nz, hit, along, spin) {
+    if (this.spec.heavy) return;
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+    const lat = nx * fz - nz * fx; // normal in the boat's local x
+    const rag = Math.max(0, Math.min(1, (hit - 5) / 9));
+    this.rollVel += -lat * Math.min(1.6 + 2.2 * rag, hit * 0.35);
+    this.pitchVel += Math.sign(along) * Math.min(0.8 + 1.2 * rag, hit * 0.15);
+    if (rag > 0) {
+      this.tumble = Math.max(this.tumble, 0.35 + 0.65 * rag);
+      // a little more swing than the impulse alone (it reads), for an off-centre hit; a square one just stops
+      this.yawRate += Math.max(-1, Math.min(1, spin)) * rag * 0.9;
+      if (rag > 0.25 && this.air <= 0 && this.airVel <= 0 && !this.lift) this.hop(0.8 + 2.6 * rag);
     }
   }
 

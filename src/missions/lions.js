@@ -832,6 +832,7 @@ export class Lions {
         this.h.audio.fanfare(true);
         const n = this.data.luck;
         this.h.ui.toast(`🌟 A gold lion! The rarest of all: ${n} gold lion${n > 1 ? 's' : ''} found · +€250${n === GOLD_FIGURE ? ' · the gold lion figurehead is yours (Boats panel)' : n < GOLD_FIGURE ? ` · ${GOLD_FIGURE - n} more for the gold figurehead` : ''}`, 7000);
+        if (this.h.onChange) this.h.onChange();
       }
     }
   }
@@ -883,6 +884,7 @@ export class Lions {
       this.h.audio.fanfare(true);
       this.h.ui.toast(`🦁 ${CORE[l.core].name}! ${n} of ${N} · +€25. Unlocked: ${MILESTONES[n]}`, 6000);
     } else this.h.ui.toast(`🦁 ${CORE[l.core].name}! ${n} of ${N} in your collection · +€25`, 3600);
+    if (this.h.onChange) this.h.onChange(); // (the Boats panel and the figurehead catch up at once)
     if (this.h.onFound) this.h.onFound(n);
   }
 }

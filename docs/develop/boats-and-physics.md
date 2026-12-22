@@ -96,6 +96,15 @@ Walls
   wall, and calls `onImpact`. That drives the bump sound, spray, rumble and the police. The field is sampled
   live, not cached, so moving things like lock gates work as walls.
 
+Your own boat against walls
+: `Player._collide` tests the hull outline's points against the field. Each touching point gets a rigid-body
+  impulse at that point (the wall has infinite mass), so an off-centre hit spins the boat through its yaw
+  inertia, with Coulomb friction along the wall (μ 0.22) and restitution that rises a little with speed.
+  The hull reacts once a step, to the hardest contact (`_knock`): it rolls and pitches away from the hit.
+  Past about 5 m/s it also sets `tumble` (0..1, gone in about 1.3 s). While `tumble` is set, the helm's hold
+  on the yaw rate and the sideways drag both drop, the attitude springs loosen and, on a big hit, the boat
+  hops. Yaw rate is capped at 3.2 rad/s. Boat-on-boat knocks (`onImpact`) use the same `_knock`.
+
 Boats
 : `capsuleGap` finds the closest points of two capsules. Overlapping boats exchange **momentum** through an
   impulse at the contact point (`mass.js` gives masses and inertia). A light boat hit by a heavy one is thrown

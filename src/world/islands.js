@@ -94,8 +94,9 @@ function buildIsland(out, isl, quality, building) {
   const huge = isl.kind === 'huge';
 
   // --- terrain: polar grid, rings out past the shoreline ---
-  const NR = { rock: 4, small: 7, medium: 11, large: 15, huge: 26 }[isl.kind] + (quality >= 2 ? 3 : 0);
-  const NS = { rock: 12, small: 22, medium: 36, large: 52, huge: 100 }[isl.kind] + (quality >= 2 ? 8 : 0);
+  // (the same rings at every detail level: the shoreline mustn't shuffle as cells swap detail while you fly past)
+  const NR = { rock: 7, small: 10, medium: 14, large: 18, huge: 29 }[isl.kind];
+  const NS = { rock: 20, small: 30, medium: 44, large: 60, huge: 108 }[isl.kind];
   const ringR = (k) => Math.min(1.08, Math.pow(k / NR, 0.85) * 1.08);
   const pt = (k, s) => {
     const th = (s / NS) * Math.PI * 2;
@@ -107,7 +108,7 @@ function buildIsland(out, isl, quality, building) {
   const grid = [];
   if (huge) {
     // square terrain grid, fine enough for the river valleys, trimmed to the island
-    const step = quality >= 2 ? 8 : quality === 1 ? 10 : 13;
+    const step = 8; // (fixed, as above)
     const ext = isl.R * 1.3, n = Math.ceil((ext * 2) / step);
     const V = [];
     for (let a = 0; a <= n; a++) {

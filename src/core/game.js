@@ -340,7 +340,18 @@ export class Game {
         setTimeout(() => this.audio.bells(6, 0.7), 2500);
         settings.figurehead = true; saveSettings(); this._repaint();
       },
+      // any lion found: a figurehead tier just earned goes on the bow (unless a better one's there), and the
+      // Boats panel unlocks it at once, no reload needed
+      onChange: () => {
+        const now = this._lionTiers(), before = this._tiersHad || now;
+        this._tiersHad = now;
+        const fresh = ['gold', 'silver', 'bronze'].find((k) => now[k] && !before[k]);
+        const rank = { bronze: 1, silver: 2, gold: 3 }, f = settings.figurehead, cur = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
+        if (fresh && fresh !== 'bronze' && (!cur || rank[fresh] > rank[cur])) { settings.figurehead = fresh; saveSettings(); this._repaint(); }
+        else this.ui.renderPaint(this.player.type, this.lions.count);
+      },
     });
+    this._tiersHad = null;
     this.achievements = new Achievements({
       ui: this.ui, audio: this.audio, fleet: BOAT_ORDER,
       stats: () => {
@@ -469,7 +480,7 @@ export class Game {
   spawn() {
     const s = findStart();
     // each Venice hides its own lions, round where it starts
-    if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this._lionStart = [s.x, s.z]; this.lions.setup(s.x, s.z); this._lionsKeepClear(); }
+    if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this._lionStart = [s.x, s.z]; this.lions.setup(s.x, s.z); this._lionsKeepClear(); this._tiersHad = this._lionTiers(); }
     this.player.place(s.x, s.z, s.heading);
     this.player.updateVisual(0);
     this.player.root.updateMatrixWorld(true);
@@ -813,6 +824,7 @@ export class Game {
     if (fresh) { got.push(`the ${fresh} figurehead`); if (!cur || rank[fresh] > rank[cur]) { settings.figurehead = fresh; saveSettings(); } } // (never swaps a better one off the bow)
     this._repaint();
     if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(this.player.type, L.count);
+    this._tiersHad = now;
     return got.length ? ` · earned: ${got.join(', ')}` : '';
   }
 
@@ -840,6 +852,7 @@ export class Game {
     if (this._lionStart) { L.setup(...this._lionStart); this._lionsKeepClear(); }
     this._repaint();
     if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(this.player.type, L.count);
+    this._tiersHad = this._lionTiers();
     return lost.length ? ` · lost: ${lost.join(', ')}` : '';
   }
 
