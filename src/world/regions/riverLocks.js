@@ -63,9 +63,11 @@ function sdf(r, gx, gz) {
 }
 function height(r, gx, gz) {
   const s = shore(r, gx, gz);
-  if (s > -2) return Math.max(-2.5, -0.2 - s * 0.08);
+  if (s > 40) return Math.max(-2.5, -0.2 - s * 0.08);
   const { t, across } = coords(r, gx, gz);
   const e = Math.abs(across) - halfWidth(r, t); // m from the water's edge
+  // the shelf round the island; the river runs out through it in its own channel (no sandbar across the mouth)
+  if (s > -2) return Math.min(Math.max(-2.5, -0.2 - s * 0.08), e < 0 ? Math.max(-3, -0.8 + e * 0.3) : -0.8 + e * 0.33);
   if (e < 0) return Math.max(-3, -0.8 + e * 0.3);
   // the levee, then down to the fields
   const levee = 2.7, plain = 1.6 + vnoise(gx / 160, gz / 160, 9931) * 0.5;

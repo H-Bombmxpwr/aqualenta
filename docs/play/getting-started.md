@@ -77,10 +77,21 @@ Options combine as usual: `?time=night&weather=fog#715b8c74`.
 
 ## Phones and tablets
 
-On a touch screen the game shows on-screen controls:
-- **Left:** a joystick to steer.
-- **Right:** a throttle lever that stays where you leave it, plus buttons for boost, the autopilot, the
-  searchlight and rowing.
-- **Top right:** the gear opens the menus.
+On a touch screen the game lays its controls out for two thumbs, and works upright or sideways (sideways is
+roomier):
+- **Bottom left: the stick.** Put your thumb down anywhere in the lower left and drag: sideways steers, up and down
+  drives. A faint ring shows where it is until you've used it.
+- **Bottom right: your right thumb's buttons.** *Boost* in the corner, the boat's *quirk* above it (it glows when
+  there's something to do with it, such as a hop or a take-off) and the *searchlight* above that. Beside them, a
+  *throttle lever* that stays where you leave it: once you've touched it the stick only steers, and a double tap
+  sets it back to neutral. The gondola swaps the lever for a big *Row* button.
+- **Bottom centre:** your speed, and over it the action pill. When it has a little arrow, tap it (cast a line,
+  take the barge, a tip).
+- **Top left: the dock.** The menu (every panel, as labelled tiles, plus full screen and hiding the HUD), the map,
+  the camera and the autopilot.
+- **Top right:** the minimap, your coordinates and where you are, with your lions and money beside it.
+
+The buttons react the moment your finger lands, so you can tap the quirk or boost while your other thumb keeps
+steering. Drag anywhere in the open middle or right of the screen to look around. Panels open full screen.
 
 Graphics start on the *Low* preset on phones. *Auto quality* also eases the detail down if the frame rate drops.

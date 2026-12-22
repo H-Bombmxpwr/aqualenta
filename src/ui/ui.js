@@ -12,9 +12,9 @@ import { BINDINGS, keyFor, keyName } from '../input/input.js';
 // the Controls table: [action or null, label, gamepad, touch] by group; keyboard keys come from the bindings
 const PAD = { throttleUp: 'RT', throttleDown: 'LT', steerLeft: 'left stick', steerRight: 'left stick', boost: 'A', autopilot: 'X', ability: 'B', searchlight: 'LB',
   fish: 'RB', camera: 'Y', map: 'Back', hud: 'L3', photo: 'R3', trial: 'D-pad ↑', minimap: 'D-pad ↓', cycleBoat: 'D-pad ←', favBoat: 'D-pad →', menu: 'Start' };
-const TOUCH = { throttleUp: 'lever on the right', throttleDown: 'lever on the right', cut: 'double-tap the lever', steerLeft: 'joystick (left side)', steerRight: 'joystick (left side)',
-  boost: 'Boost button', autopilot: '<svg class="ic"><use href="#i-wheel"/></svg>', ability: '<svg class="ic"><use href="#i-spark"/></svg>', searchlight: 'Light button (after dark)', cycleBoat: 'Boats menu', favBoat: 'Boats menu',
-  barge: 'tap the prompt', garbage: 'tap the prompt (in the barge)', fish: 'tap the prompt / panel', trial: 'Trials', photo: 'Photo', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: 'tap the minimap', menu: '<svg class="ic"><use href="#i-gear"/></svg>', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
+const TOUCH = { throttleUp: 'stick up, or the lever (bottom right)', throttleDown: 'stick down, or the lever', cut: 'double-tap the lever', steerLeft: 'stick (bottom left)', steerRight: 'stick (bottom left)',
+  boost: 'Boost button', autopilot: '<svg class="ic"><use href="#i-wheel"/></svg>', ability: '<svg class="ic"><use href="#i-spark"/></svg> over boost (glows when ready), or tap the prompt', searchlight: '<svg class="ic"><use href="#i-lamp"/></svg> over boost', cycleBoat: 'Menu › Boats', favBoat: 'Menu › Boats',
+  barge: 'tap the prompt', garbage: 'tap the prompt (in the barge)', fish: 'tap the prompt / panel', trial: 'Menu › Trials', photo: 'Menu › Photo mode', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: '<svg class="ic"><use href="#i-map"/></svg> in the dock, or tap the minimap', menu: '<svg class="ic"><use href="#i-menu"/></svg> top left', hud: 'Menu › Hide the HUD', minimap: 'Menu › Minimap', fullscreen: 'Menu › Full screen', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
 const GROUPS = { drive: 'Driving', do: 'Things to do', screen: 'Camera & screen', sail: 'Sailing' };
 const NOTES = {
   drive: ['Gondola: row a stroke in time with the oar with throttle ahead (tap), a back stroke with astern'],
@@ -174,12 +174,12 @@ export class UI {
     $('dl-share').addEventListener('change', () => { settings.shareDaily = $('dl-share').checked; saveSettings(); });
     const row = $('touch-row');
     row.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.h.onAction('row'); });
-    $('fishing').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('fish'); });
-    $('job-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
-    $('trial-cancel').addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction('trial'); });
+    this._press($('fishing'), () => this.h.onAction('fish'));
+    this._press($('job-cancel'), () => this.h.onAction('trial'));
+    this._press($('trial-cancel'), () => this.h.onAction('trial'));
     // wind panel: buttons, and drag the dial to point the wind
     for (const [id, a] of [['wind-left', 'windLeft'], ['wind-right', 'windRight'], ['wind-slower', 'windSlower'], ['wind-faster', 'windFaster']]) {
-      $(id).addEventListener('click', (e) => { e.stopPropagation(); this.h.onAction(a); });
+      this._press($(id), () => this.h.onAction(a));
     }
     const dial = $('wind-dial');
     const aim = (e) => {
@@ -189,10 +189,11 @@ export class UI {
     };
     dial.addEventListener('pointerdown', (e) => { e.stopPropagation(); dial.setPointerCapture(e.pointerId); aim(e); });
     dial.addEventListener('pointermove', (e) => { if (dial.hasPointerCapture(e.pointerId)) aim(e); });
-    $('prompt').addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (this._promptAction) this.h.onAction(this._promptAction);
-    });
+    {
+      const el = $('prompt'), go = () => { if (this._promptAction) this.h.onAction(this._promptAction); };
+      el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' || !this._promptAction) return; e.preventDefault(); e.stopPropagation(); el._tapT = performance.now(); go(); });
+      el.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - (el._tapT || 0) < 800) return; go(); });
+    }
 
     for (const k of ['master', 'engine', 'ambience', 'music']) {
       const el = $(`m-${k}`);
@@ -203,13 +204,87 @@ export class UI {
         this.h.onVolume();
       });
     }
-    document.querySelectorAll('#touch-buttons button').forEach((b) => {
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.h.onAction(b.dataset.action);
-      });
-    });
+    // the touch buttons act the moment a finger lands (no wait for a click, which a browser won't send for a tap
+    // while another finger is on the stick); a mouse still clicks
+    const press = (el, fn) => this._press(el, fn);
+    document.querySelectorAll('#touch-buttons button, #touch-pad button').forEach((b) => press(b, () => {
+      if (b.hasAttribute('data-sheet')) return this.openSheet();
+      this.h.onAction(b.dataset.action);
+    }));
+    if (IS_TOUCH) this._buildSheet();
 
+  }
+
+  /** a button that acts the moment a finger lands (a mouse still clicks) */
+  _press(el, fn) {
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; e.preventDefault(); e.stopPropagation(); el._tapT = performance.now(); fn(); });
+    el.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - (el._tapT || 0) < 800) return; fn(); });
+  }
+
+  // ---- touch: the toolbar as a sheet of labelled tiles ----
+  _buildSheet() {
+    const sheet = $('touch-sheet'), body = sheet.querySelector('.ts-body');
+    const tile = (icon, label, run, extra = '') => {
+      const b = document.createElement('button');
+      b.className = 'ts-tile';
+      b.innerHTML = `${icon}<span>${label}</span>${extra}`;
+      b.addEventListener('click', (e) => { e.stopPropagation(); this.closeSheet(); run(); });
+      return b;
+    };
+    for (const g of document.querySelectorAll('#topbar .tb-group')) {
+      const sec = document.createElement('section');
+      sec.innerHTML = `<h4>${g.dataset.label}</h4><div class="ts-grid"></div>`;
+      const grid = sec.querySelector('.ts-grid');
+      for (const b of g.querySelectorAll('button')) {
+        const label = (b.dataset.tip || '').split(' · ')[0].replace(/&amp;/g, '&');
+        const t = tile(b.querySelector('svg').outerHTML, label, () => b.click(), b.id === 'tb-news' ? '<i class="news-dot hidden"></i>' : '');
+        if (b.id === 'tb-news') t.id = 'ts-news';
+        grid.appendChild(t);
+      }
+      body.appendChild(sec);
+    }
+    // and the screen: full screen (where the browser allows it), the HUD off, the minimap
+    const sec = document.createElement('section');
+    sec.innerHTML = '<h4>Screen</h4><div class="ts-grid"></div>';
+    const grid = sec.querySelector('.ts-grid'), ic = (id) => `<svg class="ic"><use href="#${id}"/></svg>`;
+    if (document.fullscreenEnabled || document.webkitFullscreenEnabled) grid.appendChild(tile(ic('i-expand'), 'Full screen', () => this.h.onAction('fullscreen')));
+    grid.appendChild(tile(ic('i-eye'), 'Hide the HUD', () => this.h.onAction('hud')));
+    grid.appendChild(tile(ic('i-map'), 'Minimap on/off', () => this.h.onAction('minimap')));
+    grid.appendChild(tile(ic('i-lamp'), 'Searchlight', () => this.h.onAction('searchlight')));
+    body.appendChild(sec);
+    // every panel gets a close button that stays in reach while it scrolls
+    for (const p of document.querySelectorAll('.menu-panel > .panel, #menu > .panel')) {
+      const x = document.createElement('button');
+      x.className = 't-x'; x.setAttribute('aria-label', 'Close'); x.textContent = '✕';
+      x.addEventListener('click', (e) => { e.stopPropagation(); this.closeMenu(); });
+      p.prepend(x);
+    }
+    sheet.querySelector('.ts-close').addEventListener('click', (e) => { e.stopPropagation(); this.closeSheet(); });
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) this.closeSheet(); });
+  }
+
+  openSheet() {
+    const dot = document.querySelector('#tb-news .news-dot'), mine = document.querySelector('#ts-news .news-dot');
+    if (dot && mine) mine.classList.toggle('hidden', dot.classList.contains('hidden'));
+    $('touch-sheet').classList.remove('hidden');
+    document.body.classList.add('sheet-open');
+  }
+
+  closeSheet() {
+    $('touch-sheet').classList.add('hidden');
+    document.body.classList.remove('sheet-open');
+  }
+
+  /** touch: the quirk button says what the boat's quirk is, and glows when there's something to do with it */
+  setQuirk(name, has, ready) {
+    const k = `${name}|${has}|${ready}`;
+    if (k === this._quirkKey) return;
+    this._quirkKey = k;
+    const b = $('touch-quirk');
+    if (!b) return;
+    b.querySelector('span').textContent = name || '';
+    b.classList.toggle('dim', !has);
+    b.classList.toggle('ready', !!ready);
   }
 
   _seg(id, value, onChange) {

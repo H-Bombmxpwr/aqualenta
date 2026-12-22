@@ -1660,6 +1660,10 @@ export class Game {
     // stopped out on open water: a line over the side
     this._fishT = this._openWater && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
     this._canFish = this._fishT > 1.5;
+    if (IS_TOUCH) { // (the quirk button: its name, dim when there's nothing to press, glowing when there is)
+      const q = QUIRKS[this.player.type], ap0 = this.abilities.prompt;
+      this.ui.setQuirk(q ? q.name : '', !!(q && q.key) || !!(ap0 && ap0.key) || !!this.abilities.special, !!(ap0 && ap0.key));
+    }
     if (this.abilities.driftMsg) return this.ui.setPrompt(this.abilities.driftMsg);
     if (this.trials.active) return this.ui.setPrompt(null);
     // first-run shortcut hints come first: nothing else bumps them off the pill

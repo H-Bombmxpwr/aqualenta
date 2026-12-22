@@ -36,8 +36,9 @@
           <span><kbd>Esc</kbd> menu</span>
         </div>
         <div class="controls-hint touch-only">
-          <span>Left thumb: drive</span>
-          <span>Right side: look around</span>
+          <span>Left thumb: steer</span>
+          <span>Right thumb: throttle, boost, quirk</span>
+          <span>Drag the view to look around</span>
         </div>
       </div>
     </div>
@@ -193,15 +194,22 @@
     <div id="captions" aria-live="polite"></div>
     <div id="trophy-pop" class="hidden"></div>
 
-    <div id="touch-joystick"></div>
+    <div id="touch-joystick"><div class="joy-ghost"><i></i><span>Steer</span></div></div>
+    <!-- touch: a small dock top left (the full menu, the map, the camera, autopilot) -->
     <div id="touch-buttons" class="touch-only">
-      <button data-action="autopilot" aria-label="Autopilot"><svg class="ic"><use href="#i-wheel"/></svg></button>
-      <button data-action="ability" aria-label="Quirk"><svg class="ic"><use href="#i-spark"/></svg></button>
+      <button data-sheet aria-label="Menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <button data-action="map" aria-label="Map"><svg class="ic"><use href="#i-map"/></svg></button>
       <button data-action="camera" aria-label="Camera"><svg class="ic"><use href="#i-spyglass"/></svg></button>
-      <button data-action="searchlight" aria-label="Searchlight"><svg class="ic"><use href="#i-lamp"/></svg></button>
-      <button data-action="menu" aria-label="Menu"><svg class="ic"><use href="#i-gear"/></svg></button>
+      <button data-action="autopilot" aria-label="Autopilot"><svg class="ic"><use href="#i-wheel"/></svg></button>
     </div>
-    <button id="touch-boost" class="touch-only" aria-label="Boost">Boost</button>
+    <!-- touch: the right thumb's buttons, bottom right: the boat's quirk and the lamp over boost -->
+    <div id="touch-pad" class="touch-only">
+      <button id="touch-lamp" data-action="searchlight" aria-label="Searchlight"><svg class="ic"><use href="#i-lamp"/></svg></button>
+      <button id="touch-quirk" data-action="ability" aria-label="Quirk"><svg class="ic"><use href="#i-spark"/></svg><span></span></button>
+    </div>
+    <button id="touch-boost" class="touch-only" aria-label="Boost"><span>Boost</span></button>
+    <!-- touch: the whole toolbar, as a sheet of labelled tiles -->
+    <div id="touch-sheet" class="hidden"><div class="ts-in"><div class="ts-head"><b>Menu</b><button class="ts-close" aria-label="Close">✕</button></div><div class="ts-body"></div></div></div>
     <button id="touch-row" class="touch-only hidden" aria-label="Row a stroke">Row</button>
     <div id="touch-lever" aria-label="Throttle"><div class="notch"></div><div class="knob">N</div></div>
 
@@ -241,6 +249,9 @@
         <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14.4c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 18.8c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M4 10.4c1-4 5.2-6.2 9.4-4.6-2.2.2-3.4 1.6-3.2 3.6"/></symbol>
         <symbol id="i-brush" viewBox="0 0 24 24"><path d="M20.6 3.4l-9 9.4"/><path d="M10.2 11.4l2.4 2.4"/><path d="M10.2 11.4c-2.6-.2-4.8 1.6-4.8 4.6 0 1.6-1.2 2.8-2.8 3.2 3.2 1.2 8.4.6 8.2-5.4z" fill="currentColor" fill-opacity=".3"/></symbol>
         <symbol id="i-key" viewBox="0 0 24 24"><circle cx="6.4" cy="12" r="3.6"/><circle cx="6.4" cy="12" r="1.2"/><path d="M10 12h11.4M17.6 12v3.4M20.2 12v2.4"/></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/><circle cx="4" cy="6.5" r=".6" fill="currentColor"/></symbol>
+        <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
         <symbol id="i-gear" viewBox="0 0 24 24"><path d="M18.24 9.86L21.2 10.09v3.82l-2.96.23-.31.76 1.93 2.26-2.7 2.7-2.26-1.93-.76.31-.23 2.96h-3.82l-.23-2.96-.76-.31-2.26 1.93-2.7-2.7 1.93-2.26-.31-.76-2.96-.23v-3.82l2.96-.23.31-.76-1.93-2.26 2.7-2.7 2.26 1.93.76-.31.23-2.96h3.82l.23 2.96.76.31 2.26-1.93 2.7 2.7-1.93 2.26z"/><circle cx="12" cy="12" r="2.8"/></symbol>
       </defs>
     </svg>
@@ -439,7 +450,7 @@
     <div id="controls-menu" class="overlay menu-panel hidden">
       <div class="panel wide">
         <h2>Controls</h2>
-        <div class="row hint center">Click a key to change it, then press the new key (Esc to keep the old one).</div>
+        <div class="row hint center desktop-only">Click a key to change it, then press the new key (Esc to keep the old one).</div>
         <table class="ctl" id="ctl-table"></table>
         <div class="row center"><button id="ctl-reset">Reset keys to defaults</button></div>
         <div class="row center"><button class="primary close-panel">Done</button></div>

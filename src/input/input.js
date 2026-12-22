@@ -108,7 +108,7 @@ export class Input {
     // pointer drag to orbit the camera
     let drag = null;
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch' && e.clientX < window.innerWidth * 0.45) return; // joystick side
+      if (e.pointerType === 'touch' && e.target.closest && e.target.closest('#touch-joystick')) return; // (the stick's side)
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
       this.activity();
     });
@@ -136,7 +136,7 @@ export class Input {
     if (!zone) return;
     zone.style.display = 'block';
     const mgr = nipplejs.create({
-      zone, mode: 'dynamic', color: 'rgba(255,245,230,0.85)', size: 130, restOpacity: 0.6,
+      zone, mode: 'dynamic', color: 'rgba(255,245,230,0.85)', size: 118, restOpacity: 0.6, threshold: 0.05, fadeTime: 120,
     });
     mgr.on('move', (evt, maybe) => {
       const d = (evt && evt.data) || maybe;
@@ -146,8 +146,10 @@ export class Input {
       this.touch.active = true;
       this.activity();
     });
+    mgr.on('start', () => { zone.classList.add('active', 'used'); });
     mgr.on('end', () => {
       this.touch.x = 0; this.touch.y = 0; this.touch.active = false;
+      zone.classList.remove('active');
     });
   }
 
@@ -175,6 +177,7 @@ export class Input {
     const N = 1 / 3; // neutral sits a third of the way up (more travel ahead than astern)
     const draw = () => {
       const h = el.clientHeight, kh = 34;
+      if (!h) return; // (not shown yet: drawn when it is)
       const f = this.lever >= 0 ? N + this.lever * (1 - N) : N + this.lever * N * 2;
       knob.style.top = `${(1 - f) * (h - kh)}px`;
       knob.textContent = Math.abs(this.lever) < 0.04 ? 'N' : this.lever > 0 ? `${Math.round(this.lever * 100)}` : 'R';
@@ -198,6 +201,7 @@ export class Input {
     el.addEventListener('dblclick', () => { this.lever = 0; draw(); });
     this._drawLever = draw;
     requestAnimationFrame(draw);
+    if (window.ResizeObserver) new ResizeObserver(draw).observe(el); // (shown, resized, turned sideways)
     window.addEventListener('resize', draw);
   }
 

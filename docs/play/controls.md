@@ -6,14 +6,14 @@
 
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
-| Throttle ahead / astern (held) | {kbd}`W` / {kbd}`S` or arrow keys | RT / LT | throttle lever (stays put) |
-| Steer | {kbd}`A` / {kbd}`D` or arrow keys | left stick | left joystick |
-| Cut the throttle | {kbd}`Space` | | |
-| Boost | {kbd}`Shift` | A | Boost button |
-| Autopilot | {kbd}`P` | X | ship's wheel |
-| Your boat's quirk | {kbd}`E` | | quirk button |
-| Searchlight (after dark): a lamp rises on the bow, sized to the boat | {kbd}`Q` | LB | Light button |
-| Next boat (in a big ship: back to your own) | {kbd}`V` | | Boats panel |
+| Throttle ahead / astern (held) | {kbd}`W` / {kbd}`S` or arrow keys | RT / LT | stick up / down, or the throttle lever (stays put) |
+| Steer | {kbd}`A` / {kbd}`D` or arrow keys | left stick | stick, bottom left |
+| Cut the throttle | {kbd}`Space` | | double-tap the lever |
+| Boost | {kbd}`Shift` | A | Boost, bottom right corner |
+| Autopilot | {kbd}`P` | X | ship's wheel in the dock |
+| Your boat's quirk | {kbd}`E` | | sparkle button over Boost (glows when ready), or tap the prompt |
+| Searchlight (after dark): a lamp rises on the bow, sized to the boat | {kbd}`Q` | LB | lamp button, over the quirk |
+| Next boat (in a big ship: back to your own) | {kbd}`V` | | Menu → Boats |
 | Your saved boat | {kbd}`R` | | |
 | Big ships, on a big lake: barge, garbage barge, cruise ship, in turn | {kbd}`B` | | tap the prompt |
 
@@ -36,8 +36,8 @@ The sailboat goes with the wind. Change the wind with {kbd}`[` {kbd}`]` (directi
 | Action | Keyboard | Touch |
 | --- | --- | --- |
 | Fish: cast, strike, reel (stopped on open water) | {kbd}`J` | tap the prompt |
-| Speed trial / cancel a trial or fare | {kbd}`T` | *Trials* panel |
-| Photo mode | {kbd}`I` | gear → Photo |
+| Speed trial / cancel a trial or fare | {kbd}`T` | Menu → Trials; *Cancel* on the panel |
+| Photo mode | {kbd}`I` | Menu → Photo mode |
 
 ## Screen
 

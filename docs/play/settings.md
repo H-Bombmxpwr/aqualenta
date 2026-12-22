@@ -12,13 +12,13 @@
 **Voyage** (left)
 : Boats · Teleport · Trials · Daily · Time & weather · Tide planner · Photo
 
-**Helm** (right)
+**Helm** (left, next to Voyage)
 : Autopilot · your boat's quirk · camera view
 
 **Log** (right)
 : Postcard album · Trophy cabinet · Controls · Settings
 
-The middle of the screen stays clear for the trial and job panels. On phones, the gear opens the same menus.
+The middle of the screen stays clear for the trial and job panels. On phones the same menus are one tap away: the menu button at the top left opens them all as a sheet of labelled tiles, and each panel opens full screen with a close button that stays in reach.
 
 ## Settings
 
