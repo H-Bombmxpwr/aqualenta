@@ -1,5 +1,6 @@
 // Aircraft lights: red to port, green to starboard, white at the tail, and a red
-// anti-collision beacon that flashes. Small lit beads that are always there,
+// anti-collision beacon that flashes. The navigation lights and the strobe come on at dusk; by day only the
+// beacon blinks. Small lit beads that are always there,
 // each with a soft glow round it that grows after dark, so a helicopter reads
 // at night as a cluster of coloured points.
 import * as THREE from 'three';
@@ -44,16 +45,18 @@ export function navLights(parent, spots) {
   return {
     update(dt, night = 0) {
       t += dt;
+      // the navigation lights (and the strobe) come on at dusk; by day only the beacon blinks, without a glow
+      const dusk = Math.max(0, Math.min(1, (night - 0.08) / 0.3));
       for (const L of lights) {
-        // the beacon flashes about once a second; the strobe a quick double blink
         let on = 1;
-        if (L.kind === 'beacon') on = (t + L.phase) % 1.1 < 0.18 ? 1 : 0.12;
-        else if (L.kind === 'strobe') { const f = (t + L.phase) % 1.6; on = f < 0.06 || (f > 0.16 && f < 0.22) ? 1 : 0; }
+        if (L.kind === 'beacon') on = (t + L.phase) % 1.1 < 0.18 ? 1 : 0;
+        else if (L.kind === 'strobe') { const f = (t + L.phase) % 1.6; on = (f < 0.06 || (f > 0.16 && f < 0.22) ? 1 : 0) * dusk; }
+        else on = dusk;
         L.bead.visible = on > 0.05;
-        L.glow.visible = on > 0.05;
-        const s = (0.6 + 2.6 * night) * (L.kind === 'strobe' ? 1.6 : 1);
+        L.glow.visible = on > 0.05 && dusk > 0.05;
+        const s = (0.6 + 2.4 * dusk) * (L.kind === 'strobe' ? 1.6 : 1);
         L.glow.scale.setScalar(s * on);
-        L.glow.material.opacity = (0.35 + 0.65 * night) * on;
+        L.glow.material.opacity = 0.9 * dusk * on;
       }
     },
     dispose() {

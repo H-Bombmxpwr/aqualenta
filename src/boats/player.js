@@ -227,6 +227,7 @@ export class PlayerBoat {
     // navigation lights, shown from dusk (see setNight)
     this.nav = makeNavLights({ length: this.spec.length, halfBeam: this.spec.halfBeam, scale: sc, deckY: info.deckY ?? info.gunwale ?? 0.6, sternLight: info.sternLight });
     this.nav.visible = !!this.navOn;
+    if (info.noNavLights) this.nav.scale.setScalar(0); // (it carries its own aircraft lights: seaHeli.js)
     this.tilt.add(this.nav);
     // people stay life-size on slightly scaled small boats (not on the 8x barge)
     const people = sc > 0.6 && sc < 1.6 ? 1 / sc : 1;

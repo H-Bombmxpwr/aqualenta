@@ -268,12 +268,12 @@ export const PLAYER_BOATS = {
   heli: {
     noFigurehead: true, // (no bow to speak of: the glass nose)
     name: 'Sea helicopter',
-    blurb: 'a rescue helicopter on a boat hull: lifts off anywhere (E), lands on water, quays, squares or roofs',
+    blurb: 'a light helicopter on two floats: lifts off anywhere (E), lands on water, quays, squares or roofs',
     model: (b) => modelSeaHeli(b),
     // only ~7 kn on the water (the rotor's downwash is all it has to push with), but it turns on the spot;
     // up to 140 kn in the air (seaHeli.js)
     thrust: 0.9, linDrag: 0.12, quadDrag: dragFor(3.6, 0.9, 0.12), spool: 0.6, latDrag: 2.2, turn: 1.0, response: 2.0,
-    hull: SEAHELI_HULL, halfBeam: 2.25, length: 9.6, camDist: 19, camHeight: 6.5, build: 0.8,
+    hull: SEAHELI_HULL, halfBeam: 1.7, length: 8.6, camDist: 17, camHeight: 6, build: 0.6,
     pitchHz: 0.8, rollHz: 0.7, damp: 0.45, trim: 0.15, bank: 0.1,
     engineSound: { pitch: 0.75, tone: 0.9, gain: 1.35, prop: 1 },
   },

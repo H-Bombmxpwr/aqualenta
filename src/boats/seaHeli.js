@@ -1,5 +1,5 @@
-// The sea helicopter: a navy-and-orange rescue helicopter on a boat hull with
-// float sponsons. On the water its rotor's downwash pushes it along slowly
+// The sea helicopter: a slim orange light helicopter on two long pontoon
+// floats, like the seaplane's. On the water its rotor's downwash pushes it along slowly
 // (a few knots, turning on the spot). E lifts it straight up to cruising
 // height, anywhere; up there it flies at up to 140 kn (faster than the foil,
 // slower than the seaplane) and climbs over whatever's ahead by itself. E again
@@ -19,45 +19,52 @@ import { hitAhead, waterNear, terrainAt } from './seaplane.js';
 
 const CRUISE = 85; // m: cruising height
 const FLY = 72; // m/s: top speed in the air (140 kn)
-const ROTOR = [0, 4.35, 0.2], TAIL = [-0.35, 3.25, -8.9];
-const R_MAIN = 7.2;
+const ROTOR = [0, 3.85, 0.15], TAIL = [-0.24, 2.95, -6.85];
+const R_MAIN = 5.6;
 
-/** the sea helicopter; pal: { body, trim } paints it otherwise */
+/** the sea helicopter: a slim light helicopter on two long pontoon floats, nose +z, float bottoms at y = 0.
+ * pal: { body, trim } paints it otherwise */
 export function modelSeaHeli(b, pal = null) {
-  const navy = col(pal ? pal.body : '#22406a'), orange = col(pal ? pal.trim : '#e8742a'), white = col('#f2f0ea');
-  const glass = col('#28394a'), dark = col('#222428'), grey = col('#8a8f96');
-  // the boat hull it floats on: a planing bottom, then the cabin above
-  b.box(-1.45, -0.25, -2.6, 1.45, 0.9, 2.9, white, { top: shade(white, 0.95) });
-  b.box(-1.2, -0.35, 2.9, 1.2, 0.85, 3.6, white); // the bow
-  b.box(-1.46, 0.35, -2.6, 1.46, 0.6, 3.6, orange); // the waterline stripe
-  // float sponsons each side
+  const body = col(pal ? pal.body : '#d9541e'), trim = col(pal ? pal.trim : '#1f2a3a'), white = col('#f2f0ea');
+  const glass = col('#1e2c3a'), float = col('#3c4046'), steel = col('#8a8f96'), dark = col('#222428');
+  // two long pontoon floats on struts, like the seaplane's
   for (const sg of [-1, 1]) {
-    b.box(sg * 1.45, 0.0, -1.4, sg * 2.25, 0.75, 1.6, orange, { top: shade(orange, 0.95) });
-    b.box(sg * 1.5, -0.1, -1.3, sg * 2.2, 0.0, 1.5, shade(orange, 0.7));
+    const x = sg * 1.4;
+    b.box(x - 0.3, 0, -2.4, x + 0.3, 0.5, 2.3, float, { top: shade(float, 1.1) });
+    b.box(x - 0.24, 0.05, 2.3, x + 0.24, 0.45, 2.9, float); // a rounded-up nose on each float
+    b.box(x - 0.31, 0.38, -2.4, x + 0.31, 0.46, 2.3, shade(float, 1.35)); // a pale rub strake
+    // the cross tubes up to the cabin's belly
+    b.rod([x, 0.5, 1.1], [sg * 0.55, 1.35, 1.0], 0.05, steel);
+    b.rod([x, 0.5, -1.0], [sg * 0.55, 1.35, -0.9], 0.05, steel);
   }
-  // the cabin
-  b.box(-1.3, 0.9, -2.4, 1.3, 3.4, 2.4, navy, { top: shade(navy, 0.9) });
-  b.cyl(0, 2.55, 0.9, 3.2, 1.25, 1.0, 10, glass); // the glass nose
-  b.box(-1.31, 2.0, -1.0, 1.31, 2.9, 1.6, glass); // the side windows
-  b.box(-1.32, 1.1, -2.2, 1.32, 1.5, 2.3, orange); // a band along the cabin
-  b.box(-0.7, 3.4, -1.8, 0.7, 4.05, 1.1, shade(navy, 0.85)); // the engines
-  b.cyl(ROTOR[0], ROTOR[2], 4.0, ROTOR[1], 0.2, 0.2, 8, dark); // the mast
-  // the tail boom, fin and tailplane
-  b.rod([0, 2.6, -2.4], [0, 3.0, -8.6], 0.42, navy);
-  b.box(-0.07, 2.7, -9.3, 0.07, 4.8, -8.2, orange);
-  b.box(-1.3, 2.9, -8.4, 1.3, 3.02, -7.7, navy);
-  b.box(-0.45, 1.6, 2.4, 0.45, 1.9, 2.55, grey); // a winch arm over the door
+  // the cabin: slim, with a deep glass nose
+  b.box(-0.72, 1.3, -1.3, 0.72, 2.75, 1.0, body, { top: shade(body, 0.95) });
+  b.box(-0.68, 1.35, 1.0, 0.68, 2.55, 1.7, glass); // the windscreen
+  b.box(-0.6, 1.35, 1.7, 0.6, 2.1, 2.05, glass); // the chin bubble
+  b.box(-0.73, 1.95, -0.2, 0.73, 2.55, 0.95, glass); // the side windows
+  b.box(-0.74, 1.6, -1.3, 0.74, 1.78, 1.0, white); // a white stripe along the side
+  b.box(-0.74, 1.3, -1.3, 0.74, 1.42, 1.0, trim); // the dark belly line
+  b.box(-0.5, 2.75, -1.15, 0.5, 3.35, 0.55, body); // the engine fairing
+  b.box(-0.35, 3.35, -0.6, 0.35, 3.55, 0.45, shade(body, 0.85));
+  b.cyl(ROTOR[0], ROTOR[2], 3.5, ROTOR[1], 0.12, 0.12, 8, dark); // the mast
+  // the thin tail boom, tailplane and fin
+  b.rod([0, 2.35, -1.3], [0, 2.75, -6.6], 0.24, body);
+  b.rod([0, 2.38, -2.4], [0, 2.7, -6.0], 0.245, trim); // a dark stripe down the boom (just proud of it)
+  b.box(-0.9, 2.55, -5.1, 0.9, 2.63, -4.6, body); // tailplane
+  for (const sg of [-1, 1]) b.box(sg * 0.9 - 0.03, 2.45, -5.15, sg * 0.9 + 0.03, 2.85, -4.6, trim); // its end plates
+  b.box(-0.05, 2.5, -7.0, 0.05, 3.7, -6.45, body); // the fin
+  b.box(-0.06, 3.3, -7.02, 0.06, 3.7, -6.5, trim);
   return {
-    searchlight: [0, 0.75, 3.1], // (under the nose: it swings down to light the ground ahead in flight)
-    sternZ: -2.6, gunwale: 0.9, noOutboard: true,
-    plates: [[1.32, 2.5, -1.7, 1.5, -Math.PI / 2], [-1.32, 2.5, -1.7, 1.5, Math.PI / 2]], flag: [0, 4.8, -8.75],
-    driver: [0.4, 1.0, 1.2], passenger: [-0.4, 1.0, 1.2], eye: [0.4, 3.0, 2.0], deckY: 1.0,
+    searchlight: [0, 1.2, 1.85], // (under the chin bubble: it swings down to light the ground ahead in flight)
+    sternZ: -2.4, gunwale: 1.3, noOutboard: true, noNavLights: true,
+    plates: [[0.26, 2.55, -3.6, 1.3, -Math.PI / 2], [-0.26, 2.55, -3.6, 1.3, Math.PI / 2]], flag: [0, 3.7, -6.75],
+    driver: [0.3, 1.5, 0.8], passenger: [-0.3, 1.5, 0.8], eye: [0.3, 2.95, 1.45], deckY: 1.5,
   };
 }
 
-/** its outline on the water (hull and sponsons; the tail is clear of the quays) */
+/** its outline on the water: the two floats (the boom and the tail ride high, clear of the quays) */
 export const SEAHELI_HULL = [
-  [0, 3.6], [1.2, 3.4], [-1.2, 3.4], [2.25, 1.6], [-2.25, 1.6], [2.25, -1.4], [-2.25, -1.4], [1.45, -2.6], [-1.45, -2.6], [0, -5],
+  [1.4, 2.9], [-1.4, 2.9], [1.7, 2.3], [-1.7, 2.3], [1.7, 0], [-1.7, 0], [1.7, -2.4], [-1.7, -2.4], [0, -2.4], [0, 2.4],
 ];
 
 // what's under (x, z) to land on, in m above the water: the water itself (0), or the top of a roof, a quay, a
@@ -107,8 +114,8 @@ export class SeaHeli {
     this.disc.position.set(ROTOR[0], ROTOR[1] + 0.02, ROTOR[2]);
     p.tilt.add(this.disc);
     this.lights = navLights(p.tilt, [
-      { kind: 'red', at: [2.27, 0.6, 0.2] }, { kind: 'green', at: [-2.27, 0.6, 0.2] },
-      { kind: 'white', at: [0, 3.1, -9.35] }, { kind: 'beacon', at: [0, 4.1, -1.6], size: 0.15 }, { kind: 'strobe', at: [0, -0.3, -0.6] },
+      { kind: 'red', at: [0.94, 2.6, -4.85] }, { kind: 'green', at: [-0.94, 2.6, -4.85] }, // (on the tailplane's tips)
+      { kind: 'white', at: [0, 2.9, -7.05] }, { kind: 'beacon', at: [0, 3.6, -0.7], size: 0.13 }, { kind: 'strobe', at: [0, 1.25, -0.6] },
     ]);
     this.spin = this.flying ? 1 : 0;
     this.rot = 0;
