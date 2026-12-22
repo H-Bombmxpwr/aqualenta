@@ -69,14 +69,10 @@ src/dev/          thumbnails.js: renders the teleport pictures (dev only, `?thum
 api.js            daily leaderboard API
 ```
 
-## Deploy
+## Hosting
 
-Railway builds with `npm run build` and serves `dist/` with `server.js`. The app sleeps when idle, which keeps
-cost near zero. The leaderboard is kept in memory. To keep it across restarts, set `DATA_DIR` to a mounted volume.
-
-```bash
-railway init && railway up && railway domain
-```
+The game is hosted on Railway, which is why the repo has `railway.json`, `Procfile`, `server.js` and
+`.railwayignore`.
 
 ## Credits
 
