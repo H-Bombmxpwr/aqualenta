@@ -75,6 +75,8 @@ Cheats
   | `ORO` / `ORO5` / `ORO10` | +1 / +5 / +10 gold lions |
   | `FORTUNA` | a gold lion washes up just ahead of you |
   | `MENOORO` / `MENOARGENTO` / `MENOLEONE` | take away one gold lion / one silver lion / one bronze lion at random |
+
+  Lion cheats count as if you'd found (or lost) the lions for real. Trophies are given or taken back to match, a figurehead you've newly earned goes on your bow (and one you no longer qualify for drops to the best you still have), and the world's lions are set out afresh. A bronze lion taken away goes back to its spot in the world you're in, ready to find again.
   | `NOLEONI` | empties your lion collection |
   | `MAPPA` | exact charts for every lion left in this world |
   | `SOLDI` / `RICCO` | +€1,000 / +€10,000 |

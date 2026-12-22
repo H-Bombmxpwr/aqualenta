@@ -326,9 +326,10 @@ export class Lions {
     return !was;
   }
 
-  /** the next core lion you haven't got (null: none left) */
+  /** a core lion you haven't got, one standing in this world if there is (null: none left) */
   cheatOne() {
-    const c = CORE.find((q) => !this.data.core.includes(q.id));
+    const left = CORE.filter((q) => !this.data.core.includes(q.id));
+    const c = left.find((q) => this.list.some((l) => !l.gold && CORE[l.core] && CORE[l.core].id === q.id)) || left[0];
     if (!c) return null;
     this.data.core.push(c.id);
     if (this.lead && this.lead.id === c.id) this.lead = null;
@@ -547,11 +548,14 @@ export class Lions {
     if (!k) return null;
     delete this.data.gold[k]; this._save(); return k;
   }
-  /** cheat: lose one bronze lion, at random */
+  /** cheat: lose one bronze lion, at random: one that stands in this world, so you can go and find it again */
   dropBronze() {
     const c = this.data.core;
     if (!c.length) return null;
-    const id = c.splice(Math.floor(Math.random() * c.length), 1)[0];
+    const here = c.filter((id) => this.list.some((l) => !l.gold && CORE[l.core] && CORE[l.core].id === id));
+    const pool = here.length ? here : c;
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    c.splice(c.indexOf(id), 1);
     this._save();
     return CORE.find((q) => q.id === id) || { name: id };
   }

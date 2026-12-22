@@ -61,6 +61,15 @@ export class Achievements {
     this._save();
   }
 
+  /** lions taken away (a cheat): lion trophies whose test no longer holds are taken back too */
+  revokeLions() {
+    const c = this.h.stats();
+    let n = 0;
+    for (const a of TROPHIES) if (a.icon === 'lion' && a.test && this.got[a.id] && !a.test(c)) { delete this.got[a.id]; n++; }
+    if (n) this._save();
+    return n;
+  }
+
   /** forget every trophy (Settings › Progress) */
   reset() {
     try { localStorage.removeItem(STORE); } catch { /* ignore */ }

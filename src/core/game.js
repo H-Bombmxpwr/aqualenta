@@ -70,7 +70,7 @@ import { Lions } from '../missions/lions.js';
 import { Guide } from '../navigation/guide.js';
 import { AirTraffic } from '../life/airTraffic.js';
 import { Achievements } from '../missions/achievements.js';
-import { setPaint } from '../boats/paint.js';
+import { setPaint, FLAGS, PAINTS, lionsNeeded } from '../boats/paint.js';
 import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
 import { Rowing } from '../boats/rowing.js';
 import { Tutorial } from '../ui/tutorial.js';
@@ -296,18 +296,18 @@ export class Game {
       const plate = (c) => { const f = document.getElementById('m-cheat'); f.classList.remove('ok', 'bad'); void f.offsetWidth; f.classList.add(c); };
       const done = (msg) => { plate('ok'); this.audio.chime(3); this.ui.toast(`✨ ${msg}`, 3200); document.getElementById('m-cheat-note').textContent = `Done: ${msg}`; this._lionKey = null; this._updateLionBadge(); };
       switch (code) {
-        case 'LEONI': { const fin = L.cheatAll(); if (fin && L.h.onAll) L.h.onAll(); return done(`every bronze lion is in your collection (${L.total} of ${L.total}, and this world's silver one)`); }
-        case 'LEONE': { const c = L.cheatOne(); return c ? done(`${c.name} added to your collection (${L.count} of ${L.total})`) : done('you already have every lion'); }
-        case 'NOLEONI': L.reset(); if (this._lionStart) L.setup(...this._lionStart); settings.figurehead = false; saveSettings(); this._repaint(); return done('your lion collection is empty again');
-        case 'ARGENTO': L.cheatGold(); return done('this world’s silver lion is yours');
-        case 'MENOORO': return done(L.luckCount ? `one gold lion fewer (${L.cheatLuck(-1)} left)` : 'no gold lions to take away');
-        case 'MENOARGENTO': { const k = L.dropSilver(); return done(k ? `one silver lion fewer (${L.goldCount} left)` : 'no silver lions to take away'); }
-        case 'MENOLEONE': { const c = L.dropBronze(); return done(c ? `the ${c.name} is out of your collection (${L.count} of ${L.total})` : 'no bronze lions to take away'); }
-        case 'ARGENTO25': return done(`+25 silver lions (${L.cheatSilver(25)} in all)`);
-        case 'ARGENTO50': return done(`+50 silver lions (${L.cheatSilver(50)} in all)`);
-        case 'ORO': return done(`+1 gold lion (${L.cheatLuck(1)} in all)`);
-        case 'ORO5': return done(`+5 gold lions (${L.cheatLuck(5)} in all)`);
-        case 'ORO10': return done(`+10 gold lions (${L.cheatLuck(10)} in all)`);
+        case 'LEONI': { const t0 = this._lionTiers(); const fin = L.cheatAll(); if (fin && L.h.onAll) L.h.onAll(); this._lionsAdded(t0); return done(`every bronze lion is in your collection (${L.total} of ${L.total}, and this world's silver one)`); }
+        case 'LEONE': { const t0 = this._lionTiers(); const c = L.cheatOne(); if (!c) return done('you already have every lion'); return done(`${c.name} added to your collection (${L.count} of ${L.total})${this._lionsAdded(t0)}`); }
+        case 'NOLEONI': { L.reset(); const x = this._lionsTaken(); return done(`your lion collection is empty again${x}`); }
+        case 'ARGENTO': { const t0 = this._lionTiers(); L.cheatGold(); return done(`this world’s silver lion is yours${this._lionsAdded(t0)}`); }
+        case 'MENOORO': { if (!L.luckCount) return done('no gold lions to take away'); L.cheatLuck(-1); const x = this._lionsTaken(); return done(`one gold lion fewer (${L.luckCount} left)${x}`); }
+        case 'MENOARGENTO': { const k = L.dropSilver(); if (!k) return done('no silver lions to take away'); const x = this._lionsTaken(); return done(`one silver lion fewer (${L.goldCount} left)${k === L.seedKey ? ': this world’s is back where it stood' : ''}${x}`); }
+        case 'MENOLEONE': { const c = L.dropBronze(); if (!c) return done('no bronze lions to take away'); const x = this._lionsTaken(); return done(`the ${c.name} is out of your collection (${L.count} of ${L.total}) and back in this world to find${x}`); }
+        case 'ARGENTO25': { const t0 = this._lionTiers(); L.cheatSilver(25); return done(`+25 silver lions (${L.goldCount} in all)${this._lionsAdded(t0)}`); }
+        case 'ARGENTO50': { const t0 = this._lionTiers(); L.cheatSilver(50); return done(`+50 silver lions (${L.goldCount} in all)${this._lionsAdded(t0)}`); }
+        case 'ORO': { const t0 = this._lionTiers(); L.cheatLuck(1); return done(`+1 gold lion (${L.luckCount} in all)${this._lionsAdded(t0)}`); }
+        case 'ORO5': { const t0 = this._lionTiers(); L.cheatLuck(5); return done(`+5 gold lions (${L.luckCount} in all)${this._lionsAdded(t0)}`); }
+        case 'ORO10': { const t0 = this._lionTiers(); L.cheatLuck(10); return done(`+10 gold lions (${L.luckCount} in all)${this._lionsAdded(t0)}`); }
         case 'FORTUNA': L.spawnLuckNear(this.player); return done('a gold lion has washed up just ahead of you');
         case 'MAPPA': return done(`exact charts for ${L.cheatCharts()} lions in this world, pinned on your map`);
         case 'SOLDI': J.earn(1000); return done('+€1,000 in your purse');
@@ -779,6 +779,56 @@ export class Game {
     if (ghost) this.ghosts.race(ghost);
   }
 
+
+  /** which figurehead tiers your lions earn now */
+  _lionTiers() {
+    const L = this.lions;
+    return { bronze: L.count >= lionsNeeded('lions'), silver: L.goldCount >= 25, gold: L.luckCount >= 5 };
+  }
+
+  /** after a cheat adds lions: the world's lions set out afresh (the ones you now have are gone from it), the
+   *  trophies they earn given at once, and a newly earned figurehead put on the bow. Returns a note for the message */
+  _lionsAdded(before) {
+    const L = this.lions, now = this._lionTiers(), got = [];
+    if (this._lionStart) { L.setup(...this._lionStart); this._lionsKeepClear(); }
+    const had = new Set(Object.keys(this.achievements.got));
+    this.achievements.t = 0; this.achievements.update(0);
+    const tro = Object.keys(this.achievements.got).filter((k) => !had.has(k)).length;
+    if (tro) got.push(tro > 1 ? `${tro} trophies` : '1 trophy');
+    const fresh = ['gold', 'silver', 'bronze'].find((k) => now[k] && !before[k]); // (the best one just earned)
+    const rank = { bronze: 1, silver: 2, gold: 3 }, f = settings.figurehead, cur = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
+    if (fresh) { got.push(`the ${fresh} figurehead`); if (!cur || rank[fresh] > rank[cur]) { settings.figurehead = fresh; saveSettings(); } } // (never swaps a better one off the bow)
+    this._repaint();
+    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(this.player.type, L.count);
+    return got.length ? ` · earned: ${got.join(', ')}` : '';
+  }
+
+  /** after a cheat takes lions away: whatever they'd earned goes too, and the world's lions are set out afresh
+   *  (as if you'd just arrived: the lost ones stand there to be found again). Returns a note for the message */
+  _lionsTaken() {
+    const L = this.lions, n = L.count, lost = [];
+    // the figurehead tier you no longer have
+    const f = settings.figurehead, tier = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
+    const ok = this._lionTiers();
+    if (tier && !ok[tier]) { // (down to the best one you still have, or none)
+      settings.figurehead = ['gold', 'silver', 'bronze'].find((k) => ok[k]) || false;
+      lost.push(`the ${tier} figurehead${settings.figurehead ? ` (back to ${settings.figurehead})` : ''}`);
+    }
+    // a flag or paint locked behind more lions than you have now
+    const fl = FLAGS.find((x) => x[0] === (settings.flag || ''));
+    if (fl && lionsNeeded(fl[2]) > n) { settings.flag = ''; lost.push(`the ${fl[1].toLowerCase()} flag`); }
+    for (const p of Object.values(settings.paint || {})) for (const part of Object.keys(p)) {
+      const sw = (PAINTS[part] || []).find((x) => x[0] === p[part]);
+      if (sw && lionsNeeded(sw[2]) > n) { p[part] = ''; if (!lost.includes(sw[1].toLowerCase())) lost.push(sw[1].toLowerCase()); }
+    }
+    saveSettings();
+    const tro = this.achievements.revokeLions();
+    if (tro) lost.push(tro > 1 ? `${tro} trophies` : '1 trophy');
+    if (this._lionStart) { L.setup(...this._lionStart); this._lionsKeepClear(); }
+    this._repaint();
+    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(this.player.type, L.count);
+    return lost.length ? ` · lost: ${lost.join(', ')}` : '';
+  }
 
   /** Random world: a fresh page on a new seed, started straight away (no title, no menu to close) */
   newSeed() {
