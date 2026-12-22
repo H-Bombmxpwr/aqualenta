@@ -20,6 +20,7 @@ export const mapMethods = {
     const el = document.getElementById('bigmap');
     this.bigMap = open;
     el.classList.toggle('hidden', !open);
+    document.body.classList.toggle('map-open', !!open); // (the minimap's remove-pin button steps aside)
     this.mapRange = this.mapRange || 600;
     this._mapT = 1;
     if (open) this.hints.done('map');
@@ -104,6 +105,7 @@ export const mapMethods = {
   _setPin(pin) {
     this.mapPin = pin;
     this._pinArrive = false;
+    this._pinButtons();
     if (!pin) { this.autopilot.setRoute(null); this.ui.toast('📍 Pin cleared', 1400, null, false); return; }
     const wet = sdfWorld(pin.x, pin.z) > 0;
     this.ui.toast(`📍 Pin dropped · ${this._dist(pin.x, pin.z)}${wet ? '' : ' (on land: the line leads to the nearest water)'} · the line on the map leads there${this.autopilot.enabled ? ', and the autopilot is on its way' : ' · P to let the autopilot take you'}`, 3200, null, false);
@@ -125,11 +127,17 @@ export const mapMethods = {
     const d = Math.hypot(pin.x - this.player.x, pin.z - this.player.z);
     if (d < (this.player.lift > 2 ? 60 : 22)) {
       this.mapPin = null;
+      this._pinButtons();
       this.autopilot.setRoute(null);
       if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
       this.ui.toast('📍 You’re there', 2200);
       this.pinArrivals = (this.pinArrivals || 0) + 1;
     }
+  },
+
+  /** the remove-pin buttons (by the minimap, and on the big map) show while there's a pin */
+  _pinButtons() {
+    for (const id of ['pin-clear', 'bigmap-pin-clear']) document.getElementById(id)?.classList.toggle('hidden', !this.mapPin);
   },
 
   _dist(x, z) {

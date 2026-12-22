@@ -46,8 +46,9 @@ map. The main ones:
 scene. Its material is swapped for a patched `MeshPhongMaterial` (`onBeforeCompile`), so the water also gets
 shadows, fog and sun glitter. Ripples come from `waternormals.jpg` sampled at two scales. The plane follows
 the boat, and its level follows the tide (`environment/tide.js`). The reflection's resolution is part of the
-quality preset. The mirror is a whole second drawing of the scene, and from the air it hardly shows, so it
-fades out between 40 and 70 m above the water (`uReflFade`) and isn't drawn at all above that.
+quality preset. The mirror is a whole second drawing of the scene. On Medium (laptops and phones) it fades
+out between 40 and 70 m above the water (`uReflFade`) and isn't drawn at all above that. On High and Ultra
+it stays in the air, at 80% strength and drawn at 60% of its size, as the sea looks flat and dull without it.
 
 The minimap redraws everything it shows, so it's drawn 30 times a second (20 on Low), not every frame. The
 big map draws its land, islands and bridges into a cached canvas larger than the view and redraws it only

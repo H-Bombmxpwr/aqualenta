@@ -6,9 +6,13 @@ import { SCORE_TRIM } from './audio.js';
 //   pulse     a bass and hi-hat pulse that grows with your speed
 //   chase     toms, a snare and a nervous low ostinato while the police are after you
 //   festa     a bright tarantella with a tambourine on festa nights
-// Calm music is in D minor; a chase pulls it toward E flat (tense); a festa
-// lifts it to F major. Routed through the music bus, so the Music slider,
-// the on/off toggle and mute all apply. Settings: Music style.
+// The calm music is composed as it goes: a "piece" is an eight-bar tune over a chord progression, in the
+// style of where you are (the city's lazy accordion waltz, a flute out on the open lagoon, bells in the
+// air, a jig in a fishing town, a mandolin in a painted village, glassy bells at the glassworks, a slow
+// flute at night). Each plays two or three times round (about a minute or so), then a new one is written;
+// going somewhere else changes it at the end of the phrase. A chase pulls it toward E flat (tense); a festa
+// lifts it to F major (the old fixed tunes). Routed through the music bus, so the Music slider, the on/off
+// toggle and mute all apply. Settings: Music style.
 
 const MIDI = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -34,12 +38,94 @@ const JIG = [
 const MINOR = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15];
 const MAJOR = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
 
+// ---- the composer ----
+const SCALES = {
+  minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], major: [0, 2, 4, 5, 7, 9, 11],
+  lydian: [0, 2, 4, 6, 7, 9, 11], mixo: [0, 2, 4, 5, 7, 9, 10], harm: [0, 2, 3, 5, 7, 8, 11],
+};
+/** semitones above the key of scale degree d (any integer: 7 is the octave) */
+const deg = (sc, d) => sc[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7);
+// where a note starts in a bar of sixteen 16ths, by feel
+const RHYTHMS = {
+  waltz: [[0, 3, 6, 10, 12], [0, 3, 6, 12], [0, 6, 10, 12, 14], [0, 4, 6, 10]],
+  long: [[0, 8], [0, 6, 12], [0], [0, 10, 12]],
+  arp: [[0, 2, 4, 6, 8, 10, 12, 14], [0, 3, 6, 9, 12], [0, 2, 4, 8, 10, 12]],
+  jig: [[0, 2, 3, 4, 6, 8, 10, 11, 12, 14], [0, 2, 4, 6, 8, 11, 12, 14], [0, 3, 4, 6, 8, 10, 12]],
+  skip: [[0, 3, 4, 7, 8, 11, 12], [0, 3, 4, 8, 12, 14], [0, 2, 4, 7, 8, 12]],
+};
+// each place's music: scales, keys (MIDI of the key note, around D3), tempo range, the lead's voice, and
+// progressions as scale degrees (one chord a bar)
+export const STYLES = {
+  city: { scales: ['minor', 'dorian'], keys: [50, 48, 53, 45], bpm: [72, 82], lead: 'reed', rhythm: 'waltz', progs: [[0, 5, 2, 6], [0, 3, 6, 2], [0, 5, 3, 4], [0, 6, 5, 4], [0, 3, 4, 0]] },
+  lagoon: { scales: ['major', 'dorian', 'mixo'], keys: [48, 50, 53, 55], bpm: [62, 70], lead: 'flute', rhythm: 'long', progs: [[0, 4, 5, 3], [0, 3, 0, 4], [0, 5, 3, 4], [0, 1, 3, 0]] },
+  air: { scales: ['lydian', 'major'], keys: [53, 55, 50], bpm: [80, 90], lead: 'bell', rhythm: 'arp', progs: [[0, 1, 4, 0], [0, 3, 5, 4], [0, 1, 0, 4]] },
+  night: { scales: ['minor', 'dorian'], keys: [45, 48, 50], bpm: [58, 66], lead: 'flute', rhythm: 'long', progs: [[0, 5, 3, 4], [0, 3, 5, 6], [0, 5, 6, 4]] },
+  fishingTown: { scales: ['dorian', 'minor'], keys: [50, 52], bpm: [96, 108], lead: 'reed', rhythm: 'jig', progs: [[0, 6, 0, 4], [0, 3, 6, 4], [0, 6, 5, 4]] },
+  paintedVillage: { scales: ['major', 'mixo'], keys: [53, 55, 48], bpm: [92, 104], lead: 'pluck', rhythm: 'skip', progs: [[0, 3, 4, 0], [0, 5, 3, 4], [0, 4, 5, 3]] },
+  glassworks: { scales: ['harm', 'minor'], keys: [50, 52, 45], bpm: [66, 74], lead: 'bell', rhythm: 'arp', progs: [[0, 5, 4, 0], [0, 3, 4, 4], [0, 1, 4, 0]] },
+};
+const pick = (a, r = Math.random) => a[Math.floor(r() * a.length) % a.length];
+
+/** a new eight-bar piece in a style: { style, key, scale, bpm, lead, chords[8], tune[8][16] (degree or null), len[8][16] } */
+export function compose(styleName, r = Math.random) {
+  const st = STYLES[styleName] || STYLES.city;
+  const sc = SCALES[pick(st.scales, r)];
+  const a = pick(st.progs, r), b = pick(st.progs, r).slice();
+  b[3] = 0; // (home at the end of the phrase)
+  const chords = [...a, ...b];
+  const tune = [], len = [];
+  const tones = (c) => [c, c + 2, c + 4];
+  let cur = 7 + tones(chords[0])[Math.floor(r() * 3)] % 7; // around the upper octave
+  const bar = (i, rh) => {
+    const row = Array(16).fill(null), ln = Array(16).fill(0);
+    const c = chords[i];
+    rh.forEach((on, k) => {
+      const next = k + 1 < rh.length ? rh[k + 1] : 16;
+      const strong = on % 8 === 0;
+      if (strong || r() < 0.3) {
+        // a chord tone, the one nearest the line
+        let best = cur, bd = 99;
+        for (const t of tones(c)) for (const o of [0, 7, 14]) { const d = t + o; if (d >= 4 && d <= 14 && Math.abs(d - cur) < bd) { bd = Math.abs(d - cur); best = d; } }
+        cur = best;
+      } else {
+        cur += pick([-1, -1, 1, 1, -2, 2], r);
+        cur = Math.max(4, Math.min(13, cur));
+      }
+      row[on] = cur;
+      ln[on] = next - on;
+    });
+    return [row, ln];
+  };
+  const shift = (src, i, j) => { // bar i's line, moved to fit bar j's chord
+    const d = chords[j] - chords[i], row = src[0].map((v) => (v == null ? null : Math.max(4, Math.min(14, v + d)))), ln = src[1].slice();
+    return [row, ln];
+  };
+  const rhA = pick(RHYTHMS[st.rhythm], r), rhB = pick(RHYTHMS[st.rhythm], r);
+  const bars = [];
+  bars[0] = bar(0, rhA);
+  bars[1] = bar(1, rhB);
+  bars[2] = shift(bars[0], 0, 2); // the motif again, over the next chord
+  bars[3] = bar(3, pick(RHYTHMS[st.rhythm], r));
+  bars[4] = shift(bars[0], 0, 4);
+  bars[5] = shift(bars[1], 1, 5);
+  bars[6] = bar(6, pick(RHYTHMS[st.rhythm], r));
+  // the cadence: a long note on the key note
+  const end = Array(16).fill(null), el = Array(16).fill(0);
+  end[0] = 7; el[0] = 12;
+  bars[7] = [end, el];
+  for (const [row, ln] of bars) { tune.push(row); len.push(ln); }
+  const bpm = st.bpm[0] + r() * (st.bpm[1] - st.bpm[0]);
+  return { style: styleName, key: pick(st.keys, r), scale: sc, bpm, lead: st.lead, chords, tune, len, rounds: 2 + (r() < 0.5 ? 1 : 0) };
+}
+
 export class Score {
   constructor(audio) {
     this.audio = audio;
     this.on = false;
     this.level = 1; // ducked to 0 under the party yacht's song
-    this.mood = { speed: 0, chase: 0, festa: 0, night: 0 };
+    this.mood = { speed: 0, chase: 0, festa: 0, night: 0, place: 'city' };
+    this.piece = null; // the calm music now playing (compose())
+    this.pbar = 0; // bars into it
     this.mix = { pad: 0.8, acc: 0.8, pulse: 0, chase: 0, festa: 0 };
     this.step = 0;
     this.bar = 0;
@@ -124,12 +210,30 @@ export class Score {
     // schedule what's due in the next 200 ms
     while (this.next < t + 0.2) {
       this._step(this.next);
-      // tempo by mood: a lazy 76 bpm, up to 100 at speed, 132 in a chase, 120 for the festa
-      const bpm = chase ? 132 : festa ? 120 : 76 + 24 * fast;
+      // tempo by mood: the piece's own (58-108 bpm), a little quicker at speed, 132 in a chase, 120 for the festa
+      const base = this.piece ? this.piece.bpm : 76;
+      const bpm = chase ? 132 : festa ? 120 : Math.min(base * 1.3, base + 22 * fast);
       this.next += 60 / bpm / 4;
       this.step = (this.step + 1) % 16;
-      if (this.step === 0) this.bar++;
+      if (this.step === 0) { this.bar++; this.pbar++; this._turn(); }
     }
+  }
+
+  /** the style for where you are (at night the city and the lagoon go quiet and slow) */
+  _style() {
+    const m = this.mood;
+    const p = m.place || 'city';
+    if (m.night > 0.6 && (p === 'city' || p === 'lagoon')) return 'night';
+    return STYLES[p] ? p : 'city';
+  }
+
+  /** at each bar line: a new piece when this one's played its rounds, or (at a phrase's end) for a new place */
+  _turn() {
+    const want = this._style();
+    const P = this.piece;
+    const done = !P || this.pbar >= 8 * P.rounds + 1; // (+1: a bar of just the strings between pieces)
+    const moved = P && P.style !== want && this.pbar % 4 === 0;
+    if (done || moved) { this.piece = compose(want); this.pbar = 0; }
   }
 
   _chords() {
@@ -140,19 +244,41 @@ export class Score {
   }
 
   _step(t) {
-    const [prog, scale] = this._chords();
-    const chord = prog[this.bar % 4];
+    if (!this.piece) this._turn();
+    const P = this.piece, calm = !this.mood.chase && !this.mood.festa;
+    let chord, root;
+    if (calm) {
+      // the piece: its chord (root, fifth, octave, tenth: open, like the strings had)
+      const b = this.pbar % 8, c = P.chords[b];
+      chord = [c, c + 4, c + 7, c + 9].map((d) => P.key + deg(P.scale, d));
+      root = chord[0];
+    } else {
+      const [prog] = this._chords();
+      chord = prog[this.bar % 4];
+      root = chord[0];
+    }
+    const [, scale] = this._chords();
     const s = this.step, mix = this.mix;
-    const root = chord[0];
+    const bpmNow = this.mood.chase ? 132 : this.mood.festa ? 120 : P.bpm;
+    const sixteenth = 60 / bpmNow / 4;
     // strings: a new chord on each bar
     if (s === 0 && mix.pad > 0.02) {
-      const len = 60 / (this.mood.chase ? 132 : 80) * 4 * 1.05;
+      const len = sixteenth * 16 * 1.05;
       for (const n of chord) this._pad(MIDI(n + 12), t, len);
     }
-    // accordion
+    // the lead: the piece's tune in its own voice (silent for the bar between pieces); in a chase or a festa, the old accordion line
     if (mix.acc > 0.02) {
-      const st = TUNE[this.bar % 4][s];
-      if (st !== null) this._reed(MIDI(root + 24 + scale[st]), t, 0.32, this.layers.acc, 0.12);
+      if (calm) {
+        const b = this.pbar;
+        if (b < 8 * P.rounds) {
+          const d = P.tune[b % 8][s];
+          // (the first round's opening bar a touch quieter: it comes in)
+          if (d != null) this._lead(P.lead, MIDI(P.key + 12 + deg(P.scale, d)), t, Math.max(0.12, P.len[b % 8][s] * sixteenth * 0.92), b === 0 ? 0.75 : 1);
+        }
+      } else {
+        const st = TUNE[this.bar % 4][s];
+        if (st !== null) this._reed(MIDI(root + 24 + scale[st]), t, 0.32, this.layers.acc, 0.12);
+      }
     }
     // pulse: bass on the 8ths, a hat on the off-beats
     if (mix.pulse > 0.02) {
@@ -176,6 +302,68 @@ export class Score {
   }
 
   // ---- instruments ----
+  _lead(kind, f, t, len, k = 1) {
+    const dest = this.layers.acc;
+    if (kind === 'flute') this._flute(f, t, len, dest, 0.11 * k);
+    else if (kind === 'bell') this._bell(f, t, Math.max(len, 0.6), dest, 0.09 * k);
+    else if (kind === 'pluck') this._pluck(f, t, len, dest, 0.1 * k);
+    else this._reed(f, t, Math.min(len, 0.9), dest, 0.12 * k);
+  }
+
+  // a flute: a soft sine with a breath of triangle, a slow vibrato, and a little air at the start
+  _flute(f, t, len, dest, vol) {
+    const ctx = this.audio.ctx;
+    const e = this._env(t, 0.08, len, vol, dest);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+    lp.connect(e);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lfo.frequency.value = 5.2; lg.gain.value = f * 0.006;
+    lfo.connect(lg);
+    for (const [type, g0] of [['sine', 0.8], ['triangle', 0.25]]) {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
+      lg.connect(o.frequency);
+      const g = ctx.createGain(); g.gain.value = g0;
+      o.connect(g).connect(lp);
+      o.start(t); o.stop(t + len + 0.4);
+    }
+    lfo.start(t); lfo.stop(t + len + 0.4);
+    this._noise(t, 0.06, 3000, vol * 0.35, dest);
+  }
+
+  // a bell (a celesta): a sine and a quiet inharmonic partial, struck and ringing away
+  _bell(f, t, len, dest, vol) {
+    const ctx = this.audio.ctx;
+    for (const [m, v, dec] of [[1, 1, 1], [2.76, 0.28, 0.35], [4.07, 0.1, 0.2]]) {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * m;
+      const e = ctx.createGain();
+      e.gain.setValueAtTime(0, t);
+      e.gain.linearRampToValueAtTime(vol * v, t + 0.005);
+      e.gain.exponentialRampToValueAtTime(0.0005, t + len * dec + 0.3);
+      o.connect(e).connect(dest);
+      o.start(t); o.stop(t + len * dec + 0.4);
+    }
+  }
+
+  // a mandolin: a bright plucked string; a long note is played as a tremolo, the way a mandolin holds one
+  _pluck(f, t, len, dest, vol) {
+    const ctx = this.audio.ctx;
+    const n = len > 0.45 ? Math.min(10, Math.floor(len / 0.09)) : 1;
+    for (let i = 0; i < n; i++) {
+      const t0 = t + i * 0.09, v = vol * (i === 0 ? 1 : 0.55);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(4200, t0); lp.frequency.exponentialRampToValueAtTime(900, t0 + 0.25);
+      const e = ctx.createGain();
+      e.gain.setValueAtTime(v, t0);
+      e.gain.exponentialRampToValueAtTime(0.0005, t0 + (n > 1 ? 0.12 : 0.45));
+      lp.connect(e).connect(dest);
+      for (const d of [-5, 5]) {
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d;
+        o.connect(lp);
+        o.start(t0); o.stop(t0 + 0.5);
+      }
+    }
+  }
+
   _env(t, a, len, vol, dest) {
     const e = this.audio.ctx.createGain();
     e.gain.setValueAtTime(0, t);

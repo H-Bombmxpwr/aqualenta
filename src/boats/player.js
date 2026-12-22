@@ -221,7 +221,19 @@ export class PlayerBoat {
     this.decor = buildDecor(this.type, info, this.spec.halfBeam / sc, hull.geometry);
     if (this.decor) this.tilt.add(this.decor);
     // the gilt lion figurehead (all ten lions of St Mark; toggled in the Boats panel)
-    if (settings.figurehead && !this.spec.noFigurehead) this.tilt.add(buildFigurehead(hull.geometry, this.spec.halfBeam / sc, this.material, modelLion, settings.figurehead === 'silver' || settings.figurehead === 'gold' ? settings.figurehead : 'bronze'));
+    if (settings.figurehead && !this.spec.noFigurehead) {
+      const fig = buildFigurehead(hull.geometry, this.spec.halfBeam / sc, this.material, modelLion, settings.figurehead === 'silver' || settings.figurehead === 'gold' ? settings.figurehead : 'bronze');
+      const at = this.spec.figurehead && this.spec.figurehead.at;
+      if (at) {
+        // (a boat with no stem says where its lion goes, in model units)
+        const s = this.spec.figurehead.s, bb = fig.geometry.boundingBox;
+        fig.scale.setScalar(s);
+        fig.position.set(at[0], at[1] - bb.min.y * s, at[2]);
+        fig.userData.zBack = fig.position.z + bb.min.z * s;
+        fig.userData.yTop = fig.position.y + bb.max.y * s;
+      }
+      this.tilt.add(fig);
+    }
     this.info = info;
     if (this.spec.glow) this.tilt.add(this.spec.glow()); // the liner's lit windows
     // navigation lights, shown from dusk (see setNight)

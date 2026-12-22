@@ -25,6 +25,19 @@ const BOARD_R = 18; // m: pull up this close to a board
 const rnd = (a, b) => a + Math.random() * (b - a);
 const openAt = (T, hour) => hour >= T.open && hour < T.close;
 
+// the quay's top under (x, z): the lowest thing the ray down meets above the water (not an awning, a
+// balcony or a roof over it); null if the block isn't built yet
+const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), FROM = new THREE.Vector3();
+function quayHeight(world, x, z) {
+  FROM.set(x, 80, z);
+  ray.set(FROM, DOWN);
+  ray.far = 100;
+  const near = [];
+  for (const c of world.cells.values()) for (const m of c.meshes) if (m.isMesh) near.push(m);
+  const hits = ray.intersectObjects(near, false).filter((h) => h.point.y > TIDE.h + 0.1 && h.point.y < TIDE.h + 3);
+  return hits.length ? hits[hits.length - 1].point.y : null;
+}
+
 export class TownJobs {
   constructor(scene, h) {
     this.scene = scene;
@@ -124,11 +137,11 @@ export class TownJobs {
       ui.toast(`🍑 Fetch the produce barge and bring it in to ${B.name} before the stalls open`, 3600);
     } else if (T.id === 'glass') {
       const p = this._cityQuay(player, 500, 1300) || this._water(B.x, B.z, 500, 1200, 6);
-      j.todo.push({ ...p, what: 'the glass shop' });
+      j.todo.push({ ...p, what: 'the glass shop', mesh: this._shop(p) });
       j.pieces = 4;
       j.heat = player.hitHeat || 0;
       j.left = (Math.hypot(p.x - B.x, p.z - B.z) * 1.9) / 7 + 45;
-      ui.toast('🏺 Four pieces of fresh glass for a shop in the city. Every hard knock breaks one!', 3600);
+      ui.toast(`🏺 Four pieces of fresh glass for the shop${p.name ? ` at ${p.name}` : ''} (a teal awning, a lantern and a teal post in the water). Every hard knock breaks one!`, 4200);
     } else {
       for (let k = 0; k < 3; k++) { const p = this._water(B.x, B.z, 300, 700, 12); j.todo.push({ ...p, what: 'a net', mesh: this._buoy(p), haul: 0 }); }
       j.left = 240;
@@ -157,6 +170,12 @@ export class TownJobs {
       }
       j.heat = heat;
       sub = `${'🏺'.repeat(j.pieces)} · steady now`;
+      // the shop stands on its quay: set at the quay's real height once its block is built (close by)
+      const shop = j.todo[0].mesh;
+      if (shop && !shop.userData.grounded && d < 350 && this.h.world) {
+        const [qx, qz] = shop.userData.quay, h = quayHeight(this.h.world, qx, qz);
+        if (h != null) { shop.userData.shop.position.y = h; shop.userData.grounded = true; }
+      }
       if (d < 16 && Math.abs(player.forwardSpeed) < 3) {
         const pay = j.pieces * 45 + (j.pieces === 4 ? 40 : 0) + Math.round(Math.max(0, j.left) * 0.4);
         return this._done(`🏺 Delivered ${j.pieces} of 4${j.pieces === 4 ? ', not a scratch' : ''} · €${pay}`, pay);
@@ -232,7 +251,7 @@ export class TownJobs {
       for (let b = -R; b <= R; b += 2)
         for (const st of taxiStands(ci + a, cj + b)) {
           const d = Math.hypot(st.water[0] - player.x, st.water[1] - player.z);
-          if (d > r0 && d < r1) opts.push({ x: st.water[0], z: st.water[1], name: st.name });
+          if (d > r0 && d < r1) opts.push({ x: st.water[0], z: st.water[1], name: st.name, quay: st.quay });
         }
     return opts.length ? opts[Math.floor(Math.random() * opts.length)] : null;
   }
@@ -250,6 +269,69 @@ export class TownJobs {
     g.position.set(p.x, TIDE.h + 0.2, p.z);
     this.root.add(g);
     return g;
+  }
+
+  /** the glass shop on its quay: a kiosk under a striped teal awning, shelves of coloured glass, the
+   *  shopkeeper waiting, a lantern and a sign, and a teal-banded mooring post in the water to pull up to */
+  _shop(p) {
+    const g = new THREE.Group();
+    const M = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
+    const box = (w, h, d, c, x, y, z, o) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c, o)); m.position.set(x, y, z); g.add(m); return m; };
+    // the post in the water (at p), and the shop on the quay behind it
+    const post = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 4.2, 8), M(0xf4efe6)); pole.position.y = 1.2;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.5, 8), M(0x2fb5b5)); band.position.y = 2.4;
+    const band2 = band.clone(); band2.position.y = 1.5;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), M(0x2fb5b5)); cap.position.y = 3.35;
+    post.add(pole, band, band2, cap);
+    post.position.set(p.x, TIDE.h - 0.8, p.z);
+    this.root.add(post);
+    const q = p.quay || [p.x, p.z];
+    const back = Math.atan2(q[0] - p.x, q[1] - p.z); // from the water toward the quay
+    g.position.set(q[0] + Math.sin(back) * 1.2, TIDE.h + 0.6, q[1] + Math.cos(back) * 1.2); // (quays stand ~0.6 m up)
+    g.rotation.y = back + Math.PI; // the shop front faces the water (+z)
+    // the kiosk
+    box(3.2, 2.2, 1.6, 0x6b4a32, 0, 1.1, -0.4);
+    box(3.3, 0.9, 0.5, 0x8a6a44, 0, 0.45, 0.6); // the counter
+    // coloured glass on the counter and the shelf: vases and balls, a little see-through
+    const glassCols = [0x2fb5b5, 0xe8445a, 0x3b7fd1, 0xf2c230, 0x3fa86a, 0x9b5bc0];
+    for (let i = 0; i < 6; i++) {
+      const v = new THREE.Mesh(i % 2 ? new THREE.SphereGeometry(0.16, 10, 8) : new THREE.CylinderGeometry(0.09, 0.14, 0.42, 10), M(glassCols[i], { transparent: true, opacity: 0.75, emissive: glassCols[i], emissiveIntensity: 0.25 }));
+      v.position.set(-1.25 + i * 0.5, 1.05, 0.6);
+      g.add(v);
+      const v2 = v.clone(); v2.position.set(-1.25 + i * 0.5, 1.75, 0.28); g.add(v2);
+    }
+    // the striped awning
+    for (let i = 0; i < 7; i++) {
+      const a = box(0.48, 0.06, 1.5, i % 2 ? 0xf4efe6 : 0x2fb5b5, -1.44 + i * 0.48, 2.45, 0.75);
+      a.rotation.x = 0.28;
+    }
+    // the sign: a hanging board with a little vase painted on it
+    box(1.6, 0.55, 0.08, 0x1f3a40, 0, 2.95, 0.15);
+    box(0.18, 0.36, 0.09, 0x6fd3e0, 0, 2.95, 0.17, { emissive: 0x6fd3e0, emissiveIntensity: 0.5 });
+    // the shopkeeper, apron on, waiting by the counter
+    const legs = box(0.4, 0.8, 0.25, 0x2b2b33, 1.95, 0.4, 0.7);
+    const body = box(0.5, 0.7, 0.32, 0xf4efe6, 1.95, 1.15, 0.7);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), M(0xe2b48c)); head.position.set(1.95, 1.67, 0.7); g.add(head);
+    void legs; void body;
+    // a tall sign on a post at the quay's edge, seen from down the canal: a teal board with a glowing vase
+    box(0.14, 4.6, 0.14, 0x2a2a2a, 2.9, 2.3, 1.6);
+    box(1.2, 0.08, 0.08, 0x2a2a2a, 2.35, 4.5, 1.6);
+    box(1.1, 1.1, 0.1, 0x2fb5b5, 2.3, 3.85, 1.6);
+    box(0.3, 0.6, 0.12, 0xf4efe6, 2.3, 3.85, 1.6, { emissive: 0xbff6f6, emissiveIntensity: 0.6 });
+    // the lantern on a bracket
+    box(0.08, 1.1, 0.08, 0x2a2a2a, -1.8, 2.8, 0.9);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe0a0 })); lamp.position.set(-1.8, 2.2, 0.9); g.add(lamp);
+    g.scale.setScalar(1.3); // (a little larger than life, to read from a boat)
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.root.add(g);
+    const both = new THREE.Group(); // (one thing to drop)
+    this.root.remove(g); this.root.remove(post);
+    both.add(g, post);
+    both.userData.shop = g;
+    both.userData.quay = [g.position.x, g.position.z];
+    this.root.add(both);
+    return both;
   }
 
   _buoy(p) {

@@ -5,6 +5,7 @@
 import { TIDE } from './tide.js';
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { qualityLevel } from '../core/settings.js';
 
 const SIZE = 3600; // big enough for the long views around the giant islands
 
@@ -125,6 +126,8 @@ export class Water {
       r.material = this._material(true);
       this.mesh = r;
       this._mirror = null;
+      this._full = [w, h]; // (the mirror's size near the water; high up on High/Ultra it's drawn smaller)
+      this._small = false;
     } else {
       this.mesh = new THREE.Mesh(geo, this._material(false));
     }
@@ -139,7 +142,8 @@ export class Water {
 
   resize(width, height, p) {
     if (this.mesh && this.mesh.getRenderTarget && p.reflections) {
-      this.mesh.getRenderTarget().setSize(Math.max(256, Math.floor(width * p.reflScale)), Math.max(256, Math.floor(height * p.reflScale)));
+      this._full = [Math.max(256, Math.floor(width * p.reflScale)), Math.max(256, Math.floor(height * p.reflScale))];
+      this._small = null; // (update() sets the size for the height)
     }
   }
 
@@ -156,13 +160,22 @@ export class Water {
     this.uniforms.uTime.value += dt * (1 + 0.25 * storm); // (a storm's sea runs a little faster: rougher, not racing)
     this.uniforms.uStorm.value += (storm - this.uniforms.uStorm.value) * Math.min(1, dt * 0.5);
     this.uniforms.uChop.value = 0.5 + 0.42 * sea;
-    // From high up the mirror hardly shows (and costs a whole second drawing of the scene): fade it out
-    // between 40 and 70 m above the water and stop drawing it above that
-    const fade = Math.max(0, Math.min(1, 1 - (focus.y - TIDE.h - 40) / 30));
+    // From high up the mirror costs a whole second drawing of the scene. On Medium (the laptops and phones)
+    // it fades out between 40 and 70 m above the water and isn't drawn above that; on High and Ultra it
+    // stays, a little softer, drawn at 60% of its size up there (the sea looks flat and dull without it)
+    const up = Math.max(0, Math.min(1, (focus.y - TIDE.h - 40) / 30));
+    const keep = qualityLevel() >= 2;
+    const fade = keep ? 1 - 0.2 * up : 1 - up;
     this.uniforms.uReflFade.value = fade;
     if (this.mesh && this.mesh.getRenderTarget) {
       if (!this._mirror) this._mirror = this.mesh.onBeforeRender;
       this.mesh.onBeforeRender = fade > 0 ? this._mirror : NOOP;
+      const small = keep && up > 0.5;
+      if (small !== this._small && this._full) {
+        this._small = small;
+        const k = small ? 0.6 : 1;
+        this.mesh.getRenderTarget().setSize(Math.max(256, Math.floor(this._full[0] * k)), Math.max(256, Math.floor(this._full[1] * k)));
+      }
     }
     if (this.mesh) {
       // follow the camera in 20 m steps (keeps texture coordinates stable)

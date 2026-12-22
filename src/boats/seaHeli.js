@@ -70,6 +70,22 @@ export const SEAHELI_HULL = [
 // what's under (x, z) to land on, in m above the water: the water itself (0), or the top of a roof, a quay, a
 // square or the ground, found by a ray straight down against the world's meshes
 const ray = new THREE.Raycaster(), FROM = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
+// water with room for the floats (and the rotor's swing) near (x, z), searched finely out to r m; null if none
+const ROOM = 3.6; // m from any wall: the hull reaches 3.4 m from its middle at any heading
+function roomyWater(x, z, r = 40) {
+  if (sdfWorld(x, z) > ROOM) return [x, z];
+  for (let d = 2; d <= r; d += 2) {
+    const n = Math.max(8, Math.round((d * Math.PI * 2) / 3));
+    let best = null, bs = ROOM;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, wx = x + Math.cos(a) * d, wz = z + Math.sin(a) * d, sd = sdfWorld(wx, wz);
+      if (sd > bs) { bs = sd; best = [wx, wz]; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
 export function surfaceAt(world, x, z) {
   if (sdfWorld(x, z) > 2.4) return { h: 0, water: true };
   FROM.set(x, 600, z);
@@ -79,6 +95,9 @@ export function surfaceAt(world, x, z) {
   for (const c of world.cells.values()) for (const m of c.meshes) if (m.isMesh && m.material !== world.mats.glow && m.material !== world.mats.cloth) near.push(m);
   const hit = ray.intersectObjects(near, false)[0];
   const h = Math.max(hit ? hit.point.y - TIDE.h : 0, terrainAt(x, z));
+  // (close in by a wall the ray finds nothing above the water: that's still water, not "land" at sea
+  // level, which left it set down in a canal unable to move)
+  if (h < 0.35 && sdfWorld(x, z) > 0) return { h: 0, water: true };
   return { h: Math.max(0, h), water: false };
 }
 
@@ -203,6 +222,19 @@ export class SeaHeli {
     const la = Math.max(1, p.forwardSpeed / 25);
     for (const d of [0, 50, 120, 220]) ground = Math.max(ground, terrainAt(p.x + fx * d * la, p.z + fz * d * la));
     let target = Math.max(CRUISE, ground + 40);
+    if (this.landing && this.alt - (this.surf || 0) < 30) {
+      // coming down to a canal or a quay's edge: drift over to water with room for the floats (the walls
+      // come back at touchdown, and a float in a quay wedges it fast)
+      const s0 = surfaceAt(g.world, p.x, p.z);
+      if (s0.water && sdfWorld(p.x, p.z) <= ROOM) {
+        const w = roomyWater(p.x, p.z);
+        if (w) {
+          const dx = w[0] - p.x, dz = w[1] - p.z, d = Math.hypot(dx, dz), step = Math.min(d, 6 * dt);
+          if (d > 0.01) { p.x += (dx / d) * step; p.z += (dz / d) * step; }
+          this.alt = Math.max(this.alt, (this.surf || 0) + 2); // (don't touch down until it's there)
+        }
+      }
+    }
     if (this.landing) {
       const s = surfaceAt(g.world, p.x, p.z);
       this.surf = s.h;
@@ -240,6 +272,11 @@ export class SeaHeli {
       p.pitch = p.roll = 0;
       if (this.surfWater) {
         this.onLand = false;
+        // (never down wedged against a wall: onto the nearest roomy water, or open water if there's none)
+        if (sdfWorld(p.x, p.z) <= ROOM) {
+          const w = roomyWater(p.x, p.z) || waterNear(p.x, p.z, ROOM + 2);
+          if (w) p.place(w[0], w[1], p.heading);
+        }
         this.alt = 0;
         p.lift = 0;
         p.noWalls = false;

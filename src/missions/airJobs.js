@@ -132,6 +132,7 @@ export class AirJobs {
       }
     }
     if (this.job) this._step(dt, player, special, flying);
+    this._animStops(dt, player);
   }
 
   _start(o, player, flying) {
@@ -143,6 +144,7 @@ export class AirJobs {
       ui.toast('🚁 Mayday! Come down (E) over the boat, or beside it on the water, and hold still for the winch', 3600);
     } else if (o.kind === 'taxi') {
       this.job = { kind: 'taxi', stage: 'pickup', target: { x: o.x, z: o.z }, left: 240, t: 0 };
+      this.job.stop = this._taxiStop(o.x, o.z, 0x2f6fa8); // a landing stage with the passenger waving on it
       ui.toast('🛩 A passenger is waiting: come down beside the beam to pick them up', 3200);
     } else if (o.kind === 'race') {
       const rings = this._course(o.x, o.z, player.heading);
@@ -195,21 +197,32 @@ export class AirJobs {
       }
     } else if (j.kind === 'taxi') {
       if (j.stage === 'pickup') {
-        sub = landed ? (d < 70 ? 'Boarding…' : 'Closer to the beam') : 'Come down (E) beside the beam';
+        sub = landed ? (d < 70 ? 'Boarding: the launch is bringing them out' : 'Closer to the beam') : 'Come down (E) beside the beam';
         if (landed && d < 70) {
-          j.board = (j.board || 0) + dt;
-          if (j.board > 1.5) {
+          // the launch brings them out from the stage to you
+          if (!j.ferry) j.ferry = this._launch(j.stop, player, true);
+          if (this._ferry(j.ferry, dt, player)) {
+            this._removeLaunch(j.ferry);
+            j.ferry = null;
+            this._fadeStop(j.stop);
             const dest = this._spot(player, 'taxi') || { x: player.x + 1500, z: player.z };
             j.stage = 'fly';
             j.target = dest;
             j.dist = Math.hypot(dest.x - player.x, dest.z - player.z);
             j.left = 80 + j.dist / 35;
+            j.stop = this._taxiStop(dest.x, dest.z, 0x8a5a2b, false); // someone waiting to meet them
             ui.toast(`🛩 Aboard! ${(j.dist / 1000).toFixed(1)} km to go: land by the beam`, 3000);
           }
-        }
+        } else if (j.ferry && !landed) { this._removeLaunch(j.ferry); j.ferry = null; j.stop.who.visible = true; } // (took off before they were aboard: back on the stage)
       } else {
         sub = landed ? (d < 80 ? '' : 'Not here: by the beam') : 'Land (E) by the beam';
-        if (landed && d < 80) { const pay = Math.round(80 + j.dist * 0.08); return this._done(`🛩 Fare paid · €${this._pay(pay, j)}`, pay, j); }
+        if (landed && d < 80) {
+          // the launch takes them across to the stage (it stays a few seconds after the job's done)
+          this._fadeStop(j.stop, this._launch(j.stop, player, false));
+          j.stop = null;
+          const pay = Math.round(80 + j.dist * 0.08);
+          return this._done(`🛩 Fare paid · €${this._pay(pay, j)}`, pay, j);
+        }
       }
     } else if (j.kind === 'race') {
       const r = j.rings[j.i];
@@ -278,6 +291,8 @@ export class AirJobs {
       if (j.rope) { this.root.remove(j.rope); j.rope.geometry.dispose(); }
       if (j.rings) for (const r of j.rings) { this.root.remove(r.mesh); r.mesh.material.dispose(); }
       if (j.pad) { this.root.remove(j.pad); j.pad.traverse((o) => o.material && o.material.dispose()); }
+      if (j.ferry) this._removeLaunch(j.ferry);
+      if (j.stop) this._fadeStop(j.stop, null, 0);
     }
     this.job = null;
     this.t = 4;
@@ -286,6 +301,120 @@ export class AirJobs {
   }
 
   // ---- pieces ----
+
+  /** a small person, standing (feet at 0), facing +z; their arm (userData.arm) can wave */
+  _person(coat, bag = false) {
+    const g = new THREE.Group();
+    const mat = (c) => this._mat(c);
+    const legs = new THREE.Mesh(this._box(0.42, 0.85, 0.26), mat(0x2b2b33)); legs.position.y = 0.43;
+    const body = new THREE.Mesh(this._box(0.52, 0.7, 0.32), mat(coat)); body.position.y = 1.2;
+    const head = new THREE.Mesh(this._ball(), mat(0xe2b48c)); head.position.y = 1.72;
+    const hair = new THREE.Mesh(this._box(0.3, 0.12, 0.3), mat(0x3a2a1e)); hair.position.y = 1.88;
+    const arm = new THREE.Group(); arm.position.set(0.3, 1.5, 0);
+    const a = new THREE.Mesh(this._box(0.14, 0.62, 0.14), mat(coat)); a.position.y = -0.28; arm.add(a);
+    const arm2 = new THREE.Mesh(this._box(0.14, 0.62, 0.14), mat(coat)); arm2.position.set(-0.3, 1.2, 0);
+    g.add(legs, body, head, hair, arm, arm2);
+    if (bag) { const s = new THREE.Mesh(this._box(0.5, 0.36, 0.18), mat(0x7a3b22)); s.position.set(-0.55, 0.2, 0.1); g.add(s); }
+    g.userData.arm = arm;
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+  _mat(c) { return new THREE.MeshLambertMaterial({ color: c }); }
+  _box(x, y, z) { return (this._boxes ||= {})[`${x},${y},${z}`] ||= new THREE.BoxGeometry(x, y, z); }
+  _ball() { return (this._head ||= new THREE.SphereGeometry(0.17, 8, 6)); }
+
+  /** an air-taxi stop on the water: a floating stage, a beam, and a person on it (the passenger, waving
+   *  and with a suitcase; or, at the far end, someone waiting to meet them) */
+  _taxiStop(x, z, coat, passenger = true) {
+    const g = new THREE.Group();
+    const deck = new THREE.Mesh(this._box(5, 0.35, 5), this._mat(0x8a6a44)); deck.position.y = 0.15;
+    const pole = new THREE.Mesh(this._box(0.15, 3.2, 0.15), this._mat(0x5a4030)); pole.position.set(2.1, 1.75, 2.1);
+    const sign = new THREE.Mesh(this._box(1.1, 0.8, 0.08), this._mat(0x4fc3ff)); sign.position.set(2.1, 3.2, 2.1);
+    const lamp = new THREE.Mesh(this._ball(), new THREE.MeshBasicMaterial({ color: 0xfff1c4 })); lamp.position.set(2.1, 3.75, 2.1);
+    g.add(deck, pole, sign, lamp);
+    const who = this._person(passenger ? coat : 0x8a5a2b, passenger);
+    who.position.set(-0.6, 0.33, 0);
+    g.add(who);
+    const beam = new THREE.Mesh(this.beamGeo, new THREE.MeshBasicMaterial({ color: KIND_COL.taxi, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    g.add(beam);
+    g.position.set(x, TIDE.h, z);
+    this.root.add(g);
+    const st = { g, who, beam, x, z, wave: passenger, life: Infinity, launch: null };
+    (this.stops ||= []).push(st);
+    return st;
+  }
+
+  /** a little launch between a stop and the aircraft; out: from the stop to it (else back) */
+  _launch(stop, player, out) {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(this._box(1.5, 0.5, 3.6), this._mat(0xe8e2d4)); hull.position.y = 0.15;
+    const trim = new THREE.Mesh(this._box(1.56, 0.12, 3.66), this._mat(0x2f6fa8)); trim.position.y = 0.42;
+    g.add(hull, trim);
+    const who = this._person(0x2f6fa8, true); // (the passenger, in the same blue coat)
+    who.position.set(0, 0.4, -0.4);
+    g.add(who);
+    // from beside the stage to beside the aircraft (or back)
+    const side = (x, z, tx, tz, off) => { const d = Math.hypot(tx - x, tz - z) || 1; return [x + ((tx - x) / d) * off, z + ((tz - z) / d) * off]; };
+    const a = side(stop.x, stop.z, player.x, player.z, 4), b = side(player.x, player.z, stop.x, stop.z, 5);
+    const from = out ? a : b, to = out ? b : a;
+    if (out) stop.who.visible = false; // (they've stepped down into it)
+    g.position.set(from[0], TIDE.h, from[1]);
+    this.root.add(g);
+    return { g, from, to, t: 0, T: Math.max(1.5, Math.hypot(to[0] - from[0], to[1] - from[1]) / 9), out, stop };
+  }
+
+  /** move the launch along; true when it's there */
+  _ferry(f, dt) {
+    f.t += dt;
+    const k = Math.min(1, f.t / f.T), e = k * k * (3 - 2 * k);
+    const x = f.from[0] + (f.to[0] - f.from[0]) * e, z = f.from[1] + (f.to[1] - f.from[1]) * e;
+    f.g.position.set(x, TIDE.h + Math.sin(f.t * 5) * 0.05, z);
+    f.g.rotation.y = Math.atan2(f.to[0] - f.from[0], f.to[1] - f.from[1]);
+    return k >= 1;
+  }
+
+  _removeLaunch(f) {
+    this.root.remove(f.g);
+    f.g.traverse((o) => { if (o.isMesh) o.material.dispose(); });
+  }
+
+  /** a stop that's done with: it stays a few seconds (with a launch still going, until that's in), then goes */
+  _fadeStop(st, launch = null, life = 6) {
+    if (!st) return;
+    st.beam.visible = false;
+    st.wave = false;
+    st.launch = launch;
+    st.life = launch ? Math.max(life, launch.T + 4) : life;
+  }
+
+  _animStops(dt, player) {
+    if (!this.stops) return;
+    for (const st of this.stops.slice()) {
+      st.g.position.y = TIDE.h + Math.sin(performance.now() * 0.0013 + st.x) * 0.04;
+      const arm = st.who.userData.arm;
+      if (st.wave && st.who.visible) {
+        // waving both ways as you come in, and turned to face you
+        arm.rotation.z = Math.PI * 0.85 + Math.sin(performance.now() * 0.012) * 0.45;
+        st.who.rotation.y = Math.atan2(player.x - st.x, player.z - st.z);
+      } else arm.rotation.z = 0;
+      if (st.launch && this._ferry(st.launch, dt)) {
+        // across: they step up onto the stage, and the two of them turn to each other
+        this._removeLaunch(st.launch);
+        st.launch = null;
+        const p = this._person(0x2f6fa8, true);
+        p.position.set(0.6, 0.33, 0);
+        p.rotation.y = -Math.PI / 2;
+        st.who.rotation.y = Math.PI / 2;
+        st.g.add(p);
+      }
+      if ((st.life -= dt) <= 0) {
+        if (st.launch) this._removeLaunch(st.launch);
+        this.root.remove(st.g);
+        st.g.traverse((o) => { if (o.isMesh) o.material.dispose(); });
+        this.stops.splice(this.stops.indexOf(st), 1);
+      }
+    }
+  }
 
   _wreck(x, z) {
     const g = new THREE.Group();
@@ -407,6 +536,8 @@ export class AirJobs {
 
   dispose() {
     this._clear();
+    for (const st of (this.stops || []).slice()) { st.life = 0; }
+    this._animStops(0, { x: 0, z: 0 });
     for (const o of this.offers.slice()) this._drop(o);
   }
 }

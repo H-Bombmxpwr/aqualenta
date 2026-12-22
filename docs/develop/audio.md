@@ -52,12 +52,29 @@ Adaptive (`audio/score.js`)
   | Layer | When |
   | --- | --- |
   | strings | Always: a soft pad, thinner in a chase. |
-  | accordion | A lazy waltzing tune when idling or drifting. |
+  | lead | The tune, in the voice of the place, when idling or drifting (quieter at speed). |
   | pulse | Bass and hi-hat that grow with your speed. |
   | chase | Toms, a snare and a nervous ostinato while the police are after you. |
   | festa | A bright tarantella with tambourine on festa nights. |
 
-  Calm music is in D minor. A chase pulls it toward E♭.
+  The calm music is composed as it goes (`compose()`). A *piece* is an eight-bar tune over a chord
+  progression, built from a motif that comes back over the next chords and ends at home on the key note. It
+  plays two or three times round, then after a bar of just the strings a new one is written. Its style comes
+  from where you are, checked every 1.5 s, and a new place changes the music at the end of the phrase:
+
+  | Place | Scales | Tempo | Lead |
+  | --- | --- | --- | --- |
+  | City canals | minor, dorian | 72–82 | accordion, a lazy waltz |
+  | Open lagoon | major, dorian, mixolydian | 62–70 | flute, long notes |
+  | In the air | lydian, major | 80–90 | bells (a celesta), running |
+  | Night (city or lagoon) | minor, dorian | 58–66 | flute |
+  | Fishing town | dorian, minor | 96–108 | accordion, a jig |
+  | Painted village | major, mixolydian | 92–104 | mandolin, with tremolo on long notes |
+  | Glassworks | harmonic minor, minor | 66–74 | bells |
+
+  A chase pulls it toward E♭ and a festa to F major, with their own fixed tunes. The game feeds the score
+  its mood every frame (`score.setMood`: speed, chase stars, festa, night, place). That call once went
+  missing, and the score then sat on a single loop, so `tests/unit/score.test.mjs` checks the composer.
 
 Playlist (`audio/music.js`)
 : A shuffled playlist of seven freely licensed recordings of Venetian pieces, streamed one at a time from

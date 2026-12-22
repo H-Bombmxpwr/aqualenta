@@ -4,6 +4,7 @@ import { settings, saveSettings, preset, qualityLevel, session } from './setting
 import { setSeed, getSeed, seedFromHash, seedToHex, randomSeed, hash } from './rng.js';
 import * as layout from '../world/layout.js';
 import { findStart, resetLayoutCache, sdfWorld, toGrid, cellOpen, S } from '../world/layout.js';
+import { regionAtPoint } from '../world/regions/index.js';
 import { World } from '../world/world.js';
 import { FarLod } from '../world/farLod.js';
 import { FestaBand } from '../audio/festaBand.js';
@@ -240,6 +241,7 @@ export class Game {
     document.getElementById('bigmap-close').addEventListener('click', () => this._toggleMap(false));
     document.getElementById('bigmap-in').addEventListener('click', () => this._zoomMap(0.5));
     document.getElementById('bigmap-out').addEventListener('click', () => this._zoomMap(2));
+    for (const id of ['pin-clear', 'bigmap-pin-clear']) document.getElementById(id).addEventListener('click', (e) => { e.stopPropagation(); if (this.mapPin) this._setPin(null); });
     document.getElementById('bigmap').addEventListener('click', (e) => { if (e.target.id === 'bigmap') this._toggleMap(false); });
     document.getElementById('bigmap-canvas').addEventListener('click', (e) => this._mapClick(e));
     document.getElementById('bigmap-canvas').addEventListener('wheel', (e) => { e.preventDefault(); this._zoomMap(Math.exp(e.deltaY * 0.0015)); }, { passive: false });
@@ -423,7 +425,7 @@ export class Game {
     });
     // each town's own work, at its own hours (the market, the glass, the nets)
     this.townJobs = new TownJobs(this.scene, {
-      ui: this.ui, audio: this.audio, jobs: this.jobs, radio: this.radio,
+      ui: this.ui, audio: this.audio, jobs: this.jobs, radio: this.radio, world: this.world,
       busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || this.deliveries?.job || this.airJobs.job || (this.fires.fire && !this.fires.fire.out)),
     });
     // the lions' clues: a passenger's rumour after some fares, a torn chart in some bottles
@@ -434,6 +436,7 @@ export class Game {
     };
     this.jobs.onBottle = (b) => {
       if (hash(b.x | 0, b.z | 0, 9130) > 0.1) return false; // one bottle in ten
+      if (!this.lions.clueOk) return false; // (not while you're on a trail, or just after one)
       const l = this.lions.chart('rough', this.player.x, this.player.z, false);
       if (!l) return false;
       this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A silver lion' : 'A lion'} is somewhere in the circle it marks on your map`, 8000, this._followAction(this.lions.chartLead(l, 'rough')));
@@ -1492,6 +1495,17 @@ export class Game {
     this.music.tick(dt);
     this.score.duck(own ? 0 : 1);
     const nearFesta = F.on && F.site && Math.hypot(F.site.x - pl.x, F.site.z - pl.z) < 700 && band < 0.05; // (the score's festa colour: out of the band's earshot)
+    // where you are, for the music's style (a few times a second is plenty)
+    if (!(this._placeT > 0)) {
+      this._placeT = 1.5;
+      const reg = regionAtPoint(...toGrid(pl.x, pl.z));
+      this._musicPlace = this.abilities.special?.flying ? 'air'
+        : reg && reg.type === 'town' ? reg.kind
+        : this._openWater ? 'lagoon' : 'city';
+    }
+    this._placeT -= dt;
+    // (this went missing once and the score sat on one loop: it's what makes it adaptive)
+    this.score.setMood({ speed: pl.speed / Math.max(3, pl.vTop || 10), chase: this.pursuit.stars, festa: nearFesta ? 1 : 0, night: this.atmosphere.night || 0, place: this._musicPlace || 'city' });
     this.score.tick(dt);
 
     this.ui.updateHud(

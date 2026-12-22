@@ -266,7 +266,7 @@ export const PLAYER_BOATS = {
     engineSound: { pitch: 1.3, tone: 1.5, gain: 1.3, prop: 1 },
   },
   heli: {
-    noFigurehead: true, // (no bow to speak of: the glass nose)
+    figurehead: { at: [0, 2.1, 1.84], s: 0.4 }, // (no stem to stand on: the lion sits on top of the chin bubble)
     name: 'Sea helicopter',
     blurb: 'a light helicopter on two floats: lifts off anywhere (E), lands on water, quays, squares or roofs',
     model: (b) => modelSeaHeli(b),

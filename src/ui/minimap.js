@@ -31,7 +31,7 @@ const RANGE = 180; // metres from centre to edge
 const TILE = 192, STEP = 4; // region land: contoured in world-space tiles (m), sampled every STEP m
 // each region kind has its own colour on the map (no labels)
 const KIND_COL = {
-  fishingTown: '#ecb98a', paintedVillage: '#eaa6bd', glassworks: '#cf8f74',
+  fishingTown: '#eb9f5a', paintedVillage: '#eaa6bd', glassworks: '#86c3c6', // (the towns: clear of the city's sand and of each other)
   marsh: '#a9b47c', fishFarms: '#8fae73', ruins: '#bfb08c', lido: '#eadca8',
   arsenale: '#c47c64', port: '#c9c4b8', riverLocks: '#b3c47a',
 };

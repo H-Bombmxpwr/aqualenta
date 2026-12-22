@@ -39,8 +39,10 @@ Sound
 : - **Volumes:** master, engine, ambience and music. The defaults are balanced so the music sits just under
     the engine at full throttle.
   - **Music style:**
-    - *Adaptive:* a synthesized score. Accordion and strings when idling, a pulse at speed, drums in a chase,
-      a tarantella on festa nights.
+    - *Adaptive:* a synthesized score that writes new tunes as you go, in the style of where you are: an
+      accordion waltz in the city, a flute on the open lagoon, bells in the air, a jig in a fishing town, a
+      mandolin in a painted village, bells at the glassworks, a slow flute at night. A pulse joins at speed,
+      drums in a chase, and a tarantella on festa nights.
     - *Playlist:* a classical playlist of Venetian pieces.
   - **Radio & hails:** Radio Laguna and the gondoliers' and taxis' calls.
 

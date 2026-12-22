@@ -71,7 +71,7 @@ beams in the sky. Fly to one to start it; {kbd}`T` cancels it.
 | Job | What you do |
 | --- | --- |
 | **Sea rescue** (orange) | Helicopter only. A boat is adrift with a flare going. Come down over it ({kbd}`E`), or set down on the water beside it, and hold still while the winch brings everyone up. Then fly them to the hospital pad (a red cross, on a roof or a square in the city) and land on it. |
-| **Air taxi** (blue, H) | Come down beside the beam to pick up the passenger, then fly them to theirs and land there. Paid by distance, with a bonus for time to spare. |
+| **Air taxi** (blue, H) | The passenger waits, waving, with a suitcase, on a floating stage under the beam. Come down beside it and a launch brings them out to you. Then fly them to the stage where someone is waiting, and land by it; the launch takes them across. Paid by distance, with a bonus for time to spare. |
 | **Ring race** (gold) | Eight gold rings at cruising height, the next one bright. Fly through them all against the clock; your best time on each course is kept for each world. |
 | **Aerial photos** (violet) | A tour of three landmarks: a cathedral, a lighthouse, a region or a great island. Fly toward each and hold it ahead of you for a moment; the picture goes in your album. |
 
@@ -87,7 +87,7 @@ out on the radio.
 | Town | Job | Hours | What you do |
 | --- | --- | --- | --- |
 | Painted village | **Morning market** | 6:00–12:00 | Fetch the produce barge from out on the water and bring it in to the market quay before the stalls open. |
-| Glassworks | **Fragile glass** | 8:00–18:00 | Four pieces of fresh glass to a shop on a quay in the city. Every hard knock breaks one; you're paid for what arrives whole, with a bonus if it all does. |
+| Glassworks | **Fragile glass** | 8:00–18:00 | Four pieces of fresh glass to a glass shop on a quay in the city: a kiosk under a striped teal awning, glass on its shelves, the shopkeeper waiting, a tall teal sign, and a teal-banded post in the water to pull up to. Every hard knock breaks one; you're paid for what arrives whole, with a bonus if it all does. |
 | Fishing town | **Dawn nets** | 4:00–11:00 | Three net buoys out in the lagoon: pull up slowly beside each to haul it, then sell the catch back at the quay. |
 
 Outside its hours a board tells you when it opens. Tap a board on the big map to see its job and hours.
@@ -164,6 +164,9 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
   - Each clue comes with a **Follow** button. Click the message (or the radio line) to follow it:
     the arrow up top points the way, and a rumour's area (wider than a chart's) is circled on your
     maps. Missed it? The **Recent** list (the bell) keeps the button.
+  - **One trail at a time.** While you're following a lion, no new rumours or bottle charts turn up, and an
+    old clue's Follow won't pull you off your trail; drop it first with the ✕ by the arrow. A chart you buy
+    does take over. After you find a lion, or drop a trail, clues stay quiet for two minutes.
   - The cabinet always tells you how far, and which way, the nearest lion is.
 
 Your collection pays off as it grows:

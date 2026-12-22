@@ -228,6 +228,7 @@ const RAFT_R = 1.6; // what you bump into round it
 const LION_S = 1.4; // lions are a little larger than life, to be seen
 const COLUMN_H = 44; // m: over the rooftops (canal fronts reach ~32 m)
 const LEAD_R = 260; // a rumour's circle, m
+const CLUE_QUIET_MS = 120000; // no new clue for this long after a lion's found or a trail's dropped
 const CHART = { rough: 160 }; // a rough chart's circle, m (and the light shows within 350 m)
 
 /** what charts cost: see docs/play/activities.md (the time they save against the time to earn them) */
@@ -293,6 +294,7 @@ export class Lions {
     this.night = 0;
     this.warned = new Set();
     this.lead = null; // what you're following: { id, x, z, r?, kind: 'exact' | 'area', label }
+    this.quietUntil = 0; // (performance.now) no new clues before this: 2 min after a lion's found or a trail's dropped
     this.leads = new Map(); // rumours you've followed: lion id -> its area (circled on the maps)
     this.data = this._load();
   }
@@ -632,8 +634,17 @@ export class Lions {
     return b ? { d: b.d, dir: dirTo(b.l.x - px, b.l.z - pz) } : null;
   }
 
-  /** a rumour about one (for passengers and the radio); null when they're all found */
+  /** may a new clue (a rumour, a bottle's chart) come now? Not while you're following one, and not for two
+   *  minutes after you find a lion or stop following (quietly: nothing says so) */
+  get clueOk() {
+    return !this.lead && performance.now() >= this.quietUntil;
+  }
+
+  _quiet() { this.quietUntil = performance.now() + CLUE_QUIET_MS; }
+
+  /** a rumour about one (for passengers and the radio); null when they're all found, or while clues are quiet */
   rumour(px, pz) {
+    if (!this.clueOk) return null;
     const b = this._nearest(px, pz);
     if (!b) return null;
     const l = b.l, d = Math.max(100, Math.round(b.d / 100) * 100), dir = dirTo(l.x - px, l.z - pz);
@@ -651,16 +662,24 @@ export class Lions {
   }
 
   /** follow a lead: the arrow up top points to it (and an exact one gets the route line); area leads are circled on the maps */
-  follow(lead) {
+  follow(lead, force = false) {
     if (!lead) return false;
     const l = this.list.find((q) => q.id === lead.id);
     if (!l || this._got(l)) { this.h.ui.toast('That lion’s already in your collection'); return false; }
+    // one trail at a time: an old clue's Follow doesn't pull you off the one you're on (a chart you buy does)
+    if (this.lead && this.lead.id !== lead.id && !force) {
+      this.h.ui.toast(`🧭 You’re already following ${this.lead.label.replace(/^A /, 'a ')}. Drop it (✕ by the arrow) to follow another`, 3500);
+      return false;
+    }
     this.lead = lead;
     if (lead.kind === 'area' && !(this.charts && this.charts[lead.id])) this.leads.set(lead.id, lead);
     return true;
   }
 
-  stopFollowing() { this.lead = null; }
+  stopFollowing() {
+    if (this.lead) this._quiet();
+    this.lead = null;
+  }
 
   /** a chart's circle round lion l (the same each time) */
   _chartArea(l) {
@@ -698,7 +717,7 @@ export class Lions {
     this._save();
     this.leads.delete(l.id); // (the chart's circle replaces a rumour's)
     // and off you go: an exact chart gets the arrow and the route, a rough one the arrow to its circle
-    if (go) this.follow(this.chartLead(l, kind));
+    if (go) this.follow(this.chartLead(l, kind), true);
     return l;
   }
 
@@ -868,6 +887,7 @@ export class Lions {
 
   _found(l) {
     if (this.lead && this.lead.id === l.id) this.lead = null;
+    this._quiet(); // (a breather before the next clue)
     this.leads.delete(l.id);
     if (this.h.practice && this.h.practice()) {
       // the guided voyage's world: a lion found here doesn't go in the collection (yours starts in your own world)
