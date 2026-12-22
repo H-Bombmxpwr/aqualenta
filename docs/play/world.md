@@ -52,7 +52,8 @@ close to one another. Herons, cormorants and jumping fish live out there.
 
 Further out, the world grows ten kinds of **region**: places with a character of their own. Each one sits in
 water of its own that hugs its land and blends into the city around it. Now and then two regions sit side by
-side in shared water: a marsh beside the fish farms, or the port beside a shipyard.
+side in shared water: a marsh beside the fish farms, or the port beside a shipyard. Two towns never pair up:
+each town stands on its own, with open water round it, and the three kinds of town are equally common.
 
 <div class="places">
   <figure><img src="../_static/tp/fishingTown.jpg" alt="" /><figcaption>Fishing town</figcaption></figure>

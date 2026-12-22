@@ -56,17 +56,20 @@ function pickName(K, I, J) {
 // side in shared water (a marsh beside the fish farms, the port beside the
 // shipyard, a village by the ruins), instead of each alone in the city.
 const PAIRS = {
+  // (a town's partner is never another town: towns stand apart, with water between them. 'town' is any of
+  // the three, each as likely, so no town turns up more often than the others)
   fishingTown: ['fishFarms', 'marsh', 'ruins'],
   paintedVillage: ['marsh', 'ruins', 'fishFarms'],
-  glassworks: ['ruins', 'arsenale', 'paintedVillage'],
-  marsh: ['fishFarms', 'paintedVillage', 'ruins'],
-  fishFarms: ['marsh', 'fishingTown', 'paintedVillage'],
-  ruins: ['marsh', 'glassworks', 'paintedVillage'],
-  lido: ['ruins', 'paintedVillage'],
-  arsenale: ['port', 'glassworks'],
+  glassworks: ['ruins', 'arsenale', 'fishFarms'],
+  marsh: ['fishFarms', 'town', 'ruins'],
+  fishFarms: ['marsh', 'town'],
+  ruins: ['marsh', 'town'],
+  lido: ['ruins', 'town'],
+  arsenale: ['port', 'town'],
   port: ['arsenale', 'riverLocks'],
   riverLocks: ['port', 'marsh'],
 };
+const TOWNS = ['fishingTown', 'paintedVillage', 'glassworks'], TOWN_W = [0.37, 0.25];
 const P_PAIR = 0.5;
 // the land a region covers, as a radius (its lagoon goes a little past this)
 const core = (kind, size) => size.town || size.ext - 300;
@@ -92,9 +95,16 @@ export function regionAt(I, J) {
     // a partner? (seeded apart from the first: its own I, J for its hashes)
     const I2 = I * 2 + 100001, J2 = J * 2 + 100003;
     if (hash(I, J, 9802) < P_PAIR) {
-      const list = PAIRS[kind], kind2 = list[Math.floor(hash(I, J, 9803) * list.length) % list.length];
+      const list = PAIRS[kind];
+      let kind2 = list[Math.floor(hash(I, J, 9803) * list.length) % list.length];
+      if (kind2 === 'town') {
+        // (weighted: the bigger towns fail to fit a little more often, so they're picked a little more)
+        const t = hash(I, J, 9805);
+        kind2 = t < TOWN_W[0] ? TOWNS[0] : t < TOWN_W[0] + TOWN_W[1] ? TOWNS[1] : TOWNS[2];
+      }
       const size2 = KINDS[kind2].size((k) => hash(I2, J2, 9850 + k));
-      const sep = core(kind, size) + core(kind2, size2) + 260; // shared water between them
+      // shared water between them, with room for a town's ragged edge (it reaches out ~12% past its radius)
+      const sep = core(kind, size) * (size.town ? 1.15 : 1) + core(kind2, size2) * (size2.town ? 1.15 : 1) + 260;
       const room = RG / 2 - 120 - sep / 2 - Math.max(size.ext, size2.ext);
       if (room >= 0) {
         const a = hash(I, J, 9804) * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a);
