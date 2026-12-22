@@ -60,7 +60,8 @@ Adaptive (`audio/score.js`)
   The calm music is composed as it goes (`compose()`). A *piece* is an eight-bar tune over a chord
   progression, built from a motif that comes back over the next chords and ends at home on the key note. It
   plays two or three times round, then after a bar of just the strings a new one is written. Its style comes
-  from where you are, checked every 1.5 s, and a new place changes the music at the end of the phrase:
+  from where you are, checked every 1.5 s, and a new place changes the music at the end of the phrase (after a
+  teleport, at once: on the next bar):
 
   | Place | Scales | Tempo | Lead |
   | --- | --- | --- | --- |

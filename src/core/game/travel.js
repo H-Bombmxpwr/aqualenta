@@ -42,6 +42,7 @@ export const travelMethods = {
     if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo', 'grand', 'fishingTown', 'paintedVillage', 'glassworks', 'riverLocks', 'arsenale', 'fishFarms'].includes(kind)) this.setBoat(this.homeBoat);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
     p.place(spot.x, spot.z, spot.heading);
+    this._musicJump();
     this.abilities._skierOff();
     p.throttle = 0;
     p.updateVisual(0);
@@ -54,6 +55,12 @@ export const travelMethods = {
   },
 
   /** a long way from what you're following: jump to open water about 1.5 km short of it, facing it */
+  /** after a jump: the music looks round at once, and a new place's style comes in at the next bar */
+  _musicJump() {
+    this._placeT = 0;
+    this.score.jumped = true;
+  },
+
   teleportNear(tx, tz) {
     if (!this.started) return;
     const p = this.player;
@@ -89,6 +96,7 @@ export const travelMethods = {
       p.lift = 0; p.noWalls = false; p.fixedAttitude = false; p.camExtra = 0; p.pitch = p.roll = 0;
     }
     p.place(spot[0], spot[1], Math.atan2(tx - spot[0], tz - spot[1]));
+    this._musicJump();
     this.abilities._skierOff();
     p.throttle = 0;
     p.updateVisual(0);

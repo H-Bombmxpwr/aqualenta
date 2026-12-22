@@ -232,8 +232,10 @@ export class Score {
     const want = this._style();
     const P = this.piece;
     const done = !P || this.pbar >= 8 * P.rounds + 1; // (+1: a bar of just the strings between pieces)
-    const moved = P && P.style !== want && this.pbar % 4 === 0;
+    // (after a teleport: the next bar, not the phrase's end)
+    const moved = P && P.style !== want && (this.pbar % 4 === 0 || this.jumped);
     if (done || moved) { this.piece = compose(want); this.pbar = 0; }
+    this.jumped = false; // (the game has already told it the new place: it looks before each bar)
   }
 
   _chords() {
