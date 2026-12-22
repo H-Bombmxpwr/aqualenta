@@ -459,6 +459,38 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
   backdrop-filter: blur(2px);
 }
 #bigmap.hidden { display: none; }
+#bigmap-strip {
+  position: absolute; top: max(1rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 2;
+  display: flex; gap: 0.9rem; align-items: center; white-space: nowrap; pointer-events: none;
+  padding: 0.35rem 0.9rem; border-radius: 999px; font-size: 0.85rem; color: var(--cream, #fbf3e6);
+  background: rgba(30, 22, 16, 0.66); border: 1px solid rgba(214, 178, 106, 0.4); font-variant-numeric: tabular-nums;
+}
+#bigmap-strip .wind-dot { display: inline-block; font-style: normal; color: #e6c98e; }
+#bigmap-strip .pin { color: #ffb3a6; }
+#bigmap-legend {
+  position: absolute; left: max(1rem, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); z-index: 2;
+  padding: 0.5rem 0.75rem; border-radius: 12px; font-size: 0.8rem; color: var(--cream, #fbf3e6);
+  background: rgba(30, 22, 16, 0.62); border: 1px solid rgba(214, 178, 106, 0.35); pointer-events: none; max-width: 11rem;
+}
+#bigmap-legend ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+#bigmap-legend li { display: flex; align-items: center; gap: 0.45rem; }
+#bigmap-legend em { margin-left: auto; font-style: normal; color: #e6c98e; font-variant-numeric: tabular-nums; }
+#bigmap-legend .hint { opacity: 0.7; font-size: 0.72rem; font-style: italic; display: block; margin-top: 0.2rem; }
+#bigmap-legend .lg { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #ccc; border: 1px solid rgba(30, 22, 16, 0.7); }
+.lg-taxi { background: #ffd24a !important; } .lg-dest { background: #ff9a55 !important; } .lg-dock { background: #b07a3e !important; border-radius: 2px !important; }
+.lg-fire { background: #ff5a2a !important; } .lg-debris { background: #9fb3b8 !important; } .lg-bottle { background: #7fe3a0 !important; }
+.lg-view { background: transparent !important; border: 2px solid #ff9a55 !important; } .lg-lion { background: #e6c98e !important; }
+.lg-fruit { background: #c8282e !important; border-radius: 2px !important; } .lg-ferry { background: #ff6fb5 !important; } .lg-raft { background: #d7b98a !important; }
+.lg-air-rescue { background: #ff7a2a !important; } .lg-air-taxi { background: #4fc3ff !important; } .lg-air-race { background: #ffcf4a !important; } .lg-air-photo { background: #d98cff !important; } .lg-air-hospital { background: #f4f1ea !important; }
+.lg-town-board { background: #e6c98e !important; border-radius: 2px !important; } .lg-town-stop { background: #e6c98e !important; transform: rotate(45deg); border-radius: 1px !important; }
+.lg-boat { background: #e9dcc4 !important; border-radius: 2px !important; } .lg-plane { background: #fbf3e6 !important; }
+#bigmap-tip {
+  position: absolute; z-index: 3; transform: translate(-50%, -140%); pointer-events: none; white-space: nowrap;
+  padding: 0.3rem 0.65rem; border-radius: 10px; font-size: 0.85rem; color: var(--cream, #fbf3e6);
+  background: rgba(30, 22, 16, 0.85); border: 1px solid rgba(214, 178, 106, 0.6);
+}
+#bigmap-tip.hidden { display: none; }
+body.touch #bigmap-legend { top: auto; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3rem); transform: none; font-size: 0.72rem; }
 #bigmap-canvas {
   width: min(95vw, 94vh); height: min(95vw, 94vh);
   border-radius: 18px;

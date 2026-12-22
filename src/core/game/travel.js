@@ -1,0 +1,114 @@
+// Teleports, and the region names on the way in.
+// Methods of Game (core/game.js), mixed into its prototype.
+import { sdfWorld, toGrid, S } from '../../world/layout.js';
+import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal, nearestRegion } from '../../world/finder.js';
+import { KINDS as REGION_KINDS, regionAtPoint } from '../../world/regions/index.js';
+
+export const travelMethods = {
+  teleport(kind) {
+    if (!this.started) return;
+    this._fpsGrace = 5;
+    this.dailyRun = null;
+    this.input.resetLever();
+    this.pursuit.end(null);
+    this.fishing.cancel(null);
+    this.festival.stop();
+    this.deliveries.cancel(null);
+    const p = this.player;
+    // a different spot every time: skip the last few places this teleport used
+    // (and where the boat is now); if everything nearby is used up, start over
+    const hist = ((this._tpHistory ||= {})[kind] ||= []);
+    const landmark = (k) => (px, pz, d, av) => nearestLandmark(k, px, pz, d, av);
+    const finders = {
+      lake: nearestLake, lighthouse: nearestLighthouse, island: nearestBigIsland, grand: nearestGrandCanal,
+      cathedral: landmark('cathedral'), bridge: landmark('bridge'), shipyard: landmark('shipyard'), campo: landmark('campo'),
+    };
+    // the regions (world/regions/): one teleport each
+    for (const k of Object.keys(REGION_KINDS)) finders[k] = (px, pz, d, av) => nearestRegion(k, px, pz, d, av);
+    if (!finders[kind]) return;
+    const find = (avoid) => finders[kind](p.x, p.z, 40, avoid);
+    let spot = find([...hist, { x: p.x, z: p.z }]);
+    if (!spot) { hist.length = 0; spot = find([]); }
+    this.lastTeleport = spot;
+    if (spot) { hist.push(spot.center ? { x: spot.center[0], z: spot.center[1] } : { x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
+    if (!spot) {
+      if (REGION_KINDS[kind]) return this.ui.toast(`No ${REGION_KINDS[kind].label.toLowerCase()} within reach of this world`);
+      const none = { lake: 'No big lake anywhere near this world', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby', grand: 'No grand canal nearby' };
+      return this.ui.toast(none[kind] || 'Nowhere to go');
+    }
+    this.trials.cancel(null);
+    this.jobs.cancelTaxi(null, p);
+    // a 104 m barge can't go up a canal: swap back to the usual boat for city spots
+    if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo', 'grand', 'fishingTown', 'paintedVillage', 'glassworks', 'riverLocks', 'arsenale', 'fishFarms'].includes(kind)) this.setBoat(this.homeBoat);
+    if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
+    p.place(spot.x, spot.z, spot.heading);
+    this.abilities._skierOff();
+    p.throttle = 0;
+    p.updateVisual(0);
+    this.wakes.forEach((w) => w.clear());
+    this.spray.clear();
+    this.world.buildAllNow(spot.x, spot.z);
+    this.rig.snap(p);
+    if (spot.name) { this._regionHere = spot.region && spot.region.id; return this.ui.toast(REGION_KINDS[kind].label, 2600); }
+    this.ui.toast({ lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
+  },
+
+  /** a long way from what you're following: jump to open water about 1.5 km short of it, facing it */
+  teleportNear(tx, tz) {
+    if (!this.started) return;
+    const p = this.player;
+    // room the boat needs (a big ship wants proper open water)
+    const need = p.spec.openWaterOnly ? Math.max(30, p.spec.halfBeam * 2.5) : Math.max(3, (p.spec.halfBeam || 1) * 2 + 1.5);
+    const d0 = Math.hypot(p.x - tx, p.z - tz) || 1;
+    const bx = (p.x - tx) / d0, bz = (p.z - tz) / d0; // from the target back toward you
+    let spot = null;
+    // around the circle 1.5 km out, the side you're coming from first, and in a little if need be
+    for (const R of [1500, 1300, 1100, 900, 1700]) {
+      for (let k = 0; k <= 24 && !spot; k++) {
+        const a = Math.atan2(bx, bz) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+        const cx = tx + Math.sin(a) * R, cz = tz + Math.cos(a) * R;
+        // a short spiral round that point for water with room
+        for (let r = 0; r <= 120 && !spot; r += 12)
+          for (let b = 0; b < (r ? 8 : 1) && !spot; b++) {
+            const x = cx + Math.cos(b * 0.785) * r, z = cz + Math.sin(b * 0.785) * r;
+            if (sdfWorld(x, z) > need) spot = [x, z];
+          }
+      }
+      if (spot) break;
+    }
+    if (!spot) return this.ui.toast('No open water near it to set you down: try another boat', 3000);
+    this._fpsGrace = 5;
+    this.input.resetLever();
+    this.pursuit.end(null);
+    this.fishing.cancel(null);
+    this.trials.cancel(null);
+    if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
+    const S = this.abilities.special;
+    if (S && (S.flying || S.onLand)) { // (a flier: set down on the water, not left hanging in the sky or up on a roof)
+      S.flying = S.landing = S.onLand = false; S.alt = S.climb = 0;
+      p.lift = 0; p.noWalls = false; p.fixedAttitude = false; p.camExtra = 0; p.pitch = p.roll = 0;
+    }
+    p.place(spot[0], spot[1], Math.atan2(tx - spot[0], tz - spot[1]));
+    this.abilities._skierOff();
+    p.throttle = 0;
+    p.updateVisual(0);
+    this.wakes.forEach((w) => w.clear());
+    this.spray.clear();
+    this.world.buildAllNow(spot[0], spot[1]);
+    this.rig.snap(p);
+    this.guide.goal = null; // (route afresh from here)
+    this.ui.toast(`Teleported: about ${(Math.hypot(tx - spot[0], tz - spot[1]) / 1000).toFixed(1)} km to go. Follow the arrow`, 3000);
+  },
+
+  // sailing into one of the regions (world/regions/): its name, once on the way in
+  _regionToast(dt) {
+    if ((this._regionT = (this._regionT || 0) - dt) > 0) return;
+    this._regionT = 1;
+    const [gx, gz] = toGrid(this.player.x, this.player.z);
+    const r = regionAtPoint(gx, gz);
+    const id = r ? r.id : null;
+    if (id === this._regionHere) return;
+    this._regionHere = id;
+    if (r) this.ui.toast(r.K.label, 2200);
+  },
+};

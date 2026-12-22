@@ -1,6 +1,33 @@
 # Testing and dev tools
 
-<p class="lede">There's no test suite. The world is checked by driving it, in a browser or headless.</p>
+<p class="lede">Two kinds of test: fast unit tests of the world generation in Node, and a smoke test that plays
+the game in a headless browser. Run both before committing.</p>
+
+## The tests
+
+```bash
+npm test          # unit tests (Node's own runner, a second or so)
+npm run smoke     # smoke test in headless Chrome (about two minutes)
+npm run smoke -- seaplane   # only the checks whose names contain "seaplane"
+npm run check     # unit tests, a production build, then the smoke test
+```
+
+- **Unit tests** (`tests/unit/*.test.mjs`) import the world modules straight into Node: the same seed makes
+  the same world, every voyage starts on the water, the three towns are equally common, two towns never share
+  a block, and so on. Anything that needs no browser can be tested here.
+- **The smoke test** (`tests/smoke/`) starts the Vite dev server and a muted headless Chrome on spare ports,
+  loads one fixed world and runs each check in `checks.mjs` through `window.__game`: every boat, every
+  teleport, the seaplane and helicopter flights, crashing into a ship, big ships, the 5 km map, a map pin with
+  the autopilot following it (in the city and on open water), an air job (a ring race), a town job (the
+  market, shut and then open) and the guided voyage (last, as it reloads the page into the practice world and
+  back). Any uncaught
+  error or `console.error`, while the game starts or during a check, fails it. A failed check saves a
+  screenshot to `tests/smoke/out/`. Both servers are always shut down, on success, failure or Ctrl-C.
+- **Chrome:** it uses `$CHROME` if set, otherwise Google Chrome or Chromium where they usually live, or a
+  Playwright download. It needs Node 22 or later (for its built-in `WebSocket`).
+
+To add a check, append `['what it checks', async (page) => { ... }]` to `CHECKS` in
+`tests/smoke/checks.mjs`; `page.ev(expression)` runs code in the game and returns the result.
 
 ## Run and build
 

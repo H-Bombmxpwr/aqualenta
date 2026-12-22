@@ -63,6 +63,35 @@ Out on open water, junk floats about: crates, barrels, tyres, logs, even the odd
 map show where. In the garbage barge, slow right down next to a piece and {kbd}`E` to lift it into the hold
 with the crane. Heavier pieces pay more.
 
+## Air jobs
+
+In the seaplane or the sea helicopter, air jobs appear on the minimap and the big map, and as tall coloured
+beams in the sky. Fly to one to start it; {kbd}`T` cancels it.
+
+| Job | What you do |
+| --- | --- |
+| **Sea rescue** (orange) | Helicopter only. A boat is adrift with a flare going. Come down over it ({kbd}`E`), or set down on the water beside it, and hold still while the winch brings everyone up. Then fly them to the hospital pad (a red cross, on a roof or a square in the city) and land on it. |
+| **Air taxi** (blue, H) | Come down beside the beam to pick up the passenger, then fly them to theirs and land there. Paid by distance, with a bonus for time to spare. |
+| **Ring race** (gold) | Eight gold rings at cruising height, the next one bright. Fly through them all against the clock; your best time on each course is kept for each world. |
+| **Aerial photos** (violet) | A tour of three landmarks: a cathedral, a lighthouse, a region or a great island. Fly toward each and hold it ahead of you for a moment; the picture goes in your album. |
+
+While you're flying, the line on the map points straight at the target rather than following the canals.
+
+## Town jobs
+
+Each kind of town has its own work, at its own hours, offered from a job board on the water at the town (a
+lantern post with a coloured sign; on the map, a square in the town's colour, grey when it's shut). Pull up
+to it in a boat to start; {kbd}`T` cancels. The first time you come by while it's open, the town calls it
+out on the radio.
+
+| Town | Job | Hours | What you do |
+| --- | --- | --- | --- |
+| Painted village | **Morning market** | 6:00–12:00 | Fetch the produce barge from out on the water and bring it in to the market quay before the stalls open. |
+| Glassworks | **Fragile glass** | 8:00–18:00 | Four pieces of fresh glass to a shop on a quay in the city. Every hard knock breaks one; you're paid for what arrives whole, with a bonus if it all does. |
+| Fishing town | **Dawn nets** | 4:00–11:00 | Three net buoys out in the lagoon: pull up slowly beside each to haul it, then sell the catch back at the quay. |
+
+Outside its hours a board tells you when it opens. Tap a board on the big map to see its job and hours.
+
 ## Fishing
 
 Stop on open water and press {kbd}`J` to cast. Wait for a bite, strike, then reel the fish in. The catch is

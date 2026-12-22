@@ -1,0 +1,208 @@
+// The smoke checks: each drives the running game through window.__game and throws if something's wrong.
+// They run in order, in one page, on one fixed world (see SEED in run.mjs).
+import { sleep } from './browser.mjs';
+
+const G = '__game';
+const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
+const j = (v) => JSON.stringify(v);
+
+async function boatState(page) {
+  return page.ev(`(() => { const p = ${G}.player, s = ${G}.abilities.special; return { type: p.type, lift: +(p.lift || 0).toFixed(1), kn: p.forwardSpeed * 1.944, flying: !!(s && s.flying), onLand: !!(s && s.onLand) }; })()`);
+}
+const reset = (page) => page.ev(`(${G}.setBoat('dinghy'), ${G}.input.lever = 0, 1)`);
+const throttle = (page, v) => page.ev(`(() => { const i = ${G}.input; i.lever = ${v}; i.leverUsed = true; return 1; })()`);
+const teleport = async (page, kind) => { await page.ev(`(${G}.teleport('${kind}'), 1)`); await sleep(2500); };
+
+export const CHECKS = [
+  ['the game starts', async (page) => {
+    ok(await page.ev(`!!(${G} && ${G}.started)`), 'not started');
+    const cells = await page.ev(`${G}.world.cells.size`);
+    ok(cells > 20, `only ${cells} cells built`);
+  }],
+
+  ['every boat can be taken out', async (page) => {
+    await teleport(page, 'lake');
+    const order = await page.ev(`import('/src/boats/playerBoats.js').then((m) => m.BOAT_ORDER)`);
+    ok(order.length >= 15, `only ${order.length} boats`);
+    for (const t of order) {
+      await page.ev(`(${G}.setBoat('${t}'), 1)`);
+      await sleep(250);
+      const s = await boatState(page);
+      ok(s.type === t, `asked for ${t}, got ${s.type}`);
+    }
+    await reset(page);
+  }],
+
+  ['every teleport lands on the water', async (page) => {
+    const kinds = ['lake', 'island', 'lighthouse', 'grand', 'cathedral', 'bridge', 'shipyard', 'campo',
+      ...(await page.ev(`import('/src/world/regions/index.js').then((m) => Object.keys(m.KINDS))`))];
+    const bad = [];
+    for (const k of kinds) {
+      await teleport(page, k);
+      const d = await page.ev(`import('/src/world/layout.js').then((m) => m.sdfWorld(${G}.player.x, ${G}.player.z))`);
+      if (!(d > 0)) bad.push(`${k} (${d.toFixed(1)} m)`);
+    }
+    ok(!bad.length, `on land after: ${bad.join(', ')}`);
+  }],
+
+  ['the seaplane takes off and lands', async (page) => {
+    await reset(page);
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.setBoat('seaplane'), 1)`);
+    await sleep(500);
+    // turned to the longest clear run of water (teleports pick a different spot each time)
+    await page.ev(`import('/src/world/layout.js').then(({ sdfWorld }) => { const p = ${G}.player; let best = p.heading, run = 0; for (let k = 0; k < 32; k++) { const h = (k / 32) * Math.PI * 2; let d = 0; while (d < 600 && sdfWorld(p.x + Math.sin(h) * d, p.z + Math.cos(h) * d) > 14) d += 10; if (d > run) { run = d; best = h; } } p.place(p.x, p.z, best); p.vx = Math.sin(best) * 32; p.vz = Math.cos(best) * 32; return run; })`);
+    await throttle(page, 1);
+    await sleep(300); // (the speed counts once a physics step has run)
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(6000);
+    let s = await boatState(page);
+    ok(s.flying && s.lift > 30, `not flying after take-off: ${j(s)} · ${await page.ev("document.getElementById('toast').textContent")}`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await throttle(page, 0.5);
+    await page.waitFor(async () => !(await boatState(page)).flying, 60000, 'the seaplane to land');
+    s = await boatState(page);
+    ok(s.lift < 2, `landed but lift ${s.lift}`);
+    await reset(page);
+  }],
+
+  ['the helicopter lifts off, flies and lands', async (page) => {
+    await teleport(page, 'port');
+    await page.ev(`(${G}.setBoat('heli'), 1)`);
+    await sleep(500);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(9000);
+    let s = await boatState(page);
+    ok(s.flying && s.lift > 60, `not up at cruising height: ${j(s)}`);
+    await throttle(page, 1);
+    await sleep(4000);
+    s = await boatState(page);
+    ok(s.kn > 30, `not flying forward: ${j(s)}`);
+    await throttle(page, 0);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await page.waitFor(async () => !(await boatState(page)).flying, 60000, 'the helicopter to land');
+    await reset(page);
+  }],
+
+  ['a flier crashes into a cruise ship', async (page) => {
+    await teleport(page, 'port');
+    await page.ev(`(${G}.setBoat('heli'), 1)`);
+    await sleep(500);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(1200);
+    // a real traffic cruise ship, held still, 45 m ahead across the way
+    await page.ev(`(() => { const g = ${G}, p = g.player, T = g.traffic; const x = p.x + Math.sin(p.heading) * 45, z = p.z + Math.cos(p.heading) * 45; const sh = T._create('cruise', [0, 0], [1, 0], 0.5, x, z); sh.heading = p.heading; sh.pilot.update = () => ({ speed: 0, heading: sh.heading }); sh.smokeTest = true; sh.root.position.set(x, 0, z); sh.root.rotation.y = sh.heading; sh.root.updateMatrixWorld(true); return 1; })()`);
+    await throttle(page, 1);
+    await page.waitFor(async () => !(await boatState(page)).flying, 8000, 'the helicopter to hit the ship');
+    await page.ev(`(() => { const T = ${G}.traffic; for (const b of T.boats.filter((b) => b.smokeTest)) { T._remove(b); T.boats.splice(T.boats.indexOf(b), 1); } return 1; })()`);
+    await reset(page);
+  }],
+
+  ['big ships spawn where there is room', async (page) => {
+    await teleport(page, 'port');
+    await page.ev(`(${G}.action('barge'), 1)`);
+    await sleep(500);
+    let s = await boatState(page);
+    ok(s.type === 'barge', `B at the port gave ${s.type}`);
+    await page.ev(`(${G}.action('barge'), 1)`);
+    await sleep(500);
+    s = await boatState(page);
+    ok(s.type !== 'barge', 'B again did not move on to the next big ship');
+    await reset(page);
+  }],
+
+  ['the big map zooms out to 5 km with the right colours', async (page) => {
+    await page.ev(`(${G}._toggleMap(true), ${G}.mapRange = 2500, ${G}._mapT = 1, 1)`);
+    await sleep(4000);
+    const r = await page.ev(`import('/src/world/regions/index.js').then((R) => { let bad = 0, n = 0; for (const [k, v] of ${G}.minimap.cache) { if (!/^-?\\d+,-?\\d+$/.test(k) || !v) continue; n++; const [a, b] = k.split(',').map(Number); if (!!R.regionStyle(a, b) !== !!v.town) bad++; } return { n, bad }; })`);
+    ok(r.n > 2000, `only ${r.n} blocks drawn at 5 km`);
+    ok(r.bad === 0, `${r.bad} of ${r.n} blocks in the wrong colour`);
+    await page.ev(`(${G}._toggleMap(false), 1)`);
+  }],
+  ['a pin on the big map routes there, and the autopilot follows', async (page) => {
+    await reset(page);
+    await page.ev(`(${G}.setBoat('speedboat'), ${G}._toggleMap(true), ${G}.mapRange = 600, 1)`);
+    await sleep(2000);
+    const pt = await page.ev(`import('/src/world/layout.js').then(({ sdfWorld }) => { const g = ${G}, p = g.player, c = document.getElementById('bigmap-canvas'), r = c.getBoundingClientRect(), W = c.clientWidth, k = W / 2 / g.mapRange; for (let a = 0; a < 64; a++) { const th = a / 64 * 6.283, x = p.x + Math.sin(th) * 300, z = p.z + Math.cos(th) * 300; if (sdfWorld(x, z) > 4) return { cx: r.left + W / 2 - (x - p.x) * k, cy: r.top + W / 2 - (z - p.z) * k }; } return null; })`);
+    ok(pt, 'no water 300 m off to pin');
+    for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: pt.cx, y: pt.cy, button: 'left', clickCount: 1 });
+    await sleep(1500);
+    ok(await page.ev(`!!${G}.mapPin`), 'no pin after a click on the map');
+    ok(await page.ev(`(${G}.guide.path || []).length > 1`), 'no route to the pin');
+    ok(/Tap the map/.test(await page.ev(`document.getElementById('bigmap-legend').textContent`)), 'no legend');
+    ok(/Tide/.test(await page.ev(`document.getElementById('bigmap-strip').textContent`)), 'no weather strip');
+    await page.ev(`(${G}._toggleMap(false), 1)`);
+    // the autopilot, in the city and out on open water (where it used to roam off its own way)
+    for (const where of ['city', 'port']) {
+      if (where === 'port') {
+        await teleport(page, 'port');
+        await page.ev(`import('/src/world/layout.js').then(({ sdfWorld }) => { const p = ${G}.player; for (let a = 0; a < 64; a++) { const th = a / 64 * 6.283, x = p.x + Math.sin(th) * 300, z = p.z + Math.cos(th) * 300; if (sdfWorld(x, z) > 4) return (${G}._setPin({ x, z }), 1); } return 0; })`);
+        await sleep(500);
+      }
+      const d0 = await page.ev(`Math.hypot(${G}.mapPin.x - ${G}.player.x, ${G}.mapPin.z - ${G}.player.z)`);
+      await page.ev(`(${G}.action('autopilot'), 1)`);
+      await sleep(25000);
+      const d1 = await page.ev(`${G}.mapPin ? Math.hypot(${G}.mapPin.x - ${G}.player.x, ${G}.mapPin.z - ${G}.player.z) : 0`);
+      ok(d1 < d0 * 0.6, `${where}: the autopilot got only from ${d0.toFixed(0)} to ${d1.toFixed(0)} m from the pin in 25 s`);
+      await page.ev(`(${G}.autopilot.enabled && ${G}.action('autopilot'), ${G}.mapPin && ${G}._setPin(null), 1)`);
+    }
+    await reset(page);
+  }],
+  ['air jobs are offered in a flier, and a ring race can be flown', async (page) => {
+    await reset(page);
+    await teleport(page, 'port');
+    await page.ev(`(${G}.setBoat('heli'), 1)`);
+    await sleep(600);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(8000);
+    await page.waitFor(() => page.ev(`${G}.airJobs.offers.length >= 3`), 15000, 'air job offers');
+    ok(await page.ev(`${G}._markers().some((m) => m.kind.startsWith('air-'))`), 'air jobs not on the map');
+    await page.waitFor(() => page.ev(`${G}.airJobs.offers.some((o) => o.kind === 'race')`), 15000, 'a ring race on offer');
+    const go = (expr) => page.ev(`(() => { const t = ${expr}; const p = ${G}.player; p.place(t.x, t.z, Math.atan2(t.x - p.x, t.z - p.z)); return 1; })()`);
+    await go(`${G}.airJobs.offers.find((o) => o.kind === 'race')`);
+    await sleep(1000);
+    ok(await page.ev(`${G}.airJobs.job && ${G}.airJobs.job.kind === 'race'`), 'the race did not start at its marker');
+    const before = await page.ev(`${G}.jobs.earned`);
+    for (let n = 0; n < 10 && (await page.ev(`!!${G}.airJobs.job`)); n++) { await go(`${G}.airJobs.job.target`); await sleep(700); }
+    ok(!(await page.ev(`!!${G}.airJobs.job`)), 'the race did not finish');
+    ok((await page.ev(`${G}.jobs.earned`)) > before, 'no pay for the race');
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await page.waitFor(async () => !(await boatState(page)).flying, 60000, 'the helicopter to land');
+    await reset(page);
+  }],
+  ['a town job: the painted village market, closed then open', async (page) => {
+    await reset(page);
+    await page.ev(`(${G}.setBoat('runabout'), ${G}.teleport('paintedVillage'), 1)`);
+    await sleep(3000);
+    const go = (expr) => page.ev(`(() => { const t = ${expr}; const p = ${G}.player; p.place(t.x, t.z, p.heading); p.vx = p.vz = 0; return 1; })()`);
+    await page.ev(`(${G}.deliveries.job && ${G}.deliveries.cancel(), ${G}.clock = 20, 1)`);
+    await page.waitFor(() => page.ev(`!!${G}.townJobs.board && ${G}.townJobs.board.kind === 'paintedVillage'`), 12000, 'the village job board');
+    await go(`${G}.townJobs.board`);
+    await sleep(1200);
+    ok(!(await page.ev(`!!${G}.townJobs.job`)), 'the market started after hours');
+    await page.ev(`(${G}.townJobs._nagT = 0, ${G}.clock = 8, 1)`);
+    await sleep(1200);
+    ok(await page.ev(`${G}.townJobs.job && ${G}.townJobs.job.kind === 'market'`), 'the market did not start in the morning');
+    const before = await page.ev(`${G}.jobs.earned`);
+    for (let n = 0; n < 6 && (await page.ev(`!!${G}.townJobs.job`)); n++) { await go(`${G}.townJobs.goal`); await sleep(2000); }
+    ok((await page.ev(`${G}.jobs.earned`)) > before, 'the market run was not paid');
+    await page.ev(`(${G}.clock = 13, 1)`);
+    await reset(page);
+  }],
+  // (last: it reloads the page twice, into the practice world and back)
+  ['the guided voyage: to the practice world, a step, and home again', async (page) => {
+    const home = await page.ev('location.hash');
+    await page.ev(`(${G}.tutorial.start(), 1)`);
+    await sleep(1500);
+    await page.waitFor(() => page.ev(`!!(window.__game && window.__game.started && location.hash === '#e6d5c492')`), 60000, 'the practice world');
+    await page.waitFor(() => page.ev(`${G}.tutorial.active && ${G}.tutorial.i === 0`), 10000, 'the first step');
+    ok(await page.ev(`${G}.tutorial.inTourWorld`), 'not flagged as the practice world');
+    await page.ev(`(document.querySelector('#tutorial [data-t=skip]').click(), 1)`);
+    await sleep(400);
+    ok((await page.ev(`${G}.tutorial.i`)) === 1, 'skipping a step did not move on');
+    await page.ev(`(document.querySelector('#tutorial [data-t=end]').click(), 1)`);
+    await sleep(1500);
+    await page.waitFor(() => page.ev(`!!(window.__game && window.__game.started && location.hash === '${home}')`), 60000, 'back home');
+    await page.waitFor(() => page.ev(`!localStorage.getItem('acqua-lenta-tour')`), 8000, 'the voyage state to be cleared');
+  }],
+];

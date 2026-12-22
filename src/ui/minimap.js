@@ -1,12 +1,31 @@
 // Heading-up minimap drawn on a 2D canvas: land blocks (from the layout, so it
 // also shows streets not yet built in 3D), bridges, traffic, trial gates and
 // the route ahead, with the player arrow fixed in the centre.
-import { S, slab, toGrid, toWorld } from '../world/layout.js';
+import { S, slab, toGrid, toWorld, cellOpen } from '../world/layout.js';
 import { islandsNear, shoreRadius } from '../world/islandLayout.js';
 import { lighthouseCell } from '../world/layout.js';
-import { bridgeOnEdge } from '../world/cell.js';
+import { bridgeOnEdge, grandPiazzaAt } from '../world/cell.js';
+import { hash } from '../core/rng.js';
 import { settings } from '../core/settings.js';
 import { regionsNear, regionStyle } from '../world/regions/index.js';
+
+// invented island names (two or three syllables; nothing real)
+const SY1 = ['Ca', 'Sa', 'Mo', 'Ve', 'Ri', 'Lo', 'To', 'Ba', 'Fe', 'Ne', 'Pa', 'Di', 'Ro', 'Ga', 'Se', 'Ar'];
+const SY2 = ['re', 'no', 'le', 'vi', 'sco', 'ri', 'na', 'tel', 'lan', 'go', 'ber', 'mi', 'den', 'sar'];
+const SY3 = ['', '', 'na', 'lo', 'ra', 'ta', 'sia', 'ne'];
+// the city's districts: invented names, one per DISTRICT x DISTRICT cells
+const DISTRICT = 10;
+const D1 = ['Contrada', 'Borgo', 'Rione', 'Quartiere', 'Corte'];
+export function districtName(di, dj) {
+  const h = (k) => hash(di, dj * 13 + k, 9971);
+  const w = SY1[Math.floor(h(1) * SY1.length)] + SY2[Math.floor(h(2) * SY2.length)] + SY3[Math.floor(h(3) * SY3.length)];
+  return `${D1[Math.floor(h(4) * D1.length)]} ${w}`;
+}
+export function islandName(isl) {
+  const h = (k) => hash(Math.round(isl.cx), Math.round(isl.cz) * 7 + k, 9970); // (by where it is: ids aren't numbers)
+  const w = SY1[Math.floor(h(1) * SY1.length)] + SY2[Math.floor(h(2) * SY2.length)] + SY3[Math.floor(h(3) * SY3.length)];
+  return (isl.kind === 'huge' ? 'Isola Grande di ' : isl.kind === 'rock' ? 'Scoglio ' : 'Isola ') + w;
+}
 
 const RANGE = 180; // metres from centre to edge
 const TILE = 192, STEP = 4; // region land: contoured in world-space tiles (m), sampled every STEP m
@@ -121,6 +140,46 @@ export class Minimap {
     return false;
   }
 
+  /**
+   * The big map's place names, in world coordinates: regions and towns, islands, cathedrals, lighthouses.
+   * Each says up to which map range it shows (small things only closer in), biggest first.
+   */
+  _collectLabels(gx, gz, ci, cj, rc, span) {
+    const out = [];
+    const L = (text, x, z, size, color, maxRange, sub = null, bold = true) => out.push({ text, x, z, size, color, maxRange, sub, font: `${bold ? 'bold ' : ''}${size}px Georgia, serif` });
+    for (const r of regionsNear(gx, gz, span)) {
+      const [x, z] = toWorld(r.cx, r.cz);
+      L(r.name || r.K.label, x, z, r.type === 'town' ? 16 : 14, r.type === 'town' ? '#fff3dc' : '#f1ead2', 9999, r.K.label);
+    }
+    // districts of the city (where the middle of one is city, not water or a region)
+    const d0i = Math.floor((ci - rc) / DISTRICT), d1i = Math.floor((ci + rc) / DISTRICT);
+    const d0j = Math.floor((cj - rc) / DISTRICT), d1j = Math.floor((cj + rc) / DISTRICT);
+    for (let di = d0i; di <= d1i; di++)
+      for (let dj = d0j; dj <= d1j; dj++) {
+        const mi = di * DISTRICT + DISTRICT / 2, mj = dj * DISTRICT + DISTRICT / 2;
+        if (cellOpen(mi, mj) || regionStyle(mi, mj) || !slab(mi, mj)) continue;
+        const [x, z] = toWorld((mi + 0.5) * S, (mj + 0.5) * S);
+        out.push({ text: districtName(di, dj).toUpperCase(), x, z, size: 12, color: 'rgba(255,246,228,0.92)', maxRange: 9999, minRange: 280, font: 'bold 12px Georgia, serif', spaced: true });
+      }
+    for (const isl of islandsNear(gx, gz, Math.ceil(span / 144) + 1)) {
+      const [x, z] = toWorld(isl.cx, isl.cz);
+      const huge = isl.kind === 'huge', big = huge || isl.kind === 'large';
+      L(islandName(isl), x, z, huge ? 15 : big ? 12 : 11, '#eef3d6', huge ? 9999 : big ? 1800 : 700, null, huge);
+    }
+    for (let a = -rc; a <= rc; a++)
+      for (let b = -rc; b <= rc; b++) {
+        const key = `p${ci + a},${cj + b}`;
+        let v = this.cache.get(key);
+        if (v === undefined) { v = grandPiazzaAt(ci + a, cj + b) ? 1 : lighthouseCell(ci + a, cj + b) ? 2 : 0; this.cache.set(key, v); }
+        if (!v) continue;
+        const [x, z] = toWorld((ci + a + 0.5) * S, (cj + b + 0.5) * S);
+        if (v === 1) L('Cathedral', x, z, 11, '#ffe6b8', 1300, null, false);
+        else L('Lighthouse', x, z + 14, 10, '#fff3c8', 900, null, false);
+      }
+    out.sort((p, q) => q.size - p.size);
+    return out;
+  }
+
   setVisible(v) {
     this.visible = v;
     this.canvas.style.display = v ? 'block' : 'none';
@@ -220,7 +279,7 @@ export class Minimap {
     this._render(g, css, state, { range, headingUp: false, round: false, big: true, layer: 'over', base: b, dpr });
   }
 
-  _render(g, W, { player, traffic, world, gates, parkingDone, markers, guide }, o) {
+  _render(g, W, { player, traffic, world, gates, parkingDone, markers, guide, pin, fliers, labels }, o) {
     const R = W / 2;
     const k = R / o.range;
     const h = o.headingUp ? player.heading : 0;
@@ -427,7 +486,11 @@ export class Minimap {
         g.beginPath(); g.arc(x, y, o.big ? 4.5 : 3.2, 0, Math.PI * 2); g.fill(); g.stroke();
       }
     }
-    if (o.layer === 'base') { g.restore(); return; }
+    if (o.layer === 'base') {
+      if (labels) this._labels = this._collectLabels(gx, gz, ci, cj, rc, o.range * EX);
+      g.restore();
+      return;
+    }
 
     // parking berths (blue P)
     const ps = o.big ? 11 : 9;
@@ -460,6 +523,28 @@ export class Minimap {
     for (const m of markers || []) {
       const [x, y] = tx(m.x, m.z);
       if (!onMap(x, y, m.kind === 'lionArea' ? m.r * k : 6)) continue;
+      if (m.kind === 'town-board' || m.kind === 'town-stop') {
+        // a town's job board (its colour; a lantern when open, grey when shut) or a stop on its job
+        const r = m.kind === 'town-board' ? (o.big ? 7 : 5.5) : (o.big ? 5 : 4);
+        g.fillStyle = m.open === false ? '#8a8378' : m.css; g.strokeStyle = 'rgba(30,22,16,0.85)'; g.lineWidth = 1.4;
+        if (m.kind === 'town-board') { g.fillRect(x - r, y - r, r * 2, r * 2); g.strokeRect(x - r, y - r, r * 2, r * 2); g.fillStyle = m.open === false ? '#555' : '#fff3c8'; g.beginPath(); g.arc(x, y, r * 0.4, 0, Math.PI * 2); g.fill(); }
+        else { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke(); }
+        continue;
+      }
+      if (m.kind.startsWith('air-')) {
+        // air jobs: a coloured disc with a symbol (a flare, H, a ring, a camera, a red cross)
+        const col = { 'air-rescue': '#ff7a2a', 'air-taxi': '#4fc3ff', 'air-race': '#ffcf4a', 'air-photo': '#d98cff', 'air-hospital': '#f4f1ea' }[m.kind];
+        const r = o.big ? 7 : 5.5;
+        g.fillStyle = col; g.strokeStyle = 'rgba(30,22,16,0.85)'; g.lineWidth = 1.4;
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.strokeStyle = g.fillStyle = m.kind === 'air-hospital' ? '#d8282e' : '#1e1712'; g.lineWidth = 1.6;
+        if (m.kind === 'air-taxi') { g.font = `bold ${Math.round(r * 1.3)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', x, y + 0.5); }
+        else if (m.kind === 'air-race') { g.beginPath(); g.arc(x, y, r * 0.5, 0, Math.PI * 2); g.stroke(); }
+        else if (m.kind === 'air-photo') { g.fillRect(x - r * 0.55, y - r * 0.35, r * 1.1, r * 0.75); g.fillStyle = col; g.beginPath(); g.arc(x, y + 0.02 * r, r * 0.25, 0, Math.PI * 2); g.fill(); }
+        else if (m.kind === 'air-hospital') { g.fillRect(x - r * 0.18, y - r * 0.6, r * 0.36, r * 1.2); g.fillRect(x - r * 0.6, y - r * 0.18, r * 1.2, r * 0.36); }
+        else { g.beginPath(); g.moveTo(x, y - r * 0.6); g.lineTo(x + r * 0.35, y + r * 0.4); g.lineTo(x - r * 0.35, y + r * 0.4); g.closePath(); g.fill(); }
+        continue;
+      }
       if (m.kind === 'bottle') {
         g.fillStyle = PAL.bottle;
         g.beginPath(); g.arc(x, y, 2.6, 0, Math.PI * 2); g.fill();
@@ -557,6 +642,63 @@ export class Minimap {
       if (!onMap(x, y)) continue;
       g.fillStyle = b.type === 'vaporetto' ? '#f2c14e' : b.type === 'police' ? '#6fb4ff' : b.type === 'gondola' ? '#1c1c1c' : '#ffffff';
       g.beginPath(); g.arc(x, y, b.type === 'vaporetto' || b.type === 'barge' || b.type === 'garbage' ? 3.5 : b.type === 'cruise' ? 5 : 2.2, 0, Math.PI * 2); g.fill();
+    }
+
+    if (o.big) {
+      // every boat about, to scale (at least a speck), the big ships outlined; then whatever's flying
+      for (const b of traffic.boats) {
+        if (b.chase) continue;
+        const [x, y] = tx(b.x, b.z);
+        if (!onMap(x, y, 20)) continue;
+        const L = Math.max(4, b.L * k), Bm = Math.max(2, (b.spec?.beam || b.L / 4) * k);
+        g.save(); g.translate(x, y); g.rotate(-(b.heading - h)); // (nose up the screen at heading 0, as the player's arrow)
+        g.fillStyle = b.L > 40 ? '#f4efe4' : '#e9dcc4'; g.strokeStyle = 'rgba(30,22,16,0.75)'; g.lineWidth = b.L > 40 ? 1.4 : 1;
+        g.beginPath(); g.moveTo(0, -L / 2); g.lineTo(Bm / 2, -L / 2 + Bm * 0.6); g.lineTo(Bm / 2, L / 2); g.lineTo(-Bm / 2, L / 2); g.lineTo(-Bm / 2, -L / 2 + Bm * 0.6); g.closePath();
+        g.fill(); g.stroke(); g.restore();
+      }
+      for (const f of fliers || []) {
+        const [x, y] = tx(f.x, f.z);
+        if (!onMap(x, y, 10)) continue;
+        g.save(); g.translate(x, y); g.rotate(-(f.heading - h));
+        g.fillStyle = f.kind === 'heli' ? '#ffd9b0' : '#fbf3e6'; g.strokeStyle = 'rgba(30,22,16,0.8)'; g.lineWidth = 1;
+        if (f.kind === 'heli') { g.beginPath(); g.arc(0, 0, 3, 0, Math.PI * 2); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.moveTo(0, -6); g.lineTo(0, 6); g.stroke(); }
+        else { g.beginPath(); g.moveTo(0, -6); g.lineTo(1.4, -1); g.lineTo(7, 0.5); g.lineTo(1.4, 1.6); g.lineTo(1, 4.5); g.lineTo(3, 6); g.lineTo(-3, 6); g.lineTo(-1, 4.5); g.lineTo(-1.4, 1.6); g.lineTo(-7, 0.5); g.lineTo(-1.4, -1); g.closePath(); g.fill(); g.stroke(); }
+        g.restore();
+      }
+      // place names, biggest first, skipping any that would overlap one already written
+      if (labels && this._labels) {
+        const placed = [];
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+        for (const lb of this._labels) {
+          if (o.range > lb.maxRange || o.range < (lb.minRange || 0)) continue;
+          const [x, y] = tx(lb.x, lb.z);
+          if (!onMap(x, y, 40)) continue;
+          g.font = lb.font;
+          const w = g.measureText(lb.text).width, hh = lb.size + 4;
+          const r = [x - w / 2 - 3, y - hh / 2, x + w / 2 + 3, y + hh / 2 + (lb.sub ? lb.size : 0)];
+          if (placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue;
+          placed.push(r);
+          g.strokeStyle = 'rgba(30,22,16,0.7)'; g.lineWidth = 3.2; g.fillStyle = lb.color;
+          g.strokeText(lb.text, x, y); g.fillText(lb.text, x, y);
+          if (lb.sub) { g.font = `italic ${Math.round(lb.size * 0.72)}px Georgia, serif`; g.lineWidth = 2.6; g.fillStyle = 'rgba(251,243,230,0.85)'; g.strokeText(lb.sub, x, y + lb.size * 0.95); g.fillText(lb.sub, x, y + lb.size * 0.95); }
+        }
+      }
+    }
+    // your map pin: a red drop with a white dot; on the round minimap, pinned to the rim when off it
+    if (pin) {
+      let [x, y] = tx(pin.x, pin.z), off = false;
+      if (!onMap(x, y, -8)) {
+        off = true;
+        if (o.round) { const a = Math.atan2(y - R, x - R); x = R + Math.cos(a) * (R - 9); y = R + Math.sin(a) * (R - 9); }
+        else { x = Math.max(9, Math.min(W - 9, x)); y = Math.max(16, Math.min(W - 9, y)); }
+      }
+      const s = (o.big ? 1.25 : 0.9) * (off ? 0.8 : 1);
+      g.save(); g.translate(x, y); g.scale(s, s);
+      g.fillStyle = '#d9412f'; g.strokeStyle = '#fbf3e6'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-3, -5, -7, -8, -7, -12.5); g.arc(0, -12.5, 7, Math.PI, 0); g.bezierCurveTo(7, -8, 3, -5, 0, 0); g.closePath();
+      g.fill(); g.stroke();
+      g.fillStyle = '#fbf3e6'; g.beginPath(); g.arc(0, -12.5, 2.6, 0, Math.PI * 2); g.fill();
+      g.restore();
     }
 
     // the police chasing you: flashing red and blue, pinned to the rim when off the map

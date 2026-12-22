@@ -560,7 +560,10 @@ export class Lions {
     return null;
   }
 
-  _got(l) { return l.gold ? !!this.data.gold[this.seedKey] : this.data.core.includes(CORE[l.core].id); }
+  _got(l) {
+    if (this.practiceGot && this.practiceGot.has(l.id)) return true; // (found on the guided voyage: for this visit only)
+    return l.gold ? !!this.data.gold[this.seedKey] : this.data.core.includes(CORE[l.core].id);
+  }
 
   /** core lions in your collection (of N_LIONS) */
   get count() { return this.data.core.length; }
@@ -866,6 +869,14 @@ export class Lions {
   _found(l) {
     if (this.lead && this.lead.id === l.id) this.lead = null;
     this.leads.delete(l.id);
+    if (this.h.practice && this.h.practice()) {
+      // the guided voyage's world: a lion found here doesn't go in the collection (yours starts in your own world)
+      this.practiceFinds = (this.practiceFinds || 0) + 1;
+      (this.practiceGot ||= new Set()).add(l.id);
+      this.h.audio.chime(3);
+      this.h.ui.toast('🦁 Found one! In the practice world lions don’t count: your collection starts in your own world', 4200);
+      return;
+    }
     if (l.gold) this.data.gold[this.seedKey] = true;
     else if (!this.data.core.includes(CORE[l.core].id)) this.data.core.push(CORE[l.core].id);
     this._save();

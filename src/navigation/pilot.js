@@ -164,7 +164,11 @@ export class Pilot {
     // ---- where to: canal route or lake course ----
     if (!this.mode) this.start(body);
     let desired, routeLimit = Infinity, ld = 10;
-    if (this.mode === 'canal') {
+    const F = this.follow && this.follow.length > 1 ? this._followPath(body, v) : null;
+    if (F) {
+      // going somewhere: steer along the given route (the guide's, to the map pin) instead of roaming
+      desired = F.heading; ld = F.ld; routeLimit = F.limit;
+    } else if (this.mode === 'canal') {
       if (this.o.mode !== 'canal' && this.cooldown <= 0 && (this.tick % 10) === 0 && openAround(body.x, body.z) && sdfWorld(body.x, body.z) > 30 + c.L * 0.2) {
         this._open(body);
       }
@@ -172,7 +176,7 @@ export class Pilot {
       // drifted into the city without meaning to: pick up the nearest canal
       if (this.route.startNear(body.x, body.z, body.heading)) { this.mode = 'canal'; this.cooldown = 12; }
     }
-    if (this.mode === 'canal') {
+    if (F) { /* (following a given route: the roaming below doesn't steer) */ } else if (this.mode === 'canal') {
       const R = this.route;
       R.update(body.x, body.z);
       if (R.offDist > Math.max(R.hw * 1.8, 10 + c.L * 0.3)) R.startNear(body.x, body.z, body.heading); // knocked off the route
@@ -239,6 +243,45 @@ export class Pilot {
     target = Math.max(0, target);
     this.lastTarget = target;
     return { heading, speed: target };
+  }
+
+  /**
+   * Pure pursuit along this.follow (a polyline of [x, z] from the boat to the goal): the point a speed-scaled
+   * distance ahead on it, slower into bends (how much the route turns over the next stretch) and for the end.
+   */
+  _followPath(body, v) {
+    const P = this.follow, c = this.caps;
+    // the closest point on the route, searching on from last time
+    let best = Infinity, bi = 0, bt = 0;
+    for (let i = Math.max(0, (this._fi || 0) - 2); i < P.length - 1; i++) {
+      const [ax, az] = P[i], [bx, bz] = P[i + 1];
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+      const t = clamp(((body.x - ax) * dx + (body.z - az) * dz) / L2, 0, 1);
+      const d = Math.hypot(ax + dx * t - body.x, az + dz * t - body.z);
+      if (d < best) { best = d; bi = i; bt = t; }
+      if (d > best + 80) break;
+    }
+    this._fi = bi;
+    // walk the route from there: the aim point, the turn beyond it, and what's left
+    const walk = (dist) => {
+      let i = bi, t = bt, left = dist;
+      while (i < P.length - 1) {
+        const [ax, az] = P[i], [bx, bz] = P[i + 1], seg = Math.hypot(bx - ax, bz - az);
+        const rest = seg * (1 - t);
+        if (rest >= left) { const u = t + left / (seg || 1); return [ax + (bx - ax) * u, az + (bz - az) * u, Math.atan2(bx - ax, bz - az)]; }
+        left -= rest; i++; t = 0;
+      }
+      const [ex, ez] = P[P.length - 1], [px, pz] = P[P.length - 2];
+      return [ex, ez, Math.atan2(ex - px, ez - pz)];
+    };
+    let rem = 0;
+    for (let i = bi; i < P.length - 1; i++) rem += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) * (i === bi ? 1 - bt : 1);
+    const ld = clamp(4 + Math.abs(v) * 0.9 + c.L * 0.3, 6, 40);
+    const [tx, tz, h0] = walk(ld);
+    const [, , h1] = walk(ld + 10 + Math.abs(v) * 2.5);
+    const bend = Math.abs(wrap(h1 - h0));
+    const limit = Math.min(c.cruise * clamp(1.25 - bend * 0.9, 0.3, 1), Math.sqrt(2 * Math.max(0.5, c.brake(Math.abs(v))) * Math.max(0, rem - 4)) + 0.5);
+    return { heading: Math.atan2(tx - body.x, tz - body.z), ld: Math.hypot(tx - body.x, tz - body.z), limit, rem };
   }
 
   _backOff(body) {

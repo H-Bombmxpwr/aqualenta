@@ -8,6 +8,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 
 const SIZE = 3600; // big enough for the long views around the giant islands
 
+const NOOP = () => {};
 export class Water {
   constructor(scene, renderer) {
     this.scene = scene;
@@ -22,6 +23,7 @@ export class Water {
       uChop: { value: 0.55 }, // normal-map strength: calm canals .. choppy open water
       uSkyCol: { value: new THREE.Color('#7fa6c2') },
       uReflect: { value: 0.5 }, // how mirror-like (Settings: Water reflections)
+      uReflFade: { value: 1 }, // 1 near the water, 0 high above it (where the mirror isn't drawn at all)
       uNight: { value: 0 },
       uStorm: { value: 0 }, // 0 calm .. 1 storm-tossed: rougher, faster, big swells, whitecaps, darker
     };
@@ -55,6 +57,7 @@ export class Water {
           uniform float uChop;
           uniform vec3 uSkyCol;
           uniform float uReflect;
+          uniform float uReflFade;
           uniform float uNight;
           uniform float uStorm;
           varying vec4 vReflUv;
@@ -88,7 +91,7 @@ export class Water {
             vec3 refl = uSkyCol * (0.75 + 0.25 * wN.x);
           #endif
           // by night the lamps and lighthouses shine in the water, so keep more of the mirror
-          float rk = mix(uReflect, max(uReflect, 0.75), uNight) * (1.0 - 0.45 * uStorm); // (a broken sea mirrors less)
+          float rk = mix(uReflect, max(uReflect, 0.75), uNight) * (1.0 - 0.45 * uStorm) * uReflFade; // (a broken sea mirrors less)
           outgoingLight = mix(outgoingLight, refl * 0.92, fres * 0.95 * rk) + reflectedLight.directSpecular * 0.4;
           // a storm darkens the water to slate, and its crests break in foam (dimmer at night)
           outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.62, 0.7, 0.72), uStorm * 0.7);
@@ -121,6 +124,7 @@ export class Water {
       r.material.dispose();
       r.material = this._material(true);
       this.mesh = r;
+      this._mirror = null;
     } else {
       this.mesh = new THREE.Mesh(geo, this._material(false));
     }
@@ -152,6 +156,14 @@ export class Water {
     this.uniforms.uTime.value += dt * (1 + 0.25 * storm); // (a storm's sea runs a little faster: rougher, not racing)
     this.uniforms.uStorm.value += (storm - this.uniforms.uStorm.value) * Math.min(1, dt * 0.5);
     this.uniforms.uChop.value = 0.5 + 0.42 * sea;
+    // From high up the mirror hardly shows (and costs a whole second drawing of the scene): fade it out
+    // between 40 and 70 m above the water and stop drawing it above that
+    const fade = Math.max(0, Math.min(1, 1 - (focus.y - TIDE.h - 40) / 30));
+    this.uniforms.uReflFade.value = fade;
+    if (this.mesh && this.mesh.getRenderTarget) {
+      if (!this._mirror) this._mirror = this.mesh.onBeforeRender;
+      this.mesh.onBeforeRender = fade > 0 ? this._mirror : NOOP;
+    }
     if (this.mesh) {
       // follow the camera in 20 m steps (keeps texture coordinates stable)
       this.mesh.position.set(Math.round(focus.x / 20) * 20, TIDE.h, Math.round(focus.z / 20) * 20);

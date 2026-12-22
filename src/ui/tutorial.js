@@ -1,13 +1,22 @@
-// A short first-time tour: drive, pick up and drop off a taxi passenger, take
-// a postcard, cast a line. Each step has a card (top left), an arrow that
-// points at the thing to go to (a bouncing marker over it when it's on
-// screen, an arrow round the edge when it isn't) and a glow on the controls
-// it's about. Offered once on the first visit; Settings → Replay tutorial.
+// The guided first voyage. On a first visit it's offered in a practice world (a fixed seed with the city,
+// open water, a grand canal and a town all close by): thirteen short steps through driving, a taxi fare, a
+// postcard, fishing, switching boats and their quirks, the big map with a pin and the autopilot, a lion clue,
+// flying, an air job and a town's job board. Each step has a card (top left), an arrow to the thing to go
+// to, a glow on the controls it's about, and can be skipped; some have a "take me there".
+// Money and trophies earned on the voyage come with you (the purse is shared by every world); lions found there don't count (your collection
+// starts in your own world). When it ends, or is skipped, you sail on in your own first world. Switching
+// worlds reloads the page, so where the voyage is (and the world to go back to) is kept in localStorage.
+// Settings → Replay tutorial runs it again.
 import * as THREE from 'three';
 import { IS_TOUCH } from '../core/settings.js';
+import { getSeed } from '../core/rng.js';
 
 const KEY = 'acqua-lenta-tutorial-v1';
+const TOUR_KEY = 'acqua-lenta-tour';
+export const TOUR_SEED = 0xe6d5c492;
 const k = (key) => (IS_TOUCH ? '' : `<kbd>${key}</kbd>`);
+const readTour = () => { try { return JSON.parse(localStorage.getItem(TOUR_KEY) || 'null'); } catch { return null; } };
+const writeTour = (t) => { try { if (t) localStorage.setItem(TOUR_KEY, JSON.stringify(t)); else localStorage.removeItem(TOUR_KEY); } catch { /* private mode */ } };
 
 function nearestMarker(g, kind) {
   const p = g.player;
@@ -19,6 +28,10 @@ function nearestMarker(g, kind) {
   }
   return best;
 }
+const nearest = (g, list) => { let best = null, bd = Infinity; for (const o of list) { const d = Math.hypot(o.x - g.player.x, o.z - g.player.z); if (d < bd) { bd = d; best = o; } } return best; };
+// a lion you can reach in an ordinary boat (not up a column, ashore, or down a gondola-only rio)
+const easyLion = (g) => nearest(g, g.lions.list.filter((l) => !l.gold && !l.column && !l.island && !l.rio && !l.raft && !g.lions._got(l)));
+const flying = (g) => !!(g.abilities.special && g.abilities.special.flying);
 
 const STEPS = [
   {
@@ -41,12 +54,13 @@ const STEPS = [
   },
   {
     title: 'Take them there',
-    text: 'Follow the arrow (and the yellow light beam) to their quay, then stop beside it. On time means a tip, and smooth driving keeps them happy.',
+    text: 'Follow the arrow (and the yellow line on the minimap) to their quay, then stop beside it. On time means a tip, and smooth driving keeps them happy.',
     glow: ['#job'],
     target: (g) => (g.jobs.taxi ? { x: g.jobs.taxi.dest.water[0], z: g.jobs.taxi.dest.water[1] } : null),
+    skipIf: (g) => !g.jobs.taxi, // (the pick-up was skipped)
     begin: (g, s) => { s.fares = g.jobs.stats.fares; },
     done: (g, s) => g.jobs.stats.fares > s.fares,
-    back: (g) => !g.jobs.taxi, // the fare was cancelled: back a step
+    back: (g, s) => !g.jobs.taxi && g.jobs.stats.fares === s.fares, // the fare was cancelled: back a step
   },
   {
     title: 'Take a postcard',
@@ -64,6 +78,71 @@ const STEPS = [
     glow: ['#prompt'],
     go: { label: '✦ Take me to open water', run: (g) => g.teleport('lake') },
     done: (g) => g.fishing.active,
+  },
+  {
+    title: 'Switch boats',
+    text: `There are seventeen boats. ${k('V')} steps through them${IS_TOUCH ? ' (the boat button)' : ''}; the Boats panel (the boat in the toolbar) lists them all, in groups, and lets you take any of them out of the ${k('V')} rotation.`,
+    glow: ['#topbar [data-panel="boats-menu"]'],
+    begin: (g, s) => { s.type = g.player.type; },
+    done: (g, s) => g.player.type !== s.type,
+  },
+  {
+    title: 'A boat’s quirk',
+    text: `Every boat has a trick on ${k('E')}. The skiff’s is a snap turn: get moving and tap ${k('E')} (steer to choose the side).`,
+    glow: ['#prompt'],
+    go: { label: '✦ Give me the skiff', run: (g) => g.setBoat('skiff') },
+    begin: (g, s) => { s.n = g.abilities.snaps || 0; },
+    done: (g, s) => (g.abilities.snaps || 0) > s.n,
+  },
+  {
+    title: 'The big map and a pin',
+    text: `${k('M')}${IS_TOUCH ? 'Tap the minimap' : ''} opens the big map: names, boats, the weather and a legend of what's about. Tap or click somewhere on the water to drop a pin.`,
+    glow: ['#minimap'],
+    done: (g) => !!g.mapPin,
+  },
+  {
+    title: 'Autopilot to your pin',
+    text: `Close the map and press ${k('P')}${IS_TOUCH ? 'the autopilot button' : ''}: the autopilot follows the yellow line to your pin and stops there. Steer yourself any time to take over.`,
+    target: (g) => g.mapPin,
+    skipIf: (g) => !g.mapPin, // (the pin step was skipped)
+    begin: (g, s) => { s.n = g.pinArrivals || 0; },
+    done: (g, s) => (g.pinArrivals || 0) > s.n,
+    back: (g, s) => !g.mapPin && (g.pinArrivals || 0) === s.n, // the pin was cleared: drop another
+  },
+  {
+    title: 'Follow a lion clue',
+    text: 'Stone lions hide all over every world: finding them is the heart of the game. The gold ring on the minimap is a clue; the lion is somewhere inside it. Find it. (Practice lions here don’t count toward your collection.)',
+    glow: ['#lion-badge'],
+    begin: (g, s) => {
+      s.n = g.lions.practiceFinds || 0;
+      const l = easyLion(g);
+      if (l) g.lions.lead = { id: l.id, x: l.x + 25, z: l.z - 20, r: 90, kind: 'area', label: 'A lion (the voyage’s clue)' };
+    },
+    target: (g) => (g.lions.lead ? { x: g.lions.lead.x, z: g.lions.lead.z } : null),
+    none: 'No lion close by: try the button.',
+    go: { label: '✦ Take me near one', run: (g) => { const l = easyLion(g); if (l) { g.teleportNear(l.x + 60, l.z); g.lions.lead = { id: l.id, x: l.x + 25, z: l.z - 20, r: 90, kind: 'area', label: 'A lion (the voyage’s clue)' }; } } },
+    done: (g, s) => (g.lions.practiceFinds || 0) > s.n,
+  },
+  {
+    title: 'Take to the air',
+    text: `Two of the boats fly: the seaplane and the sea helicopter (Flying, in the Boats panel). The helicopter lifts straight up with ${k('E')}; the seaplane needs a run of water at speed first.`,
+    go: { label: '✦ Give me the helicopter', run: (g) => g.setBoat('heli') },
+    done: (g) => flying(g),
+  },
+  {
+    title: 'An air job',
+    text: 'The coloured beams in the sky are air jobs: a sea rescue (helicopter only), an air taxi, a ring race and aerial photos. Fly to one to start it.',
+    target: (g) => nearest(g, g.airJobs.offers),
+    none: 'Get airborne and the air jobs will appear.',
+    done: (g) => !!g.airJobs.job,
+  },
+  {
+    title: 'Town work',
+    text: `Each town has its own job, at its own hours, from a job board on the water (a lantern post). ${k('E')} lands; ${k('V')} back to a boat; then pull up to the board.`,
+    target: (g) => g.townJobs.board,
+    none: 'No town close by: try the button.',
+    go: { label: '✦ Take me to the town', run: (g) => { if (g.airJobs.job) g.airJobs.cancel(); g.setBoat('runabout'); g.teleport('paintedVillage'); } },
+    done: (g) => !!g.townJobs.board && !flying(g) && Math.hypot(g.townJobs.board.x - g.player.x, g.townJobs.board.z - g.player.z) < 25,
   },
 ];
 
@@ -95,18 +174,49 @@ export class Tutorial {
     try { localStorage.setItem(KEY, '1'); } catch { /* private mode */ }
   }
 
-  /** the welcome card: start the tour or not */
+  /** in the voyage's practice world, with the voyage under way */
+  get inTourWorld() {
+    const t = readTour();
+    return !!(t && !t.done && getSeed() === TOUR_SEED);
+  }
+
+  /** at the start of a visit: carry on the voyage, settle up after it, or offer it to someone new */
+  boot() {
+    const t = readTour(), here = getSeed();
+    if (t && t.done) {
+      writeTour(null);
+      this.g.ui.toast(`🎉 Your own world! ${t.carry > 0 ? `€${Math.round(t.carry)} from the voyage is in your purse. ` : ''}Everything else is under ⌨ Controls, and the toolbar up top`, 6000);
+      return;
+    }
+    if (t && here === TOUR_SEED) { this._resume(t.step || 0); return; }
+    if (t) writeTour(null); // went off to another world mid-voyage: that's the end of it
+    if (!this.seen) this.offer();
+  }
+
+  /** the welcome card: the guided voyage, or straight to your own world */
   offer() {
     this.active = true;
     this.i = -1;
-    this._card('Welcome aboard!', 'A quick tour? Five short steps: driving, a taxi fare, a postcard and a fishing line. You can skip any step.',
-      '<button data-t="start" class="primary">Start the tour</button><button data-t="no">No thanks</button>');
+    this._card('Welcome aboard!', `A guided first voyage? ${STEPS.length} short steps in a practice world: driving, a fare, a postcard, fishing, the boats, the map, a lion, flying and work in the towns. Skip any step; when it's done you sail on in your own world.`,
+      '<button data-t="start" class="primary">Start the voyage</button><button data-t="no">Skip to my world</button>');
   }
 
+  /** off to the practice world (the page reloads there and boot() picks the voyage up) */
   start() {
-    this.active = true;
-    this.i = -1;
     if (this.g.autopilot.enabled) this.g.action('autopilot');
+    const here = getSeed();
+    const t = readTour();
+    const home = here === TOUR_SEED ? (t && t.home) ?? here : here;
+    writeTour({ home, step: 0, from: this.g.jobs.earned || 0 });
+    if (here === TOUR_SEED) { this._resume(0); return; }
+    this.g.ui.toast('⛵ Off to the practice world…', 2000);
+    setTimeout(() => this.g.goToSeed(TOUR_SEED), 600);
+  }
+
+  _resume(step) {
+    this.active = true;
+    this.i = step - 1;
+    this.g.ui.toast('⛵ The guided voyage: a practice world. Lions here don’t count; money does', 3500);
     this._next();
   }
 
@@ -117,7 +227,13 @@ export class Tutorial {
     this.card.classList.add('hidden');
     this.arrow.classList.add('hidden');
     this._glow([]);
-    if (finished) this.g.ui.toast('🎉 Tour done! Everything else is under ⌨ Controls, and the toolbar up top', 4500);
+    const t = readTour();
+    if (!t) return; // ("Skip to my world" from the welcome card: you're there already)
+    // (the purse is the same in every world, so what you earned here simply comes with you)
+    const carry = Math.max(0, (this.g.jobs.earned || 0) - (t.from || 0));
+    writeTour({ done: true, home: t.home, carry });
+    this.g.ui.toast(finished ? '🎉 Voyage done! Now to your own world…' : '⛵ To your own world…', 2200);
+    setTimeout(() => this.g.goToSeed(t.home), 900);
   }
 
   _next() {
@@ -128,6 +244,9 @@ export class Tutorial {
 
   _enter() {
     const s = STEPS[this.i];
+    if (s.skipIf && s.skipIf(this.g)) return this._next(); // it follows on from a step that was skipped
+    const t = readTour();
+    if (t && !t.done) writeTour({ ...t, step: this.i });
     this.state = {};
     if (s.begin) s.begin(this.g, this.state);
     this._glow(s.glow || []);
@@ -139,7 +258,7 @@ export class Tutorial {
     const s = STEPS[this.i];
     const go = s.go ? `<button data-t="go">${s.go.label}</button>` : '';
     this._card(`<span class="tut-n">${this.i + 1}/${STEPS.length}</span> ${s.title}`, s.text + extra,
-      `${go}<button data-t="skip">Skip step</button><button data-t="end">End tour</button>`);
+      `${go}<button data-t="skip">Skip step</button><button data-t="end">End the voyage</button>`);
   }
 
   _card(title, text, buttons) {
@@ -158,7 +277,7 @@ export class Tutorial {
     if (!this.active || this.i < 0) { this.arrow.classList.add('hidden'); return; }
     const g = this.g, s = STEPS[this.i];
     if (s.done(g, this.state)) { this.g.ui.toast(`✓ ${s.title}`, 1400); return this._next(); }
-    if (s.back && s.back(g)) { this.i -= 2; return this._next(); }
+    if (s.back && s.back(g, this.state)) { this.i -= 2; return this._next(); }
     if (s.progress) {
       this.card.querySelector('.tut-p').style.display = '';
       this._bar.style.width = `${Math.round(s.progress(g, this.state) * 100)}%`;

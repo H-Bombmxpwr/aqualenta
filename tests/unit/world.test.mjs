@@ -1,0 +1,60 @@
+// World generation: pure functions of the seed, so they run in Node without a browser.
+// node --test tests/unit   (npm test)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setSeed } from '../../src/core/rng.js';
+import { findStart, sdfWorld, cellOpen, slab, resetLayoutCache } from '../../src/world/layout.js';
+import { regionAt, resetRegions, KINDS } from '../../src/world/regions/index.js';
+import { shades } from '../../src/world/meshbuilder.js';
+
+const SEEDS = [0x715b8c74, 0x12345678, 0xdeadbeef];
+const reset = (s) => { setSeed(s); resetLayoutCache(); resetRegions(); };
+
+test('the same seed always makes the same world', () => {
+  for (const s of SEEDS) {
+    reset(s);
+    const a = [findStart(), sdfWorld(130, -410), sdfWorld(-2200, 900), cellOpen(7, -3), JSON.stringify(slab(4, 5))];
+    reset(0x1); sdfWorld(130, -410); // something else in between
+    reset(s);
+    const b = [findStart(), sdfWorld(130, -410), sdfWorld(-2200, 900), cellOpen(7, -3), JSON.stringify(slab(4, 5))];
+    assert.deepEqual(b, a, `seed ${s.toString(16)}`);
+  }
+});
+
+test('every voyage starts on the water', () => {
+  for (const s of SEEDS) {
+    reset(s);
+    const st = findStart();
+    assert.ok(sdfWorld(st.x, st.z) > 1, `start of ${s.toString(16)} is ${sdfWorld(st.x, st.z).toFixed(1)} m from land`);
+  }
+});
+
+test('regions: the three towns are equally common, every kind turns up', () => {
+  reset(SEEDS[0]);
+  const n = {};
+  for (let I = 100; I < 200; I++) for (let J = -150; J < -50; J++) for (const r of regionAt(I, J)) n[r.kind] = (n[r.kind] || 0) + 1;
+  for (const k of Object.keys(KINDS)) assert.ok(n[k] > 300, `${k}: only ${n[k] || 0}`);
+  const towns = ['fishingTown', 'paintedVillage', 'glassworks'].map((k) => n[k]);
+  const spread = (Math.max(...towns) - Math.min(...towns)) / Math.max(...towns);
+  assert.ok(spread < 0.06, `towns ${towns.join('/')} differ by ${(spread * 100).toFixed(1)}%`);
+});
+
+test('regions: two towns never share a block, and a pair has water between them', () => {
+  for (const s of SEEDS) {
+    reset(s);
+    for (let I = -30; I < 30; I++) for (let J = -30; J < 30; J++) {
+      const rs = regionAt(I, J);
+      if (rs.length < 2) continue;
+      const [a, b] = rs;
+      assert.ok(!(a.type === 'town' && b.type === 'town'), `two towns at ${I},${J}`);
+      const land = (r) => (r.type === 'town' ? r.town * 1.12 : r.ext - 300);
+      assert.ok(Math.hypot(a.cx - b.cx, a.cz - b.cz) - land(a) - land(b) > 150, `pair at ${I},${J} too close`);
+    }
+  }
+});
+
+test('shades: about fifteen close variants of each colour', () => {
+  const out = shades(['#c8603f', '#e3c79f']);
+  assert.equal(out.length, 30);
+  for (const c of out) assert.ok(Array.isArray(c) && c.length === 3 && c.every((v) => v >= 0 && v <= 1.5));
+});

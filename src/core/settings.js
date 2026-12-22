@@ -10,6 +10,8 @@ export const QUALITY_PRESETS = [
   { name: 'Low', radius: 3, shadows: false, shadowSize: 0, reflections: false, reflScale: 0, pixelRatio: Math.min(DPR, 1), traffic: 8, walkers: 12, detail: 0, fogFar: 230 },
   { name: 'Medium', radius: 4, shadows: true, shadowSize: 1024, reflections: true, reflScale: 0.35, pixelRatio: Math.min(DPR, 1.5), traffic: 12, walkers: 26, detail: 1, fogFar: 300 },
   { name: 'High', radius: 6, shadows: true, shadowSize: 2048, reflections: true, reflScale: 0.5, pixelRatio: Math.min(DPR, 2), traffic: 22, walkers: 45, detail: 2, fogFar: 430 },
+  // for fast machines: the same detail, seen much further, with sharper shadows and reflections
+  { name: 'Ultra', radius: 8, shadows: true, shadowSize: 4096, reflections: true, reflScale: 0.7, pixelRatio: Math.min(DPR, 2), traffic: 26, walkers: 55, detail: 2, fogFar: 600 },
 ];
 
 export const CAMERA_MODES = ['chase', 'cockpit', 'cinematic'];

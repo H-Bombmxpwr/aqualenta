@@ -1,0 +1,100 @@
+// The prompt line over the helm and the tide panel.
+// Methods of Game (core/game.js), mixed into its prototype.
+import { settings } from '../settings.js';
+import { wind } from '../../environment/wind.js';
+import { PLAYER_BOATS, BIG_SHIPS } from '../../boats/playerBoats.js';
+import { QUIRKS } from '../../boats/abilities.js';
+import { IS_TOUCH } from '../settings.js';
+import { fmtClock } from '../../environment/timeOfDay.js';
+import { AIR_DRAFT } from '../../environment/tide.js';
+import { LOOKS } from '../../environment/weather.js';
+
+export const hudMethods = {
+  _prompts(dt) {
+    const bumped = !!this._bumped;
+    this._bumped = false;
+    const parkMsg = this.parking.update(dt, this.player, this.world, bumped, !this.trials.active);
+    const key = (k) => (IS_TOUCH ? '' : `<kbd>${k}</kbd> `);
+    const jobMsg = this.jobs.update(dt, this.player, !this.trials.active && !this.deliveries.job);
+    this._dockT = (this._dockT || 0) - dt;
+    if (this._dockT <= 0) { this._dockT = 1; this.deliveries.refreshDocks(this.world, this.player); }
+    const delMsg = this.deliveries.update(dt, this.player, !this.trials.active, bumped);
+    // stopped out on open water: a line over the side
+    this._fishT = this._openWater && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
+    this._canFish = this._fishT > 1.5;
+    if (IS_TOUCH) { // (the quirk button: its name, dim when there's nothing to press, glowing when there is)
+      const q = QUIRKS[this.player.type], ap0 = this.abilities.prompt;
+      this.ui.setQuirk(q ? q.name : '', !!(q && q.key) || !!(ap0 && ap0.key) || !!this.abilities.special, !!(ap0 && ap0.key));
+    }
+    if (this.abilities.driftMsg) return this.ui.setPrompt(this.abilities.driftMsg);
+    if (this.trials.active) return this.ui.setPrompt(null);
+    // first-run shortcut hints come first: nothing else bumps them off the pill
+    if (this.input.boost) this.hints.done('boost');
+    if (Math.abs(this.input.throttle) > 0.3 && Math.abs(this.input.steer) > 0.3) this.hints.done('drive');
+    const hint = this.autopilot.enabled || this.player.type === 'yacht' || this.tutorial.active ? null : this.hints.update(dt);
+    if (hint) return this.ui.setPrompt(hint.text, hint.action);
+    if (jobMsg) return this.ui.setPrompt(jobMsg);
+    if (delMsg) return this.ui.setPrompt(delMsg);
+    this._tideMsgT = Math.max(0, (this._tideMsgT || 0) - dt);
+    if (this._tideMsgT > 0) return this.ui.setPrompt('🌊 The tide is too high: this boat won\'t fit under the bridge');
+    if (this._shallow && this.player.speed > 1) return this.ui.setPrompt('🌊 Low water: scraping the bottom in this narrow rio');
+    if (parkMsg) return this.ui.setPrompt(parkMsg);
+    if (this.player.type === 'yacht') return this.ui.setPrompt(null); // the hidden yacht: no prompts at all
+    if (this.fishing.active) return this.ui.setPrompt(null);
+    if (this._festMsg) return this.ui.setPrompt(this._festMsg);
+    if (this._canFish) return this.ui.setPrompt(`${key('J')}Cast a line`, 'fish');
+    const ap = this.abilities.prompt;
+    if (ap) return this.ui.setPrompt(`${ap.key ? key('E') : ''}${ap.text}`, ap.key ? 'ability' : null);
+    if (BIG_SHIPS.includes(this.player.type)) {
+      const next = BIG_SHIPS[(BIG_SHIPS.indexOf(this.player.type) + 1) % BIG_SHIPS.length];
+      return this.ui.setPrompt(`${key('B')}${PLAYER_BOATS[next].name} · ${key('V')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
+    }
+    if (this.player.spec.sail && this.player.throttle > 0.4 && this.player.sailEff < 0.3) {
+      return this.ui.setPrompt('In irons: turn across the wind to fill the sails');
+    }
+    if (this._inLake && !(this.player.lift > 2)) return this.ui.setPrompt(`${key('B')}Take the barge`, 'barge');
+    this.ui.setPrompt(null);
+  },
+
+  // ---- the tide planner: the next 24 hours of water, from the moon and the weather forecast ----
+  _renderTides() {
+    const rate = this._hourRate(), stopped = !rate, r = rate || 24 / (60 * (settings.dayMinutes || 30));
+    const fc = this.weather.forecast(this.clock, r);
+    const kindAt = (sec) => (fc.find((f) => sec >= f.from && sec < f.to) || fc[fc.length - 1]).kind;
+    const pts = [];
+    for (let k = 0; k <= 96; k++) {
+      const t = k * 0.25, clock = (this.clock + t) % 24, kind = kindAt(t / r);
+      const h = k === 0 ? this.tide.h : this.tide.target(clock, LOOKS[kind]);
+      pts.push({ t, clock, h, kind });
+    }
+    // the water moves slowly: ease the forecast curve the way the real level follows its target
+    for (let k = 1; k < pts.length; k++) {
+      const step = 0.02 * (0.25 / r); // m it can move in a quarter hour
+      pts[k].h = pts[k - 1].h + Math.max(-step, Math.min(step, pts[k].h - pts[k - 1].h));
+    }
+    const ALTA = 0.85, items = [];
+    // high and low waters
+    for (let k = 1; k < pts.length - 1; k++) {
+      const a = pts[k - 1].h, b = pts[k].h, c = pts[k + 1].h;
+      if (b > a && b >= c && b > 0.1) items.push(`High water at ${fmtClock(pts[k].clock)}: ${b >= 0 ? '+' : '−'}${Math.abs(b).toFixed(2)} m`);
+      else if (b < a && b <= c && b < -0.1) items.push(`Low water at ${fmtClock(pts[k].clock)}: −${Math.abs(b).toFixed(2)} m${b < -0.2 ? ' (deep boats scrape in the narrow rii)' : ''}`);
+    }
+    // acqua alta spells
+    let a0 = null;
+    const spells = [];
+    pts.forEach((p, k) => {
+      if (p.h > ALTA && a0 == null) a0 = k;
+      if ((p.h <= ALTA || k === pts.length - 1) && a0 != null) { spells.push([pts[a0], p]); a0 = null; }
+    });
+    for (const [s0, s1] of spells) items.unshift(`<b>Acqua alta</b> ${s0.t === 0 ? 'now' : `from ${fmtClock(s0.clock)}`} until about ${fmtClock(s1.clock)}${s0.kind === 'storm' || s1.kind === 'storm' ? ', with the storm forecast' : ''}: stranded people to ferry`);
+    if (!spells.length) items.unshift(this.weather.mode === 'auto' ? 'No acqua alta expected in the next day' : 'No acqua alta with the weather fixed as it is');
+    const storms = fc.filter((f) => f.kind === 'storm' && f.from > 0 && f.from * r < 24);
+    if (storms.length && this.weather.mode === 'auto') items.push(`Storm forecast from about ${fmtClock((this.clock + storms[0].from * r) % 24)}: the surge comes with it`);
+    // your boat and the low bridges (the lowest canal bridges clear about 3.15 m at mean water)
+    const air = AIR_DRAFT[this.player.type];
+    const block = air ? 3.15 - air : null;
+    if (air && block < 1.4) items.push(`Your ${this.player.spec.name.toLowerCase()} stands ${air.toFixed(1)} m tall: the lowest bridges stop it above ${block >= 0 ? '+' : '−'}${Math.abs(block).toFixed(2)} m`);
+    if (this.tide.mode !== 'auto') items.push('The tide is fixed in the Time menu: set it to Auto for the real thing');
+    this.ui.renderTides({ pts, now: this.tide.label(), items, alta: ALTA, block: air && block < 1.4 ? block : null, stopped });
+  },
+};

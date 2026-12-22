@@ -8,8 +8,16 @@ Acqua Lenta runs in any recent desktop or mobile browser with WebGL 2: Chrome, E
 nothing to install. On the title screen press **Start** (or any key). Your boat is waiting in a canal near the
 middle of the city, close to the world's **0, 0**: every voyage starts there.
 
-On the first visit a short **tour** offers five steps: driving, a taxi fare, a postcard and a fishing line.
-An arrow points to each target. You can skip it and replay it later from *Settings → Replay the tour*.
+On the first visit you're offered a **guided first voyage** in a practice world (always the same one, with
+the city, open water, a grand canal and a town close by). It has thirteen short steps: driving, a taxi fare, a
+postcard, fishing, switching boats ({kbd}`V`) and a boat's trick ({kbd}`E`), the big map with a pin and
+the autopilot, a lion clue, flying, an air job and a town's job board. An arrow points to each target, and some
+steps have a *take me there* button. Any step can be skipped.
+
+Money and trophies you earn on the voyage come with you; lions found there don't count, as your collection
+starts in your own world. When the voyage ends, or you end it, you sail on in your own first world. *Skip to
+my world* on the welcome card goes straight there. Closing the game mid-voyage picks it up at the same step
+next time. *Settings → Replay the tour* runs it again.
 
 :::{tip}
 The game saves your settings, best times, trophies, postcards and catch log in the browser

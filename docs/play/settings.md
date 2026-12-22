@@ -28,7 +28,7 @@ to the things that change your progress, at the bottom.
 <figure class="shot narrow"><img src="../_static/shots/panel-settings.webp" alt="Settings" loading="lazy" /><figcaption>Settings</figcaption></figure>
 
 Graphics
-: - **Quality presets:** Low, Medium or High. These set the view distance, shadows, reflections, traffic and how many people are about.
+: - **Quality presets:** Low, Medium, High or Ultra. These set the view distance, shadows, reflections, traffic and how many people are about. Ultra is for fast computers: the same detail as High, seen much further off, with sharper shadows and reflections. Phones and tablets start on Low.
   - **Water reflections** and **spray**.
   - **Auto quality** (on by default): eases the graphics down a level while the frame rate stays under
     about 42, for that visit only, and back up when there's room again. Your own preset is kept.

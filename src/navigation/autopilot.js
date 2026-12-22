@@ -51,6 +51,7 @@ export class Autopilot {
       mode: boat.spec.openWaterOnly ? 'lake' : 'any',
       seekAfter: [40, 100],
     });
+    this.pilot.follow = this.route || null;
     this.enabled = this.pilot.start(this._body(boat));
     return this.enabled;
   }
@@ -72,8 +73,14 @@ export class Autopilot {
   }
 
   /** ctx: {bodies, obstacles}. Returns {throttle, steer} */
+  /** a route to follow ([[x, z], ...] to a goal, e.g. the guide's to the map pin), or null to roam */
+  setRoute(path) {
+    this.route = path && path.length > 1 ? path : null;
+    if (this.pilot) this.pilot.follow = this.route;
+  }
+
   drive(boat, ctx, dt = 1 / 60) {
-    if (!this.pilot || this.type !== boat.type) this.enable(boat); // boat swapped under us
+    if (!this.pilot || this.type !== boat.type) { this.enable(boat); this.pilot.follow = this.route || null; } // boat swapped under us
     const cmd = this.pilot.update(this._body(boat), ctx, dt);
     const sp = boat.spec, md = boat.mods || {};
     const v = boat.forwardSpeed;

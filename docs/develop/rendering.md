@@ -46,7 +46,12 @@ map. The main ones:
 scene. Its material is swapped for a patched `MeshPhongMaterial` (`onBeforeCompile`), so the water also gets
 shadows, fog and sun glitter. Ripples come from `waternormals.jpg` sampled at two scales. The plane follows
 the boat, and its level follows the tide (`environment/tide.js`). The reflection's resolution is part of the
-quality preset.
+quality preset. The mirror is a whole second drawing of the scene, and from the air it hardly shows, so it
+fades out between 40 and 70 m above the water (`uReflFade`) and isn't drawn at all above that.
+
+The minimap redraws everything it shows, so it's drawn 30 times a second (20 on Low), not every frame. The
+big map draws its land, islands and bridges into a cached canvas larger than the view and redraws it only
+when you've moved well across it, zoom, or more has loaded (`ui/minimap.js`, `drawBig`).
 
 ## Sky, light and fog
 
@@ -87,6 +92,7 @@ Things there are many of are drawn as `InstancedMesh` pools:
 | Low | 3 cells | off | off | 8 | 12 | plain | 230 m |
 | Medium | 4 cells | 1024² | ×0.35 | 12 | 26 | some | 300 m |
 | High | 6 cells | 2048² | ×0.5 | 22 | 45 | full | 430 m |
+| Ultra | 8 cells | 4096² | ×0.7 | 26 | 55 | full | 600 m |
 
 Pixel ratio is capped per preset as well. **Auto quality** (`Game._autoQuality`) watches the frame time. If it
 stays under about 42 fps it steps down a preset for the visit, and steps back up when there's room. The saved

@@ -62,6 +62,9 @@
     <div id="purse" class="purse" title="Your money: earned from fares, deliveries, salvage and lions"></div>
     <div id="bigmap" class="hidden">
       <canvas id="bigmap-canvas"></canvas>
+      <div id="bigmap-strip" aria-live="off"></div>
+      <div id="bigmap-legend"></div>
+      <div id="bigmap-tip" class="hidden"></div>
       <div id="bigmap-where" class="where"></div>
       <div id="bigmap-xy" title="Where you are: metres from 0, 0, where every voyage starts (X, Y)"></div>
       <div class="bigmap-bar">
@@ -533,7 +536,7 @@
         <div class="row">
           <label>Graphics</label>
           <div class="seg" id="m-quality">
-            <button data-v="0">Low</button><button data-v="1">Medium</button><button data-v="2">High</button>
+            <button data-v="0">Low</button><button data-v="1">Medium</button><button data-v="2">High</button><button data-v="3">Ultra</button>
           </div>
         </div>
         <div class="row">

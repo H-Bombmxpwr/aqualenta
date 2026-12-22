@@ -177,6 +177,18 @@ The minimap (bottom right) turns with your heading. The big map ({kbd}`M`) faces
 hundred metres across out to about 5 km, keeping every block, canal, bridge and berth sharp all the way out.
 Each town shows in its own colour, and the rest of the city in sandstone.
 
+The big map is alive and labelled:
+- **Names:** the city's districts (Contrada, Borgo, Rione…), towns and regions, islands, cathedrals and
+  lighthouses, the smaller ones only as you zoom in.
+- **What's about:** every boat, to scale, with the big ships outlined, and the planes and helicopters in the
+  air.
+- **A strip along the top:** the time, the weather, the wind and the tide (rising or falling).
+- **A legend:** what's on the map (fares, cargo, fires, junk, bottles, lions…) and how many of each. Tap a
+  marker on the map to see what it is and how far.
+- **A pin:** tap or click anywhere on the map to drop a pin, again to move it, and on the pin to clear it.
+  The yellow line leads there, the minimap shows it too (on its rim when it's further off), and with the
+  autopilot on ({kbd}`P`) your boat steers itself there along the canals and stops when it arrives.
+
 In the seaplane the view opens out with height, to about 2 km at cruising height, so the lagoons and islands
 beyond the city come into sight.
 

@@ -24,6 +24,7 @@ Code is grouped by **feature**, one folder per area of the game:
 src/
   main.js            entry: creates the Game, wires dev helpers
   core/              game.js (the loop and the glue), settings.js, rng.js (seeded hashing and noise)
+    game/            more of Game's methods by topic: actions, boats, map, travel, lions, hud
   world/             the city: layout, cells, islands, giant islands, landmarks, streaming,
                      far LOD, lagoon channels, finder (teleport spots), showcase (teleport shots)
   world/regions/     the ten region kinds, one file each, plus kit.js, index.js and riverWorks.js
@@ -54,7 +55,11 @@ docs/                these docs (Sphinx)
 
 ## The game object
 
-`src/core/game.js` holds the single `Game` instance. Its constructor builds everything:
+`src/core/game.js` holds the single `Game` instance. Some of its methods live in `src/core/game/`, one
+file per topic (`actions.js` for every key and button, `boats.js` for choosing a boat and the big ships,
+`map.js` for the big map, `travel.js` for teleports, `lions.js` for the collection, `hud.js` for the prompt
+line and the tide panel); each exports an object of methods that `game.js` mixes into `Game.prototype`, so
+`this` is the game everywhere. Its constructor builds everything:
 - the renderer, scene and camera
 - the `World` streamer, water, atmosphere and weather
 - the player, traffic, the moored fleet and life on the quays

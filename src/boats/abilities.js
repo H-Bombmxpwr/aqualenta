@@ -270,6 +270,7 @@ export class Abilities {
         // snap turn: E at speed (see trigger), the way you're steering, or to the left if you aren't
         if (this.wantSnap) {
           this.wantSnap = false;
+          this.snaps = (this.snaps || 0) + 1; // (the guided voyage watches for one)
           if (p.forwardSpeed > 4 && this.snapCool <= 0) {
             this.snap = 0.62;
             this.snapCool = 1;

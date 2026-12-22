@@ -1,6 +1,6 @@
 // Wires every module together and runs the main loop.
 import * as THREE from 'three';
-import { settings, saveSettings, preset, qualityLevel, session, CAMERA_MODES } from './settings.js';
+import { settings, saveSettings, preset, qualityLevel, session } from './settings.js';
 import { setSeed, getSeed, seedFromHash, seedToHex, randomSeed, hash } from './rng.js';
 import * as layout from '../world/layout.js';
 import { findStart, resetLayoutCache, sdfWorld, toGrid, cellOpen, S } from '../world/layout.js';
@@ -10,11 +10,11 @@ import { FestaBand } from '../audio/festaBand.js';
 import { nearGiant } from '../world/islandLayout.js';
 import { Atmosphere } from '../environment/atmosphere.js';
 import { Water } from '../environment/water.js';
-import { PlayerBoat, wakeFor } from '../boats/player.js';
+import { PlayerBoat } from '../boats/player.js';
 import { Hints } from '../ui/hints.js';
 import { PartyMusic } from '../easter/partyMusic.js';
 import { Music } from '../audio/music.js';
-import { wind, windNow, windRel, turnWind, setWindFrom, changeWind } from '../environment/wind.js';
+import { wind, windNow, windRel, setWindFrom } from '../environment/wind.js';
 import { Wake } from '../boats/wake.js';
 import { Traffic } from '../boats/traffic.js';
 import { Pedestrians } from '../life/pedestrians.js';
@@ -23,19 +23,18 @@ import { Autopilot } from '../navigation/autopilot.js';
 import { CameraRig } from '../camera/cameraRig.js';
 import { Input, KEYMAP_ACTIONS, keyFor, keyName } from '../input/input.js';
 import { AudioEngine } from '../audio/audio.js';
-import { UI, fmtTime, fmtXY } from '../ui/ui.js';
+import { UI, fmtTime } from '../ui/ui.js';
 import { Minimap } from '../ui/minimap.js';
-import { whereAmI } from '../world/whereAmI.js';
 import { Fires } from '../missions/fires.js';
+import { AirJobs } from '../missions/airJobs.js';
+import { TownJobs } from '../missions/townJobs.js';
 import { Salvage } from '../missions/salvage.js';
 import { Spray } from '../boats/spray.js';
-import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../boats/playerBoats.js';
-import { Abilities, QUIRKS } from '../boats/abilities.js';
+import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
+import { Abilities } from '../boats/abilities.js';
 import { Trials, TRIALS, TRIAL_ORDER } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
-import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal, nearestRegion } from '../world/finder.js';
-import { KINDS as REGION_KINDS, regionAtPoint } from '../world/regions/index.js';
 import { RiverWorks } from '../world/regions/riverWorks.js';
 import { IS_TOUCH } from './settings.js';
 import { collidePair, collideAnchored } from '../physics/collide.js';
@@ -52,10 +51,9 @@ import { FunnelSmoke } from '../boats/funnelSmoke.js';
 import { Fishing } from '../missions/fishing.js';
 import { Wildlife } from '../life/wildlife.js';
 import { Festival } from '../life/festival.js';
-import { Ghosts, decodeChallenge, encodeChallenge, courseId } from '../missions/ghost.js';
+import { Ghosts, decodeChallenge, encodeChallenge } from '../missions/ghost.js';
 import { Leaderboard } from '../missions/leaderboard.js';
-import { Tide, TIDE, AIR_DRAFT } from '../environment/tide.js';
-import { LOOKS } from '../environment/weather.js';
+import { Tide, TIDE } from '../environment/tide.js';
 import { nearestEdge, edgeBetween, edgeHW } from '../world/layout.js';
 import { LampPool, setNavNight, setLampNight, FOAM_LIGHT } from '../environment/nightLights.js';
 import { Radio } from '../life/radio.js';
@@ -66,16 +64,24 @@ import { HullSounds } from '../audio/hullSounds.js';
 import { NavLights } from '../environment/navLights.js';
 import { Searchlight } from '../boats/searchlight.js';
 import { cityPhase } from '../life/schedule.js';
-import { Lions, SILVER_FIGURE } from '../missions/lions.js';
+import { Lions } from '../missions/lions.js';
 import { Guide } from '../navigation/guide.js';
 import { AirTraffic } from '../life/airTraffic.js';
 import { HeliEscorts } from '../life/heliEscorts.js';
 import { Achievements } from '../missions/achievements.js';
-import { setPaint, FLAGS, PAINTS, lionsNeeded } from '../boats/paint.js';
+import { setPaint } from '../boats/paint.js';
 import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
 import { Rowing } from '../boats/rowing.js';
 import { Tutorial } from '../ui/tutorial.js';
 import { QUALITY_PRESETS } from './settings.js';
+
+// (Game's methods are spread over core/game/*.js by topic, and mixed in at the bottom)
+import { mapMethods } from './game/map.js';
+import { actionsMethods } from './game/actions.js';
+import { boatsMethods } from './game/boats.js';
+import { travelMethods } from './game/travel.js';
+import { lionsMethods } from './game/lions.js';
+import { hudMethods } from './game/hud.js';
 
 const STEP = 1 / 60;
 
@@ -235,6 +241,7 @@ export class Game {
     document.getElementById('bigmap-in').addEventListener('click', () => this._zoomMap(0.5));
     document.getElementById('bigmap-out').addEventListener('click', () => this._zoomMap(2));
     document.getElementById('bigmap').addEventListener('click', (e) => { if (e.target.id === 'bigmap') this._toggleMap(false); });
+    document.getElementById('bigmap-canvas').addEventListener('click', (e) => this._mapClick(e));
     document.getElementById('bigmap-canvas').addEventListener('wheel', (e) => { e.preventDefault(); this._zoomMap(Math.exp(e.deltaY * 0.0015)); }, { passive: false });
     this.minimap.setVisible(settings.minimap);
     this.ui.setMinimap(settings.minimap);
@@ -335,6 +342,7 @@ export class Game {
     this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)
     this.lions = new Lions(this.scene, this.boatMat, {
       ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) },
+      practice: () => !!(this.tutorial && this.tutorial.inTourWorld),
       // the finale: fireworks over you, every bell in the city, and the figurehead goes on
       onAll: () => {
         this.festival.salute(this.player.x, this.player.z);
@@ -391,6 +399,12 @@ export class Game {
       onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (settings.boatName || '').trim(), seed: seedToHex(getSeed()) }),
     });
     // the fireboat's calls and the garbage barge's junk
+    // air jobs for the seaplane and the helicopter (rescue, air taxi, ring races, aerial photos)
+    this.airJobs = new AirJobs(this.scene, {
+      ui: this.ui, audio: this.audio, jobs: this.jobs, world: this.world,
+      snap: (cb) => { this._snapCb = cb; },
+      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (settings.boatName || '').trim(), seed: seedToHex(getSeed()) }),
+    });
     this.fires = new Fires(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs,
       busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || (this.deliveries && this.deliveries.job)),
@@ -406,6 +420,11 @@ export class Game {
       placeName: (x, z) => { const st = this.jobs.nearStand(x, z, 160); return st ? st.name : null; },
       lionRumour: (x, z) => this.lions.rumour(x, z),
       follow: (lead) => this._followAction(lead),
+    });
+    // each town's own work, at its own hours (the market, the glass, the nets)
+    this.townJobs = new TownJobs(this.scene, {
+      ui: this.ui, audio: this.audio, jobs: this.jobs, radio: this.radio,
+      busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || this.deliveries?.job || this.airJobs.job || (this.fires.fire && !this.fires.fire.out)),
     });
     // the lions' clues: a passenger's rumour after some fares, a torn chart in some bottles
     this.jobs.onFare = (p) => {
@@ -543,297 +562,9 @@ export class Game {
     location.reload();
   }
 
-  /** would boat `type` fit where the player is now? Its hull outline (plus the
-   *  midpoints between hull points, for long boats) must be clear of quay walls,
-   *  moorings and other boats. */
-  /**
-   * Room for a big ship here? Not a matter of what region you're in, only of space: its hull must fit with a
-   * margin all round and with a ship's length of clear water ahead to get going. Tries headings all the way
-   * round, starting with yours, centred on you first and then on open water up to ~250 m away. Returns
-   * { x, z, h } for the first that works, or null.
-   */
-  roomFor(type, here = false) {
-    const spec = PLAYER_BOATS[type];
-    if (!spec || this.player.lift > 2) return null;
-    const p = this.player, hl = spec.length / 2, need = spec.halfBeam + 6, step = Math.min(15, Math.max(6, hl / 5));
-    const fits = (x, z) => {
-      if (sdfWorld(x, z) < need) return null;
-      for (let k = 0; k < 16; k++) {
-        const h = p.heading + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
-        const fx = Math.sin(h), fz = Math.cos(h);
-        let ok = true;
-        for (let d = -hl; d <= hl + spec.length && ok; d += step) if (sdfWorld(x + fx * d, z + fz * d) < need) ok = false;
-        // and the beam's width at the bow and stern
-        for (const d of [-hl * 0.8, hl * 0.8]) for (const sg of [-1, 1]) if (ok && sdfWorld(x + fx * d + fz * sg * spec.halfBeam, z + fz * d - fx * sg * spec.halfBeam) < 6) ok = false;
-        if (ok) return h;
-      }
-      return null;
-    };
-    let h = fits(p.x, p.z);
-    if (h != null) return { x: p.x, z: p.z, h };
-    if (here) return null;
-    for (const r of [60, 120, 180, 250]) for (let a = 0; a < 12; a++) {
-      const x = p.x + Math.sin(p.heading + (a * Math.PI) / 6) * r, z = p.z + Math.cos(p.heading + (a * Math.PI) / 6) * r;
-      if ((h = fits(x, z)) != null) return { x, z, h };
-    }
-    return null;
-  }
-
-  /** become a big ship if there's room for it nearby: set where the room is, turned the way that has room */
-  _bigShip(type) {
-    const at = this.roomFor(type);
-    if (!at) return false;
-    this.setBoat(type);
-    const moved = Math.hypot(at.x - this.player.x, at.z - this.player.z) > 1;
-    this.player.place(at.x, at.z, at.h);
-    this.player.updateVisual(0);
-    if (moved) { this.world.buildAllNow(at.x, at.z); this.rig.snap(this.player); }
-    return true;
-  }
-
-  boatFits(type) {
-    const spec = PLAYER_BOATS[type];
-    if (!spec) return false;
-    if (spec.openWaterOnly) return false; // the barge / yacht have their own keys
-    const p = this.player;
-    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
-    const pts = [...spec.hull];
-    for (let i = 0; i < spec.hull.length; i++) {
-      const [ax, az] = spec.hull[i], [bx, bz] = spec.hull[(i + 1) % spec.hull.length];
-      pts.push([(ax + bx) / 2, (az + bz) / 2]);
-    }
-    const obs = [];
-    this.world.near(p.x, p.z, 1, (d) => {
-      for (const o of d.obstaclesW) obs.push(o);
-      // moored boats as a row of circles along each hull
-      for (const m of d.mooredBodies) {
-        const n = Math.max(2, Math.round(m.L / 2.4)), fx = Math.sin(m.heading), fz = Math.cos(m.heading);
-        for (let k = 0; k < n; k++) { const t = (k / (n - 1) - 0.5) * 2 * m.segHalf; obs.push({ x: m.x + fx * t, z: m.z + fz * t, r: m.radius }); }
-      }
-    });
-    this.traffic.obstacles(p.x, p.z, obs);
-    for (const [lx, lz] of pts) {
-      const x = p.x + rx * lx + fx * lz, z = p.z + rz * lx + fz * lz;
-      if (sdfWorld(x, z) < 0.15) return false;
-      for (const o of obs) if (Math.hypot(x - o.x, z - o.z) < o.r + 0.1) return false;
-    }
-    return true;
-  }
-
   /** grey out the boats in the menu that won't fit here */
   _boatRoom() {
     this.ui.setBoatRoom((t) => t === this.player.type || this.boatFits(t));
-  }
-
-  /** a player-chosen switch (menu, V, R): only if there's room */
-  switchBoat(type) {
-    if (type === this.player.type) return true;
-    if (this.player.lift > 2) {
-      this.ui.toast('Land first');
-      this.ui.setSeg('m-boat', this.player.type);
-      return false;
-    }
-    if (!this.boatFits(type)) {
-      this.ui.toast(`No room for the ${PLAYER_BOATS[type].name.toLowerCase()} here`);
-      this.ui.setSeg('m-boat', this.player.type);
-      return false;
-    }
-    this.setBoat(type);
-    return true;
-  }
-
-  setBoat(type) {
-    if (!PLAYER_BOATS[type]) return;
-    if (this.fishing) this.fishing.cancel(null);
-    if (this.deliveries.job && type !== this.player.type) this.deliveries.cancel('Delivery cancelled: the crates stay with the old boat');
-    if (!PLAYER_BOATS[type].openWaterOnly) {
-      settings.boat = type;
-      this.homeBoat = type;
-      saveSettings();
-    }
-    // keep your speed when swapping boats, but not into or out of the barge / yacht
-    const keep = !PLAYER_BOATS[type].openWaterOnly && !this.player.spec.openWaterOnly;
-    this.player.setType(type, keep);
-    this.abilities.onBoat(this.player);
-    this.player.updateVisual(0);
-    this._configureWakes(PLAYER_BOATS[type]);
-    // the yacht's song replaces whatever is playing, right away, and loops until you leave it
-    if (type === 'yacht') { this.music.duck(0); this.score.duck(0); this.partyMusic.start(); this.partyMusic.setLevel(0.9); }
-    else { this.partyMusic.stop(); this.music.duck(1); this.score.duck(1); }
-    this.ui.setBoatBlurb(type);
-    this.ui.setSeg('m-boat', type);
-    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(type, this.lions.count);
-    this.rowing.reset();
-    if (type === 'gondola' && this.started) this.ui.toast(IS_TOUCH ? '🚣 Tap Row each time the oar comes forward (the marker in the green)' : '🚣 You row: tap W each time the oar comes forward (the marker in the green). S is a back stroke', 4500);
-  }
-
-  // the large map (M, or tap the minimap): north-up, scroll / pinch / buttons to zoom
-  _toggleMap(open) {
-    const el = document.getElementById('bigmap');
-    this.bigMap = open;
-    el.classList.toggle('hidden', !open);
-    this.mapRange = this.mapRange || 600;
-    this._mapT = 1;
-    if (open) this.hints.done('map');
-  }
-
-  /** everything the maps should show: jobs, plus fires and floating junk */
-  _markers() {
-    const a = this.jobs.markers, f = this.fires.markers, j = this.salvage.markers, l = this.lions.markers;
-    // in the fruit boat: the fruit stands round about
-    const fr = [];
-    if (this.player.type === 'market') this.jobs._around(this.player.x, this.player.z, 5, (c) => { for (const st of c.fruit) fr.push({ x: st.water[0], z: st.water[1], kind: 'fruit' }); });
-    const vm = this.abilities && this.abilities.lineMarker;
-    if (vm) fr.push(vm);
-    return f.length || j.length || l.length || fr.length ? a.concat(f, j, l, fr) : a;
-  }
-
-  // the kind of place the boat is in, under the minimap and on the big map
-  _updateWhere() {
-    // your coordinates, on the minimap's lower edge
-    const xy = fmtXY(this.player.x, this.player.z);
-    if (xy !== this._miniXY) { this._miniXY = xy; document.querySelector('#mini-xy span').textContent = `⌖ ${xy}`; }
-    const w = whereAmI(this.player.x, this.player.z);
-    const key = `${w.label}|${w.name || ''}`;
-    if (key === this._whereKey) return;
-    this._whereKey = key;
-    const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    const html = esc(w.label) + (w.name ? `<small>${esc(w.name)}</small>` : '');
-    document.getElementById('where').innerHTML = html;
-    document.getElementById('bigmap-where').innerHTML = html;
-  }
-  _updateXY() {
-    const el = document.getElementById('bigmap-xy');
-    if (el) el.textContent = '⌖ You: ' + fmtXY(this.player.x, this.player.z);
-  }
-
-  _zoomMap(f) {
-    this.mapRange = Math.max(120, Math.min(2500, (this.mapRange || 600) * f)); // fully out: 5 km across, at full detail
-    this._mapT = 1;
-  }
-
-  _drawBigMap(dt) {
-    this._mapT = (this._mapT || 0) + dt;
-    if (this._mapT < 1 / 20) return; // a map needs only a few fps
-    this._mapT = 0;
-    this.minimap.drawBig(document.getElementById('bigmap-canvas'), {
-      player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers(), guide: this.guide.path,
-    }, this.mapRange);
-  }
-
-  _configureWakes(spec) {
-    const twin = !!spec.twinWake;
-    this.wakes[0].configure(wakeFor(spec, twin ? -1 : 0));
-    this.wakes[1].configure(wakeFor(spec, 1));
-    this.wakes[1].mesh.visible = twin;
-    if (!twin) this.wakes[1].clear();
-  }
-
-  // sailing into one of the regions (world/regions/): its name, once on the way in
-  _regionToast(dt) {
-    if ((this._regionT = (this._regionT || 0) - dt) > 0) return;
-    this._regionT = 1;
-    const [gx, gz] = toGrid(this.player.x, this.player.z);
-    const r = regionAtPoint(gx, gz);
-    const id = r ? r.id : null;
-    if (id === this._regionHere) return;
-    this._regionHere = id;
-    if (r) this.ui.toast(r.K.label, 2200);
-  }
-
-  teleport(kind) {
-    if (!this.started) return;
-    this._fpsGrace = 5;
-    this.dailyRun = null;
-    this.input.resetLever();
-    this.pursuit.end(null);
-    this.fishing.cancel(null);
-    this.festival.stop();
-    this.deliveries.cancel(null);
-    const p = this.player;
-    // a different spot every time: skip the last few places this teleport used
-    // (and where the boat is now); if everything nearby is used up, start over
-    const hist = ((this._tpHistory ||= {})[kind] ||= []);
-    const landmark = (k) => (px, pz, d, av) => nearestLandmark(k, px, pz, d, av);
-    const finders = {
-      lake: nearestLake, lighthouse: nearestLighthouse, island: nearestBigIsland, grand: nearestGrandCanal,
-      cathedral: landmark('cathedral'), bridge: landmark('bridge'), shipyard: landmark('shipyard'), campo: landmark('campo'),
-    };
-    // the regions (world/regions/): one teleport each
-    for (const k of Object.keys(REGION_KINDS)) finders[k] = (px, pz, d, av) => nearestRegion(k, px, pz, d, av);
-    if (!finders[kind]) return;
-    const find = (avoid) => finders[kind](p.x, p.z, 40, avoid);
-    let spot = find([...hist, { x: p.x, z: p.z }]);
-    if (!spot) { hist.length = 0; spot = find([]); }
-    this.lastTeleport = spot;
-    if (spot) { hist.push(spot.center ? { x: spot.center[0], z: spot.center[1] } : { x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
-    if (!spot) {
-      if (REGION_KINDS[kind]) return this.ui.toast(`No ${REGION_KINDS[kind].label.toLowerCase()} within reach of this world`);
-      const none = { lake: 'No big lake anywhere near this world', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby', grand: 'No grand canal nearby' };
-      return this.ui.toast(none[kind] || 'Nowhere to go');
-    }
-    this.trials.cancel(null);
-    this.jobs.cancelTaxi(null, p);
-    // a 104 m barge can't go up a canal: swap back to the usual boat for city spots
-    if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo', 'grand', 'fishingTown', 'paintedVillage', 'glassworks', 'riverLocks', 'arsenale', 'fishFarms'].includes(kind)) this.setBoat(this.homeBoat);
-    if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
-    p.place(spot.x, spot.z, spot.heading);
-    this.abilities._skierOff();
-    p.throttle = 0;
-    p.updateVisual(0);
-    this.wakes.forEach((w) => w.clear());
-    this.spray.clear();
-    this.world.buildAllNow(spot.x, spot.z);
-    this.rig.snap(p);
-    if (spot.name) { this._regionHere = spot.region && spot.region.id; return this.ui.toast(REGION_KINDS[kind].label, 2600); }
-    this.ui.toast({ lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
-  }
-
-  /** a long way from what you're following: jump to open water about 1.5 km short of it, facing it */
-  teleportNear(tx, tz) {
-    if (!this.started) return;
-    const p = this.player;
-    // room the boat needs (a big ship wants proper open water)
-    const need = p.spec.openWaterOnly ? Math.max(30, p.spec.halfBeam * 2.5) : Math.max(3, (p.spec.halfBeam || 1) * 2 + 1.5);
-    const d0 = Math.hypot(p.x - tx, p.z - tz) || 1;
-    const bx = (p.x - tx) / d0, bz = (p.z - tz) / d0; // from the target back toward you
-    let spot = null;
-    // around the circle 1.5 km out, the side you're coming from first, and in a little if need be
-    for (const R of [1500, 1300, 1100, 900, 1700]) {
-      for (let k = 0; k <= 24 && !spot; k++) {
-        const a = Math.atan2(bx, bz) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
-        const cx = tx + Math.sin(a) * R, cz = tz + Math.cos(a) * R;
-        // a short spiral round that point for water with room
-        for (let r = 0; r <= 120 && !spot; r += 12)
-          for (let b = 0; b < (r ? 8 : 1) && !spot; b++) {
-            const x = cx + Math.cos(b * 0.785) * r, z = cz + Math.sin(b * 0.785) * r;
-            if (sdfWorld(x, z) > need) spot = [x, z];
-          }
-      }
-      if (spot) break;
-    }
-    if (!spot) return this.ui.toast('No open water near it to set you down: try another boat', 3000);
-    this._fpsGrace = 5;
-    this.input.resetLever();
-    this.pursuit.end(null);
-    this.fishing.cancel(null);
-    this.trials.cancel(null);
-    if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
-    const S = this.abilities.special;
-    if (S && (S.flying || S.onLand)) { // (a flier: set down on the water, not left hanging in the sky or up on a roof)
-      S.flying = S.landing = S.onLand = false; S.alt = S.climb = 0;
-      p.lift = 0; p.noWalls = false; p.fixedAttitude = false; p.camExtra = 0; p.pitch = p.roll = 0;
-    }
-    p.place(spot[0], spot[1], Math.atan2(tx - spot[0], tz - spot[1]));
-    this.abilities._skierOff();
-    p.throttle = 0;
-    p.updateVisual(0);
-    this.wakes.forEach((w) => w.clear());
-    this.spray.clear();
-    this.world.buildAllNow(spot[0], spot[1]);
-    this.rig.snap(p);
-    this.guide.goal = null; // (route afresh from here)
-    this.ui.toast(`Teleported: about ${(Math.hypot(tx - spot[0], tz - spot[1]) / 1000).toFixed(1)} km to go. Follow the arrow`, 3000);
   }
 
   /** ghost: a recorded run to race (its course replaces a new one) */
@@ -848,59 +579,6 @@ export class Game {
     if (!this.trials.start(type, this.player, ghost ? ghost.course : null, random)) return this.ui.toast('No canal nearby for a trial');
     if (this.trials.course) this.ghosts.begin(this.trials.course, this.player.type);
     if (ghost) this.ghosts.race(ghost);
-  }
-
-
-  /** which figurehead tiers your lions earn now */
-  _lionTiers() {
-    const L = this.lions;
-    return { bronze: L.count >= lionsNeeded('lions'), silver: L.goldCount >= SILVER_FIGURE, gold: L.luckCount >= 5 };
-  }
-
-  /** after a cheat adds lions: the world's lions set out afresh (the ones you now have are gone from it), the
-   *  trophies they earn given at once, and a newly earned figurehead put on the bow. Returns a note for the message */
-  _lionsAdded(before) {
-    const L = this.lions, now = this._lionTiers(), got = [];
-    if (this._lionStart) { L.setup(...this._lionStart); this._lionsKeepClear(); }
-    const had = new Set(Object.keys(this.achievements.got));
-    this.achievements.t = 0; this.achievements.update(0);
-    const tro = Object.keys(this.achievements.got).filter((k) => !had.has(k)).length;
-    if (tro) got.push(tro > 1 ? `${tro} trophies` : '1 trophy');
-    const fresh = ['gold', 'silver', 'bronze'].find((k) => now[k] && !before[k]); // (the best one just earned)
-    const rank = { bronze: 1, silver: 2, gold: 3 }, f = settings.figurehead, cur = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
-    if (fresh) { got.push(`the ${fresh} figurehead`); if (!cur || rank[fresh] > rank[cur]) { settings.figurehead = fresh; saveSettings(); } } // (never swaps a better one off the bow)
-    this._repaint();
-    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(this.player.type, L.count);
-    this._tiersHad = now;
-    return got.length ? ` · earned: ${got.join(', ')}` : '';
-  }
-
-  /** after a cheat takes lions away: whatever they'd earned goes too, and the world's lions are set out afresh
-   *  (as if you'd just arrived: the lost ones stand there to be found again). Returns a note for the message */
-  _lionsTaken() {
-    const L = this.lions, n = L.count, lost = [];
-    // the figurehead tier you no longer have
-    const f = settings.figurehead, tier = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
-    const ok = this._lionTiers();
-    if (tier && !ok[tier]) { // (down to the best one you still have, or none)
-      settings.figurehead = ['gold', 'silver', 'bronze'].find((k) => ok[k]) || false;
-      lost.push(`the ${tier} figurehead${settings.figurehead ? ` (back to ${settings.figurehead})` : ''}`);
-    }
-    // a flag or paint locked behind more lions than you have now
-    const fl = FLAGS.find((x) => x[0] === (settings.flag || ''));
-    if (fl && lionsNeeded(fl[2]) > n) { settings.flag = ''; lost.push(`the ${fl[1].toLowerCase()} flag`); }
-    for (const p of Object.values(settings.paint || {})) for (const part of Object.keys(p)) {
-      const sw = (PAINTS[part] || []).find((x) => x[0] === p[part]);
-      if (sw && lionsNeeded(sw[2]) > n) { p[part] = ''; if (!lost.includes(sw[1].toLowerCase())) lost.push(sw[1].toLowerCase()); }
-    }
-    saveSettings();
-    const tro = this.achievements.revokeLions();
-    if (tro) lost.push(tro > 1 ? `${tro} trophies` : '1 trophy');
-    if (this._lionStart) { L.setup(...this._lionStart); this._lionsKeepClear(); }
-    this._repaint();
-    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(this.player.type, L.count);
-    this._tiersHad = this._lionTiers();
-    return lost.length ? ` · lost: ${lost.join(', ')}` : '';
   }
 
   /** Random world: a fresh page on a new seed, started straight away (no title, no menu to close) */
@@ -938,7 +616,7 @@ export class Game {
       this.daily.friend = { key: dq, ...decodeBeat(qs.get('beat')) };
       this._dailyKey = dq;
       setTimeout(() => this.ui.openMenu('daily-menu'), 300);
-    } else if (!this.tutorial.seen && !qs.has('ghost')) setTimeout(() => this.tutorial.offer(), 1500);
+    } else if (!qs.has('ghost')) setTimeout(() => this.tutorial.boot(), 1500);
     const code = new URLSearchParams(location.search).get('ghost');
     const run = code && decodeChallenge(code);
     if (run) {
@@ -1108,209 +786,6 @@ export class Game {
     this._slowT = this._fastT = 0;
     this._fpsAvg = 60;
     this._fpsGrace = 8;
-  }
-
-  action(a) {
-    // the notices this press raises are 'button notices' (Settings can switch them off; see ui.toast)
-    this.ui.pressing = true;
-    try { return this._action(a); } finally { this.ui.pressing = false; }
-  }
-
-  _action(a) {
-    this.hints.done(a);
-    if (!this.started && a !== 'fullscreen') return;
-    // the liner's movie scene owns the ship: V ends it, little else gets through
-    if (this.voyage.active) {
-      if (a === 'cycleBoat') this.voyage.finish();
-      if (!['menu', 'pause', 'fullscreen', 'mute', 'cycleBoat'].includes(a)) return;
-    }
-    switch (a) {
-      case 'searchlight': {
-        if (this.photo.active) break;
-        const on = this.searchlight.toggle();
-        this.audio.beep(on ? 880 : 520, 0.05);
-        this.ui.toast(on ? '🔦 Searchlight on' : 'Searchlight off', 1200);
-        break;
-      }
-      case 'camera': {
-        const i = (CAMERA_MODES.indexOf(this.rig.mode) + 1) % CAMERA_MODES.length;
-        this.setCamera(CAMERA_MODES[i]);
-        break;
-      }
-      case 'trial':
-        if (this.trials.active) this.trials.cancel('Trial cancelled');
-        else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
-        else if (this.jobs.cargoRun) this.jobs.cancelCargo('Cargo run cancelled');
-        else if (this.deliveries.job) this.deliveries.cancel('Delivery cancelled: the crates go back');
-        else if (this.fires.fire && !this.fires.fire.out) this.fires.cancel('Fire call cancelled');
-        // T only starts a trial when there's nothing on: never from under a job's
-        // panel (whatever put it up), so a cancel can't turn into a sprint
-        else if (!document.getElementById('job').classList.contains('hidden')) this.ui.jobHide();
-        else if (!this.ui.menuOpen && !this.ui.resultOpen) this.startTrial('sprint');
-        break;
-      // wind controls only do anything with the sailboat out
-      case 'windLeft':
-      case 'windRight':
-        if (this.player.spec.sail) turnWind(a === 'windLeft' ? -Math.PI / 12 : Math.PI / 12);
-        break;
-      case 'windSlower':
-      case 'windFaster':
-        if (this.bigMap) { this._zoomMap(a === 'windFaster' ? 0.5 : 2); break; } // - / = zoom the big map
-        if (this.player.spec.sail) {
-          changeWind(a === 'windFaster' ? 1 : -1);
-          const L = windNow();
-          this.ui.toast(wind.storm >= 0.35 ? `${L.name} · ${L.kn} kn: the storm sets the wind` : `${L.name} · ${L.kn} kn`);
-        }
-        break;
-      case 'party':
-        // hidden: become the party yacht out on open water; L again to go back.
-        // Never announced anywhere.
-        if (!this.started) break;
-        if (this.player.type === 'yacht') this.setBoat(this.homeBoat);
-        else this._bigShip('yacht');
-        break;
-      case 'ocean':
-        // hidden: the four-funnelled ocean liner, out on a big lake; O again to go back
-        if (!this.started || this.player.lift > 2) break;
-        if (this.player.type === 'liner') this.setBoat(this.homeBoat);
-        else if (this._bigShip('liner')) this.crashMusic.preload();
-        break;
-      case 'cycleBoat': {
-        // in the air, V swaps between the two fliers, still flying
-        const S = this.abilities.special, flyer = this.player.type === 'seaplane' || this.player.type === 'heli';
-        if (flyer && S && S.flying) {
-          const next = this.player.type === 'seaplane' ? 'heli' : 'seaplane';
-          this.setBoat(next);
-          this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name} (E)`);
-          break;
-        }
-        if (S && S.onLand) { this.ui.toast('Lift off first: you can only switch on the water, or between fliers in the air'); break; }
-        if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
-        // in a big ship, V just takes you back to your own boat
-        if (this.player.spec.openWaterOnly && this.player.type !== 'yacht') {
-          this.setBoat(this.homeBoat);
-          this.ui.toast(`Back in the ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`);
-          break;
-        }
-        // the next boat that fits here (skipping any that don't)
-        const cur = BOAT_ORDER.indexOf(this.player.spec.openWaterOnly ? this.homeBoat : this.player.type);
-        let next = null;
-        for (let k = 1; k <= BOAT_ORDER.length && !next; k++) {
-          const t = BOAT_ORDER[(cur + k) % BOAT_ORDER.length];
-          if (t !== this.player.type && !(settings.skipBoats || []).includes(t) && this.boatFits(t)) next = t;
-        }
-        if (!next) { this.ui.toast('No room to switch boats here'); break; }
-        this.setBoat(next);
-        this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name}${QUIRKS[next].key ? ' (E)' : ''}`);
-        break;
-      }
-      case 'favBoat': {
-        if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
-        // R: straight to your saved boat (saved from the boat picker in the menu)
-        const fav = PLAYER_BOATS[settings.favBoat] ? settings.favBoat : 'dinghy';
-        if (this.player.type === fav) { this.ui.toast(`Already in your ${PLAYER_BOATS[fav].name.toLowerCase()}`); break; }
-        if (!this.switchBoat(fav)) break;
-        this.ui.toast(`${PLAYER_BOATS[fav].name} · ${QUIRKS[fav].name}${QUIRKS[fav].key ? ' (E)' : ''}`);
-        break;
-      }
-      case 'ability':
-        if (this.started) this.abilities.trigger(this.player);
-        break;
-      case 'barge':
-        if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
-        if (BIG_SHIPS.includes(this.player.type)) {
-          // B cycles the big ships; V takes you back to your own boat
-          // (the next one with room to move here: the cruise ship needs far more than the barges)
-          const i0 = BIG_SHIPS.indexOf(this.player.type);
-          let next = null;
-          for (let k = 1; k < BIG_SHIPS.length && !next; k++) { const t = BIG_SHIPS[(i0 + k) % BIG_SHIPS.length]; if (this._bigShip(t)) next = t; }
-          if (!next) { this.ui.toast('No room here for the other big ships: find wider water'); break; }
-          this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The cruise ship: E for the helicopter' : 'Back in the barge', 3000, null, false);
-        } else if (this._bigShip('barge')) {
-          this.ui.toast('All aboard the barge');
-        } else {
-          this.ui.toast('No room for the barge near here: it needs open water about 50 m wide with room ahead to get going');
-        }
-        break;
-      case 'minimap':
-        settings.minimap = !settings.minimap;
-        saveSettings();
-        this.minimap.setVisible(settings.minimap);
-        this.ui.setMinimap(settings.minimap);
-        document.body.classList.toggle('no-minimap', !settings.minimap);
-        break;
-      case 'autopilot':
-        if (this.trials.active) {
-          this.ui.toast('No autopilot during a trial');
-          break;
-        }
-        if (this.autopilot.enabled) {
-          this.autopilot.disable();
-          this.ui.toast('Autopilot off');
-        } else if (this.autopilot.enable(this.player)) {
-          this.ui.toast('Autopilot on');
-        }
-        this.ui.setAutopilot(this.autopilot.enabled);
-        break;
-      case 'hud':
-        this.ui.toggleHud();
-        break;
-      case 'mute':
-        this.audio.setMuted(!this.audio.muted);
-        this.ui.toast(this.audio.muted ? 'Muted' : 'Sound on');
-        break;
-      case 'fish': {
-        if (this.fishing.active) { this.fishing.press(this.player); break; }
-        const p = this.player;
-        if (this.trials.active) break;
-        if (!this._openWater) this.ui.toast('🎣 Fishing is out on open water, away from the canals');
-        else if (p.speed > 0.8) this.ui.toast('🎣 Stop the boat to cast a line');
-        else if (this.jobs.taxi) this.ui.toast('🎣 Not with a passenger aboard');
-        else { if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); } this.fishing.press(p); }
-        break;
-      }
-      case 'row':
-        this._rowPress = true;
-        break;
-      case 'photo':
-        if (!this.started) break;
-        if (this.photo.active) this.photo.exit();
-        else this.photo.enter(new THREE.Vector3(this.player.x, 1, this.player.z));
-        break;
-      case 'menu':
-        if (this.photo.active) { this.photo.exit(); break; }
-        if (this.bigMap) this._toggleMap(false);
-        else this.ui.toggleMenu();
-        break;
-      case 'map':
-        this._toggleMap(!this.bigMap);
-        break;
-      case 'fullscreen':
-        if (document.fullscreenElement) document.exitFullscreen();
-        else document.documentElement.requestFullscreen?.();
-        break;
-
-    }
-  }
-
-  /** the trophy cabinet, with the lions and the cartographer's charts */
-  _renderCabinet() {
-    const L = this.lions, p = this.player;
-    this.ui.renderCabinet(this.achievements.list(), {
-      count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, silverKind: L.silverKind, silverHow: L.silverHow, luck: L.luckCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
-      hint: L.hint(p.x, p.z), money: this.jobs.earned,
-      charts: ['rough', 'exact'].map((k) => ({ kind: k, price: L.price(k), any: !!L.chartTarget(k, p.x, p.z) })),
-    }, (kind) => {
-      const price = L.price(kind);
-      if (!L.chartTarget(kind, p.x, p.z)) return this.ui.toast('Nothing left to chart in this world');
-      if (!this.jobs.spend(price)) return this.ui.toast(`Not enough money: a chart costs €${price} (you have €${Math.floor(this.jobs.earned)})`);
-      const l = L.chart(kind, p.x, p.z);
-      this.audio.chime(2);
-      const need = l.island ? 'the duck boat' : l.column ? 'the seaplane' : l.rio ? 'a gondola' : null; // (the column lion: fly past the top)
-      this.ui.toast(`🗺 ${kind === 'rough' ? 'A rough chart: the lion is in the circle on your map, and the arrow up top points to it' : 'An exact chart: the lion is pinned on your map, with the arrow up top and a gold route line to it'}${need ? `. You’ll need ${need}` : ''} (−€${price})`, 5000);
-      this._renderCabinet();
-      this._updateLionBadge();
-    });
   }
 
   /** no moored boat sits on a lion's boat or raft */
@@ -1509,48 +984,6 @@ export class Game {
     if (!silent) this.ui.toast({ cycle: 'Time passes: day, dusk and night', day: 'Midday', golden: 'Golden hour', night: 'Night', custom: `Time stopped at ${fmtClock(this.clock)}` }[m] || '');
   }
 
-  // ---- the tide planner: the next 24 hours of water, from the moon and the weather forecast ----
-  _renderTides() {
-    const rate = this._hourRate(), stopped = !rate, r = rate || 24 / (60 * (settings.dayMinutes || 30));
-    const fc = this.weather.forecast(this.clock, r);
-    const kindAt = (sec) => (fc.find((f) => sec >= f.from && sec < f.to) || fc[fc.length - 1]).kind;
-    const pts = [];
-    for (let k = 0; k <= 96; k++) {
-      const t = k * 0.25, clock = (this.clock + t) % 24, kind = kindAt(t / r);
-      const h = k === 0 ? this.tide.h : this.tide.target(clock, LOOKS[kind]);
-      pts.push({ t, clock, h, kind });
-    }
-    // the water moves slowly: ease the forecast curve the way the real level follows its target
-    for (let k = 1; k < pts.length; k++) {
-      const step = 0.02 * (0.25 / r); // m it can move in a quarter hour
-      pts[k].h = pts[k - 1].h + Math.max(-step, Math.min(step, pts[k].h - pts[k - 1].h));
-    }
-    const ALTA = 0.85, items = [];
-    // high and low waters
-    for (let k = 1; k < pts.length - 1; k++) {
-      const a = pts[k - 1].h, b = pts[k].h, c = pts[k + 1].h;
-      if (b > a && b >= c && b > 0.1) items.push(`High water at ${fmtClock(pts[k].clock)}: ${b >= 0 ? '+' : '−'}${Math.abs(b).toFixed(2)} m`);
-      else if (b < a && b <= c && b < -0.1) items.push(`Low water at ${fmtClock(pts[k].clock)}: −${Math.abs(b).toFixed(2)} m${b < -0.2 ? ' (deep boats scrape in the narrow rii)' : ''}`);
-    }
-    // acqua alta spells
-    let a0 = null;
-    const spells = [];
-    pts.forEach((p, k) => {
-      if (p.h > ALTA && a0 == null) a0 = k;
-      if ((p.h <= ALTA || k === pts.length - 1) && a0 != null) { spells.push([pts[a0], p]); a0 = null; }
-    });
-    for (const [s0, s1] of spells) items.unshift(`<b>Acqua alta</b> ${s0.t === 0 ? 'now' : `from ${fmtClock(s0.clock)}`} until about ${fmtClock(s1.clock)}${s0.kind === 'storm' || s1.kind === 'storm' ? ', with the storm forecast' : ''}: stranded people to ferry`);
-    if (!spells.length) items.unshift(this.weather.mode === 'auto' ? 'No acqua alta expected in the next day' : 'No acqua alta with the weather fixed as it is');
-    const storms = fc.filter((f) => f.kind === 'storm' && f.from > 0 && f.from * r < 24);
-    if (storms.length && this.weather.mode === 'auto') items.push(`Storm forecast from about ${fmtClock((this.clock + storms[0].from * r) % 24)}: the surge comes with it`);
-    // your boat and the low bridges (the lowest canal bridges clear about 3.15 m at mean water)
-    const air = AIR_DRAFT[this.player.type];
-    const block = air ? 3.15 - air : null;
-    if (air && block < 1.4) items.push(`Your ${this.player.spec.name.toLowerCase()} stands ${air.toFixed(1)} m tall: the lowest bridges stop it above ${block >= 0 ? '+' : '−'}${Math.abs(block).toFixed(2)} m`);
-    if (this.tide.mode !== 'auto') items.push('The tide is fixed in the Time menu: set it to Auto for the real thing');
-    this.ui.renderTides({ pts, now: this.tide.label(), items, alta: ALTA, block: air && block < 1.4 ? block : null, stopped });
-  }
-
   /** game hours per real second (0 when the time is stopped) */
   _hourRate() {
     return settings.timeMode === 'cycle' ? 24 / (60 * (settings.dayMinutes || 30)) : 0;
@@ -1736,52 +1169,6 @@ export class Game {
     fleet.collideAwake(pair);
   }
 
-  _prompts(dt) {
-    const bumped = !!this._bumped;
-    this._bumped = false;
-    const parkMsg = this.parking.update(dt, this.player, this.world, bumped, !this.trials.active);
-    const key = (k) => (IS_TOUCH ? '' : `<kbd>${k}</kbd> `);
-    const jobMsg = this.jobs.update(dt, this.player, !this.trials.active && !this.deliveries.job);
-    this._dockT = (this._dockT || 0) - dt;
-    if (this._dockT <= 0) { this._dockT = 1; this.deliveries.refreshDocks(this.world, this.player); }
-    const delMsg = this.deliveries.update(dt, this.player, !this.trials.active, bumped);
-    // stopped out on open water: a line over the side
-    this._fishT = this._openWater && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
-    this._canFish = this._fishT > 1.5;
-    if (IS_TOUCH) { // (the quirk button: its name, dim when there's nothing to press, glowing when there is)
-      const q = QUIRKS[this.player.type], ap0 = this.abilities.prompt;
-      this.ui.setQuirk(q ? q.name : '', !!(q && q.key) || !!(ap0 && ap0.key) || !!this.abilities.special, !!(ap0 && ap0.key));
-    }
-    if (this.abilities.driftMsg) return this.ui.setPrompt(this.abilities.driftMsg);
-    if (this.trials.active) return this.ui.setPrompt(null);
-    // first-run shortcut hints come first: nothing else bumps them off the pill
-    if (this.input.boost) this.hints.done('boost');
-    if (Math.abs(this.input.throttle) > 0.3 && Math.abs(this.input.steer) > 0.3) this.hints.done('drive');
-    const hint = this.autopilot.enabled || this.player.type === 'yacht' || this.tutorial.active ? null : this.hints.update(dt);
-    if (hint) return this.ui.setPrompt(hint.text, hint.action);
-    if (jobMsg) return this.ui.setPrompt(jobMsg);
-    if (delMsg) return this.ui.setPrompt(delMsg);
-    this._tideMsgT = Math.max(0, (this._tideMsgT || 0) - dt);
-    if (this._tideMsgT > 0) return this.ui.setPrompt('🌊 The tide is too high: this boat won\'t fit under the bridge');
-    if (this._shallow && this.player.speed > 1) return this.ui.setPrompt('🌊 Low water: scraping the bottom in this narrow rio');
-    if (parkMsg) return this.ui.setPrompt(parkMsg);
-    if (this.player.type === 'yacht') return this.ui.setPrompt(null); // the hidden yacht: no prompts at all
-    if (this.fishing.active) return this.ui.setPrompt(null);
-    if (this._festMsg) return this.ui.setPrompt(this._festMsg);
-    if (this._canFish) return this.ui.setPrompt(`${key('J')}Cast a line`, 'fish');
-    const ap = this.abilities.prompt;
-    if (ap) return this.ui.setPrompt(`${ap.key ? key('E') : ''}${ap.text}`, ap.key ? 'ability' : null);
-    if (BIG_SHIPS.includes(this.player.type)) {
-      const next = BIG_SHIPS[(BIG_SHIPS.indexOf(this.player.type) + 1) % BIG_SHIPS.length];
-      return this.ui.setPrompt(`${key('B')}${PLAYER_BOATS[next].name} · ${key('V')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
-    }
-    if (this.player.spec.sail && this.player.throttle > 0.4 && this.player.sailEff < 0.3) {
-      return this.ui.setPrompt('In irons: turn across the wind to fill the sails');
-    }
-    if (this._inLake && !(this.player.lift > 2)) return this.ui.setPrompt(`${key('B')}Take the barge`, 'barge');
-    this.ui.setPrompt(null);
-  }
-
   // Wedged in (say a vaporetto swapped in across a narrow canal): pushing the
   // throttle for a while without getting anywhere, or the hull jammed into a
   // wall, offers a way out.
@@ -1918,6 +1305,8 @@ export class Game {
       if (this.started) {
         this.abilities.update(dt, this.player);
         this.fires.update(dt, this.player);
+        this.airJobs.update(dt, this.player, this.abilities.special);
+        this.townJobs.update(dt, this.player, this.clock, !!this.abilities.special?.flying);
         this.salvage.update(dt, this.player);
       }
       if (this.started) {
@@ -1926,8 +1315,15 @@ export class Game {
           // the minimap's route: to the fare's stand or the delivery, else the next trial gate
           const dest = this.jobs.markers.find((m) => m.kind === 'dest'), gate = this.trials.upcoming[0];
           const lead = this.marketLead || (this.lions.lead && this.lions.lead.kind === 'exact' ? this.lions.lead : null);
-          const goal = dest || this.abilities.lineMarker || (gate ? { x: gate.x, z: gate.z } : null) || lead;
-          this.guide.update(dt, this.player, settings.guideRoute === false ? null : goal);
+          const goal = this.mapPin || this.airJobs.goal || this.townJobs.goal || dest || this.abilities.lineMarker || (gate ? { x: gate.x, z: gate.z } : null) || lead;
+          // (a pin you dropped is always routed to, even with the route line turned off)
+          let path;
+          if (this.abilities.special?.flying && goal) {
+            // flying: as the crow flies, not round the canals
+            path = this.guide.path = [[this.player.x, this.player.z], [goal.x, goal.z]];
+            this.guide.goal = null;
+          } else path = this.guide.update(dt, this.player, settings.guideRoute === false && !this.mapPin && !this.airJobs.goal && !this.townJobs.goal ? null : goal);
+          this._pinUpdate(path);
         }
         this._updateLionBadge();
         this._updateLead();
@@ -2108,7 +1504,11 @@ export class Game {
       const now = performance.now(); // wall clock: a slow frame rate shouldn't make the label lag
       if (!(now < this._whereT)) { this._whereT = now + 400; this._updateWhere(); }
       if (this.bigMap && !(now < this._xyT)) { this._xyT = now + 150; this._updateXY(); }
-      this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers(), guide: this.guide.path });
+      // the minimap redraws everything it shows: 30 times a second is plenty (20 on Low)
+      if (!(now < this._miniT)) {
+        this._miniT = now + (qualityLevel() === 0 ? 50 : 33);
+        this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers(), guide: this.guide.path, pin: this.mapPin });
+      }
     }
     // photos show the place, not the game's markers (the viewpoint ring and its camera, beams, gates)
     const clean = this.photo.active || !!this._snapCb;
@@ -2132,3 +1532,5 @@ export class Game {
     }
   }
 }
+
+Object.assign(Game.prototype, mapMethods, actionsMethods, boatsMethods, travelMethods, lionsMethods, hudMethods);

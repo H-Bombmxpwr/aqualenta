@@ -1,0 +1,198 @@
+// Every key and button press: action(name) and the big switch behind it.
+// Methods of Game (core/game.js), mixed into its prototype.
+import * as THREE from 'three';
+import { settings, saveSettings, CAMERA_MODES } from '../settings.js';
+import { S } from '../../world/layout.js';
+import { wind, windNow, turnWind, changeWind } from '../../environment/wind.js';
+import { Autopilot } from '../../navigation/autopilot.js';
+import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../../boats/playerBoats.js';
+import { QUIRKS } from '../../boats/abilities.js';
+import { Fishing } from '../../missions/fishing.js';
+import { Searchlight } from '../../boats/searchlight.js';
+
+export const actionsMethods = {
+  action(a) {
+    // the notices this press raises are 'button notices' (Settings can switch them off; see ui.toast)
+    this.ui.pressing = true;
+    try { return this._action(a); } finally { this.ui.pressing = false; }
+  },
+
+  _action(a) {
+    this.hints.done(a);
+    if (!this.started && a !== 'fullscreen') return;
+    // the liner's movie scene owns the ship: V ends it, little else gets through
+    if (this.voyage.active) {
+      if (a === 'cycleBoat') this.voyage.finish();
+      if (!['menu', 'pause', 'fullscreen', 'mute', 'cycleBoat'].includes(a)) return;
+    }
+    switch (a) {
+      case 'searchlight': {
+        if (this.photo.active) break;
+        const on = this.searchlight.toggle();
+        this.audio.beep(on ? 880 : 520, 0.05);
+        this.ui.toast(on ? '🔦 Searchlight on' : 'Searchlight off', 1200);
+        break;
+      }
+      case 'camera': {
+        const i = (CAMERA_MODES.indexOf(this.rig.mode) + 1) % CAMERA_MODES.length;
+        this.setCamera(CAMERA_MODES[i]);
+        break;
+      }
+      case 'trial':
+        if (this.trials.active) this.trials.cancel('Trial cancelled');
+        else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
+        else if (this.jobs.cargoRun) this.jobs.cancelCargo('Cargo run cancelled');
+        else if (this.deliveries.job) this.deliveries.cancel('Delivery cancelled: the crates go back');
+        else if (this.fires.fire && !this.fires.fire.out) this.fires.cancel('Fire call cancelled');
+        else if (this.airJobs.job) this.airJobs.cancel('Air job cancelled');
+        else if (this.townJobs.job) this.townJobs.cancel('Town job cancelled');
+        // T only starts a trial when there's nothing on: never from under a job's
+        // panel (whatever put it up), so a cancel can't turn into a sprint
+        else if (!document.getElementById('job').classList.contains('hidden')) this.ui.jobHide();
+        else if (!this.ui.menuOpen && !this.ui.resultOpen) this.startTrial('sprint');
+        break;
+      // wind controls only do anything with the sailboat out
+      case 'windLeft':
+      case 'windRight':
+        if (this.player.spec.sail) turnWind(a === 'windLeft' ? -Math.PI / 12 : Math.PI / 12);
+        break;
+      case 'windSlower':
+      case 'windFaster':
+        if (this.bigMap) { this._zoomMap(a === 'windFaster' ? 0.5 : 2); break; } // - / = zoom the big map
+        if (this.player.spec.sail) {
+          changeWind(a === 'windFaster' ? 1 : -1);
+          const L = windNow();
+          this.ui.toast(wind.storm >= 0.35 ? `${L.name} · ${L.kn} kn: the storm sets the wind` : `${L.name} · ${L.kn} kn`);
+        }
+        break;
+      case 'party':
+        // hidden: become the party yacht out on open water; L again to go back.
+        // Never announced anywhere.
+        if (!this.started) break;
+        if (this.player.type === 'yacht') this.setBoat(this.homeBoat);
+        else this._bigShip('yacht');
+        break;
+      case 'ocean':
+        // hidden: the four-funnelled ocean liner, out on a big lake; O again to go back
+        if (!this.started || this.player.lift > 2) break;
+        if (this.player.type === 'liner') this.setBoat(this.homeBoat);
+        else if (this._bigShip('liner')) this.crashMusic.preload();
+        break;
+      case 'cycleBoat': {
+        // in the air, V swaps between the two fliers, still flying
+        const S = this.abilities.special, flyer = this.player.type === 'seaplane' || this.player.type === 'heli';
+        if (flyer && S && S.flying) {
+          const next = this.player.type === 'seaplane' ? 'heli' : 'seaplane';
+          this.setBoat(next);
+          this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name} (E)`);
+          break;
+        }
+        if (S && S.onLand) { this.ui.toast('Lift off first: you can only switch on the water, or between fliers in the air'); break; }
+        if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
+        // in a big ship, V just takes you back to your own boat
+        if (this.player.spec.openWaterOnly && this.player.type !== 'yacht') {
+          this.setBoat(this.homeBoat);
+          this.ui.toast(`Back in the ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`);
+          break;
+        }
+        // the next boat that fits here (skipping any that don't)
+        const cur = BOAT_ORDER.indexOf(this.player.spec.openWaterOnly ? this.homeBoat : this.player.type);
+        let next = null;
+        for (let k = 1; k <= BOAT_ORDER.length && !next; k++) {
+          const t = BOAT_ORDER[(cur + k) % BOAT_ORDER.length];
+          if (t !== this.player.type && !(settings.skipBoats || []).includes(t) && this.boatFits(t)) next = t;
+        }
+        if (!next) { this.ui.toast('No room to switch boats here'); break; }
+        this.setBoat(next);
+        this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name}${QUIRKS[next].key ? ' (E)' : ''}`);
+        break;
+      }
+      case 'favBoat': {
+        if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
+        // R: straight to your saved boat (saved from the boat picker in the menu)
+        const fav = PLAYER_BOATS[settings.favBoat] ? settings.favBoat : 'dinghy';
+        if (this.player.type === fav) { this.ui.toast(`Already in your ${PLAYER_BOATS[fav].name.toLowerCase()}`); break; }
+        if (!this.switchBoat(fav)) break;
+        this.ui.toast(`${PLAYER_BOATS[fav].name} · ${QUIRKS[fav].name}${QUIRKS[fav].key ? ' (E)' : ''}`);
+        break;
+      }
+      case 'ability':
+        if (this.started) this.abilities.trigger(this.player);
+        break;
+      case 'barge':
+        if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
+        if (BIG_SHIPS.includes(this.player.type)) {
+          // B cycles the big ships; V takes you back to your own boat
+          // (the next one with room to move here: the cruise ship needs far more than the barges)
+          const i0 = BIG_SHIPS.indexOf(this.player.type);
+          let next = null;
+          for (let k = 1; k < BIG_SHIPS.length && !next; k++) { const t = BIG_SHIPS[(i0 + k) % BIG_SHIPS.length]; if (this._bigShip(t)) next = t; }
+          if (!next) { this.ui.toast('No room here for the other big ships: find wider water'); break; }
+          this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The cruise ship: E for the helicopter' : 'Back in the barge', 3000, null, false);
+        } else if (this._bigShip('barge')) {
+          this.ui.toast('All aboard the barge');
+        } else {
+          this.ui.toast('No room for the barge near here: it needs open water about 50 m wide with room ahead to get going');
+        }
+        break;
+      case 'minimap':
+        settings.minimap = !settings.minimap;
+        saveSettings();
+        this.minimap.setVisible(settings.minimap);
+        this.ui.setMinimap(settings.minimap);
+        document.body.classList.toggle('no-minimap', !settings.minimap);
+        break;
+      case 'autopilot':
+        if (this.trials.active) {
+          this.ui.toast('No autopilot during a trial');
+          break;
+        }
+        if (this.autopilot.enabled) {
+          this.autopilot.disable();
+          this.ui.toast('Autopilot off');
+        } else if (this.autopilot.enable(this.player)) {
+          this.ui.toast('Autopilot on');
+        }
+        this.ui.setAutopilot(this.autopilot.enabled);
+        break;
+      case 'hud':
+        this.ui.toggleHud();
+        break;
+      case 'mute':
+        this.audio.setMuted(!this.audio.muted);
+        this.ui.toast(this.audio.muted ? 'Muted' : 'Sound on');
+        break;
+      case 'fish': {
+        if (this.fishing.active) { this.fishing.press(this.player); break; }
+        const p = this.player;
+        if (this.trials.active) break;
+        if (!this._openWater) this.ui.toast('🎣 Fishing is out on open water, away from the canals');
+        else if (p.speed > 0.8) this.ui.toast('🎣 Stop the boat to cast a line');
+        else if (this.jobs.taxi) this.ui.toast('🎣 Not with a passenger aboard');
+        else { if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); } this.fishing.press(p); }
+        break;
+      }
+      case 'row':
+        this._rowPress = true;
+        break;
+      case 'photo':
+        if (!this.started) break;
+        if (this.photo.active) this.photo.exit();
+        else this.photo.enter(new THREE.Vector3(this.player.x, 1, this.player.z));
+        break;
+      case 'menu':
+        if (this.photo.active) { this.photo.exit(); break; }
+        if (this.bigMap) this._toggleMap(false);
+        else this.ui.toggleMenu();
+        break;
+      case 'map':
+        this._toggleMap(!this.bigMap);
+        break;
+      case 'fullscreen':
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen?.();
+        break;
+
+    }
+  },
+};
