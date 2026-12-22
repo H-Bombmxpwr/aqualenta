@@ -1,7 +1,7 @@
 // The sea helicopter: a slim orange light helicopter on two long pontoon
 // floats, like the seaplane's. On the water its rotor's downwash pushes it along slowly
 // (a few knots, turning on the spot). E lifts it straight up to cruising
-// height, anywhere; up there it flies at up to 140 kn (faster than the foil,
+// height, anywhere; up there it flies at up to 189 kn (faster than the foil,
 // slower than the seaplane) and climbs over whatever's ahead by itself. E again
 // brings it straight down onto whatever is below: the water, a quay, a square or
 // a rooftop. On land it sits where it landed until E takes it up again.
@@ -18,7 +18,7 @@ import { navLights } from './navLights.js';
 import { hitAhead, waterNear, terrainAt } from './seaplane.js';
 
 const CRUISE = 85; // m: cruising height
-const FLY = 72; // m/s: top speed in the air (140 kn)
+const FLY = 97; // m/s: top speed in the air (189 kn: still well short of the seaplane's 211)
 const ROTOR = [0, 3.85, 0.15], TAIL = [-0.24, 2.95, -6.85];
 const R_MAIN = 5.6;
 
@@ -157,13 +157,14 @@ export class SeaHeli {
     // in the air: it turns on the spot as well as at speed, and nothing slips sideways
     m.latDrag *= 3;
     m.turn *= 0.9;
-    // airspeed: the throttle sets it, from a hover up to 140 kn; reverse brakes to a hover. Landing, it slows
+    // airspeed: the throttle sets it, from a hover up to 189 kn; reverse brakes to a hover. Landing, it slows
     // right down near the ground so you can pick your spot
     const thr = Math.max(0, p.throttle) * (p.boosting ? 1 : 0.9) + (p.boosting ? 0.1 : 0);
     let want = FLY * thr;
     if (this.landing) want = Math.min(want, this.alt - (this.surf || 0) < 30 ? 9 : 30);
     const v = Math.max(0, p.forwardSpeed);
-    const nv = want > v ? Math.min(want, v + 4 * dt) : Math.max(want, v - (p.throttle < -0.1 ? 9 : 4) * dt);
+    // (it gathers speed at 6 m/s² and sheds it as quickly; reverse brakes harder)
+    const nv = want > v ? Math.min(want, v + 6 * dt) : Math.max(want, v - (p.throttle < -0.1 ? 13.5 : 6) * dt);
     p.vx = Math.sin(p.heading) * nv;
     p.vz = Math.cos(p.heading) * nv;
     m.drag = 0;
