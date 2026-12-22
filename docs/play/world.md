@@ -112,7 +112,9 @@ Walled shipyard (after the Arsenale)
 : A rectangle of brick walls and long sheds round an inner basin. You enter through a water gate between two
   crenellated towers. Inside, big three-masted ships are fitting out at the quay, hulls stand in their ribs
   on the slipways, and there's a dry dock and a crane. Down the middle of the basin, lengthwise, lies one
-  giant old ship of the line, three gun decks high, its masts towering over the sheds; steer round it.
+  giant old ship of the line, three gun decks high, its masts towering over the sheds; steer round it. Each
+  ship has its own paint (oxblood, navy, bottle green, ochre, teal, plum or tar black, with gilt, cream or
+  red-ochre bands), and their sterns are closed transoms with rows of lit windows.
 
 Mainland port
 : A long industrial waterfront with deep docks. Gantry cranes stand over stacks of containers, with oil
@@ -121,7 +123,9 @@ Mainland port
   barges ply the basin.
 
 River & locks (after the Brenta)
-: Farmland crossed by a slow river between grassy levees, with poplars and Palladian villas.
+: Farmland crossed by a slow river between grassy levees, with poplars and Palladian villas. The fields
+  are planted in strips: wheat in rows with round hay bales, vineyards on their posts, tall maize, orchards
+  of fruit trees, and pasture with haystacks, with a farmhouse, a barn and a yard here and there.
   - **Locks:** come up slowly and the keeper swings the gates open. Go in and stop, and the gates shut
     behind you. The chamber fills, then the far gates open.
   - **Swing bridges:** they turn aside as you come.

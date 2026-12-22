@@ -20,6 +20,8 @@ function shape(r, u, v) {
 }
 // the ships fitting out: [u, v, half length, half beam, masts], along the +v
 // quay and one in the dry dock; each solid to boats
+const HULLS = ['#923428', '#2e4776', '#376e46', '#b48a3a', '#2a2622', '#2b7672', '#84486e'].map(col); // oxblood, navy, bottle green, ochre, tar black, teal, plum
+const BANDS = ['#c9a54a', '#e8e0cc', '#b8552e'].map(col); // gilt, cream, red ochre
 function ships(r) {
   if (r._ships) return r._ships;
   const out = [], q = r.B - T - 12, span = (r.A - T) * 2 - 120;
@@ -197,7 +199,11 @@ function plan(r) {
     const [x, z] = f.grid(su, sv);
     S.push({ x, z, build(out) {
       const b = out.plain;
-      const body = k % 2 ? col('#2a2420') : col('#3a2a20'), band = col('#c9a54a'), deck = col('#9a7a52');
+      // each its own paint: a hull colour of the old yards, and gilt, cream or red-ochre bands (no two alike in a yard)
+      const pk = Math.floor(r.h(40) * HULLS.length);
+      let hi = (pk + k * 3) % HULLS.length;
+      if (giant && hi === 4) hi = 0; // (the giant's in colour: black would hide it)
+      const body = HULLS[hi], band = BANDS[Math.floor(r.h(41 + k) * BANDS.length) % BANDS.length], deck = col('#9a7a52');
       b.withPlacement(x, 0, z, yawU, () => {
         // (vs scales its heights: the giant's hull stands three times as tall)
         const n = giant ? 48 : 14, top = 6.5 * vs, Y = (y) => y * vs;
@@ -218,6 +224,23 @@ function plan(r) {
             }
           }
           b.quad([-w0, top, z0], [w0, top, z0], [w1, top, z1], [-w1, top, z1], deck, [0, 1, 0]);
+        }
+        // the transom: the flat stern closing the hull (it was open, a hole into an empty hull), a gilt band
+        // and a row of stern windows across it, glowing at the giant's three decks
+        {
+          const ws = hb * Math.sqrt(0.35), z = -hl - 0.02, N = [0, 0, -1];
+          b.quad([ws * 0.55, Y(-2), z], [-ws * 0.55, Y(-2), z], [-ws, Y(2.2), z], [ws, Y(2.2), z], body, N);
+          b.quad([ws, Y(2.2), z], [-ws, Y(2.2), z], [-ws, top, z], [ws, top, z], body, N);
+          const rows = giant ? [0.55, 0.8] : [0.8];
+          for (const dk of rows) {
+            const yb = top * dk;
+            b.quad([ws + 0.05, yb - Y(0.9), z - 0.03], [-ws - 0.05, yb - Y(0.9), z - 0.03], [-ws - 0.05, yb - Y(0.4), z - 0.03], [ws + 0.05, yb - Y(0.4), z - 0.03], band, N);
+            const nw = giant ? 7 : 4;
+            for (let w = 0; w < nw; w++) {
+              const wx = -ws * 0.8 + (w + 0.5) * (ws * 1.6) / nw;
+              b.box(wx - 0.35 * vs, yb - Y(0.25), z - 0.06, wx + 0.35 * vs, yb + Y(0.35), z - 0.02, col('#e8c46a'), { noTop: true });
+            }
+          }
         }
         // the stern castle and its lantern
         b.box(-hb * 0.62, top, -hl, hb * 0.62, top + Y(4.2), -hl + hl * 0.22, body, { top: deck });

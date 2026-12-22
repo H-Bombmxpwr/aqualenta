@@ -155,6 +155,7 @@ function plan(r) {
       T.push({ x, z, build(out) { poplar(out.plain, x, z, height(r, x, z), hash(Math.round(t), sg, 9936)); } });
     }
   }
+  farms(r, T);
   // villas facing the river, a portico of columns and a pediment, gardens in front
   for (let t = -r.R * 0.8, i = 0; t < r.R * 0.8; t += 95, i++) {
     if (r.locks.some((tk) => Math.abs(t - tk) < 70) || r.bridges.some((tb) => Math.abs(t - tb) < 40)) continue;
@@ -191,4 +192,131 @@ function plan(r) {
   }
   return T;
 }
+// ---- the fields: crops on the strips the ground is painted in (the same strip, the same crop), and a
+// farmhouse here and there. A patch is a strip's width (42 m along the river) by 40 m across; rows run across.
+const STRIP = 42, PATCH = 40;
+const CORN = col('#5f8a3a'), CORN_TOP = col('#c9b66a'), VINE = col('#3f6a2e'), POST = col('#7a6248'), BALE = col('#d9c27a');
+const TRUNK = col('#6b5440'), LEAF = col('#5a8a3c'), LEAF2 = col('#6f9a45'), FRUIT = col('#d8642e'), HAY = col('#cdb36a');
+const FARM = ['#e8cf9f', '#e6c08e', '#efd9b0'].map(col);
+
+/** what a strip grows (as terrainCell paints it): 'wheat', 'green' (vines or maize) or 'grass' (an orchard or pasture) */
+function cropOf(r, strip, side) {
+  const k = hash(strip, side, r.I * 7 + 9933);
+  return k < 0.35 ? 'wheat' : k < 0.65 ? 'green' : 'grass';
+}
+
+/** a point on the fields: t along the river's straight axis, across from the river's line (as coords() gives
+ *  them), and the across direction there, which is the same everywhere, so rows keep to their strips */
+function fieldAt(r, t, across) {
+  const a = across + r.amp * Math.sin(t * r.k + r.ph);
+  return [r.cx + r.dx * t - r.dz * a, r.cz + r.dz * t + r.dx * a, { tx: r.dx, tz: r.dz }];
+}
+
+function farms(r, T) {
+  const at = (t, across) => fieldAt(r, t, across);
+  const start = HW + 34; // (past the levee and the poplars)
+  const villaSlot = (t, sg, across) => {
+    // the villas stand every 95 m, alternate sides, out to about HW + 80, with their gardens
+    for (let tv = -r.R * 0.8, i = 0; tv < r.R * 0.8; tv += 95, i++) if ((i % 2 ? 1 : -1) === sg && Math.abs(t - tv) < 34 && across < HW + 84) return true;
+    return false;
+  };
+  for (let s0 = Math.floor(-r.R / STRIP); s0 * STRIP < r.R; s0++) {
+    for (const sg of [-1, 1]) {
+      const side = sg > 0 ? 1 : 0, crop = cropOf(r, s0, side);
+      const tc = s0 * STRIP + STRIP / 2;
+      const vineyard = hash(s0, side, r.I * 7 + 9940) < 0.5, orchard = hash(s0, side, r.I * 7 + 9941) < 0.5;
+      const farmAt = hash(s0, side, r.I * 7 + 9942) < 0.22 ? Math.floor(2 + hash(s0, side, 9943) * 6) : -1; // which patch holds the farmhouse
+      for (let k = 0; ; k++) {
+        const ac = start + k * PATCH + PATCH / 2;
+        const [x, z, p] = at(tc, sg * ac);
+        if (shore(r, x, z) > -22 || k > 40) break;
+        if (villaSlot(tc, sg, ac)) continue;
+        if (k === farmAt) { T.push({ x, z, build(out, quality, building) { farmhouse(out, r, at, tc, sg * ac, sg, p, building, quality); } }); continue; }
+        T.push({ x, z, build(out, quality) { patch(out.plain, r, at, s0, sg, ac, crop, vineyard, orchard, quality); } });
+      }
+    }
+  }
+}
+
+function patch(b, r, at, s0, sg, ac, crop, vineyard, orchard, quality) {
+  const t0 = s0 * STRIP + 2.5, t1 = s0 * STRIP + STRIP - 2.5; // (a track between strips)
+  const nearRoad = (t) => r.bridges.some((tb) => Math.abs(t - tb) < 6) || r.locks.some((tk) => Math.abs(t - tk) < 8);
+  const lo = quality === 0 ? 2 : 1; // (Low: every other row)
+  const row = (t, w, h0, h1, c, top) => {
+    if (nearRoad(t)) return;
+    const [x, z, p] = at(t, sg * ac);
+    const ends = [at(t, sg * (ac - PATCH / 2 + 2)), at(t, sg * (ac + PATCH / 2 - 2))];
+    if (ends.some(([ex, ez]) => shore(r, ex, ez) > -14)) return;
+    const y = height(r, x, z);
+    b.obox(x, z, -p.tz, p.tx, PATCH / 2 - 2, w / 2, y - 0.25, y + h1 - h0, c, top ? { top } : undefined);
+  };
+  const hv = (a, k) => hash(s0 * 31 + a, Math.round(ac) + k, r.I * 7 + 9950);
+  if (crop === 'wheat') {
+    const tone = shade(WHEAT, 0.92 + hv(0, 0) * 0.12);
+    for (let i = 0, t = t0; t < t1; t += 2.1 * lo, i++) row(t, 1.2, 0, 0.75, tone, shade(tone, 1.08));
+    // a few round bales where it's been cut
+    if (hv(1, 0) < 0.45) for (let i = 0; i < 3; i++) {
+      const [x, z] = at(t0 + 4 + hv(2, i) * (t1 - t0 - 8), sg * (ac - 14 + hv(3, i) * 28));
+      const y = height(r, x, z);
+      b.cyl(x, z, y - 0.1, y + 1.3, 0.75, 0.75, 8, BALE, { top: shade(BALE, 0.88) });
+    }
+  } else if (crop === 'green' && vineyard) {
+    // vines on wires between posts: a leafy hedge on a row of posts
+    for (let t = t0 + 1; t < t1; t += 3 * lo) {
+      row(t, 0.7, 0, 1.6, VINE, shade(VINE, 1.15));
+      for (let a = -PATCH / 2 + 3; a <= PATCH / 2 - 3; a += 8) {
+        const [x, z] = at(t, sg * (ac + a));
+        if (shore(r, x, z) > -14 || nearRoad(t)) continue;
+        const y = height(r, x, z);
+        b.cyl(x, z, y - 0.2, y + 1.9, 0.07, 0.07, 4, POST);
+      }
+    }
+  } else if (crop === 'green') {
+    // maize: tall green rows, the tassels gold on top
+    for (let t = t0; t < t1; t += 1.7 * lo) row(t, 0.8, 0, 2.3, CORN, CORN_TOP);
+  } else if (orchard) {
+    // fruit trees in a grid, a few oranges showing
+    for (let t = t0 + 2; t < t1; t += 6.5 * lo) for (let a = -PATCH / 2 + 3.5; a < PATCH / 2 - 2; a += 6.5) {
+      if (nearRoad(t)) continue;
+      const [x, z] = at(t, sg * (ac + a));
+      if (shore(r, x, z) > -14) continue;
+      const y = height(r, x, z), s = 0.85 + hv(4, Math.round(a)) * 0.3;
+      b.cyl(x, z, y - 0.2, y + 1.3 * s, 0.16, 0.13, 5, TRUNK);
+      b.cyl(x, z, y + 1.1 * s, y + 2.4 * s, 1.3 * s, 1.5 * s, 7, LEAF, { noTop: true });
+      b.cyl(x, z, y + 2.4 * s, y + 3.4 * s, 1.5 * s, 0.4 * s, 7, LEAF2);
+      if (quality > 0 && hv(5, Math.round(a)) < 0.5) b.box(x + 1.2 * s, y + 1.9 * s, z - 0.15, x + 1.5 * s, y + 2.2 * s, z + 0.15, FRUIT);
+    }
+  } else {
+    // pasture: haystacks with a pole up the middle, here and there
+    for (let i = 0; i < 2 + Math.floor(hv(6, 0) * 3); i++) {
+      const [x, z] = at(t0 + 4 + hv(7, i) * (t1 - t0 - 8), sg * (ac - 15 + hv(8, i) * 30));
+      if (shore(r, x, z) > -14) continue;
+      const y = height(r, x, z);
+      b.cyl(x, z, y - 0.2, y + 1.6, 1.6, 1.4, 8, HAY, { noTop: true });
+      b.cyl(x, z, y + 1.6, y + 3.2, 1.4, 0.15, 8, shade(HAY, 1.06));
+      b.cyl(x, z, y + 3.1, y + 3.8, 0.06, 0.06, 4, POST);
+    }
+  }
+}
+
+/** a farmhouse in its patch, facing the river, with a barn beside it and a yard */
+function farmhouse(out, r, at, t, off, sg, p, building, quality) {
+  const rng = rngFor(r, 900 + Math.round(t) * 3 + (sg > 0 ? 1 : 0));
+  const [x, z] = at(t, off);
+  const y = height(r, x, z);
+  const hw = 7 + rng() * 3, hd = 5.5;
+  const nx = -p.tz * -sg, nz = p.tx * -sg;
+  const C = [[-hw, hd], [hw, hd], [hw, -hd], [-hw, -hd]].map(([a, b]) => at(t + a, off - sg * b).slice(0, 2));
+  building(out, rng, C, [nx, nz], { base: y, frontDetails: quality > 0, quality, floors: 2, style: 3, color: FARM[Math.floor(rng() * FARM.length)] });
+  // the barn: a long low shed with a dark roof, open on the yard side
+  const [bx, bz, bp] = at(t + hw + 9, off);
+  const by = height(r, bx, bz);
+  out.plain.obox(bx, bz, -bp.tz, bp.tx, 9, 4.5, by - 0.2, by + 4.2, col('#a8744c'), { top: col('#6a4a36') });
+  // the yard: beaten earth in front, a stack of hay
+  const [yx, yz] = at(t, off - sg * (hd + 7));
+  out.plain.obox(yx, yz, -p.tz, p.tx, 6, hw + 6, y - 0.25, y + 0.05, PATH);
+  out.plain.cyl(yx + 4, yz, y, y + 1.4, 1.2, 1.0, 8, HAY, { noTop: true });
+  out.plain.cyl(yx + 4, yz, y + 1.4, y + 2.6, 1.0, 0.1, 8, shade(HAY, 1.06));
+}
+
 export { coords as riverCoords, halfWidth as riverHalfWidth, LOCK_HL, LOCK_HW, HW as RIVER_HW };
