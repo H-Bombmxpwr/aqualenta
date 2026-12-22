@@ -9,8 +9,18 @@ export const WIND_LEVELS = [
   { name: 'Strong', k: 1.7, kn: 25 },
 ];
 
-export const wind = { from: 2.3, level: 2 };
-export const windStrength = () => WIND_LEVELS[wind.level].k;
+// a storm blows a gale, whatever the panel's set to (storm: 0..1, from the weather, set each frame by the game)
+const GALE = { name: 'Gale', k: 2.3, kn: 40 };
+export const wind = { from: 2.3, level: 2, storm: 0 };
+/** the wind blowing now: the panel's level, or in a storm a gale (rising with it) */
+export function windNow() {
+  const L = WIND_LEVELS[wind.level];
+  if (wind.storm < 0.35) return L;
+  const f = Math.min(1, (wind.storm - 0.35) / 0.45);
+  const k = Math.max(L.k, L.k + (GALE.k - L.k) * f);
+  return f >= 1 ? GALE : { name: f > 0.5 ? 'Gale' : 'Near gale', k, kn: Math.round(Math.max(L.kn, L.kn + (GALE.kn - L.kn) * f)) };
+}
+export const windStrength = () => windNow().k;
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 

@@ -14,7 +14,7 @@ import { PlayerBoat, wakeFor } from '../boats/player.js';
 import { Hints } from '../ui/hints.js';
 import { PartyMusic } from '../easter/partyMusic.js';
 import { Music } from '../audio/music.js';
-import { wind, WIND_LEVELS, windRel, turnWind, setWindFrom, changeWind } from '../environment/wind.js';
+import { wind, windNow, windRel, turnWind, setWindFrom, changeWind } from '../environment/wind.js';
 import { Wake } from '../boats/wake.js';
 import { Traffic } from '../boats/traffic.js';
 import { Pedestrians } from '../life/pedestrians.js';
@@ -66,7 +66,7 @@ import { HullSounds } from '../audio/hullSounds.js';
 import { NavLights } from '../environment/navLights.js';
 import { Searchlight } from '../boats/searchlight.js';
 import { cityPhase } from '../life/schedule.js';
-import { Lions } from '../missions/lions.js';
+import { Lions, SILVER_FIGURE } from '../missions/lions.js';
 import { Guide } from '../navigation/guide.js';
 import { AirTraffic } from '../life/airTraffic.js';
 import { Achievements } from '../missions/achievements.js';
@@ -433,16 +433,20 @@ export class Game {
     this.applyQuality();
     this.spray.setViewport(window.innerHeight * this.renderer.getPixelRatio(), this.camera.fov);
     this.spawn();
-    this.rig.setMode('cinematic');
-    this.rig.titleShots = true;
+    // straight into a world (a new seed, a shared link): no title fly-round first
+    const auto = new URLSearchParams(location.search).has('autostart');
+    this.rig.setMode(auto ? settings.camera : 'cinematic');
+    this.rig.titleShots = !auto;
+    if (auto) { this.ui.hideTitle(); document.getElementById('title').classList.add('hidden'); }
 
     window.addEventListener('resize', () => this.resize());
+    // a new world is a new page: a changed seed in the URL reloads, straight into driving if you were playing
     window.addEventListener('hashchange', () => {
       const s = seedFromHash(location.hash);
-      if (s !== null && s !== getSeed()) this.regenerate(s);
+      if (s !== null && s !== getSeed()) this.goToSeed(s, this.started);
     });
 
-    if (new URLSearchParams(location.search).has('autostart')) setTimeout(() => this.start(), 50);
+    if (auto) setTimeout(() => this.start(), 0);
     window.__game = this; // handy for debugging in the console
     this.debug = { toGrid, cellOpen };
     this.layout = layout;
@@ -513,8 +517,17 @@ export class Game {
     }
     const seed = parseInt(hex, 16) >>> 0;
     if (seed === getSeed()) return this.ui.toast('Already here');
-    this.regenerate(seed);
-    this.ui.toast(`World #${seedToHex(seed)}`);
+    this.goToSeed(seed);
+  }
+
+  /** open world `seed`: a fresh page on its URL (a new world is a new page), and with `start` straight into driving.
+   *  (Setting location.href with only the hash changed wouldn't reload, so it's rewritten in place, then reloaded.) */
+  goToSeed(seed, start = true) {
+    const q = new URLSearchParams(location.search);
+    if (start) q.set('autostart', ''); else q.delete('autostart');
+    const qs = q.toString().replace(/autostart=(&|$)/, 'autostart$1').replace(/&$/, '');
+    history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}#${seedToHex(seed >>> 0)}`);
+    location.reload();
   }
 
   /** would boat `type` fit where the player is now? Its hull outline (plus the
@@ -783,7 +796,7 @@ export class Game {
   /** which figurehead tiers your lions earn now */
   _lionTiers() {
     const L = this.lions;
-    return { bronze: L.count >= lionsNeeded('lions'), silver: L.goldCount >= 25, gold: L.luckCount >= 5 };
+    return { bronze: L.count >= lionsNeeded('lions'), silver: L.goldCount >= SILVER_FIGURE, gold: L.luckCount >= 5 };
   }
 
   /** after a cheat adds lions: the world's lions set out afresh (the ones you now have are gone from it), the
@@ -832,9 +845,7 @@ export class Game {
 
   /** Random world: a fresh page on a new seed, started straight away (no title, no menu to close) */
   newSeed() {
-    const q = new URLSearchParams(location.search);
-    q.set('autostart', '');
-    location.href = `${location.pathname}?${q.toString().replace(/autostart=(&|$)/, 'autostart$1')}#${seedToHex(randomSeed())}`;
+    this.goToSeed(randomSeed());
   }
 
   copyLink() {
@@ -1081,8 +1092,8 @@ export class Game {
         if (this.bigMap) { this._zoomMap(a === 'windFaster' ? 0.5 : 2); break; } // - / = zoom the big map
         if (this.player.spec.sail) {
           changeWind(a === 'windFaster' ? 1 : -1);
-          const L = WIND_LEVELS[wind.level];
-          this.ui.toast(`${L.name} · ${L.kn} kn`);
+          const L = windNow();
+          this.ui.toast(wind.storm >= 0.35 ? `${L.name} · ${L.kn} kn: the storm sets the wind` : `${L.name} · ${L.kn} kn`);
         }
         break;
       case 'party':
@@ -1922,7 +1933,7 @@ export class Game {
     this.rig.holdOrbit = this._fishHold;
     if (this.photo.active) this.photo.update(dt);
     else if (this.voyage.active) this.voyage.camera(dt);
-    else this.rig.update(dt, this._cineSubject(this._viewBody(), dt), this.autopilot.enabled ? this.autopilot.path : null);
+    else this.rig.update(this.ui.menuOpen ? 0 : dt, this._cineSubject(this._viewBody(), this.ui.menuOpen ? 0 : dt), this.autopilot.enabled ? this.autopilot.path : null); // (a menu holds the camera still too)
     // on the title the autopilot cruises on: on a camera cut, bring it quietly back near the start if it has
     // wandered off, so you begin near 0, 0 (in whichever world is showing) without a jump when you press start
     if (this.rig.shotCut) {
@@ -1930,17 +1941,17 @@ export class Game {
       if (!this.started) { const s = findStart(), p = this.player; if (Math.hypot(p.x - s.x, p.z - s.z) > 250) this.spawn(); }
     }
     this._timeOfDay(paused ? 0 : dt);
-    this.atmosphere.update(dt, this.camera, this.player);
+    this.atmosphere.update(paused ? 0 : dt, this.camera, this.player); // (a menu stops the clouds)
     {
       // around the giant islands the air clears: push the fog right back and
       // fill the distance with low-detail scenery
       const [pgx, pgz] = toGrid(this.player.x, this.player.z);
       const base = this.atmosphere.baseFog;
       let far = nearGiant(pgx, pgz, 900) ? Math.max(base, 1500) : base;
-      // up in the seaplane: the view opens out with height (to ~2 km at cruise),
-      // the far scenery filling in the lagoons, islands and city beyond
+      // up in the seaplane: the view opens out with height (to ~2 km at cruise), the far scenery filling in
+      // the lagoons, islands and city beyond. Only in clear air, though: in fog or a storm you fly in it, blind
       const alt = this.player.noWalls ? this.player.lift || 0 : 0;
-      if (alt > 8) far = Math.max(far, Math.min(2100, base + alt * 17));
+      if (alt > 8) far = Math.max(far, base + (Math.min(2100, base + alt * 17) - base) * this.weather.clearAir);
       far *= this.weather.fogMul;
       this.atmosphere.setFogTarget(far, this._snapFog ? 10 : dt);
       this._snapFog = false;
@@ -1950,7 +1961,8 @@ export class Game {
       if (this._cullT <= 0) { this._cullT = 0.25; this.world.cull(this.camera.position, fog); }
       this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.radius - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0, this.world.leadWorld);
     }
-    this.water.update(dt, this.camera.position, Math.min(1, this.player.sea + this.player.chop * 0.9), Math.min(1, (this.player.chop || 0) * 1.3));
+    wind.storm = Math.min(1, (this.player.chop || 0) * 1.3); // (a storm blows a gale for the sailboat)
+    this.water.update(paused ? 0 : dt, this.camera.position, Math.min(1, this.player.sea + this.player.chop * 0.9), Math.min(1, (this.player.chop || 0) * 1.3));
     this.partyMusic.update(dt);
     if (this.bigMap) this._drawBigMap(dt);
 
@@ -1977,7 +1989,7 @@ export class Game {
     // sailboat wind panel (only while sailing)
     const sailing = this.started && !!this.player.spec.sail;
     if (sailing) {
-      const L = WIND_LEVELS[wind.level], pl = this.player;
+      const L = windNow(), pl = this.player;
       this.ui.setWind(true, windRel(pl.heading), `${L.name} · ${L.kn} kn`, Math.max(0, pl.throttle) * pl.sailEff, pl.sailEff < 0.3);
     } else if (this._windShown) this.ui.setWind(false);
     this._windShown = sailing;

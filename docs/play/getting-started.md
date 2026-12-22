@@ -57,7 +57,8 @@ https://your-host/#715b8c74
 ```
 
 The same seed always builds the same city, with the same canals, islands, regions and lions. Share the link to
-share the city. The minimap shows your coordinates along its lower edge. You can type a new seed under *Settings → World*, or press *Random world*: the game reloads on a new seed and starts you straight off driving. A new world clears *Recent* of
+share the city. The minimap shows your coordinates along its lower edge. You can type a new seed under *Settings → World*, or press *Random world*. Either way the game reloads on the
+new world and starts you straight off driving, as it does whenever the world code in the address changes. A new world clears *Recent* of
 the old world's messages and clues; your trophies stay.
 
 ## Address options

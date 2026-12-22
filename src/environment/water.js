@@ -67,8 +67,8 @@ export class Water {
             vec3 a = texture2D(tNormals, uv0).rgb, b = texture2D(tNormals, uv1).rgb;
             vec3 n = a + b + texture2D(tNormals, uv2).rgb * 0.7;
             n = n / 2.7 * 2.0 - 1.0;
-            // a storm: long rows of swell rolling through (one more, broad, fast sample), and much rougher on top
-            vec3 sw = texture2D(tNormals, p / 150.0 + vec2(uTime / 19.0, uTime / 27.0)).rgb * 2.0 - 1.0;
+            // a storm: long rows of swell rolling slowly through (one more, broad sample, ~2-3 m/s), and much rougher on top
+            vec3 sw = texture2D(tNormals, p / 150.0 + vec2(uTime / 62.0, uTime / 88.0)).rgb * 2.0 - 1.0;
             n += sw * 1.6 * uStorm;
             float k = uChop * (1.0 + 1.3 * uStorm);
             // crests: where the two quick samples peak together (bright in both), the steepest bits break white
@@ -149,7 +149,7 @@ export class Water {
 
   /** sea 0..1 (sheltered canal .. open lagoon) */
   update(dt, focus, sea = 0.2, storm = 0) {
-    this.uniforms.uTime.value += dt * (1 + 1.1 * storm); // (a storm's sea runs faster)
+    this.uniforms.uTime.value += dt * (1 + 0.25 * storm); // (a storm's sea runs a little faster: rougher, not racing)
     this.uniforms.uStorm.value += (storm - this.uniforms.uStorm.value) * Math.min(1, dt * 0.5);
     this.uniforms.uChop.value = 0.5 + 0.42 * sea;
     if (this.mesh) {

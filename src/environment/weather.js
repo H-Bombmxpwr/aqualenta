@@ -62,6 +62,11 @@ export class Weather {
     return 1 - 0.78 * this.lv.fog - 0.25 * this.lv.rain;
   }
 
+  /** how clear the air is, 0 (fog, a storm) .. 1 (clear): height only opens the view out as far as this lets it */
+  get clearAir() {
+    return Math.max(0, 1 - 2 * (0.78 * this.lv.fog + 0.25 * this.lv.rain));
+  }
+
   setMode(m) {
     this.mode = m;
     if (m !== 'auto') this.kind = m;

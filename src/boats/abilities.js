@@ -431,9 +431,9 @@ export class Abilities {
   // ---- speedboat: water-skier on a tow line ----
   _skierOn(p) {
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-    this.skier = { x: p.x - fx * 18, z: p.z - fz * 18, heading: p.heading, swing: 0, y: -0.6, down: 0 };
+    this.skier = { x: p.x - fx * 9, z: p.z - fz * 9, heading: p.heading, swing: 0, y: -0.6, down: 0 };
     this.g.scene.add(this.skierMesh, this.rope);
-    p.camExtra = 12; // pull the chase camera back to keep the skier in shot
+    p.camExtra = 6; // pull the chase camera back a little, so the skier rides between it and the boat
     this.g.ui.toast('Skier out! Keep it above 12 kn and away from the walls');
   }
 
@@ -452,7 +452,7 @@ export class Abilities {
     const tx = p.x + fx * tow[2] * sc, tz = p.z + fz * tow[2] * sc, ty = tow[1] * sc + p.heave;
     // swing out wide on the turns (opposite the turn), easing back to straight behind
     s.swing += (Math.max(-1.1, Math.min(1.1, p.yawRate * 1.6)) - s.swing) * Math.min(1, dt * 1.3);
-    const LEN = 13;
+    const LEN = 6.5; // (short enough that the chase camera sees the skier between it and the boat)
     const a = p.heading + Math.PI + s.swing;
     const wx = tx + Math.sin(a) * LEN, wz = tz + Math.cos(a) * LEN;
     s.x += (wx - s.x) * Math.min(1, dt * 4);

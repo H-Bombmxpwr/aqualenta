@@ -69,19 +69,19 @@ Cheats
   | Code | Does |
   | --- | --- |
   | `LEONI` | every bronze lion (and this world's silver one) |
-  | `LEONE` | the next bronze lion you haven't got |
+  | `LEONE` | a bronze lion you haven't got (one standing in this world, if there is one) |
   | `ARGENTO` | this world's silver lion |
   | `ARGENTO25` / `ARGENTO50` | +25 / +50 silver lions |
   | `ORO` / `ORO5` / `ORO10` | +1 / +5 / +10 gold lions |
   | `FORTUNA` | a gold lion washes up just ahead of you |
   | `MENOORO` / `MENOARGENTO` / `MENOLEONE` | take away one gold lion / one silver lion / one bronze lion at random |
-
-  Lion cheats count as if you'd found (or lost) the lions for real. Trophies are given or taken back to match, a figurehead you've newly earned goes on your bow (and one you no longer qualify for drops to the best you still have), and the world's lions are set out afresh. A bronze lion taken away goes back to its spot in the world you're in, ready to find again.
   | `NOLEONI` | empties your lion collection |
   | `MAPPA` | exact charts for every lion left in this world |
   | `SOLDI` / `RICCO` | +€1,000 / +€10,000 |
   | `POVERO` | empties your purse |
-  | `MEDAGLIE` / `NOMEDAGLIE` | every trophy / none
+  | `MEDAGLIE` / `NOMEDAGLIE` | every trophy / none |
+
+  Lion cheats count as if you'd found (or lost) the lions for real. Trophies are given or taken back to match, a figurehead you've newly earned goes on your bow (and one you no longer qualify for drops to the best you still have), and the world's lions are set out afresh. A bronze lion taken away goes back to its spot in the world you're in, ready to find again.
 
 ## Time & weather
 

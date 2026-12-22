@@ -527,7 +527,8 @@ export class PlayerBoat {
     this._slamT = (this._slamT || 0) - dt;
     const riding = (this.lift || 0) > 0.6; // (up on foils or flying: no waves to slam into)
     if (this.chop > 0.2 && s > 6 && this._slamT <= 0 && !sp.heavy && !riding) {
-      this._slamT = 0.7 + Math.random() * 1.1 - Math.min(0.4, s * 0.015);
+      // every 1-3 s or so in a full storm (sparser in a lighter one), a touch more often the faster you go
+      this._slamT = (1.3 + Math.random() * 1.6) / (0.7 + 0.3 * Math.min(1, this.chop)) - Math.min(0.4, s * 0.012);
       const k = this.chop * Math.min(1.3, 6 / sp.length);
       // the wave's face throws the bow up (pitch is bow-down positive) and knocks speed off at once; the bow
       // then drops back down the far side on the pitch spring. (It used to kick bow-down with no loss of

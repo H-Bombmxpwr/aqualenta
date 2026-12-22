@@ -149,6 +149,8 @@ fix the time at midday, golden hour or night.
 **Weather.** The weather changes between clear skies, rain, fog and thunderstorms. Storms bring choppy water,
 lightning and thunder. The sea turns slate-grey and breaks in whitecaps. Bolts strike out on the water, and the
 thunder follows at the speed of sound: a sharp crack when a bolt is close, a long rumble when it's far off.
+A storm blows a gale (about 40 kn) for the sailboat, whatever its wind panel says. Fog and storms also close in
+the seaplane's view: up high on a clear day you see for kilometres, but in fog or a storm you fly in it.
 
 **Tides.** The tide rises and falls with the moon and the weather:
 - **Low water:** deep boats scrape the bottom in the narrow rii.

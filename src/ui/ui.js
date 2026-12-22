@@ -7,6 +7,7 @@ import { QUIRKS } from '../boats/abilities.js';
 import { boatStats } from '../boats/boatStats.js';
 import { fmtClock } from '../environment/timeOfDay.js';
 import { PAINTS, FLAGS, paintFor, paintable, lionsNeeded } from '../boats/paint.js';
+import { SILVER_FIGURE, GOLD_FIGURE } from '../missions/lions.js';
 import { BINDINGS, keyFor, keyName } from '../input/input.js';
 
 // the Controls table: [action or null, label, gamepad, touch] by group; keyboard keys come from the bindings
@@ -213,6 +214,14 @@ export class UI {
     }));
     if (IS_TOUCH) this._buildSheet();
 
+  }
+
+  /** a themed tally plate: how many, and a bar to the figurehead they earn */
+  _tally(kind, n, need, noun, extra = '') {
+    const done = n >= need, f = Math.min(1, n / need);
+    return `<div class="tally ${kind}${done ? ' done' : ''}"><div class="tl-n"><b>${n}</b><span>${noun}${n === 1 ? '' : 's'}${extra ? ` <i>${extra}</i>` : ''}</span></div>`
+      + `<div class="tl-bar"><div style="width:${(f * 100).toFixed(1)}%"></div></div>`
+      + `<div class="tl-t">${done ? `The ${kind} lion figurehead is yours: set it in the Boats panel` : `${need - n} more for the ${kind} lion figurehead <em>${Math.min(n, need)} / ${need}</em>`}</div></div>`;
   }
 
   /** a button that acts the moment a finger lands (a mouse still clicks) */
@@ -574,9 +583,9 @@ export class UI {
     // the figurehead: bronze (all thirteen bronze lions; `true` in older saves), silver (25 worlds' silver
     // lions) or gold (5 gold lions)
     const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, goldN = this.h.goldLions ? this.h.goldLions() : 0;
-    const figOk = { off: true, bronze: all, silver: silverN >= 25, gold: goldN >= 5 };
+    const figOk = { off: true, bronze: all, silver: silverN >= SILVER_FIGURE, gold: goldN >= 5 };
     const f = settings.figurehead, want = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : 'off', figNow = figOk[want] ? want : 'off';
-    const need = { bronze: `Collect all ${lionsNeeded('lions')} bronze lions`, silver: `Find 25 worlds' silver lions (${silverN} so far)`, gold: `Find 5 gold lions (${goldN} so far)` };
+    const need = { bronze: `Collect all ${lionsNeeded('lions')} bronze lions`, silver: `Find ${SILVER_FIGURE} worlds' silver lions (${silverN} so far)`, gold: `Find 5 gold lions (${goldN} so far)` };
     for (const b of document.querySelectorAll('#paint-figure-seg button')) {
       const v = b.dataset.v;
       b.disabled = !figOk[v];
@@ -585,7 +594,7 @@ export class UI {
     }
     const N = lionsNeeded('lions');
     $('paint-figure-note').textContent = figNow !== 'off' ? `a ${figNow} lion on the bow`
-      : `bronze: all ${N} lions${all ? ' ✓' : ''} · silver: ${Math.min(silverN, 25)}/25 · gold: ${Math.min(goldN, 5)}/5`;
+      : `bronze: all ${N} lions${all ? ' ✓' : ''} · silver: ${Math.min(silverN, SILVER_FIGURE)}/${SILVER_FIGURE} · gold: ${Math.min(goldN, 5)}/5`;
     const next = [[3, 'rose marble hull'], [6, 'blown-glass trim'], [9, 'the lion standard flag'], [N, 'gold leaf, the winged lion flag and the bronze figurehead']].find(([n]) => lions < n);
     $('paint-unlocks').textContent = next ? `Lions: ${lions} of ${N}. At ${next[0]}: ${next[1]}.` : `All ${N} lions: everything unlocked.`;
   }
@@ -700,7 +709,7 @@ export class UI {
     $('cab-n-gold').textContent = `${lions.luck || 0}`;
     const ln = lions.luck || 0;
     $('cab-gold').innerHTML = `<div class="lt luck${ln ? ' got' : ''}"><span class="lion luck${ln ? ' got' : ''}">${icon}</span><b>Gold lions</b><em>The rarest: no chart shows them. Now and then one washes up adrift on a bit of wreckage, somewhere near a shore, and glints in the sun (it glows at night). Get to it before it drifts off again: +€250.</em></div>`
-      + `<div class="gold-tally"><b>${ln}</b> gold lion${ln === 1 ? '' : 's'} found${ln < 5 ? ` · ${5 - ln} more for the gold lion figurehead` : ' · the gold lion figurehead is yours'}.</div>`;
+      + this._tally('gold', ln, GOLD_FIGURE, 'gold lion');
     $('cab-n-silver').textContent = `${lions.goldCount}`;
     if (!this._cabTabs) {
       this._cabTabs = true;
@@ -711,7 +720,8 @@ export class UI {
     }
     $('cab-world').innerHTML =
       `<div class="lt gold${lions.goldHere ? ' got' : ''}"><span class="lion gold${lions.goldHere ? ' got' : ''}">${icon}</span><b>Silver lion</b><em>${lions.goldHere ? 'Found (+€100)' : `Still hidden: ${where}, somewhere in this world (it could be kilometres off), in the same spot every visit`}</em></div>` +
-      `<div class="gold-tally"><b>${lions.goldCount}</b> silver lion${lions.goldCount === 1 ? '' : 's'} found in all${lions.goldCount < 25 ? ` · ${25 - lions.goldCount} more for the silver lion figurehead` : ' · the silver lion figurehead is yours'}.${others.length ? ` Other worlds: ${others.map((k) => `<code>${hex(k)}</code>`).join(' ')}` : ''}</div>`;
+      this._tally('silver', lions.goldCount, SILVER_FIGURE, 'silver lion', 'in all, one per world') +
+      (others.length ? `<details class="cab-worlds"><summary><span>The other worlds you've found one in</span><b>${others.length}</b></summary><div class="cw-list">${others.map((k) => `<a class="cw" href="${location.pathname}?autostart#${hex(k)}" title="Sail to world #${hex(k)}">#${hex(k)}</a>`).join('')}</div><small>Tap one to sail there: it opens that world.</small></details>` : '');
     $('cab-lion-hint').innerHTML = (lions.count >= lions.total
       ? `All ${lions.total} bronze lions are in your collection: gold leaf, the winged lion flag and the bronze figurehead are yours.`
       : `${lions.count} of ${lions.total} in your collection. The same ${lions.total} stand in every world, and once you've found one it's yours for good. Hover a lion above to see where it is.`) +

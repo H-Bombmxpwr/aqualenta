@@ -50,7 +50,7 @@ The sailboat goes with the wind. Change the wind with {kbd}`[` {kbd}`]` (directi
 | Hide the HUD | {kbd}`H` | Hides everything on screen: the speedometer, the top bar, the map, the panels and the messages. |
 | Mute | {kbd}`K` | |
 | Fullscreen | {kbd}`F` | |
-| Menu | {kbd}`Esc` | Start |
+| Menu (the whole world pauses while it's open) | {kbd}`Esc` | Start |
 
 ## Remapping keys
 

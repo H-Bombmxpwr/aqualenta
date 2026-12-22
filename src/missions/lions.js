@@ -55,7 +55,7 @@ export const SILVER_HOW = {
 export const silverHow = (kind) => SILVER_HOW[kind] || (REGIONS[kind] ? `aboard a little gilded boat moored off a far-off ${REGIONS[kind].label.toLowerCase()}` : SILVER_HOW.raft);
 
 /** silver lions (from as many worlds) for the silver lion figurehead */
-export const SILVER_FIGURE = 25;
+export const SILVER_FIGURE = 10;
 
 export function placeLions(startX, startZ, want = 12) {
   const [gx, gz] = toGrid(startX, startZ);
