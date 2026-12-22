@@ -248,6 +248,7 @@
     <!-- the top bar: Voyage (things to do) on the left, Helm and Log on the right;
          the middle is left free for the trial / job panels. Icons only: hover for names -->
     <div id="topbar">
+      <div class="tb-left">
       <div class="tb-group" data-label="Voyage">
         <button data-panel="boats-menu" data-tip="Boats"><svg class="ic"><use href="#i-gondola"/></svg></button>
         <button data-panel="teleport-menu" data-tip="Teleport"><svg class="ic"><use href="#i-map"/></svg></button>
@@ -257,12 +258,13 @@
         <button data-panel="tides-menu" data-tip="Tide planner"><svg class="ic"><use href="#i-tide"/></svg></button>
         <button data-action="photo" data-tip="Photo mode · I"><svg class="ic"><use href="#i-camera"/></svg></button>
       </div>
-      <div class="tb-right">
         <div class="tb-group" data-label="Helm">
           <button data-action="autopilot" data-tip="Autopilot · P"><svg class="ic"><use href="#i-wheel"/></svg></button>
           <button data-action="ability" data-tip="Boat quirk · E"><svg class="ic"><use href="#i-spark"/></svg></button>
           <button data-action="camera" data-tip="Camera view · C"><svg class="ic"><use href="#i-spyglass"/></svg></button>
         </div>
+      </div>
+      <div class="tb-right">
         <div class="tb-group" data-label="Log">
           <button data-panel="news-menu" data-tip="Recent messages &amp; trophies" id="tb-news"><svg class="ic"><use href="#i-bell"/></svg><i class="news-dot hidden"></i></button>
           <button data-panel="album-menu" data-tip="Postcard album"><svg class="ic"><use href="#i-postcard"/></svg></button>

@@ -103,7 +103,7 @@ export function placeLions(startX, startZ, want = 12) {
  *  (polished silver, on a black obsidian plinth: each world's own) */
 export function modelLion(b, gold = false, plinth = true) {
   const silver = gold === 'silver';
-  const stone = col(silver ? '#17141c' : gold ? '#efe8da' : '#9b9893'), bronze = col(silver ? '#d4d9df' : gold ? '#f0c540' : '#b08a3e'), dark = shade(bronze, silver ? 0.72 : gold ? 0.85 : 0.75), page = col('#f2ecd8');
+  const stone = col(silver ? '#17141c' : gold ? '#efe8da' : '#9b9893'), bronze = col(silver ? '#d4d9df' : gold ? '#f0c540' : '#c8702e'), dark = shade(bronze, silver ? 0.72 : gold ? 0.85 : 0.68), page = col('#f2ecd8');
   // the plinth: a moulded base, the die, a cornice (obsidian: glassy black, with a sheen picked out on the mouldings)
   if (plinth) {
     b.box(-0.75, 0, -0.75, 0.75, 0.25, 0.75, silver ? col('#0d0b10') : shade(stone, 0.9));
@@ -539,7 +539,22 @@ export class Lions {
   /** gold lions found (by luck, in any world) */
   get luckCount() { return this.data.luck || 0; }
   /** cheats: n gold lions, n more worlds' silver lions */
-  cheatLuck(n) { this.data.luck = (this.data.luck || 0) + n; this._save(); return this.data.luck; }
+  cheatLuck(n) { this.data.luck = Math.max(0, (this.data.luck || 0) + n); this._save(); return this.data.luck; }
+  /** cheat: lose one silver lion (this world's if you have it, else the last one found) */
+  dropSilver() {
+    const keys = Object.keys(this.data.gold);
+    const k = this.data.gold[this.seedKey] ? this.seedKey : keys[keys.length - 1];
+    if (!k) return null;
+    delete this.data.gold[k]; this._save(); return k;
+  }
+  /** cheat: lose one bronze lion, at random */
+  dropBronze() {
+    const c = this.data.core;
+    if (!c.length) return null;
+    const id = c.splice(Math.floor(Math.random() * c.length), 1)[0];
+    this._save();
+    return CORE.find((q) => q.id === id) || { name: id };
+  }
   cheatSilver(n) { let k = Object.keys(this.data.gold).length; for (let i = 0; i < n; i++) this.data.gold[`cheat-${k++}`] = true; this._save(); return this.goldCount; }
   /** how this world's silver lion is reached: 'raft' | 'column' | 'island' */
   get silverKind() { const l = this.list.find((q) => q.gold); return l ? l.kind || 'raft' : 'raft'; }

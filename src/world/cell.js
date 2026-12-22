@@ -359,7 +359,7 @@ export function buildCell(ci, cj, quality) {
         }
       }
       // parking spot: a marked berth against the quay for the player to park in
-      if (side.hw >= 5 && hash(ci * 7 + s, cj, 8800) < 0.3 && len > 16) {
+      if (side.hw >= 5 && hash(ci * 7 + s, cj, 8800) < 0.07 && len > 16) { // (rarer: one every few blocks)
         const SL = 8, SW = 3;
         const lo = ua + 2, hi = ub - SL - 2;
         let u = lo + (hi - lo) * hash(ci, cj * 5 + s, 8801);

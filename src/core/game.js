@@ -300,6 +300,9 @@ export class Game {
         case 'LEONE': { const c = L.cheatOne(); return c ? done(`${c.name} added to your collection (${L.count} of ${L.total})`) : done('you already have every lion'); }
         case 'NOLEONI': L.reset(); if (this._lionStart) L.setup(...this._lionStart); settings.figurehead = false; saveSettings(); this._repaint(); return done('your lion collection is empty again');
         case 'ARGENTO': L.cheatGold(); return done('this world’s silver lion is yours');
+        case 'MENOORO': return done(L.luckCount ? `one gold lion fewer (${L.cheatLuck(-1)} left)` : 'no gold lions to take away');
+        case 'MENOARGENTO': { const k = L.dropSilver(); return done(k ? `one silver lion fewer (${L.goldCount} left)` : 'no silver lions to take away'); }
+        case 'MENOLEONE': { const c = L.dropBronze(); return done(c ? `the ${c.name} is out of your collection (${L.count} of ${L.total})` : 'no bronze lions to take away'); }
         case 'ARGENTO25': return done(`+25 silver lions (${L.cheatSilver(25)} in all)`);
         case 'ARGENTO50': return done(`+50 silver lions (${L.cheatSilver(50)} in all)`);
         case 'ORO': return done(`+1 gold lion (${L.cheatLuck(1)} in all)`);
@@ -777,9 +780,11 @@ export class Game {
   }
 
 
+  /** Random world: a fresh page on a new seed, started straight away (no title, no menu to close) */
   newSeed() {
-    this.regenerate(randomSeed());
-    this.ui.toast('A new world');
+    const q = new URLSearchParams(location.search);
+    q.set('autostart', '');
+    location.href = `${location.pathname}?${q.toString().replace(/autostart=(&|$)/, 'autostart$1')}#${seedToHex(randomSeed())}`;
   }
 
   copyLink() {
@@ -1180,28 +1185,49 @@ export class Game {
   _postcardCam() {
     const cam = this._pcCam || (this._pcCam = new THREE.PerspectiveCamera());
     const p = this.player, L = Math.max(4, p.spec.length || 6), y0 = (p.lift || 0) + TIDE.h;
+    // the boat as built (its real size, not the spec's): the camera keeps clear of it, and of anything else
+    const box = new THREE.Box3().setFromObject(p.root), size = box.getSize(new THREE.Vector3());
+    const reach = Math.max(size.x, size.z) * 0.5, tall = Math.max(1, size.y);
+    const rc = this._pcRay || (this._pcRay = new THREE.Raycaster());
+    const own = (o) => { for (let q = o; q; q = q.parent) if (q === p.root) return true; return false; };
+    // nothing in the way: the first solid thing the camera sees toward the boat is the boat, and not right up close
+    const sees = (from, to) => {
+      const dir = to.clone().sub(from), dist = dir.length();
+      rc.set(from, dir.normalize()); rc.far = dist; rc.near = 0; rc.camera = this.camera;
+      const shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; }; // (hidden cells and far chunks don't count)
+      const hit = rc.intersectObjects(this.scene.children, true).find((h) => h.object.isMesh && !h.object.isSprite && shown(h.object) && !(h.object.material && h.object.material.transparent && h.object.material.opacity < 0.6));
+      if (!hit) return true;
+      return own(hit.object) && hit.distance > Math.max(1.5, dist * 0.35);
+    };
     const clear = (ax, az, bx, bz) => {
       const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
       for (let i = 0; i <= n; i++) { const t = i / n; if (sdfWorld(ax + (bx - ax) * t, az + (bz - az) * t) < 0.3) return false; }
       return true;
     };
-    for (let tries = 0; tries < 16; tries++) {
+    for (let tries = 0; tries < 24; tries++) {
       const a = p.heading + Math.random() * Math.PI * 2;
       const style = Math.random();
       // close and low, a middling three-quarter, or wide and high
-      const d = L * (style < 0.3 ? 0.7 + Math.random() * 0.5 : style < 0.75 ? 1.1 + Math.random() * 0.9 : 2 + Math.random() * 1.6);
-      const h = style < 0.3 ? 0.6 + Math.random() * 1.2 : style < 0.75 ? 1.5 + Math.random() * L * 0.25 : 4 + Math.random() * L * 0.6;
+      // (distances from the hull's edge, heights from its own height: a big ship gets a big view)
+      const d = Math.min(reach + 150, reach + Math.max(2, L * 0.25) + L * (style < 0.3 ? 0.2 + Math.random() * 0.4 : style < 0.75 ? 0.6 + Math.random() * 0.9 : 1.6 + Math.random() * 1.6)); // (not so far the fog swallows a big ship)
+      const h = tall * (style < 0.3 ? 0.5 + Math.random() * 0.4 : style < 0.75 ? 0.9 + Math.random() * 0.6 : 1.6 + Math.random() * 1.4) + (style < 0.75 ? 0 : Math.min(60, L * 0.3));
       const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
       if (!(p.lift > 5) && !clear(x, z, p.x, p.z)) continue;
       cam.position.set(x, y0 + h, z);
       // look at the boat, or a little past it (the view it came for)
-      const past = Math.random() < 0.4 ? L * (0.5 + Math.random()) : 0;
-      cam.lookAt(p.x + Math.sin(p.heading) * past, y0 + Math.min(1.2, L * 0.08), p.z + Math.cos(p.heading) * past);
-      cam.fov = style < 0.3 ? 38 + Math.random() * 14 : 45 + Math.random() * 25;
+      const past = L < 15 && Math.random() < 0.4 ? L * (0.5 + Math.random()) : 0;
+      const look = new THREE.Vector3(p.x + Math.sin(p.heading) * past, y0 + Math.min(tall * 0.45, Math.max(1.2, L * 0.08)), p.z + Math.cos(p.heading) * past);
+      if (!sees(cam.position, new THREE.Vector3(p.x, y0 + tall * 0.4, p.z))) continue;
+      cam.lookAt(look);
+      cam.fov = style < 0.3 ? 42 + Math.random() * 12 : 48 + Math.random() * 22;
       cam.aspect = this.camera.aspect;
       cam.near = this.camera.near; cam.far = this.camera.far;
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();
+      // the boat has to be in the picture, well inside the frame (bow and stern too, for a big ship)
+      const inFrame = (wx, wz) => { const v = new THREE.Vector3(wx, y0 + tall * 0.4, wz).project(cam); return v.z < 1 && Math.abs(v.x) < 0.75 && Math.abs(v.y) < 0.75; };
+      const hx = Math.sin(p.heading) * L * 0.45, hz = Math.cos(p.heading) * L * 0.45;
+      if (!inFrame(p.x, p.z) || (L > 15 && !(inFrame(p.x + hx, p.z + hz) && inFrame(p.x - hx, p.z - hz)))) continue;
       return cam;
     }
     return this.camera;

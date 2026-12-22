@@ -74,6 +74,7 @@ Cheats
   | `ARGENTO25` / `ARGENTO50` | +25 / +50 silver lions |
   | `ORO` / `ORO5` / `ORO10` | +1 / +5 / +10 gold lions |
   | `FORTUNA` | a gold lion washes up just ahead of you |
+  | `MENOORO` / `MENOARGENTO` / `MENOLEONE` | take away one gold lion / one silver lion / one bronze lion at random |
   | `NOLEONI` | empties your lion collection |
   | `MAPPA` | exact charts for every lion left in this world |
   | `SOLDI` / `RICCO` | +€1,000 / +€10,000 |

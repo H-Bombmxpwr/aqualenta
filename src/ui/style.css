@@ -506,7 +506,7 @@ svg.ic {
   align-items: flex-start;
   pointer-events: none; /* the gap in the middle lets clicks through */
 }
-#topbar .tb-right { display: flex; gap: 0.7rem; }
+#topbar .tb-right, #topbar .tb-left { display: flex; gap: 0.7rem; }
 #topbar .tb-group {
   position: relative;
   display: flex;
@@ -564,8 +564,8 @@ svg.ic {
 }
 #topbar button[data-tip]:hover::after, #topbar button[data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 0.15s; }
 /* the outermost buttons keep their labels on screen */
-#topbar > .tb-group button:first-child::after { left: 0; transform: translate(0, -3px); }
-#topbar > .tb-group button:first-child:hover::after { transform: translate(0, 0); }
+#topbar .tb-left > .tb-group:first-child button:first-child::after { left: 0; transform: translate(0, -3px); }
+#topbar .tb-left > .tb-group:first-child button:first-child:hover::after { transform: translate(0, 0); }
 #topbar .tb-right .tb-group:last-child button:last-child::after { left: auto; right: 0; transform: translate(0, -3px); }
 #topbar .tb-right .tb-group:last-child button:last-child:hover::after { transform: translate(0, 0); }
 @media (max-width: 1050px) {
