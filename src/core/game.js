@@ -1759,7 +1759,7 @@ export class Game {
       this.regatta.updateVisual(dt, !!this._navOn);
       for (const w of this.wakes) if (w.mesh.visible) w.update(dt, dry ? { x: pl.x, z: pl.z, heading: pl.heading, speed: 0 } : this.player);
       this.traffic.update(dt, this.player);
-      this.air.update(dt, this.player);
+      this.air.update(dt, this.player, this.atmosphere.sunDir);
       {
         // wakes reaching the moored boats, the traffic and you
         const P = this.player, src = (this._waveSrc ||= []);
