@@ -1209,7 +1209,7 @@ export class Game {
   _renderCabinet() {
     const L = this.lions, p = this.player;
     this.ui.renderCabinet(this.achievements.list(), {
-      count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, silverKind: L.silverKind, luck: L.luckCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
+      count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, silverKind: L.silverKind, silverHow: L.silverHow, luck: L.luckCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
       hint: L.hint(p.x, p.z), money: this.jobs.earned,
       charts: ['rough', 'exact'].map((k) => ({ kind: k, price: L.price(k), any: !!L.chartTarget(k, p.x, p.z) })),
     }, (kind) => {

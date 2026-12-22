@@ -98,9 +98,11 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
   - **The canal lion** rides a small raft up the narrowest canal near the start. It shows itself only to
     a gondolier.
 - **The silver lion:** every world hides one silver lion of its own on a black obsidian plinth, worth €100.
-  Depending on the world it rides a small raft against a quay, stands atop a tall column (fly past it in
-  the seaplane), or stands up an island's slope (drive ashore in the duck boat). It can be anywhere in the
-  world, often a few kilometres from the start, but it's in the same spot every visit. The trophy cabinet
+  It can take the form of any of the thirteen bronze lions, whichever the world picks: aboard a gilded boat
+  moored off one of the ten kinds of region (often a far-off one, 6–10 km out, since regions of a kind are few),
+  up an island's slope (drive ashore in the duck boat), atop a tall column (fly past it in the seaplane) or up a
+  narrow canal (only a gondolier sees it). If its kind can't be placed, it rides a small raft against a quay.
+  It's in the same spot every visit; the trophy cabinet and the rumours say which kind this world's is. The trophy cabinet
   has tabs for bronze, silver and gold lions; the medals are below them. The rafts hug the wall, so the canal stays passable, and no moored
   boat is ever tied up over a lion's boat or raft. Only the hillside lion stands on a stone pedestal.
   Silver lions from different worlds add up: there are trophies for one and for five, and the silver lion

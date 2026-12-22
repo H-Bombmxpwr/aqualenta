@@ -620,7 +620,7 @@ export class UI {
     // this world: its own silver lion, and the silver lions of every world you've found
     $('cab-world-h').textContent = `This world · seed ${hex(lions.seed)}`;
     const others = lions.goldSeeds.filter((k) => k !== lions.seed);
-    const where = { raft: 'on a raft by a quay', column: 'atop a tall column over the rooftops (the seaplane reaches it)', island: 'up the slope of an island (the duck boat reaches it)' }[lions.silverKind || 'raft'];
+    const where = lions.silverHow || 'on a raft by a quay';
     $('cab-n-bronze').textContent = `${lions.count}/${lions.total}`;
     $('cab-n-gold').textContent = `${lions.luck || 0}`;
     const ln = lions.luck || 0;

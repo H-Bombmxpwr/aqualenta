@@ -49,7 +49,10 @@ export const SILVER_HOW = {
   raft: 'on a raft against a quay',
   column: 'atop a tall column over the rooftops: fly low past it in the seaplane',
   island: 'up the slope of an island: drive ashore in the duck boat',
+  rio: 'up a narrow canal of a far-off city: it shows itself only to a gondolier',
 };
+/** where a world's silver lion is, by its kind: any of the bronze lions' kinds (a region's: on a gilded boat off one) */
+export const silverHow = (kind) => SILVER_HOW[kind] || (REGIONS[kind] ? `aboard a little gilded boat moored off a far-off ${REGIONS[kind].label.toLowerCase()}` : SILVER_HOW.raft);
 
 /** silver lions (from as many worlds) for the silver lion figurehead */
 export const SILVER_FIGURE = 25;
@@ -411,13 +414,39 @@ export class Lions {
     if (rio) lions.push({ ...rio, ...this._afloat(rio), core: idx('rio'), rio: true });
     // this world's silver lion: anywhere in the world, not just round the start: a quay 1.2-5 km off in a
     // direction the seed picks (the same spot every visit); failing a city there, another bearing; at worst near the start
-    // and of three kinds, as the seed says: on a raft by a quay, atop a column (the seaplane's), or up an
-    // island's slope (the duck boat's); a kind that can't be placed out there falls back to the raft
-    const kind = ['raft', 'column', 'island'][Math.floor(hash(1, 2, 9144) * 3) % 3];
+    // and of any bronze lion's kind, as the seed says: on a gilded boat off one of the ten regions, up an island's
+    // slope (the duck boat's), atop a column (the seaplane's) or up a narrow canal (the gondola's); a kind that
+    // can't be placed out there falls back to a raft by a quay
+    const kind = this._forceSilver || CORE[Math.floor(hash(1, 2, 9144) * CORE.length) % CORE.length].id; // (_forceSilver: for testing)
+    this._silverWant = kind;
     let silver = null;
-    for (let k = 0; k < 12 && !silver; k++) {
+    if (REGIONS[kind]) {
+      // another region of that kind 1-10 km off (regions of a kind are few and far between), the seed picking
+      // which; failing that, the far side of the one the bronze lion's moored by
+      const [gx, gz] = toGrid(startX, startZ), mine = lions.find((l) => l.id === kind);
+      const all = regionSpots(kind, gx, gz, 14);
+      const near = (r) => { const [x, z] = toWorld(r.cx, r.cz); return mine && Math.hypot(x - mine.x, z - mine.z) < 2500 && r === all[0]; };
+      const regs = all.filter((r) => { const [x, z] = toWorld(r.cx, r.cz), d = Math.hypot(x - startX, z - startZ); return d > 1000 && d < 10000 && !near(r); });
+      const pick = (k) => regs[(Math.floor(hash(regs.length, 4, 9145) * regs.length) + k) % regs.length];
+      for (let k = 0; k < regs.length && !silver; k++) {
+        const at = this._regionSpot(kind, startX, startZ, [pick(k)]);
+        if (at) silver = { ...at, id: `gold:${kind}:${Math.round(at.x)},${Math.round(at.z)}`, afloat: true, gold: true, kind };
+      }
+      if (!silver && all[0] && mine) {
+        const at = this._regionSpot(kind, startX, startZ, [all[0]], { x: mine.x, z: mine.z, r: 250 });
+        if (at) silver = { ...at, id: `gold:${kind}:${Math.round(at.x)},${Math.round(at.z)}`, afloat: true, gold: true, kind };
+      }
+    }
+    for (let k = 0; k < 12 && !silver && !REGIONS[kind]; k++) {
       const a = hash(k, 3, 9141) * Math.PI * 2, d = 1200 + hash(k, 5, 9142) * 3800;
       const fx = startX + Math.sin(a) * d, fz = startZ + Math.cos(a) * d;
+      if (kind === 'rio') {
+        const far = placeLions(fx, fz, 6);
+        if (!far.length) continue;
+        const sp = far.slice().sort((p, q) => p.hw - q.hw)[0];
+        silver = { ...sp, ...this._afloat(sp), id: `gold:${sp.id}`, rio: true, gold: true, kind };
+        continue;
+      }
       if (kind === 'island') {
         const at = this._island(fx, fz);
         if (at && (!isl || Math.hypot(at.x - isl.x, at.z - isl.z) > 120)) silver = { id: `gold:isle:${Math.round(at.x)},${Math.round(at.z)}`, x: at.x, z: at.z, y: at.y, yaw: at.yaw, island: true, gold: true, kind };
@@ -480,9 +509,9 @@ export class Lions {
   }
 
   /** a mooring for a region's lion boat: in the water just off the nearest region of this kind, broadside to it */
-  _regionSpot(kind, sx, sz) {
+  _regionSpot(kind, sx, sz, regs = null, avoid = null) {
     const [gx, gz] = toGrid(sx, sz);
-    for (const reg of regionSpots(kind, gx, gz).slice(0, 3)) {
+    for (const reg of regs || regionSpots(kind, gx, gz).slice(0, 3)) {
       const cands = reg.K.spots(reg).slice();
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2, d = (reg.town || reg.ext * 0.5) + 120;
@@ -498,6 +527,7 @@ export class Lions {
           const d = sdfWorld(x + ux * t, z + uz * t);
           if (d < 7) {
             if (d < 4) break; // straight onto land: no room to moor
+            if (avoid && Math.hypot(x + ux * t - avoid.x, z + uz * t - avoid.z) < avoid.r) break; // (too near that one)
             return { x: x + ux * t, z: z + uz * t, yaw: Math.atan2(-ux, -uz), where: reg.name };
           }
         }
@@ -560,7 +590,9 @@ export class Lions {
     return CORE.find((q) => q.id === id) || { name: id };
   }
   cheatSilver(n) { let k = Object.keys(this.data.gold).length; for (let i = 0; i < n; i++) this.data.gold[`cheat-${k++}`] = true; this._save(); return this.goldCount; }
-  /** how this world's silver lion is reached: 'raft' | 'column' | 'island' */
+  /** where this world's silver lion is, in words */
+  get silverHow() { return silverHow(this.silverKind); }
+  /** how this world's silver lion is reached: 'raft', or a bronze lion's kind ('column', 'island', 'rio', a region) */
   get silverKind() { const l = this.list.find((q) => q.gold); return l ? l.kind || 'raft' : 'raft'; }
   get goldCount() { return Object.keys(this.data.gold).length; }
   /** every core lion collected (the paint shop's rewards) */
@@ -603,7 +635,7 @@ export class Lions {
     if (!b) return null;
     const l = b.l, d = Math.max(100, Math.round(b.d / 100) * 100), dir = dirTo(l.x - px, l.z - pz);
     const what = l.gold ? 'a silver lion' : 'a winged lion';
-    const need = l.core != null ? ` They say it’s ${CORE[l.core].how}.` : l.gold ? ` They say it’s ${SILVER_HOW[l.kind] || SILVER_HOW.raft}.` : '';
+    const need = l.core != null ? ` They say it’s ${CORE[l.core].how}.` : l.gold ? ` They say it’s ${silverHow(l.kind)}.` : '';
     const lines = [
       `I swear I saw ${what} glinting, maybe ${d} m to the ${dir} of here.${need}`,
       `My grandmother always said ${what} watches the water, ${d} m or so ${dir}.${need}`,
