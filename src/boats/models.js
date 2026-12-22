@@ -191,7 +191,8 @@ export function modelSeatedDriver(b, look = null) {
   // hair: cropped for a man, long and down the back for a woman
   if (woman) {
     b.cyl(0, -0.01, 0.94, 1.05, 0.13, 0.12, 8, hair);
-    b.box(-0.13, 0.62, -0.14, 0.13, 1.0, -0.05, hair);
+    // (it hangs just behind the shirt's back, at z -0.14: sharing that face made the two flicker through each other)
+    b.box(-0.13, 0.62, -0.19, 0.13, 1.0, -0.06, hair);
     b.box(-0.135, 0.78, -0.08, -0.11, 0.98, 0.06, hair);
     b.box(0.11, 0.78, -0.08, 0.135, 0.98, 0.06, hair);
   } else if (!cap) b.cyl(0, -0.01, 0.97, 1.04, 0.125, 0.115, 8, hair);
