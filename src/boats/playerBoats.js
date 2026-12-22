@@ -194,7 +194,7 @@ export const PLAYER_BOATS = {
   },
   fanboat: {
     name: 'Fan boat',
-    blurb: 'an Everglades airboat in Venetian lacquer: nothing under the water, so it slides and glides',
+    blurb: 'a swamp airboat in canal-city lacquer: nothing under the water, so it slides and glides',
     model: (b) => modelFanboat(b),
     // ~38 kn. A flat bottom with no keel or rudder: the hull swings and the boat
     // keeps going where it was going (slide), the sideways speed bleeding off
@@ -211,10 +211,10 @@ export const PLAYER_BOATS = {
   vaporetto: {
     lampMode: 'roof', // (the searchlight goes on the wheelhouse roof)
     name: 'Vaporetto',
-    blurb: 'the 22 m water bus: stop at the stands to pick up riders',
+    blurb: 'the 22 m water bus: run its line, stop to stop on the timetable',
     model: (b) => modelVaporetto(b),
-    // ~18 kn; long and slow to answer the helm (best on the wide canals and the lagoon)
-    thrust: 1.8, linDrag: 0.03, quadDrag: dragFor(9.3, 1.8, 0.03), latDrag: 1.0, turn: 0.42, response: 0.9, spool: 0.6,
+    // ~27 kn; long, but it answers the helm well enough for the wide canals and the lagoon
+    thrust: 3.0, linDrag: 0.03, quadDrag: dragFor(13.9, 3.0, 0.03), latDrag: 1.4, turn: 0.6, response: 1.4, spool: 0.9,
     hull: boxPts(11, 2.05), halfBeam: 2.05, length: 22, camDist: 30, camHeight: 10,
     pitchHz: 0.45, rollHz: 0.5, damp: 0.55, trim: 0.2, bank: 0.2,
     engineSound: { pitch: 0.55, tone: 0.45, gain: 1.4, rumble: 0.5 },
@@ -266,7 +266,7 @@ export const PLAYER_BOATS = {
   },
 };
 
-// from the barge (G): the garbage barge and its crane. Not in BOAT_ORDER.
+// from the barge (B again): the garbage barge and its crane. Not in BOAT_ORDER.
 PLAYER_BOATS.garbage = {
   lampMode: 'roof', // (the searchlight goes up on the bridge)
   name: 'Garbage barge',

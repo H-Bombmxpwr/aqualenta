@@ -15,8 +15,7 @@
 | Searchlight (after dark): a lamp rises on the bow, sized to the boat | {kbd}`Q` | LB | Light button |
 | Next boat (in a big ship: back to your own) | {kbd}`V` | | Boats panel |
 | Your saved boat | {kbd}`R` | | |
-| Big ships, on a big lake: barge, garbage barge, liner, in turn | {kbd}`B` | | tap the prompt |
-| In the barge: straight to the garbage barge and back | {kbd}`G` | | |
+| Big ships, on a big lake: barge, garbage barge, cruise ship, in turn | {kbd}`B` | | tap the prompt |
 
 Backing up ({kbd}`S` with the boat going astern), the helm works as a car's does: the stern swings the way
 you steer. Knocked backwards off a wall with the throttle still ahead, it doesn't: left stays left.
@@ -47,6 +46,7 @@ The sailboat goes with the wind. Change the wind with {kbd}`[` {kbd}`]` (directi
 | Change camera (chase, cockpit, cinematic) | {kbd}`C` | Y |
 | Map | {kbd}`M` | |
 | Minimap on / off | {kbd}`N` | |
+| Look round (chase view) | drag | | It stays where you leave it while you're stopped, and swings back behind once you drive. |
 | Hide the HUD | {kbd}`H` | Hides everything on screen: the speedometer, the top bar, the map, the panels and the messages. |
 | Mute | {kbd}`K` | |
 | Fullscreen | {kbd}`F` | |

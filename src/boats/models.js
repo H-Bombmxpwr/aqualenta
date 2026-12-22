@@ -441,6 +441,9 @@ export function modelBarge(b) {
     b.box(-1.6, dy, z0, -0.1, dy + h, z0 + 1.5, cargo[i % 4]);
     b.box(0.1, dy, z0, 1.6, dy + h * 0.8, z0 + 1.5, cargo[(i + 2) % 4]);
   }
+  // a steel foredeck from the hold to the stem, flush with the gunwale (the figurehead stands on it)
+  foredeck(b, sec, 0.82, 1, col('#6d675c'), 10, 0.0);
+  b.box(-1.95, d1.k + 0.3, d1.z - 0.05, 1.95, d1.h, d1.z + 0.05, col('#4a5258')); // the hold's forward bulkhead, up to it
   // wheelhouse aft, on its own deck (closed down to the hull floor: nothing to see under it)
   const w = sec(0.1), a0 = sec(0.012);
   b.box(-1.98, d0.k + 0.3, a0.z, 1.98, dy, d0.z, col('#4a5258'), { top: col('#6d675c') });

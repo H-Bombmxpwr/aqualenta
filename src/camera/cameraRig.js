@@ -54,7 +54,11 @@ export class CameraRig {
   update(dt, boat, path, snap = false) {
     this.orbitIdle += dt;
     // holdOrbit (set by the game while fishing): leave the view where it was put
-    if (this.orbitIdle > 2.5 && this.mode !== 'cockpit' && !this.holdOrbit) {
+    // chase view: a look round while you're stopped stays put; it swings back behind only once you're driving
+    // again (then straight away). Other views drift back after a few idle seconds
+    const driving = Math.abs(boat.throttle || 0) > 0.05 || boat.speed > 1.2;
+    const back = this.mode === 'chase' ? driving && this.orbitIdle > 0.25 : this.orbitIdle > 2.5;
+    if (back && this.mode !== 'cockpit' && !this.holdOrbit) {
       const k = Math.min(1, dt * 1.5);
       this.orbitYaw -= this.orbitYaw * k;
       this.orbitPitch -= this.orbitPitch * k;

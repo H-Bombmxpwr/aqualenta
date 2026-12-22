@@ -57,7 +57,7 @@ https://your-host/#715b8c74
 ```
 
 The same seed always builds the same city, with the same canals, islands, regions and lions. Share the link to
-share the city. You can type a new seed, or roll a random one, under *Settings → World*. A new world clears *Recent* of
+share the city. The minimap shows your coordinates along its lower edge. You can type a new seed, or roll a random one, under *Settings → World*. A new world clears *Recent* of
 the old world's messages and clues; your trophies stay.
 
 ## Address options

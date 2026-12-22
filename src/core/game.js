@@ -201,6 +201,7 @@ export class Game {
       onPaint: (part, v) => { setPaint(this.player.type, part, v); this._repaint(); },
       onFlag: (v) => { settings.flag = v; saveSettings(); this._repaint(); },
       silverLions: () => this.lions.goldCount,
+      goldLions: () => this.lions.luckCount,
       onFigurehead: (on) => { settings.figurehead = on; saveSettings(); this._repaint(); this.ui.renderPaint(this.player.type, this.lions.count); },
       onBoatName: (v) => { settings.boatName = v; saveSettings(); this._repaint(); },
       onDaily: (ev) => this.startDaily(ev, this._dailyKey || dayKey()),
@@ -295,10 +296,16 @@ export class Game {
       const plate = (c) => { const f = document.getElementById('m-cheat'); f.classList.remove('ok', 'bad'); void f.offsetWidth; f.classList.add(c); };
       const done = (msg) => { plate('ok'); this.audio.chime(3); this.ui.toast(`✨ ${msg}`, 3200); document.getElementById('m-cheat-note').textContent = `Done: ${msg}`; this._lionKey = null; this._updateLionBadge(); };
       switch (code) {
-        case 'LEONI': { const fin = L.cheatAll(); if (fin && L.h.onAll) L.h.onAll(); return done(`every lion is in your collection (${L.total} of ${L.total}, and this world's silver one)`); }
+        case 'LEONI': { const fin = L.cheatAll(); if (fin && L.h.onAll) L.h.onAll(); return done(`every bronze lion is in your collection (${L.total} of ${L.total}, and this world's silver one)`); }
         case 'LEONE': { const c = L.cheatOne(); return c ? done(`${c.name} added to your collection (${L.count} of ${L.total})`) : done('you already have every lion'); }
         case 'NOLEONI': L.reset(); if (this._lionStart) L.setup(...this._lionStart); settings.figurehead = false; saveSettings(); this._repaint(); return done('your lion collection is empty again');
-        case 'ORO': L.cheatGold(); return done('this world’s silver lion is yours');
+        case 'ARGENTO': L.cheatGold(); return done('this world’s silver lion is yours');
+        case 'ARGENTO25': return done(`+25 silver lions (${L.cheatSilver(25)} in all)`);
+        case 'ARGENTO50': return done(`+50 silver lions (${L.cheatSilver(50)} in all)`);
+        case 'ORO': return done(`+1 gold lion (${L.cheatLuck(1)} in all)`);
+        case 'ORO5': return done(`+5 gold lions (${L.cheatLuck(5)} in all)`);
+        case 'ORO10': return done(`+10 gold lions (${L.cheatLuck(10)} in all)`);
+        case 'FORTUNA': L.spawnLuckNear(this.player); return done('a gold lion has washed up just ahead of you');
         case 'MAPPA': return done(`exact charts for ${L.cheatCharts()} lions in this world, pinned on your map`);
         case 'SOLDI': J.earn(1000); return done('+€1,000 in your purse');
         case 'RICCO': J.earn(10000); return done('+€10,000 in your purse');
@@ -338,7 +345,7 @@ export class Game {
         return {
           fares: st.fares, deliveries: st.deliveries, postcards: st.postcards, bottles: st.bottles,
           parked: this.parking.total, species: this.fishing.entries.filter((e) => !e.boot).length,
-          streak: this.daily.streak, lions: this.lions.count, lionsAll: this.lions.everFoundAll, goldLions: this.lions.goldCount,
+          streak: this.daily.streak, lions: this.lions.count, lionsAll: this.lions.everFoundAll, goldLions: this.lions.goldCount, luckLions: this.lions.luckCount,
           rowCombo: this.rowing.combo || 0, festa: !!(this.festival.rewarded), hour: this.clock, chop: p.chop || 0,
           kn: p.speed * 1.944, tide: TIDE.h, boat: p.type,
           painted: Object.values(settings.paint || {}).some((x) => x && (x.hull || x.trim || x.uph)), named: !!(settings.boatName || '').trim(),
@@ -504,7 +511,7 @@ export class Game {
     const seed = parseInt(hex, 16) >>> 0;
     if (seed === getSeed()) return this.ui.toast('Already here');
     this.regenerate(seed);
-    this.ui.toast(`Venice #${seedToHex(seed)}`);
+    this.ui.toast(`World #${seedToHex(seed)}`);
   }
 
   /** would boat `type` fit where the player is now? Its hull outline (plus the
@@ -602,11 +609,16 @@ export class Game {
     // in the fruit boat: the fruit stands round about
     const fr = [];
     if (this.player.type === 'market') this.jobs._around(this.player.x, this.player.z, 5, (c) => { for (const st of c.fruit) fr.push({ x: st.water[0], z: st.water[1], kind: 'fruit' }); });
+    const vm = this.abilities && this.abilities.lineMarker;
+    if (vm) fr.push(vm);
     return f.length || j.length || l.length || fr.length ? a.concat(f, j, l, fr) : a;
   }
 
   // the kind of place the boat is in, under the minimap and on the big map
   _updateWhere() {
+    // your coordinates, on the minimap's lower edge
+    const xy = fmtXY(this.player.x, this.player.z);
+    if (xy !== this._miniXY) { this._miniXY = xy; document.querySelector('#mini-xy span').textContent = `⌖ ${xy}`; }
     const w = whereAmI(this.player.x, this.player.z);
     const key = `${w.label}|${w.name || ''}`;
     if (key === this._whereKey) return;
@@ -906,7 +918,7 @@ export class Game {
         if (d > 350 && d < 700) cands.push([d, st]);
       }
     });
-    if (!cands.length) { this.dailyRun = null; return this.ui.toast('No delivery today in this Venice, sorry'); }
+    if (!cands.length) { this.dailyRun = null; return this.ui.toast('No delivery today in this world, sorry'); }
     cands.sort((a, b) => (a[1].id < b[1].id ? -1 : 1));
     const [dist, dest] = cands[Math.floor(rnd() * cands.length)];
     this.deliveries.startFixed(p, dest, dist, { daily: true });
@@ -1063,12 +1075,6 @@ export class Game {
       case 'ability':
         if (this.started) this.abilities.trigger(this.player);
         break;
-      case 'garbage':
-        // in the barge: G swaps to the garbage barge and back
-        if (this.player.type === 'barge') { this.setBoat('garbage'); this.ui.toast('The garbage barge: stop by floating junk and press E to work the crane', 3200, null, false); }
-        else if (this.player.type === 'garbage') { this.setBoat('barge'); this.ui.toast('Back in the barge'); }
-        else this.ui.toast(this._inLake ? 'Take the barge first (B): B again for the garbage barge' : 'The garbage barge is out on the big lakes: B for the big ships');
-        break;
       case 'barge':
         if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
         if (BIG_SHIPS.includes(this.player.type)) {
@@ -1148,7 +1154,7 @@ export class Game {
   _renderCabinet() {
     const L = this.lions, p = this.player;
     this.ui.renderCabinet(this.achievements.list(), {
-      count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
+      count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, silverKind: L.silverKind, luck: L.luckCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
       hint: L.hint(p.x, p.z), money: this.jobs.earned,
       charts: ['rough', 'exact'].map((k) => ({ kind: k, price: L.price(k), any: !!L.chartTarget(k, p.x, p.z) })),
     }, (kind) => {

@@ -38,7 +38,7 @@ export const QUIRKS = {
   ambulance: { name: 'Emergency call', key: 'call', text: 'E: take an emergency call and race the patient to hospital; the siren clears the way.' },
   gondola: { name: 'Serenade', key: 'sing', text: 'E: your gondolier sings and people on the quays stop to listen. Fares pay double; boost rows hard.' },
   sailboat: { name: 'Spinnaker', key: 'tack', text: 'Boost hoists a spinnaker that pulls hard with the wind behind you. E: quick tack.' },
-  vaporetto: { name: 'Water bus', key: 'horn', text: 'Stop at a yellow taxi stand and riders get on and off (€1.50 a ticket). E: horn.' },
+  vaporetto: { name: 'Water bus line', key: 'horn', text: 'You run a line: the panel up top names the next stop and the timetable. Pull up there and stop, and riders get on and off (€2 a ticket). On time pays a bonus, and the streak grows it. E: the horn; sound it as you come in and more riders come running.' },
   hydrofoil: { name: 'Foils', text: 'Boost (Shift) past 40 kn on open water and it rises onto its foils and flies: the drag all but vanishes and it gathers speed to about 115 kn. Another boat’s wake across the foils, or a knock, drops it back in.' },
   fireboat: { name: 'Water cannons', key: 'cannons', text: 'Fires break out about the city while you’re aboard: follow the smoke. E: both cannons on and off, the bow one ahead and the stern one astern, blue lights flashing; each swings onto a fire within 45 m (and they soak anyone else in the way).' },
   duck: { name: 'Amphibious', text: 'Drives straight up any island’s beach and on across the fields, round the houses (not up the mountains, or the city’s quays). Slow on land, wobbly afloat.' },
@@ -51,7 +51,7 @@ export const QUIRKS = {
 };
 
 const RESTOCK = 20; // s: the fruit boat packs another crate
-const STOP_NAMES = ['San Marco', 'Rialto', 'Accademia', 'San Zaccaria', 'Ca’ d’Oro', 'Arsenale', 'Giardini', 'San Tomà', 'Salute', 'Zattere'];
+const STOP_NAMES = ['Molo Grande', 'Ponte dei Mercanti', 'Belle Arti', 'San Fosco', 'Ca’ Dorata', 'Cantieri', 'Giardinetti', 'San Tobia', 'Madonna del Porto', 'Riva delle Chiatte'];
 
 export class Abilities {
   constructor(game) {
@@ -77,6 +77,10 @@ export class Abilities {
     this.clearCool = 0;
     this.riders = 0;
     this.served = new Map(); // stand id -> time it was last served
+    if (this.line) this.g.ui.jobHide();
+    this.line = null; // the vaporetto's next stop: { st, name, t, horned, dwell }
+    this.lineStreak = 0;
+    this.lineLook = 0;
     this.spin = 0;
     this.drift = null;
     this.driftMsg = null;
@@ -200,7 +204,8 @@ export class Abilities {
       case 'horn':
         g.audio.horn(false);
         g.traffic.clearWay(p, { radius: 70, hold: 3, shift: 1.5 });
-        ui.toast('📯 Toot! (stop at a yellow taxi stand for riders)', 2000);
+        if (this.line && Math.hypot(this.line.st.water[0] - p.x, this.line.st.water[1] - p.z) < 180) { this.line.horned = true; ui.toast(`📯 Toot! They’ve heard you at ${this.line.name}: more riders are coming down to the stop`, 2400); }
+        else ui.toast('📯 Toot!', 1200);
         return;
       case 'foghorn':
         if (this.clearCool > 0) return;
@@ -328,7 +333,7 @@ export class Abilities {
         if (!call && this._autoSiren) { this._sirenOff(); this._autoSiren = false; }
         break;
       }
-      case 'vaporetto': this._busStop(p); break;
+      case 'vaporetto': this._line(dt, p); break;
       case 'fanboat': this._fan(dt, p); break;
     }
     if (this.special && this.special.update) this.special.update(dt, p);
@@ -510,7 +515,54 @@ export class Abilities {
     this.beaconsOff();
   }
 
-  // ---- vaporetto: riders at the taxi stands ----
+  // ---- vaporetto: a line, stop to stop on a timetable ----
+  _stopName(st) { return STOP_NAMES[Math.abs(Math.round(st.quay[0] * 7 + st.quay[1] * 13)) % STOP_NAMES.length]; }
+
+  _line(dt, p) {
+    const g = this.g;
+    if (!this.line) {
+      if ((this.lineLook -= dt) > 0) return;
+      this.lineLook = 3;
+      // the next stop: a taxi stand 250-750 m off that hasn't been called at lately
+      const c = [];
+      g.jobs._around(p.x, p.z, 10, (cell) => { for (const st of cell.stands) {
+        const d = Math.hypot(st.water[0] - p.x, st.water[1] - p.z), last = this.served.get(st.id);
+        if (d > 250 && d < 750 && !(last !== undefined && this.t - last < 240)) c.push([st, d]);
+      } });
+      if (!c.length) return;
+      const [st, d] = c[Math.floor(Math.random() * c.length)];
+      // the timetable: the run at ~20 kn plus a little slack
+      this.line = { st, name: this._stopName(st), t: d / 9.5 + 20, horned: false, dwell: 0 };
+      g.ui.jobShow();
+      g.ui.toast(`🚤 Line ${1 + (Math.abs(st.id.length * 7) % 9)}: next stop ${this.line.name}, ${Math.round(d)} m`, 3200);
+    }
+    const L = this.line, dx = L.st.water[0] - p.x, dz = L.st.water[1] - p.z, d = Math.hypot(dx, dz);
+    L.t -= dt;
+    const bonus = 6 + 2 * Math.min(10, this.lineStreak);
+    g.ui.jobUpdate({ title: `Next stop: ${L.name}`, time: L.t, dist: d, bearing: Math.atan2(dx, dz) - p.heading, at: L.st.water,
+      sub: `${this.riders} aboard · ${L.t > 0 ? `on time: +€${bonus} bonus` : 'running late'}${this.lineStreak ? ` · streak ${this.lineStreak}` : ''}` });
+    // alongside and stopped: the doors open
+    if (d < 10 + p.beam * 0.5 && p.speed < 0.9) {
+      if ((L.dwell += dt) < 1.2) return;
+      const onTime = L.t > 0;
+      const off = Math.min(this.riders, Math.ceil(this.riders * (0.3 + Math.random() * 0.5)));
+      const on = Math.min(60 - (this.riders - off), 4 + Math.floor(Math.random() * 10) + (L.horned ? 4 : 0) + (onTime ? 2 : 0));
+      this.riders += on - off;
+      let pay = on * 2;
+      if (onTime) { this.lineStreak++; pay += bonus; } else this.lineStreak = 0;
+      g.jobs.earn(pay);
+      g.audio.chime(onTime ? 2 : 1);
+      this.served.set(L.st.id, this.t);
+      g.ui.toast(`${L.name}: ${on} on, ${off} off · ${this.riders} aboard · +€${pay}${onTime ? ` (on time, streak ${this.lineStreak})` : ' (late: no bonus)'}`, 3500);
+      this.line = null;
+      this.lineLook = 1.5;
+      g.ui.jobHide();
+    } else L.dwell = 0;
+  }
+
+  /** the vaporetto's next stop, for the maps */
+  get lineMarker() { return this.line ? { x: this.line.st.water[0], z: this.line.st.water[1], kind: 'dest' } : null; }
+
   _busStop(p) {
     if (p.speed > 0.8) return;
     const st = this.g.jobs.nearStand(p.x, p.z, 8 + p.beam * 0.5);

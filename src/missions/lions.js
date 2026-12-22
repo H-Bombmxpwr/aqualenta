@@ -36,6 +36,21 @@ const STORE = 'acqua-lenta-lions-v3', OLD_STORES = ['acqua-lenta-lions-v2', 'acq
 const NRM = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
 /** fondamenta spots for lions, best first: [{ id, x, z, yaw, hw }] in world space (hw: the canal's half width) */
+// gold lions: the rarest, found only by luck. Now and then one washes up adrift on a bit of wreckage, somewhere
+// near a shore a few hundred metres from you; it glints by day and glows by night, and if nobody comes for it
+// it drifts off again. Counted for good (`luck` in the save)
+const LUCK_EVERY = [360, 840]; // s between them (6-14 min of play)
+const LUCK_FIRST = [240, 480];
+const LUCK_LIFE = 420; // s it stays (7 min)
+export const GOLD_FIGURE = 5; // gold lions for the gold figurehead
+
+/** where a world's silver lion stands, and how it's reached */
+export const SILVER_HOW = {
+  raft: 'on a raft against a quay',
+  column: 'atop a tall column over the rooftops: fly low past it in the seaplane',
+  island: 'up the slope of an island: drive ashore in the duck boat',
+};
+
 /** silver lions (from as many worlds) for the silver lion figurehead */
 export const SILVER_FIGURE = 25;
 
@@ -84,10 +99,11 @@ export function placeLions(startX, startZ, want = 12) {
 }
 
 /** a winged lion on a plinth, facing +z, base at y = 0 */
-/** kind: false (bronze, on stone), true (gilt) or 'silver' (polished silver, on a black obsidian plinth) */
+/** kind: false (bronze, on grey stone: the thirteen), true (gold, on pale marble: found by luck) or 'silver'
+ *  (polished silver, on a black obsidian plinth: each world's own) */
 export function modelLion(b, gold = false, plinth = true) {
   const silver = gold === 'silver';
-  const stone = col(silver ? '#17141c' : '#e6dcc7'), bronze = col(silver ? '#d4d9df' : gold ? '#f0c540' : '#b08a3e'), dark = shade(bronze, silver ? 0.72 : gold ? 0.85 : 0.75), page = col('#f2ecd8');
+  const stone = col(silver ? '#17141c' : gold ? '#efe8da' : '#9b9893'), bronze = col(silver ? '#d4d9df' : gold ? '#f0c540' : '#b08a3e'), dark = shade(bronze, silver ? 0.72 : gold ? 0.85 : 0.75), page = col('#f2ecd8');
   // the plinth: a moulded base, the die, a cornice (obsidian: glassy black, with a sheen picked out on the mouldings)
   if (plinth) {
     b.box(-0.75, 0, -0.75, 0.75, 0.25, 0.75, silver ? col('#0d0b10') : shade(stone, 0.9));
@@ -232,8 +248,11 @@ export class Lions {
     this.scene = scene;
     this.h = hooks;
     const b = new MeshBuilder(false);
-    modelLion(b);
+    modelLion(b); // the thirteen: bronze lions, on grey stone
     this.geo = b.build();
+    const lb = new MeshBuilder(false);
+    modelLion(lb, true); // gold lions: found by luck, adrift anywhere
+    this.luckGeo = lb.build();
     const gb = new MeshBuilder(false);
     modelLion(gb, 'silver');
     this.goldGeo = gb.build(); // (the silver lion's: `gold` is its old name, kept so saved progress carries on)
@@ -262,6 +281,10 @@ export class Lions {
     this.haloMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc860, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 });
     this.goldHaloMat = this.haloMat.clone();
     this.goldHaloMat.color.set(0xe4ecff); // (a cool silver shine)
+    this.luckHaloMat = this.haloMat.clone();
+    this.luckHaloMat.color.set(0xffd84a);
+    this.luckList = []; // gold lions adrift right now (one at most)
+    this.luckT = LUCK_FIRST[0] + Math.random() * (LUCK_FIRST[1] - LUCK_FIRST[0]);
     this.list = [];
     this.t = 0;
     this.night = 0;
@@ -361,6 +384,8 @@ export class Lions {
   /** hide this world's lions (call after the world is set up, with the start position) */
   setup(startX, startZ) {
     for (const l of this.list) this.group.remove(l.root);
+    for (const l of this.luckList) this.group.remove(l.root);
+    this.luckList = [];
     this.seedKey = getSeed().toString(16);
     const spots = placeLions(startX, startZ, 14);
     const used = new Set();
@@ -385,17 +410,38 @@ export class Lions {
     if (rio) lions.push({ ...rio, ...this._afloat(rio), core: idx('rio'), rio: true });
     // this world's silver lion: anywhere in the world, not just round the start: a quay 1.2-5 km off in a
     // direction the seed picks (the same spot every visit); failing a city there, another bearing; at worst near the start
-    let gold = null;
-    for (let k = 0; k < 12 && !gold; k++) {
+    // and of three kinds, as the seed says: on a raft by a quay, atop a column (the seaplane's), or up an
+    // island's slope (the duck boat's); a kind that can't be placed out there falls back to the raft
+    const kind = ['raft', 'column', 'island'][Math.floor(hash(1, 2, 9144) * 3) % 3];
+    let silver = null;
+    for (let k = 0; k < 12 && !silver; k++) {
       const a = hash(k, 3, 9141) * Math.PI * 2, d = 1200 + hash(k, 5, 9142) * 3800;
-      const far = placeLions(startX + Math.sin(a) * d, startZ + Math.cos(a) * d, 3);
-      if (far.length) gold = far[Math.floor(hash(k, 7, 9143) * far.length) % far.length];
+      const fx = startX + Math.sin(a) * d, fz = startZ + Math.cos(a) * d;
+      if (kind === 'island') {
+        const at = this._island(fx, fz);
+        if (at && (!isl || Math.hypot(at.x - isl.x, at.z - isl.z) > 120)) silver = { id: `gold:isle:${Math.round(at.x)},${Math.round(at.z)}`, x: at.x, z: at.z, y: at.y, yaw: at.yaw, island: true, gold: true, kind };
+        continue;
+      }
+      const far = placeLions(fx, fz, 3);
+      if (!far.length) continue;
+      const sp = far[Math.floor(hash(k, 7, 9143) * far.length) % far.length];
+      silver = kind === 'column'
+        ? { ...sp, id: `gold:${sp.id}`, column: true, y: SLAB_TOP + COLUMN_H, gold: true, kind }
+        : { ...sp, ...this._afloat(sp), id: `gold:${sp.id}`, gold: true, kind: 'raft' };
     }
-    if (!gold) {
+    if (!silver) {
+      for (let k = 0; k < 12 && !silver; k++) { // (the raft, if the chosen kind found no place)
+        const a = hash(k, 3, 9141) * Math.PI * 2, d = 1200 + hash(k, 5, 9142) * 3800;
+        const far = placeLions(startX + Math.sin(a) * d, startZ + Math.cos(a) * d, 3);
+        if (far.length) { const sp = far[Math.floor(hash(k, 7, 9143) * far.length) % far.length]; silver = { ...sp, ...this._afloat(sp), id: `gold:${sp.id}`, gold: true, kind: 'raft' }; }
+      }
+    }
+    if (!silver) {
       const rest = spots.filter((p) => !used.has(p.id));
-      gold = rest.length ? rest[Math.floor(hash(rest.length, 7, 9140) * rest.length) % rest.length] : null;
+      const sp = rest.length ? rest[Math.floor(hash(rest.length, 7, 9140) * rest.length) % rest.length] : null;
+      if (sp) silver = { ...sp, ...this._afloat(sp), id: `gold:${sp.id}`, gold: true, kind: 'raft' };
     }
-    if (gold) lions.push({ ...gold, ...this._afloat(gold), id: `gold:${gold.id}`, gold: true });
+    if (silver) lions.push(silver);
     this.list = lions.filter((l) => l && l.x != null).map((p) => {
       const root = new THREE.Group();
       const y = p.y ?? SLAB_TOP;
@@ -490,26 +536,38 @@ export class Lions {
   get total() { return N_LIONS; }
   /** this world's silver lion found? and how many worlds' silver lions in all */
   get goldHere() { return !!this.data.gold[this.seedKey]; }
+  /** gold lions found (by luck, in any world) */
+  get luckCount() { return this.data.luck || 0; }
+  /** cheats: n gold lions, n more worlds' silver lions */
+  cheatLuck(n) { this.data.luck = (this.data.luck || 0) + n; this._save(); return this.data.luck; }
+  cheatSilver(n) { let k = Object.keys(this.data.gold).length; for (let i = 0; i < n; i++) this.data.gold[`cheat-${k++}`] = true; this._save(); return this.goldCount; }
+  /** how this world's silver lion is reached: 'raft' | 'column' | 'island' */
+  get silverKind() { const l = this.list.find((q) => q.gold); return l ? l.kind || 'raft' : 'raft'; }
   get goldCount() { return Object.keys(this.data.gold).length; }
   /** every core lion collected (the paint shop's rewards) */
   get everFoundAll() { return this.data.core.length >= N_LIONS; }
 
   /** the cabinet's list: each core lion (name, got, the boat it needs) */
   /** the seeds (worlds) whose silver lion you've found, as hex codes */
-  get goldSeeds() { return Object.keys(this.data.gold); }
+  get goldSeeds() { return Object.keys(this.data.gold).filter((k) => /^[0-9a-f]+$/.test(k)); }
 
   get collection() {
     return CORE.map((c) => ({ ...c, got: this.data.core.includes(c.id), here: this.list.some((l) => l.core != null && CORE[l.core].id === c.id) }));
   }
 
   /** the nearest lion still to find here (optionally: one with no chart of the given kind yet) */
+  // the one charts, hints, rumours and the rim arrow lead to: the nearest bronze lion still to find, and only when
+  // the bronze are all done (or all charted), this world's silver one. Gold lions aren't led to: they're luck
   _nearest(px, pz, skip = null) {
     let best = null;
-    for (const l of this.list) {
-      if (this._got(l)) continue;
-      if (skip && skip(l)) continue;
-      const d = Math.hypot(l.x - px, l.z - pz);
-      if (!best || d < best.d) best = { d, l };
+    for (const pass of [false, true]) {
+      for (const l of this.list) {
+        if (!!l.gold !== pass || this._got(l)) continue;
+        if (skip && skip(l)) continue;
+        const d = Math.hypot(l.x - px, l.z - pz);
+        if (!best || d < best.d) best = { d, l };
+      }
+      if (best) return best;
     }
     return best;
   }
@@ -526,7 +584,7 @@ export class Lions {
     if (!b) return null;
     const l = b.l, d = Math.max(100, Math.round(b.d / 100) * 100), dir = dirTo(l.x - px, l.z - pz);
     const what = l.gold ? 'a silver lion' : 'a winged lion';
-    const need = l.core != null ? ` They say it’s ${CORE[l.core].how}.` : '';
+    const need = l.core != null ? ` They say it’s ${CORE[l.core].how}.` : l.gold ? ` They say it’s ${SILVER_HOW[l.kind] || SILVER_HOW.raft}.` : '';
     const lines = [
       `I swear I saw ${what} glinting, maybe ${d} m to the ${dir} of here.${need}`,
       `My grandmother always said ${what} watches the water, ${d} m or so ${dir}.${need}`,
@@ -622,12 +680,14 @@ export class Lions {
     const o = Math.max(0, Math.min(1, (n - 0.15) / 0.5));
     this.haloMat.opacity = o * 0.75;
     this.goldHaloMat.opacity = o * 0.9;
+    this.luckHaloMat.opacity = o;
   }
 
   update(dt, player) {
     this.t += dt;
     this._pp = player;
     const py = player.lift || 0;
+    this._luck(dt, player, py);
     const glintR = this.count >= 3 ? 180 : 90; // three lions: they glint from twice as far
     for (const l of this.list) {
       const d = Math.hypot(l.x - player.x, l.z - player.z);
@@ -687,6 +747,70 @@ export class Lions {
     }
   }
 
+  /** gold lions: wash one up now and then, bob it, glint it, let it go if it's left too long, and pick it up */
+  _luck(dt, player, py) {
+    if (!this.luckList.length && (this.luckT -= dt) <= 0) {
+      this.luckT = LUCK_EVERY[0] + Math.random() * (LUCK_EVERY[1] - LUCK_EVERY[0]);
+      for (let k = 0; k < 60; k++) {
+        const a = Math.random() * Math.PI * 2, d = 220 + Math.random() * 430;
+        const x = player.x + Math.sin(a) * d, z = player.z + Math.cos(a) * d, s = sdfWorld(x, z);
+        if (s < 3.5 || s > 40) continue; // in the water, near a shore: washed up
+        this._spawnLuck(x, z);
+        break;
+      }
+    }
+    for (const l of this.luckList.slice()) {
+      l.life += dt;
+      const d = Math.hypot(l.x - player.x, l.z - player.z);
+      l.root.position.y = TIDE.h + Math.sin(this.t * 1.3 + l.phase) * 0.08;
+      l.root.rotation.z = Math.sin(this.t * 0.9 + l.phase) * 0.05;
+      l.root.rotation.y += dt * 0.05; // (turning slowly as it drifts)
+      // a glint every couple of seconds, seen from far off; it's there to be spotted
+      const g = Math.max(0, Math.sin(this.t * 2.6 + l.phase)) ** 8;
+      l.glint.scale.setScalar(d < 420 ? 0.4 + g * 6 : 0.01);
+      l.glint.material.opacity = Math.min(1, g * 1.5);
+      if (d < 260 && !l.told) { l.told = true; this.h.ui.toast('✨ Something gold is glinting out on the water, not far off…', 4500); }
+      if (l.life > LUCK_LIFE && d > 150) { this.group.remove(l.root); this.luckList.splice(this.luckList.indexOf(l), 1); continue; } // drifted off
+      if (d < 12 && py < 12) {
+        this.group.remove(l.root);
+        this.luckList.splice(this.luckList.indexOf(l), 1);
+        this.data.luck = (this.data.luck || 0) + 1;
+        this._save();
+        this.h.jobs.earn(250);
+        this.h.audio.chime(3);
+        this.h.audio.fanfare(true);
+        const n = this.data.luck;
+        this.h.ui.toast(`🌟 A gold lion! The rarest of all: ${n} gold lion${n > 1 ? 's' : ''} found · +€250${n === GOLD_FIGURE ? ' · the gold lion figurehead is yours (Boats panel)' : n < GOLD_FIGURE ? ` · ${GOLD_FIGURE - n} more for the gold figurehead` : ''}`, 7000);
+      }
+    }
+  }
+
+  _spawnLuck(x, z) {
+    const root = new THREE.Group();
+    root.position.set(x, TIDE.h, z);
+    root.rotation.y = Math.random() * Math.PI * 2;
+    const c = new THREE.Mesh(this.raftGeo, this.mat);
+    root.add(c);
+    const mesh = new THREE.Mesh(this.luckGeo, this.mat);
+    mesh.position.y = RAFT_DECK;
+    mesh.scale.setScalar(0.8);
+    mesh.castShadow = true;
+    root.add(mesh);
+    const glint = new THREE.Sprite(this.glintMat.clone());
+    glint.position.set(0, 3.0, 0.3);
+    glint.scale.setScalar(0.01);
+    mesh.add(glint);
+    const halo = new THREE.Sprite(this.luckHaloMat);
+    halo.position.set(0, 2.4, 0);
+    halo.scale.setScalar(14);
+    mesh.add(halo);
+    this.group.add(root);
+    this.luckList.push({ x, z, root, mesh, glint, halo, life: 0, phase: Math.random() * 6, told: false });
+  }
+
+  /** cheat/test: wash a gold lion up right here, d m ahead */
+  spawnLuckNear(player, d = 40) { this._spawnLuck(player.x + Math.sin(player.heading) * d, player.z + Math.cos(player.heading) * d); }
+
   _found(l) {
     if (this.lead && this.lead.id === l.id) this.lead = null;
     this.leads.delete(l.id);
@@ -702,7 +826,7 @@ export class Lions {
       this.h.ui.toast(`✨ This world’s silver lion! ${sc} silver lion${sc > 1 ? 's' : ''} in your collection · +€100${sc === SILVER_FIGURE ? ' · the silver lion figurehead is yours (Boats panel)' : sc < SILVER_FIGURE ? ` · ${SILVER_FIGURE - sc} more for the silver figurehead` : ''}`, 6000);
     } else if (n >= N) {
       this.h.audio.fanfare(true);
-      this.h.ui.toast(`🦁 ${CORE[l.core].name}: all ${N} lions collected! Fireworks for you, a gilt lion on your bow (Boats panel to take it off), gold leaf and the golden lion flag`, 8000);
+      this.h.ui.toast(`🦁 ${CORE[l.core].name}: all ${N} lions collected! Fireworks for you, a bronze lion on your bow (Boats panel to take it off), gold leaf and the winged lion flag`, 8000);
       if (this.h.onAll) this.h.onAll();
     } else if (MILESTONES[n]) {
       this.h.audio.fanfare(true);

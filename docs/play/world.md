@@ -1,6 +1,6 @@
 # The world
 
-<p class="lede">A Venice without edges. Canals give way to lagoons, lagoons hold islands, and further out there
+<p class="lede">A canal city without edges. Canals give way to lagoons, lagoons hold islands, and further out there
 are whole other places.</p>
 
 ## The city

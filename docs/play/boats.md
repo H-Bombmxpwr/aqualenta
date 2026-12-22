@@ -42,7 +42,7 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | Boat | Character | Quirk |
 | --- | --- | --- |
 | **Skiff** | Tiny and yellow, with painted eyes on the bow and oars stowed inside; the sharpest in the narrow canals (~27 kn). | *Snap turn:* tap boost while steering hard to flick round in a sliding 180°. |
-| **Dinghy** | Sky blue and hung with fat blue fenders, with a lifebuoy and an anchor aboard; quick and handy anywhere (~40 kn). | *Rubber fender:* bounces off walls without losing speed and hops off wakes. {kbd}`E` hops. |
+| **Dinghy** | Sky blue and hung with fat blue fenders, with a lifebuoy and an anchor aboard; quick and handy anywhere (~40 kn). | *Rubber fender:* bounces off walls without losing speed and hops off wakes. {kbd}`E` hops, and the light rubber hull hangs in the air. |
 | **Runabout** | Racing red twin-engine with racing roundels, pinstriped mahogany and a chrome stern rail; the fastest of the small boats (~62 kn), heavy in the turns. | *Rooster tail:* boost throws a plume of spray that rocks the boats around you. |
 | **Speedboat** | A long, low tow boat. | *Water-skier:* {kbd}`E` sends a skier out on the tow line. They swing wide in the turns. |
 | **Fan boat** | A flat-bottomed airboat in oxblood and gold leaf (~38 kn). | *Air rudder:* nothing grips the water, so it slides. Keep the throttle on to turn. Long drifts are scored. |
@@ -58,7 +58,7 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 | **Fireboat** | The fire brigade's red launch with two roof cannons. | *Water cannons:* {kbd}`E` turns both on, the bow one firing ahead and the stern one astern, with the blue lights flashing. Each swings onto a burning building in its reach. Fires break out around the city while you're aboard; put them out for pay. |
 | **Duck boat** | A yellow amphibious tour bus (~16 kn), steady in the water. | *Amphibious:* drive up a gentle beach and keep going on land, faster than afloat. Its wheels turn as it goes, and spin and throw up grass if you floor it from a standstill. Walls and houses still stop it. |
 | **Seaplane** | A high-wing floatplane. | *Fly:* it reaches about 100 kn on the water, and with 67 kn on and clear water ahead {kbd}`E` takes off. Speed builds and falls slowly, and it stays up down to about 29 kn. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. Other seaplanes, in their own colours, come and fly with you while you're up (keeping a respectful distance), and peel away when you land; on the water you'll see one cross high overhead now and then. It climbs over the islands' mountains by itself; fly into a tower, a building or a mountainside anyway and you crash, and it's set down on the nearest open water, stopped. |
-| **Vaporetto** | A water bus. | *Water bus:* stop at a yellow stand and riders get on and off (€1.50 a ticket). |
+| **Vaporetto** | The 22 m water bus (~27 kn). | *Water bus line:* the panel up top names the next stop, its distance and the timetable. Pull up there and stop, and riders get on and off (€2 a ticket). Arrive on time for a bonus that grows with your streak. {kbd}`E` sounds the horn; sound it coming in and more riders come down to the stop. |
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
@@ -102,11 +102,11 @@ The gondola keeps its gondolier.
 
 In the *Boats* panel each boat can be repainted:
 - **Colours:** hull, trim and upholstery.
-- **Flag:** the Serenissima, the tricolore, a regatta flag or a pennant at the stern.
+- **Flag:** the Old Republic, the tricolore, a regatta flag or a pennant at the stern.
 - **Name:** painted across the transom.
 
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
-lion standard flag at 9, and gold leaf, the golden lion flag and a gilt lion figurehead at all thirteen.
-The silver lion figurehead comes with 25 worlds' silver lions. Pick Off, Gilt or Silver in the Boats panel.
+lion standard flag at 9, and gold leaf, the winged lion flag and a bronze lion figurehead at all thirteen.
+The silver lion figurehead comes with 25 worlds' silver lions, and the gold one with 5 gold lions. Pick Off, Bronze, Silver or Gold in the Boats panel.
 The figurehead goes on the bow of every boat but the seaplane; switch it on or off in the Boats panel
 (see {doc}`activities`) (see {doc}`activities`).

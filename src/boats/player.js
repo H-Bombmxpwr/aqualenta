@@ -217,7 +217,7 @@ export class PlayerBoat {
     this.decor = buildDecor(this.type, info, this.spec.halfBeam / sc, hull.geometry);
     if (this.decor) this.tilt.add(this.decor);
     // the gilt lion figurehead (all ten lions of St Mark; toggled in the Boats panel)
-    if (settings.figurehead && !this.spec.noFigurehead) this.tilt.add(buildFigurehead(hull.geometry, this.spec.halfBeam / sc, this.material, modelLion, settings.figurehead === 'silver' ? 'silver' : 'gilt'));
+    if (settings.figurehead && !this.spec.noFigurehead) this.tilt.add(buildFigurehead(hull.geometry, this.spec.halfBeam / sc, this.material, modelLion, settings.figurehead === 'silver' || settings.figurehead === 'gold' ? settings.figurehead : 'bronze'));
     this.info = info;
     if (this.spec.glow) this.tilt.add(this.spec.glow()); // the liner's lit windows
     // navigation lights, shown from dusk (see setNight)
@@ -479,7 +479,9 @@ export class PlayerBoat {
     this._attitude(dt, vf, vl);
     // airborne after a hop: fall back and land with a splash of pitch
     if (this.air > 0 || this.airVel > 0) {
-      this.airVel -= GRAVITY * dt;
+      // (the dinghy's rubber hull hangs in the air: two-thirds gravity, so the same launch goes 50% higher and stays
+      // up 50% longer)
+      this.airVel -= GRAVITY * (this.type === 'dinghy' ? 2 / 3 : 1) * dt;
       this.air += this.airVel * dt;
       if (this.air <= 0) {
         this.pitchVel += Math.min(0.6, -this.airVel * 0.12);

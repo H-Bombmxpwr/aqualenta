@@ -15,7 +15,7 @@ const FIRE = col('#ff9a3c'), HALL = col('#9c4a34'), ROOF = col('#7a4030');
 
 export default {
   kind: 'glassworks', type: 'town', label: 'Glassworks', group: 'Towns',
-  names: ['Murano Nuova', 'Isola dei Vetrai', 'San Donato', 'Fornaci', 'Borgo del Vetro', 'Santo Stefano'],
+  names: ['Vetraria Nuova', 'Isola dei Vetrai', 'San Donato', 'Fornaci', 'Borgo del Vetro', 'Santo Stefano'],
   size: (h) => { const town = 300 + h(3) * 90; return { town, ext: town + 260 }; },
   make(r) {
     r.axis = r.h(4) < 0.5 ? 0 : 1;

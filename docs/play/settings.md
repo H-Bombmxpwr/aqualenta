@@ -39,7 +39,7 @@ Sound
     - *Adaptive:* a synthesized score. Accordion and strings when idling, a pulse at speed, drums in a chase,
       a tarantella on festa nights.
     - *Playlist:* a classical playlist of Venetian pieces.
-  - **Radio & hails:** Radio Venezia and the gondoliers' and taxis' calls.
+  - **Radio & hails:** Radio Laguna and the gondoliers' and taxis' calls.
 
 Units
 : Knots, km/h or mph.
@@ -68,9 +68,12 @@ Cheats
 
   | Code | Does |
   | --- | --- |
-  | `LEONI` | every lion (and this world's golden one) |
-  | `LEONE` | the next lion you haven't got |
-  | `ORO` | this world's silver lion |
+  | `LEONI` | every bronze lion (and this world's silver one) |
+  | `LEONE` | the next bronze lion you haven't got |
+  | `ARGENTO` | this world's silver lion |
+  | `ARGENTO25` / `ARGENTO50` | +25 / +50 silver lions |
+  | `ORO` / `ORO5` / `ORO10` | +1 / +5 / +10 gold lions |
+  | `FORTUNA` | a gold lion washes up just ahead of you |
   | `NOLEONI` | empties your lion collection |
   | `MAPPA` | exact charts for every lion left in this world |
   | `SOLDI` / `RICCO` | +€1,000 / +€10,000 |
@@ -96,7 +99,7 @@ Press {kbd}`I`.
 
 Game markers (viewpoint rings, gates, beams) are left out of the picture.
 
-## Radio Venezia
+## Radio Laguna
 
 The radio (top left) brings:
 - weather alerts

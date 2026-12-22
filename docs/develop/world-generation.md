@@ -1,6 +1,6 @@
 # World generation
 
-<p class="lede">How an endless Venice comes out of a single 32-bit number.</p>
+<p class="lede">How an endless canal city comes out of a single 32-bit number.</p>
 
 Everything on this page lives in `src/world/`. The city is never stored. Each piece is a pure function of the
 seed and its position, so any part of the world can be asked about at any time, in any order.

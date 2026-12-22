@@ -44,6 +44,9 @@ export function fmtTime(t) {
 }
 
 /** a world coordinate, in metres from 0, 0 (where every voyage starts) */
+/** no emoji in the notifications: strip pictographs (and their joiners and variation marks) from a message */
+export const plain = (t) => String(t ?? '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]+\s*/gu, '').replace(/\s{2,}/g, ' ').trim();
+
 export const fmtXY = (x, z) => `${Math.round(x).toLocaleString()}, ${Math.round(z).toLocaleString()}`;
 
 export class UI {
@@ -106,7 +109,7 @@ export class UI {
     // the paint shop
     $('paint-flag').innerHTML = FLAGS.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('');
     $('paint-flag').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) this.h.onFlag(b.dataset.v); });
-    for (const b of document.querySelectorAll('#paint-figure-seg button')) b.addEventListener('click', (e) => { if (!e.currentTarget.disabled) this.h.onFigurehead(b.dataset.v === 'gilt' ? true : b.dataset.v === 'silver' ? 'silver' : false); });
+    for (const b of document.querySelectorAll('#paint-figure-seg button')) b.addEventListener('click', (e) => { if (!e.currentTarget.disabled) this.h.onFigurehead(b.dataset.v === 'bronze' ? true : b.dataset.v === 'off' ? false : b.dataset.v); });
     document.querySelectorAll('#paint-shop .swatches').forEach((el) => el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (b && !b.disabled) this.h.onPaint(el.dataset.part, b.dataset.v);
@@ -341,6 +344,7 @@ export class UI {
 
   /** remember a message for the Recent panel (kind: 'msg', 'radio' or 'trophy') */
   note(kind, text, extra = '', action = null) {
+    text = plain(text); extra = plain(extra);
     if (!text || (kind === 'msg' && text.length < 8)) return; // ("Hop!", "BWAAAH": not worth keeping)
     const L = (this.news = this.news || []);
     const last = L[0];
@@ -373,6 +377,8 @@ export class UI {
 
   /** a message up top; with action ({ label, fn }) it's a button too: click it to act */
   toast(msg, ms = 1800, action = null, log = ms >= 3000 || !!action) {
+    msg = plain(msg);
+    if (!msg) return;
     // into Recent only the real announcements: not quick flashes (a boat's name, "Hop!", "Siren off")
     if (log) this.note('msg', msg, '', action);
     const t = $('toast');
@@ -490,19 +496,22 @@ export class UI {
       b.classList.toggle('on', (settings.flag || '') === b.dataset.v);
     });
     $('paint-name').value = settings.boatName || '';
-    // the figurehead: the gilt lion (all the core lions) or the silver one (25 worlds' silver lions)
-    const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, silverOk = silverN >= 25;
-    const figNow = settings.figurehead === 'silver' ? (silverOk ? 'silver' : 'off') : settings.figurehead ? (all ? 'gilt' : 'off') : 'off';
+    // the figurehead: bronze (all thirteen bronze lions; `true` in older saves), silver (25 worlds' silver
+    // lions) or gold (5 gold lions)
+    const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, goldN = this.h.goldLions ? this.h.goldLions() : 0;
+    const figOk = { off: true, bronze: all, silver: silverN >= 25, gold: goldN >= 5 };
+    const f = settings.figurehead, want = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : 'off', figNow = figOk[want] ? want : 'off';
+    const need = { bronze: `Collect all ${lionsNeeded('lions')} bronze lions`, silver: `Find 25 worlds' silver lions (${silverN} so far)`, gold: `Find 5 gold lions (${goldN} so far)` };
     for (const b of document.querySelectorAll('#paint-figure-seg button')) {
       const v = b.dataset.v;
-      b.disabled = (v === 'gilt' && !all) || (v === 'silver' && !silverOk);
-      b.title = v === 'gilt' && !all ? `Collect all ${lionsNeeded('lions')} lions` : v === 'silver' && !silverOk ? `Find 25 worlds' silver lions (${silverN} so far)` : '';
+      b.disabled = !figOk[v];
+      b.title = figOk[v] ? '' : need[v];
       b.classList.toggle('on', v === figNow);
     }
     const N = lionsNeeded('lions');
-    $('paint-figure-note').textContent = figNow === 'silver' ? 'a silver lion on the bow' : figNow === 'gilt' ? 'a gilt lion on the bow'
-      : `gilt: all ${N} lions${all ? ' ✓' : ''} · silver: 25 silver lions (${Math.min(silverN, 25)}/25)`;
-    const next = [[3, 'rose marble hull'], [6, 'blown-glass trim'], [9, 'the lion standard flag'], [N, 'gold leaf, the golden lion flag and the figurehead']].find(([n]) => lions < n);
+    $('paint-figure-note').textContent = figNow !== 'off' ? `a ${figNow} lion on the bow`
+      : `bronze: all ${N} lions${all ? ' ✓' : ''} · silver: ${Math.min(silverN, 25)}/25 · gold: ${Math.min(goldN, 5)}/5`;
+    const next = [[3, 'rose marble hull'], [6, 'blown-glass trim'], [9, 'the lion standard flag'], [N, 'gold leaf, the winged lion flag and the bronze figurehead']].find(([n]) => lions < n);
     $('paint-unlocks').textContent = next ? `Lions: ${lions} of ${N}. At ${next[0]}: ${next[1]}.` : `All ${N} lions: everything unlocked.`;
   }
 
@@ -611,11 +620,25 @@ export class UI {
     // this world: its own silver lion, and the silver lions of every world you've found
     $('cab-world-h').textContent = `This world · seed ${hex(lions.seed)}`;
     const others = lions.goldSeeds.filter((k) => k !== lions.seed);
+    const where = { raft: 'on a raft by a quay', column: 'atop a tall column over the rooftops (the seaplane reaches it)', island: 'up the slope of an island (the duck boat reaches it)' }[lions.silverKind || 'raft'];
+    $('cab-n-bronze').textContent = `${lions.count}/${lions.total}`;
+    $('cab-n-gold').textContent = `${lions.luck || 0}`;
+    const ln = lions.luck || 0;
+    $('cab-gold').innerHTML = `<div class="lt luck${ln ? ' got' : ''}"><span class="lion luck${ln ? ' got' : ''}">${icon}</span><b>Gold lions</b><em>The rarest: no chart shows them. Now and then one washes up adrift on a bit of wreckage, somewhere near a shore, and glints in the sun (it glows at night). Get to it before it drifts off again: +€250.</em></div>`
+      + `<div class="gold-tally"><b>${ln}</b> gold lion${ln === 1 ? '' : 's'} found${ln < 5 ? ` · ${5 - ln} more for the gold lion figurehead` : ' · the gold lion figurehead is yours'}.</div>`;
+    $('cab-n-silver').textContent = `${lions.goldCount}`;
+    if (!this._cabTabs) {
+      this._cabTabs = true;
+      for (const b of document.querySelectorAll('.cab-tabs button')) b.addEventListener('click', () => {
+        for (const o of document.querySelectorAll('.cab-tabs button')) o.classList.toggle('on', o === b);
+        for (const t of document.querySelectorAll('.cab-tab')) t.classList.toggle('hidden', t.dataset.tab !== b.dataset.tab);
+      });
+    }
     $('cab-world').innerHTML =
-      `<div class="lt gold${lions.goldHere ? ' got' : ''}"><span class="lion gold${lions.goldHere ? ' got' : ''}">${icon}</span><b>Silver lion</b><em>${lions.goldHere ? 'Found (+€100)' : 'Still hidden: on a raft by a quay somewhere in this world (it could be kilometres off), in the same spot every visit'}</em></div>` +
+      `<div class="lt gold${lions.goldHere ? ' got' : ''}"><span class="lion gold${lions.goldHere ? ' got' : ''}">${icon}</span><b>Silver lion</b><em>${lions.goldHere ? 'Found (+€100)' : `Still hidden: ${where}, somewhere in this world (it could be kilometres off), in the same spot every visit`}</em></div>` +
       `<div class="gold-tally"><b>${lions.goldCount}</b> silver lion${lions.goldCount === 1 ? '' : 's'} found in all${lions.goldCount < 25 ? ` · ${25 - lions.goldCount} more for the silver lion figurehead` : ' · the silver lion figurehead is yours'}.${others.length ? ` Other worlds: ${others.map((k) => `<code>${hex(k)}</code>`).join(' ')}` : ''}</div>`;
     $('cab-lion-hint').innerHTML = (lions.count >= lions.total
-      ? `All ${lions.total} lions are in your collection: gold leaf, the golden lion flag and the figurehead are yours.`
+      ? `All ${lions.total} bronze lions are in your collection: gold leaf, the winged lion flag and the bronze figurehead are yours.`
       : `${lions.count} of ${lions.total} in your collection. The same ${lions.total} stand in every world, and once you've found one it's yours for good. Hover a lion above to see where it is.`) +
       ''+
       (lions.hint ? ` The nearest one you haven’t found is about ${lions.hint.d >= 1500 ? `${(lions.hint.d / 1000).toFixed(1)} km` : `${Math.round(lions.hint.d / 50) * 50} m`} to the ${lions.hint.dir}.` : '');
@@ -670,6 +693,7 @@ export class UI {
   setRadio(text, urgent = false, action = null) {
     const el = $('radio');
     if (!text) { el.classList.remove('show', 'act'); el.onclick = null; return; }
+    text = plain(text);
     $('radio-t').textContent = text;
     this.note('radio', text, '', action);
     el.classList.toggle('act', !!action);

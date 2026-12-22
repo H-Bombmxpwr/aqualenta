@@ -15,7 +15,7 @@ const mod = (a, n) => ((a % n) + n) % n;
 
 export default {
   kind: 'fishingTown', type: 'town', label: 'Fishing town', group: 'Towns',
-  names: ['Chioggia Nova', 'Sottomarina', 'Pellestrina', 'Porto Vena', 'San Domenico', 'Borgo Peschiera'],
+  names: ['Porto Nova', 'Sottoriva', 'Pescarina', 'Porto Vena', 'San Domenico', 'Borgo Peschiera'],
   size: (h) => { const town = 330 + h(3) * 110; return { town, ext: town + 250 }; },
   make(r) {
     r.axis = r.h(4) < 0.5 ? 0 : 1; // the spine runs along lines of this axis

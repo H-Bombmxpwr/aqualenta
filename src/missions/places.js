@@ -8,9 +8,9 @@ import { fondamenta, bridgeOnEdge } from '../world/cell.js';
 
 const PLACE_A = ['Fondamenta', 'Riva', 'Campo', 'Calle', 'Rio Terà', 'Salizada', 'Corte', 'Ramo'];
 const PLACE_B = [
-  'dei Mori', 'San Zulian', 'della Misericordia', 'dei Vetrai', 'del Vin', 'degli Ormesini', 'San Barnaba',
-  'dei Frari', 'della Sensa', 'del Megio', 'dei Tolentini', 'San Trovaso', 'dei Greci', 'della Pietà',
-  'del Forner', 'dei Squeri', 'delle Zattere', 'Santa Marina', 'del Remer', 'dei Biri',
+  'dei Mercanti', 'San Fosco', 'della Luna', 'dei Vetrai', 'del Vin', 'degli Orefici', 'San Tobia',
+  'dei Remi', 'della Nebbia', 'del Sale', 'dei Cordai', 'San Lauro', 'dei Pittori', 'della Quiete',
+  'del Forner', 'dei Squeri', 'delle Chiatte', 'Santa Ilaria', 'del Remer', 'dei Gabbiani',
 ];
 const VIEW_NAMES = [
   'Golden hour on the water', 'Bell towers at dusk', 'Domes and gulls', 'The long canal', 'Reflections',

@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#d9b48e" />
-    <meta name="description" content="An endless, relaxing motorboat drive through procedurally generated Venetian canals." />
-    <title>Acqua Lenta: an endless drift through Venice</title>
+    <meta name="description" content="An endless, relaxing motorboat drive through procedurally generated canal city." />
+    <title>Acqua Lenta: an endless drift through a city on the water</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
   </head>
@@ -16,7 +16,7 @@
       <div class="title-card">
         <img class="title-icon" src="/favicon.svg" alt="" width="72" height="72" />
         <h1>Acqua Lenta</h1>
-        <p class="tagline">an endless drift through the canals of Venice</p>
+        <p class="tagline">an endless drift through the canals of a city on the water</p>
         <button id="start-btn" class="primary">Cast off</button>
         <p class="loading" id="loading">Building the city…</p>
         <div class="controls-hint desktop-only">
@@ -55,6 +55,7 @@
     </div>
 
     <canvas id="minimap"></canvas>
+    <div id="mini-xy" class="mini-xy"><span></span></div>
     <div id="where" class="where" aria-live="polite"></div>
     <button id="lion-badge" class="lion-badge" title="Lions"></button>
     <div id="purse" class="purse" title="Your money: earned from fares, deliveries, salvage and lions"></div>
@@ -284,7 +285,7 @@
           <button class="trial-btn" data-trial="timeattack"><svg class="ic"><use href="#i-spark"/></svg><b>Time Attack</b><small>endless: each gate adds time</small><em id="tr-timeattack"></em></button>
           <button class="trial-btn" data-trial="regatta"><svg class="ic"><use href="#i-gondola"/></svg><b>Regatta</b><small>race 3 crews</small><em id="tr-regatta"></em></button>
         </div>
-        <div class="row hint">Best times are kept for each Venice (world seed).</div>
+        <div class="row hint">Best times are kept for each world (seed).</div>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>
     </div>
@@ -314,11 +315,23 @@
       <div class="panel wide">
         <h2>Trophy cabinet</h2>
         <div class="row hint center" id="cab-sum"></div>
-        <h3>The thirteen lions</h3>
-        <div class="lion-grid" id="cab-lions"></div>
-        <div class="row hint" id="cab-lion-hint"></div>
-        <h3 id="cab-world-h">This world</h3>
-        <div class="lion-world" id="cab-world"></div>
+        <div class="cab-tabs" role="tablist">
+          <button data-tab="bronze" class="on" role="tab"><span class="tab-dot bronze"></span>Bronze lions <em id="cab-n-bronze"></em></button>
+          <button data-tab="silver" role="tab"><span class="tab-dot silver"></span>Silver lions <em id="cab-n-silver"></em></button>
+          <button data-tab="gold" role="tab"><span class="tab-dot gold"></span>Gold lions <em id="cab-n-gold"></em></button>
+        </div>
+        <div class="cab-tab" data-tab="bronze">
+          <div class="row hint">The thirteen: the same in every world, and yours for good once found. They show you the kinds of place a silver lion can be.</div>
+          <div class="lion-grid" id="cab-lions"></div>
+          <div class="row hint" id="cab-lion-hint"></div>
+        </div>
+        <div class="cab-tab hidden" data-tab="silver">
+          <h3 id="cab-world-h">This world</h3>
+          <div class="lion-world" id="cab-world"></div>
+        </div>
+        <div class="cab-tab hidden" data-tab="gold">
+          <div class="lion-world" id="cab-gold"></div>
+        </div>
         <h3>The cartographer</h3>
         <div class="purse-big" id="cab-money"></div>
         <div class="row hint">Old charts marked with lions. Prices rise as you buy more in a world.</div>
@@ -354,7 +367,7 @@
           <div class="paint-row"><label for="paint-name">Name</label><input id="paint-name" type="text" maxlength="18" spellcheck="false" autocomplete="off" placeholder="painted on the stern" /></div>
           <div class="row hint" id="paint-note">Colours are kept for each boat; the flag and the name go on all of them.</div>
         </div>
-        <div class="paint-row"><label>Figurehead</label><div class="seg" id="paint-figure-seg"><button data-v="off">Off</button><button data-v="gilt">Gilt</button><button data-v="silver">Silver</button></div><span class="hint" id="paint-figure-note"></span></div>
+        <div class="paint-row"><label>Figurehead</label><div class="seg" id="paint-figure-seg"><button data-v="off">Off</button><button data-v="bronze">Bronze</button><button data-v="silver">Silver</button><button data-v="gold">Gold</button></div><span class="hint" id="paint-figure-note"></span></div>
         <div class="row hint" id="paint-unlocks"></div>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>
@@ -546,7 +559,7 @@
           <label>Radio &amp; hails</label>
           <button id="m-radio" class="toggle">On</button>
         </div>
-        <div class="row hint">Gondoliers calling at corners, taxis tooting, and Radio Venezia: weather, acqua alta warnings, festas, police calls.</div>
+        <div class="row hint">Gondoliers calling at corners, taxis tooting, and Radio Laguna: weather, acqua alta warnings, festas, police calls.</div>
 
         <h3>Accessibility</h3>
         <div class="row"><label>Sound captions</label><button id="m-captions" class="toggle">Off</button></div>

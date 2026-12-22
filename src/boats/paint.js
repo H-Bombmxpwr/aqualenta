@@ -45,15 +45,15 @@ export const PAINTS = {
     ['', 'Original'], ['#8e1f24', 'Red velvet'], ['#e9e2d0', 'Cream leather'], ['#1f2f5c', 'Navy'], ['#2f5a3a', 'Bottle green'], ['#c9a24a', 'Gold damask'], ['#5a2f5a', 'Royal purple'],
   ],
 };
-// ---- the figurehead: a winged lion on the stem, gilt (every core lion collected) or silver (25 worlds'
-// silver lions); Boats panel ----
+// ---- the figurehead: a winged lion on the stem, bronze (all thirteen bronze lions), silver (25 worlds' silver
+// lions) or gold (5 gold lions); Boats panel ----
 const figGeos = {};
-/** a lion at the bow, sized to the boat; hullGeo finds the stem (model units); kind 'gilt' | 'silver' */
-export function buildFigurehead(hullGeo, halfBeam, material, modelLion, kind = 'gilt') {
+/** a lion at the bow, sized to the boat; hullGeo finds the stem (model units); kind 'bronze' | 'silver' | 'gold' */
+export function buildFigurehead(hullGeo, halfBeam, material, modelLion, kind = 'bronze') {
   let figGeo = figGeos[kind];
   if (!figGeo) {
     const b = new MeshBuilder(false);
-    modelLion(b, kind === 'silver' ? 'silver' : true, false);
+    modelLion(b, kind === 'silver' ? 'silver' : kind === 'gold', false);
     figGeo = figGeos[kind] = b.build();
   }
   // the stem: the farthest-forward point of the hull, and the highest point near it
@@ -80,7 +80,7 @@ export const LION_LOCKS = { lions3: 3, lions6: 6, lions9: 9, lions: 13 }; // (13
 export const lionsNeeded = (lock) => LION_LOCKS[lock] || 0;
 
 export const FLAGS = [
-  ['', 'No flag'], ['serenissima', 'Serenissima'], ['tricolore', 'Tricolore'], ['regatta', 'Regatta'], ['pennant', 'Pennant'], ['doge', 'Lion standard', 'lions9'], ['lion', 'Golden lion', 'lions'],
+  ['', 'No flag'], ['serenissima', 'Old Republic'], ['tricolore', 'Tricolore'], ['regatta', 'Regatta'], ['pennant', 'Pennant'], ['doge', 'Lion standard', 'lions9'], ['lion', 'Winged lion', 'lions'],
 ];
 
 /** this boat's chosen colours: { hull, trim, uph } (empty = the boat's own) */

@@ -2,10 +2,10 @@
 
 <div class="hero">
   <img src="_static/favicon.svg" alt="" />
-  <p>An endless boat ride through a procedurally generated Venice, in the browser.</p>
+  <p>An endless boat ride through a procedurally generated city on the water, in the browser.</p>
 </div>
 
-Acqua Lenta ("slow water") is a driving game set on the water. Take a boat out into a Venice that never ends:
+Acqua Lenta ("slow water") is a driving game set on the water. Take a boat out into a canal city that never ends:
 canals open onto lagoons, islands rise out of the water, and further out there are fishing towns, salt marshes,
 walled shipyards and a river with locks. Everything is generated in code from a seed. The buildings, boats,
 textures, sound and music are all built as you sail, and the same seed always gives the same city.

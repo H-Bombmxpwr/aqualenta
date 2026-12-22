@@ -12,7 +12,7 @@ const CHATTER = [60, 110]; // s between filler lines
 
 // filler: {place} is a quay name near you, {time} the clock
 const FILLER = [
-  'Time check: {time} on Radio Venezia, the voice of the lagoon.',
+  'Time check: {time} on Radio Laguna, the voice of the lagoon.',
   'Traffic: the vaporetti are running a little slow near {place}. Patience, friends.',
   'A message for the gondoliers of {place}: your cousin says the dinner is at eight.',
   'Barge traffic out on the lagoon this hour: keep a lookout, small boats.',
@@ -77,10 +77,10 @@ export class Radio {
     if (this.chatter <= 0 && !this.queue.length && !ctx.pursuit.active) {
       this.chatter = CHATTER[0] + Math.random() * (CHATTER[1] - CHATTER[0]);
       const pool = this._pool(ctx.clock);
-      const place = this.h.placeName(p.x, p.z) || 'the Rialto';
+      const place = this.h.placeName(p.x, p.z) || 'the market bridge';
       // a third of the time: a listener's tip about a lion of St Mark
       const tip = Math.random() < 1 / 15 && this.h.lionRumour ? this.h.lionRumour(p.x, p.z) : null;
-      if (tip) this.say(`Lion watch on Radio Venezia: a listener near ${place} writes, “${tip.text}”`, false, this.h.follow && this.h.follow(tip.lead));
+      if (tip) this.say(`Lion watch on Radio Laguna: a listener near ${place} writes, “${tip.text}”`, false, this.h.follow && this.h.follow(tip.lead));
       else this.say(this._draw(pool).replace(/\{place\}/g, place).replace(/\{time\}/g, fmtClock(ctx.clock)));
     }
     // the line on screen

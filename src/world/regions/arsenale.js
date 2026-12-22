@@ -38,7 +38,7 @@ function sdf(r, gx, gz) {
 
 export default {
   kind: 'arsenale', type: 'lagoon', label: 'Walled shipyard', group: 'Shores',
-  names: ['Arsenale Vecchio', 'Arsenale Novissimo', 'Darsena Grande', 'Arsenale di San Pietro', 'Cantiere della Tana', 'Arsenale del Leone'],
+  names: ['Cantiere Vecchio', 'Cantiere Novissimo', 'Darsena Grande', 'Squero di San Pietro', 'Cantiere delle Funi', 'Darsena del Leone'],
   size: (h) => { const A = 270 + h(3) * 60, B = 190 + h(4) * 40; return { ext: Math.hypot(A, B) + 320 }; },
   make(r) {
     r.A = 270 + r.h(3) * 60; r.B = 190 + r.h(4) * 40;

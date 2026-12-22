@@ -66,7 +66,7 @@ Playlist (`audio/music.js`)
 
 ## The radio
 
-`life/radio.js` is the city's voice. Radio Venezia is a line of text at the top of the screen with weather
+`life/radio.js` is the city's voice. Radio Laguna is a line of text at the top of the screen with weather
 alerts, acqua alta warnings, festa nights, police calls during a chase, and the odd time check or traffic
 report. Gondoliers call "Oé!" round corners, and water taxis toot when you sit in their way. All of it can be
 switched off under *Settings → Radio & hails*.
