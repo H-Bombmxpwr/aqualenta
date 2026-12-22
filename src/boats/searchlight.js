@@ -66,7 +66,10 @@ function placeLamp(tilt, fixture, size, mode, helmZ = null, strict = true, eyeY 
   // (a roof lamp stays over the wheelhouse, from the helm forward: not up on a funnel or a mast aft)
   const roof = mode === 'roof' && helmZ != null;
   const zEnd = roof ? helmZ - Math.max(0.6, L * 0.06) : box.max.z - L * 0.7; // (a bridge can be right aft)
-  const zStart = roof ? Math.min(box.max.z - 0.25 * size, helmZ + Math.max(1.5, L * 0.12)) : box.max.z - 0.25 * size; // (the wheelhouse round the helm: not a crane forward)
+  // a bow lamp with a figurehead on: just behind the lion (not sharing its spot), the lamp's front clear of its tail
+  const fig = tilt.children.find((c) => c.userData.figurehead && c.visible);
+  const bowFrom = fig ? Math.min(box.max.z - 0.25 * size, fig.userData.zBack - 0.3 * size) : box.max.z - 0.25 * size;
+  const zStart = roof ? Math.min(box.max.z - 0.25 * size, helmZ + Math.max(1.5, L * 0.12)) : bowFrom; // (the wheelhouse round the helm: not a crane forward)
   // (the centre line first; if that's taken all along (a gondola's iron prow), a little to one side)
   const half = Math.max(box.max.x, -box.min.x);
   for (const x of [0, half * 0.32, half * 0.5]) {

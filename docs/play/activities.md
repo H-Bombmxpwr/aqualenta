@@ -97,10 +97,12 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
     past the top. Drive by the foot of the column in a boat and you're told so.
   - **The canal lion** rides a small raft up the narrowest canal near the start. It shows itself only to
     a gondolier.
-- **The golden lion:** every world hides one golden lion of its own on a small raft against a quay near
-  the start, worth €100. The rafts hug the wall, so the canal stays passable, and no moored boat is
-  ever tied up over a lion's boat or raft. Only the hillside lion stands on a stone pedestal.
-  Golden lions from different worlds add up (there are trophies for one and for five).
+- **The silver lion:** every world hides one silver lion of its own, on a black obsidian plinth on a small
+  raft against a quay, worth €100. It can be anywhere in the world, often a few kilometres from the start,
+  but it's in the same spot every visit. The rafts hug the wall, so the canal stays passable, and no moored
+  boat is ever tied up over a lion's boat or raft. Only the hillside lion stands on a stone pedestal.
+  Silver lions from different worlds add up: there are trophies for one and for five, and the silver lion
+  figurehead at 25.
 - **Seeing them:** lions glint in daylight as you pass. After dark each one glows warm gold, and the
   glow stays visible from far off, so you can spot them from the air. Collected lions go dark; the
   golden one keeps shining.
@@ -132,7 +134,7 @@ Your collection pays off as it grows:
 | 3 | Rose marble hull paint. Lions glint from twice as far (180 m). |
 | 6 | Blown-glass trim. The cartographer's charts are a quarter off. |
 | 9 | The lion standard flag. A gold arrow on the minimap's rim points to the nearest lion left. |
-| 13 | Fireworks over your boat and the city's bells. Gold leaf, the golden lion flag, and a gilt lion figurehead on your bow (on every boat; switch it off in the Boats panel). |
+| 13 | Fireworks over your boat and the city's bells. Gold leaf, the golden lion flag, and a gilt lion figurehead on your bow (on every boat; switch it off in the Boats panel). Find 25 worlds' silver lions for a silver lion figurehead too. |
 
 ```{note}
 Chart prices follow your earnings. A taxi fare pays roughly €10–30 and takes two or three minutes,

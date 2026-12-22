@@ -200,6 +200,7 @@ export class Game {
       // the paint shop
       onPaint: (part, v) => { setPaint(this.player.type, part, v); this._repaint(); },
       onFlag: (v) => { settings.flag = v; saveSettings(); this._repaint(); },
+      silverLions: () => this.lions.goldCount,
       onFigurehead: (on) => { settings.figurehead = on; saveSettings(); this._repaint(); this.ui.renderPaint(this.player.type, this.lions.count); },
       onBoatName: (v) => { settings.boatName = v; saveSettings(); this._repaint(); },
       onDaily: (ev) => this.startDaily(ev, this._dailyKey || dayKey()),
@@ -277,7 +278,7 @@ export class Game {
     };
     const resetTrophies = () => this.achievements.reset();
     for (const [id, what, fn] of [
-      ['m-reset-lions', 'your lion collection (and golden lions and charts)', resetLions],
+      ['m-reset-lions', 'your lion collection (and silver lions and charts)', resetLions],
       ['m-reset-trophies', 'every trophy you’ve won', resetTrophies],
       ['m-reset-both', 'your lion collection and every trophy', () => { resetLions(); resetTrophies(); }],
     ]) {
@@ -294,10 +295,10 @@ export class Game {
       const plate = (c) => { const f = document.getElementById('m-cheat'); f.classList.remove('ok', 'bad'); void f.offsetWidth; f.classList.add(c); };
       const done = (msg) => { plate('ok'); this.audio.chime(3); this.ui.toast(`✨ ${msg}`, 3200); document.getElementById('m-cheat-note').textContent = `Done: ${msg}`; this._lionKey = null; this._updateLionBadge(); };
       switch (code) {
-        case 'LEONI': { const fin = L.cheatAll(); if (fin && L.h.onAll) L.h.onAll(); return done(`every lion is in your collection (${L.total} of ${L.total}, and this world's golden one)`); }
+        case 'LEONI': { const fin = L.cheatAll(); if (fin && L.h.onAll) L.h.onAll(); return done(`every lion is in your collection (${L.total} of ${L.total}, and this world's silver one)`); }
         case 'LEONE': { const c = L.cheatOne(); return c ? done(`${c.name} added to your collection (${L.count} of ${L.total})`) : done('you already have every lion'); }
         case 'NOLEONI': L.reset(); if (this._lionStart) L.setup(...this._lionStart); settings.figurehead = false; saveSettings(); this._repaint(); return done('your lion collection is empty again');
-        case 'ORO': L.cheatGold(); return done('this world’s golden lion is yours');
+        case 'ORO': L.cheatGold(); return done('this world’s silver lion is yours');
         case 'MAPPA': return done(`exact charts for ${L.cheatCharts()} lions in this world, pinned on your map`);
         case 'SOLDI': J.earn(1000); return done('+€1,000 in your purse');
         case 'RICCO': J.earn(10000); return done('+€10,000 in your purse');
@@ -393,7 +394,7 @@ export class Game {
       if (hash(b.x | 0, b.z | 0, 9130) > 0.1) return false; // one bottle in ten
       const l = this.lions.chart('rough', this.player.x, this.player.z, false);
       if (!l) return false;
-      this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A golden lion' : 'A lion'} is somewhere in the circle it marks on your map`, 8000, this._followAction(this.lions.chartLead(l, 'rough')));
+      this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A silver lion' : 'A lion'} is somewhere in the circle it marks on your map`, 8000, this._followAction(this.lions.chartLead(l, 'rough')));
       return true;
     };
     this.radio.setOn(settings.radio !== false);
@@ -1228,7 +1229,7 @@ export class Game {
     });
   }
 
-  /** the lion badge by the minimap (your collection, and this world's golden lion), and your purse */
+  /** the lion badge by the minimap (your collection, and this world's silver lion), and your purse */
   _updateLionBadge() {
     const L = this.lions, el = document.getElementById('lion-badge');
     if (!el) return;
@@ -1238,7 +1239,7 @@ export class Game {
     if (key === this._lionKey) return;
     this._lionKey = key;
     el.innerHTML = `<svg class="ic"><use href="#i-lion"/></svg> ${L.count}/${L.total}${L.goldHere ? ' <b class="gold">✦</b>' : ''}`;
-    el.title = `Lions: ${L.count} of ${L.total} collected${L.goldHere ? ', and this world’s golden lion' : ''}. Click for the cartographer`;
+    el.title = `Lions: ${L.count} of ${L.total} collected${L.goldHere ? ', and this world’s silver lion' : ''}. Click for the cartographer`;
   }
 
   _onTabHidden(hidden) {

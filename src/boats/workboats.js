@@ -4,8 +4,8 @@
 // so traffic and the player share one set of hulls.
 // Also the extras some boats' quirks show: the topo's cargo (unloadable), the
 // sailboat's spinnaker and the speedboat's water-skier.
-import { col } from '../world/meshbuilder.js';
-import { hull, modelSeatedDriver } from './models.js';
+import { col, shade } from '../world/meshbuilder.js';
+import { hull, modelSeatedDriver, sole, foredeck, stationAt } from './models.js';
 
 export function modelTaxi(b) {
   const sec = hull(b, {
@@ -18,9 +18,12 @@ export function modelTaxi(b) {
       rim: col('#a8703f'), inner: col('#6a4026'), floor: col('#8a5a34'), transom: col('#7b4a2b'),
     },
   });
-  // cabin
+  // a flat cockpit sole fore and aft (the driver stands on it), and a varnished foredeck ahead of the cabin
   const wood = col('#8a5530'), cream = col('#efe6d0'), glass = col('#1d2328');
-  b.box(-0.9, 0.5, -1.6, 0.9, 1.25, 2.0, wood);
+  sole(b, sec, 0.05, 0, 0.98, col('#9a6a40'));
+  foredeck(b, sec, stationAt(sec, 2.05), 1, col('#8a4f2a'));
+  // cabin, down to the sole
+  b.box(-0.9, 0.05, -1.6, 0.9, 1.25, 2.0, wood);
   b.box(-0.91, 1.25, -1.5, 0.91, 1.62, 1.9, glass);
   b.box(-0.95, 1.62, -1.7, 0.95, 1.75, 2.1, cream);
   // windshield slope
@@ -29,10 +32,13 @@ export function modelTaxi(b) {
   b.box(-0.02, sec(0).h, -4.3, 0.02, sec(0).h + 1.1, -4.26, col('#3a3a3a'));
   b.box(-0.01, sec(0).h + 0.7, -4.75, 0.01, sec(0).h + 1.08, -4.28, col('#b8312f'));
   b.box(-0.012, sec(0).h + 0.82, -4.75, 0.012, sec(0).h + 0.96, -4.28, col('#d8b43c'));
+  // a cushioned bench in the aft cockpit for a passenger up front with the driver (port side)
+  b.box(-0.8, 0.05, -2.75, -0.05, 0.38, -2.25, shade(wood, 0.8));
+  b.box(-0.82, 0.38, -2.78, -0.03, 0.46, -2.22, cream);
   // Venetian taxi drivers steer standing in the open aft cockpit, over the cabin roof
   return {
     sternZ: -4.5, gunwale: sec(0).h, noOutboard: true, standing: true,
-    driver: [0.35, 0.05, -2.5], passenger: [-0.4, 0.1, -2.0], eye: [0.35, 2.75, -2.0],
+    driver: [0.35, 0.05, -2.5], passenger: [-0.42, 0.46, -2.55], eye: [0.35, 2.75, -2.0],
   };
 }
 
@@ -47,6 +53,8 @@ export function modelTopo(b, { cargo = true } = {}) {
       rim: col('#6b4a30'), inner: col('#8a7a62'), floor: col('#6e5d48'), transom: col('#e9e4d8'),
     },
   });
+  // a flat deck through the hold (the cargo stands on it) and aft
+  sole(b, sec, 0.4, 0, 0.98, col('#7d6a52'));
   // wheelhouse at the stern
   b.box(-0.55, 0.4, -3.4, 0.55, 1.7, -2.3, col('#e9e4d8'));
   b.box(-0.56, 1.2, -3.35, 0.56, 1.55, -2.35, col('#1d2328'));
@@ -55,7 +63,7 @@ export function modelTopo(b, { cargo = true } = {}) {
   // the skipper stands in the wheelhouse; the cockpit view looks over its roof and the cargo
   return {
     sternZ: -4, gunwale: sec(0).h, noOutboard: true, standing: true, hideDriver: true,
-    driver: [0, 0.1, -2.85], passenger: [0.45, 0.25, -1.9], eye: [0, 2.7, -2.0],
+    driver: [0, 0.4, -2.85], passenger: [0.45, 0.4, -1.9], eye: [0, 2.7, -2.0],
   };
 }
 

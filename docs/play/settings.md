@@ -70,7 +70,7 @@ Cheats
   | --- | --- |
   | `LEONI` | every lion (and this world's golden one) |
   | `LEONE` | the next lion you haven't got |
-  | `ORO` | this world's golden lion |
+  | `ORO` | this world's silver lion |
   | `NOLEONI` | empties your lion collection |
   | `MAPPA` | exact charts for every lion left in this world |
   | `SOLDI` / `RICCO` | +€1,000 / +€10,000 |

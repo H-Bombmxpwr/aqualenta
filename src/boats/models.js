@@ -17,6 +17,37 @@ export function maskGeometry(b, scale = 1) {
 }
 
 // Generic hull from stations along the length. t=0 stern (transom), t=1 bow.
+/** a flat deck (a sole) across the hull's open interior at height y, from station t0 to t1: what the cabin, the
+ *  crew and the cargo stand on, instead of the bare curve of the hull. Skipped where the floor is above y */
+export function sole(b, sec, y, t0, t1, color, n = 16) {
+  const hw = (s) => {
+    const p = [[0, s.k + 0.16], [Math.max(0.01, s.w * 0.7 - 0.06), s.k + 0.2], [Math.max(0.01, s.w - 0.06), s.h]];
+    if (y < p[0][1] || y > p[2][1]) return null;
+    const [a, c] = y <= p[1][1] ? [p[0], p[1]] : [p[1], p[2]];
+    return a[0] + (c[0] - a[0]) * ((y - a[1]) / Math.max(1e-6, c[1] - a[1]));
+  };
+  for (let i = 0; i < n; i++) {
+    const A = sec(t0 + ((t1 - t0) * i) / n), B = sec(t0 + ((t1 - t0) * (i + 1)) / n), wa = hw(A), wb = hw(B);
+    if (wa == null || wb == null) continue;
+    b.quad([-wa, y, A.z], [wa, y, A.z], [wb, y, B.z], [-wb, y, B.z], color, [0, 1, 0]);
+  }
+}
+
+/** a foredeck flush with the gunwale from station t0 to t1 */
+export function foredeck(b, sec, t0, t1, color, n = 10, dy = 0.02) {
+  for (let i = 0; i < n; i++) {
+    const A = sec(t0 + ((t1 - t0) * i) / n), B = sec(t0 + ((t1 - t0) * (i + 1)) / n);
+    b.quad([-A.w, A.h + dy, A.z], [A.w, A.h + dy, A.z], [B.w, B.h + dy, B.z], [-B.w, B.h + dy, B.z], color, [0, 1, 0]);
+  }
+}
+
+/** the station t whose z is nearest z */
+export function stationAt(sec, z) {
+  let best = 0, bd = Infinity;
+  for (let t = 0; t <= 1.0001; t += 0.005) { const d = Math.abs(sec(t).z - z); if (d < bd) { bd = d; best = t; } }
+  return best;
+}
+
 export function hull(b, o) {
   const N = o.stations || 12;
   const L = o.L;
@@ -209,9 +240,9 @@ export function modelDinghy(b, pal = DINGHY_PALETTES[0]) {
       b.cyl(x, q.z, q.h - 0.45, q.h - 0.12, 0.085, 0.085, 8, fend, { top: shade(fend, 1.25) });
     }
   }
-  const an = sec(0.9), steel = col('#6d7276');
-  b.box(-0.015, an.h - 0.02, an.z - 0.05, 0.015, an.h + 0.16, an.z - 0.02, steel); // the anchor's shank
-  b.box(-0.12, an.h - 0.02, an.z - 0.06, 0.12, an.h + 0.01, an.z - 0.01, steel); // and its arms
+  const an = sec(0.78), steel = col('#6d7276'), ay = an.k + 0.16;
+  b.box(-0.02, ay, an.z - 0.22, 0.02, ay + 0.035, an.z + 0.12, steel); // the anchor, lying on the floor: its shank
+  b.box(-0.13, ay, an.z + 0.1, 0.13, ay + 0.035, an.z + 0.14, steel); // and its arms
   const st = sec(0.04);
   b.box(0.2, st.k + 0.22, st.z + 0.1, 0.42, st.k + 0.5, st.z + 0.28, col('#c8352a')); // fuel can
   b.box(0.27, st.k + 0.5, st.z + 0.16, 0.35, st.k + 0.55, st.z + 0.22, col('#2a2a2a'));
@@ -326,9 +357,9 @@ export function modelSmallSkiff(b, pal = { bottom: '#2f5a3a', side: '#f0d27a', s
     b.box(x * 0.85 - 0.06, c.h - 0.115, c.z - 0.02, x * 0.85 + 0.06, c.h - 0.095, c.z + 0.3, blade);
   }
   const m = sec(0.35);
-  b.cyl(-0.25, m.z, m.k + 0.2, m.k + 0.38, 0.11, 0.09, 8, col('#3b6fb0')); // the bailer
-  const f = sec(0.86);
-  b.cyl(0, f.z, f.h - 0.13, f.h - 0.07, 0.13, 0.13, 10, col('#d8cfb4'), { top: col('#bfb595') }); // coiled bow line
+  b.cyl(-0.25, m.z, m.k + 0.17, m.k + 0.35, 0.11, 0.09, 8, col('#3b6fb0')); // the bailer, on the floor
+  const f = sec(0.72);
+  b.cyl(0, f.z, f.k + 0.15, f.k + 0.21, 0.13, 0.13, 10, col('#d8cfb4'), { top: col('#bfb595') }); // coiled bow line, on the floor
   return { sternZ: -1.65, gunwale: sec(0).h, driver: [0.2, sec(0.12).h - 0.15, -1.2], motorScale: 0.85 };
 }
 
@@ -455,7 +486,7 @@ export function modelSailboat(b, pal = { bottom: '#2b3a4f', side: '#f3efe6', str
   b.rod([0, sec(0).h + 0.05, -3.55], [0, sec(0).h + 0.25, -2.5], 0.04, col('#7a5232'));
   // mast and forestay
   const mz = 1.0, deck = sec(0.64).h;
-  b.cyl(0, mz, deck - 0.2, deck + 9.2, 0.08, 0.05, 8, col('#cfc8b8'));
+  b.cyl(0, mz, sec(stationAt(sec, mz)).k + 0.15, deck + 9.2, 0.08, 0.05, 8, col('#cfc8b8')); // (stepped on the floor, through the deck)
   b.rod([0, sec(0.97).h + 0.1, 3.35], [0, deck + 7.3, mz + 0.05], 0.012, col('#5d5d5d'));
   return { mastZ: mz, deckY: deck, bowZ: 3.35, bowY: sec(0.97).h + 0.1, seatY: c.h - 0.28, gunwale: sec(0).h };
 }

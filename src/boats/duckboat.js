@@ -3,7 +3,7 @@
 // just drives up out of the water and carries on across the fields (round the
 // houses, and not up the steep mountainsides), then splashes back in. The city's
 // quays are too high to climb, and the regions keep their walls.
-import { hull } from './models.js';
+import { hull, foredeck, stationAt } from './models.js';
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { toGrid, slabSdfGrid } from '../world/layout.js';
@@ -60,8 +60,10 @@ export function modelDuckboat(b) {
     b.box(-1.25, 2.65, z0, 1.25, 2.75, z0 + 0.78, i % 2 ? cream : red);
   }
   // headlamps on the bow, and a little tour sign
+  // (on a proper foredeck from the windscreen to the bow, not hanging over the floor)
+  foredeck(b, sec, stationAt(sec, 2.18), 1, col('#4a4a48'), 10, 0.01);
   const bow = sec(0.86);
-  for (const sg of [-1, 1]) b.cyl(sg * 0.5, bow.z + 0.1, bow.h - 0.05, bow.h + 0.12, 0.15, 0.15, 8, cream);
+  for (const sg of [-1, 1]) b.cyl(sg * 0.5, bow.z + 0.1, bow.h + 0.01, bow.h + 0.2, 0.15, 0.15, 8, cream);
   b.box(-0.6, 2.75, 1.8, 0.6, 3.1, 1.86, cream);
   return {
     sternZ: -L / 2, gunwale: sec(0).h, noOutboard: true,

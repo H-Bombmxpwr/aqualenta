@@ -3,7 +3,7 @@
 // out in the morning; and the rubbish boat, white and green with its grab
 // crane and a skip, doing the rounds at dawn.
 import { col, shade } from '../world/meshbuilder.js';
-import { hull } from './models.js';
+import { hull, sole } from './models.js';
 
 const CRATE = col('#b88a52');
 const PRODUCE = ['#e8742a', '#c8282e', '#4f8a2e', '#f2d23c', '#5a2f5a', '#8fbf4a', '#d9a03a'].map(col);
@@ -63,9 +63,11 @@ export function modelRubbishBoat(b, { crane = true } = {}) {
       rim: col('#3a3a3a'), inner: col('#6a6a66'), floor: col('#5a5a56'), transom: col('#eeece6'),
     },
   });
+  // a flat steel deck from stern to bow (the skip, the wheelhouse and the crane all stand on it)
+  sole(b, sec, 0.1, 0, 0.98, col('#5a5a56'));
   // the skip: a green steel box, full to the brim with bags
   const green = col('#2f6e3e');
-  b.box(-0.95, 0.4, -2.2, 0.95, 1.55, 1.2, green);
+  b.box(-0.95, 0.1, -2.2, 0.95, 1.55, 1.2, green);
   b.box(-1.0, 1.45, -2.25, 1.0, 1.55, 1.25, shade(green, 0.8));
   const bags = ['#1d1d1f', '#3a5a8c', '#e9e2d0', '#2a2a2a', '#5e7a3a'].map(col);
   for (let i = 0; i < 9; i++) {
@@ -81,11 +83,10 @@ export function modelRubbishBoat(b, { crane = true } = {}) {
     b.rod([-1.9, 3.3, 2.6], [-1.9, 2.3, 2.6], 0.015, steel);
     b.box(-2.15, 1.9, 2.35, -1.65, 2.3, 2.85, steel);
   } else {
-    b.box(-0.5, 0.05, 0.9, 0.5, 0.62, 2.2, steel); // the foredeck's crane plinth, on the floor
-    b.box(-0.84, 0.02, -2.4, 0.84, 0.1, 0.9, col('#5a5a56')); // and a deck under the skip
+    b.box(-0.5, 0.1, 0.9, 0.5, 0.62, 2.2, steel); // the foredeck's crane plinth, on the deck
   }
   // a little wheelhouse aft
-  b.box(-0.6, 0.45, -3.6, 0.6, 1.75, -2.6, col('#eeece6'));
+  b.box(-0.6, 0.1, -3.6, 0.6, 1.75, -2.6, col('#eeece6'));
   b.box(-0.61, 1.25, -3.55, 0.61, 1.6, -2.65, col('#1d2328'));
   b.box(-0.7, 1.75, -3.7, 0.7, 1.85, -2.5, col('#2f8a4a'));
   // a crewman in an orange vest on the foredeck

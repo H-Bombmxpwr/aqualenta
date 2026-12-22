@@ -428,12 +428,12 @@ export class Minimap {
       } else if (m.kind === 'lionArea') {
         // a rough chart: a dashed gold circle the lion is somewhere in
         const r = Math.max(8, m.r * k);
-        g.setLineDash([5, 4]); g.strokeStyle = m.gold ? '#ffe070' : '#e0b45a'; g.lineWidth = 2;
+        g.setLineDash([5, 4]); g.strokeStyle = m.gold ? '#e6edf7' : '#e0b45a'; g.lineWidth = 2;
         g.fillStyle = 'rgba(230, 180, 80, 0.12)';
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke(); g.setLineDash([]);
       } else if (m.kind === 'lion') {
         // an exact chart: a gold pin with the lion's face
-        g.fillStyle = m.gold ? '#ffe070' : '#d8a23c'; g.strokeStyle = '#3a2408'; g.lineWidth = 1.5;
+        g.fillStyle = m.gold ? '#e6edf7' : '#d8a23c'; g.strokeStyle = '#3a2408'; g.lineWidth = 1.5;
         g.beginPath(); g.arc(x, y - 5, 5, Math.PI * 0.85, Math.PI * 2.15); g.lineTo(x, y + 3); g.closePath(); g.fill(); g.stroke();
         g.fillStyle = '#3a2408'; g.beginPath(); g.arc(x, y - 5, 1.8, 0, Math.PI * 2); g.fill();
       } else if (m.kind === 'taxi') {
@@ -452,7 +452,7 @@ export class Minimap {
         // nine lions found: a gold arrowhead on the rim, toward the nearest one left
         if (l <= lim) continue; // on the map already: its glint is enough
         const ux = dx / l, uy = dy / l;
-        g.fillStyle = m.gold ? '#ffe070' : '#e0a838'; g.strokeStyle = '#3a2408'; g.lineWidth = 1.4;
+        g.fillStyle = m.gold ? '#e6edf7' : '#e0a838'; g.strokeStyle = '#3a2408'; g.lineWidth = 1.4;
         g.beginPath(); g.moveTo(x + ux * 6, y + uy * 6); g.lineTo(x - ux * 4 - uy * 5, y - uy * 4 + ux * 5); g.lineTo(x - ux * 4 + uy * 5, y - uy * 4 - ux * 5); g.closePath(); g.fill(); g.stroke();
         continue;
       }

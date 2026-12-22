@@ -106,7 +106,7 @@ export class UI {
     // the paint shop
     $('paint-flag').innerHTML = FLAGS.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('');
     $('paint-flag').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) this.h.onFlag(b.dataset.v); });
-    $('paint-figure').addEventListener('click', (e) => { if (!e.currentTarget.disabled) this.h.onFigurehead(!settings.figurehead); });
+    for (const b of document.querySelectorAll('#paint-figure-seg button')) b.addEventListener('click', (e) => { if (!e.currentTarget.disabled) this.h.onFigurehead(b.dataset.v === 'gilt' ? true : b.dataset.v === 'silver' ? 'silver' : false); });
     document.querySelectorAll('#paint-shop .swatches').forEach((el) => el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (b && !b.disabled) this.h.onPaint(el.dataset.part, b.dataset.v);
@@ -490,12 +490,18 @@ export class UI {
       b.classList.toggle('on', (settings.flag || '') === b.dataset.v);
     });
     $('paint-name').value = settings.boatName || '';
-    const fig = $('paint-figure'), all = lions >= lionsNeeded('lions');
-    fig.disabled = !all;
-    fig.textContent = settings.figurehead && all ? 'On' : 'Off';
-    fig.classList.toggle('on', !!(settings.figurehead && all));
+    // the figurehead: the gilt lion (all the core lions) or the silver one (25 worlds' silver lions)
+    const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, silverOk = silverN >= 25;
+    const figNow = settings.figurehead === 'silver' ? (silverOk ? 'silver' : 'off') : settings.figurehead ? (all ? 'gilt' : 'off') : 'off';
+    for (const b of document.querySelectorAll('#paint-figure-seg button')) {
+      const v = b.dataset.v;
+      b.disabled = (v === 'gilt' && !all) || (v === 'silver' && !silverOk);
+      b.title = v === 'gilt' && !all ? `Collect all ${lionsNeeded('lions')} lions` : v === 'silver' && !silverOk ? `Find 25 worlds' silver lions (${silverN} so far)` : '';
+      b.classList.toggle('on', v === figNow);
+    }
     const N = lionsNeeded('lions');
-    $('paint-figure-note').textContent = all ? 'a gilt lion on the bow' : `collect all ${N} lions`;
+    $('paint-figure-note').textContent = figNow === 'silver' ? 'a silver lion on the bow' : figNow === 'gilt' ? 'a gilt lion on the bow'
+      : `gilt: all ${N} lions${all ? ' ✓' : ''} · silver: 25 silver lions (${Math.min(silverN, 25)}/25)`;
     const next = [[3, 'rose marble hull'], [6, 'blown-glass trim'], [9, 'the lion standard flag'], [N, 'gold leaf, the golden lion flag and the figurehead']].find(([n]) => lions < n);
     $('paint-unlocks').textContent = next ? `Lions: ${lions} of ${N}. At ${next[0]}: ${next[1]}.` : `All ${N} lions: everything unlocked.`;
   }
@@ -602,12 +608,12 @@ export class UI {
     // the thirteen, each named, with where it's found
     $('cab-lions').innerHTML = lions.collection.map((c) =>
       `<div class="lt${c.got ? ' got' : ''}" title="${esc(c.how)}"><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'In your collection' : c.here === false ? 'Not in this world' : c.need ? `Needs the ${c.need === 'seaplane' ? 'seaplane' : c.need === 'gondola' ? 'gondola' : 'duck boat'}` : 'Still to find'}</em></div>`).join('');
-    // this world: its own golden lion, and the golden lions of every world you've found
+    // this world: its own silver lion, and the silver lions of every world you've found
     $('cab-world-h').textContent = `This world · seed ${hex(lions.seed)}`;
     const others = lions.goldSeeds.filter((k) => k !== lions.seed);
     $('cab-world').innerHTML =
-      `<div class="lt gold${lions.goldHere ? ' got' : ''}"><span class="lion gold${lions.goldHere ? ' got' : ''}">${icon}</span><b>Golden lion</b><em>${lions.goldHere ? 'Found (+€100)' : 'Still hidden: on a raft by a quay near the start, in the same spot every visit'}</em></div>` +
-      `<div class="gold-tally"><b>${lions.goldCount}</b> golden lion${lions.goldCount === 1 ? '' : 's'} found in all.${others.length ? ` Other worlds: ${others.map((k) => `<code>${hex(k)}</code>`).join(' ')}` : ''}</div>`;
+      `<div class="lt gold${lions.goldHere ? ' got' : ''}"><span class="lion gold${lions.goldHere ? ' got' : ''}">${icon}</span><b>Silver lion</b><em>${lions.goldHere ? 'Found (+€100)' : 'Still hidden: on a raft by a quay somewhere in this world (it could be kilometres off), in the same spot every visit'}</em></div>` +
+      `<div class="gold-tally"><b>${lions.goldCount}</b> silver lion${lions.goldCount === 1 ? '' : 's'} found in all${lions.goldCount < 25 ? ` · ${25 - lions.goldCount} more for the silver lion figurehead` : ' · the silver lion figurehead is yours'}.${others.length ? ` Other worlds: ${others.map((k) => `<code>${hex(k)}</code>`).join(' ')}` : ''}</div>`;
     $('cab-lion-hint').innerHTML = (lions.count >= lions.total
       ? `All ${lions.total} lions are in your collection: gold leaf, the golden lion flag and the figurehead are yours.`
       : `${lions.count} of ${lions.total} in your collection. The same ${lions.total} stand in every world, and once you've found one it's yours for good. Hover a lion above to see where it is.`) +

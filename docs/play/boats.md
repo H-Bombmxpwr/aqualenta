@@ -107,5 +107,6 @@ In the *Boats* panel each boat can be repainted:
 
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
 lion standard flag at 9, and gold leaf, the golden lion flag and a gilt lion figurehead at all thirteen.
+The silver lion figurehead comes with 25 worlds' silver lions. Pick Off, Gilt or Silver in the Boats panel.
 The figurehead goes on the bow of every boat but the seaplane; switch it on or off in the Boats panel
 (see {doc}`activities`) (see {doc}`activities`).

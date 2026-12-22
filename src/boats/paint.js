@@ -45,14 +45,16 @@ export const PAINTS = {
     ['', 'Original'], ['#8e1f24', 'Red velvet'], ['#e9e2d0', 'Cream leather'], ['#1f2f5c', 'Navy'], ['#2f5a3a', 'Bottle green'], ['#c9a24a', 'Gold damask'], ['#5a2f5a', 'Royal purple'],
   ],
 };
-// ---- the figurehead: a gilt winged lion on the stem (every core lion collected; Boats panel) ----
-let figGeo = null;
-/** a gold lion at the bow, sized to the boat; hullGeo finds the stem (model units) */
-export function buildFigurehead(hullGeo, halfBeam, material, modelLion) {
+// ---- the figurehead: a winged lion on the stem, gilt (every core lion collected) or silver (25 worlds'
+// silver lions); Boats panel ----
+const figGeos = {};
+/** a lion at the bow, sized to the boat; hullGeo finds the stem (model units); kind 'gilt' | 'silver' */
+export function buildFigurehead(hullGeo, halfBeam, material, modelLion, kind = 'gilt') {
+  let figGeo = figGeos[kind];
   if (!figGeo) {
     const b = new MeshBuilder(false);
-    modelLion(b, true, false);
-    figGeo = b.build();
+    modelLion(b, kind === 'silver' ? 'silver' : true, false);
+    figGeo = figGeos[kind] = b.build();
   }
   // the stem: the farthest-forward point of the hull, and the highest point near it
   const a = hullGeo.attributes.position;
@@ -212,9 +214,29 @@ export function buildDecor(type, info, halfBeam, hullGeo) {
   const kind = settings.flag || '';
   let cloth = null;
   if (kind) {
-    const at = info.flag || [halfBeam * 0.7, (info.gunwale ?? 0.6), (info.sternZ ?? -2) + 0.25];
-    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 5), new THREE.MeshLambertMaterial({ color: 0x8a6a2c }));
-    staff.position.set(at[0], at[1] + 0.55, at[2]);
+    const at = (info.flag || [halfBeam * 0.7, (info.gunwale ?? 0.6), (info.sternZ ?? -2) + 0.25]).slice();
+    // the staff stands on something: find what's under it (deck, gunwale, transom) and run the staff down to
+    // it; with nothing there (the hull narrows away aft) step forward and inboard until there is
+    const top = at[1] + 1.1;
+    let base = at[1];
+    if (hullGeo) {
+      const probe = new THREE.Mesh(hullGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+      const rc = new THREE.Raycaster();
+      const ground = (x, z) => {
+        rc.set(new THREE.Vector3(x, at[1] + 0.35, z), new THREE.Vector3(0, -1, 0)); rc.far = 3;
+        const h = rc.intersectObject(probe, false).find((q) => !q.face || Math.abs(q.face.normal.y) > 0.4);
+        return h ? h.point.y : null;
+      };
+      let found = null;
+      for (let k = 0; k <= 30 && found == null; k++) {
+        const x = at[0] * Math.max(0.3, 1 - k * 0.04), z = at[2] + k * 0.08, y = ground(x, z);
+        if (y != null) found = [x, y, z];
+      }
+      if (found) { at[0] = found[0]; at[2] = found[2]; base = found[1]; }
+    }
+    const len = Math.max(0.5, top - base);
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, len, 5), new THREE.MeshLambertMaterial({ color: 0x8a6a2c }));
+    staff.position.set(at[0], base + len / 2, at[2]);
     grp.add(staff);
     // the cloth: a strip of segments that ripple in the wind of your speed
     const geo = new THREE.PlaneGeometry(0.62, 0.38, 8, 1);

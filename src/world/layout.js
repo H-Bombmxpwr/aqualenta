@@ -287,13 +287,28 @@ export function nearestEdge(gx, gz) {
 
 // A good spawn: middle of a narrow canal near the origin.
 export function findStart() {
-  for (let r = 0; r < 8; r++)
+  return { ...memoGet('start', () => {
+    // in the thick of a proper city, not a little island town with water all round: the nearest canal to
+    // 0, 0 whose neighbourhood (9 x 9 cells, ~650 m across) is mostly built
+    const built = (ci, cj) => { let n = 0; for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) if (!cellOpen(ci + a, cj + b)) n++; return n / 81; };
+    for (const need of [0.72, 0.55, 0])
+      for (let r = 0; r < (need ? 40 : 8); r++) {
+        const s = startOnRing(r, (ca, cb) => !need || Math.min(built(...ca), built(...cb)) >= need);
+        if (s) return s;
+      }
+    return { x: 0, z: 0, heading: 0, a: [0, 0], b: [0, 1] };
+  }) };
+}
+
+function startOnRing(r, ok) {
+  {
     for (let i = -r; i <= r; i++)
       for (let j = -r; j <= r; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; // (this ring only)
         for (const axis of [0, 1]) {
           if (!edgeOn(axis, i, j) || edgeMajor(axis, i, j)) continue;
           const [ca, cb] = edgeAdjCells(axis, i, j);
-          if (cellOpen(...ca) || cellOpen(...cb)) continue;
+          if (cellOpen(...ca) || cellOpen(...cb) || !ok(ca, cb)) continue;
           const [na, nb] = edgeNodes(axis, i, j);
           const gx = ((na[0] + nb[0]) / 2) * S, gz = ((na[1] + nb[1]) / 2) * S;
           const [wx, wz] = toWorld(gx, gz);
@@ -302,7 +317,8 @@ export function findStart() {
           return { x: wx, z: wz, heading: Math.atan2(bx - ax, bz - az), a: na, b: nb };
         }
       }
-  return { x: 0, z: 0, heading: 0, a: [0, 0], b: [0, 1] };
+  }
+  return null;
 }
 
 // a cell that could take a lighthouse: rare, and only well out in a basin (all four neighbours open)
