@@ -19,10 +19,23 @@ const DEEP_CLEAR = 2; // m kept under the keel down deep
 // per sub: peri = depth (m) of the waterline at periscope depth (just the tower's top and the periscope
 // stay out); keel = how far the hull reaches below its surfaced waterline; maxDeep = the deepest it dives;
 // under = thrust kept submerged (the mini-sub is quicker on the surface, the tourist sub barely notices)
+// sail = height of the tower's top above the surfaced waterline
 export const SUBS = {
-  minisub: { peri: 1.7, keel: 0.85, maxDeep: 22, under: 0.5 },
-  tourist: { peri: 2.9, keel: 1.45, maxDeep: 30, under: 0.85 },
+  minisub: { peri: 1.7, keel: 0.85, maxDeep: 22, under: 0.5, sail: 1.7 },
+  tourist: { peri: 2.9, keel: 1.45, maxDeep: 30, under: 0.85, sail: 3.45 },
+  // the big one (a big ship: B cycles it on a lake): only the lakes are deep enough even for periscope depth
+  military: { peri: 10.5, keel: 6.5, maxDeep: 40, under: 0.95, sail: 11.5, periScale: 3 },
 };
+
+// how deep the big ships' hulls reach (m): a sub whose tower top is shallower than this hits them
+export const DRAFT = { barge: 5, garbage: 5, cruise: 8, liner: 9 };
+
+/** a submerged sub slips under boat b: anything small, and a big ship once it's deeper than its keel */
+export function passesUnder(p, b) {
+  if (!p.submerged) return false;
+  const d = DRAFT[b.type];
+  return !d || p.subTop > d + 0.5;
+}
 
 /** a hull of revolution along z: profile [[z, r], ...] from stern to bow, centred at height yc */
 function lathe(b, profile, yc, color, seg = 10) {
@@ -34,6 +47,12 @@ function lathe(b, profile, yc, color, seg = 10) {
       b.quad(p(z0, r0, a0), p(z0, r0, a1), p(z1, r1, a1), p(z1, r1, a0), color, [Math.cos(am), Math.sin(am), (r0 - r1) / Math.max(0.01, z1 - z0)]);
     }
   }
+  // cap both ends
+  for (const [[z, r], nz] of [[profile[0], -1], [profile[profile.length - 1], 1]])
+    for (let k = 0; k < seg; k++) {
+      const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
+      b.tri([0, yc, z], [Math.cos(a0) * r, yc + Math.sin(a0) * r, z], [Math.cos(a1) * r, yc + Math.sin(a1) * r, z], color, [0, 0, nz]);
+    }
 }
 
 /** the stern: a cross of fins and a ducted propeller */
@@ -59,34 +78,80 @@ export function modelMiniSub(b, pal = null) {
   stern(b, -3.7, 0.55, yc, body, dark);
   b.box(-0.7, yc + 0.5, 2.6, 0.7, yc + 0.6, 3.0, trim); // bow planes
   return {
-    sternZ: -4, gunwale: yc + R, noOutboard: true, noNavLights: true, noFigurehead: true,
+    sternZ: -4, gunwale: yc + R, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
     driver: [0, yc + 1.55, 0.2], passenger: [0, yc + 0.2, 3.1], eye: [0, yc + 1.9, 0.6], deckY: yc + 1.55,
-    periscope: [0, yc + 1.55, 0.7], searchlight: [0, yc + 0.1, 3.9],
+    periscope: [0, yc + 1.55, 0.7], searchlight: [0, yc + 1.6, 1.0], // (the Q lamp: on the tower's front edge)
   };
 }
 
-/** the tourist sub, 20 m, nose +z: white with a blue stripe and a row of portholes down each side */
+/** the tourist sub, 20 m, nose +z: white with a blue stripe, a row of portholes down each side, a big
+ * acrylic viewing dome at the bow, a railed walkway on top and a sail forward for the skipper */
 export function modelTouristSub(b, pal = null) {
   const body = col(pal ? pal.body : '#efece4'), trim = col(pal ? pal.trim : '#1d5fa8');
-  const glass = col('#21384a'), dark = col('#222428'), steel = col('#8a8f96');
+  const glass = col('#21384a'), dome = col('#7fb3c8'), dark = col('#222428'), steel = col('#8a8f96'), deck = col('#b9b3a6');
   const yc = 0.35, R = 1.8;
-  lathe(b, [[-10, 0.35], [-8.5, 1.1], [-6, 1.65], [-3, R], [5, R], [7.5, 1.6], [9.2, 1.0], [10, 0.3]], yc, body, 12);
-  b.box(-R - 0.02, yc + 0.2, -7, R + 0.02, yc + 0.45, 8, trim); // the stripe
+  lathe(b, [[-10, 0.35], [-8.5, 1.1], [-6, 1.65], [-3, R], [5, R], [7.5, 1.6], [8.6, 1.25]], yc, body, 12);
+  lathe(b, [[8.6, 1.25], [9.3, 1.0], [9.8, 0.55], [10, 0.15]], yc, dome, 12); // the viewing dome
+  b.box(-0.9, yc - 0.15, 8.45, 0.9, yc - 0.05, 9.1, trim); // (its frame)
+  // the blue stripe and the portholes below it, standing just proud of the hull
+  b.box(-R - 0.04, yc + 0.2, -7, R + 0.04, yc + 0.45, 7.6, trim);
   for (const sg of [-1, 1])
-    for (let z = -5.5; z <= 6.5; z += 1.5) b.box(sg * (R + 0.03) - 0.04, yc - 0.45, z - 0.38, sg * (R + 0.03) + 0.04, yc + 0.1, z + 0.38, glass);
-  // a flat walkway on top, a rail, and the sail forward with the skipper's windows
-  b.box(-0.9, yc + R - 0.05, -6, 0.9, yc + R + 0.08, 6.5, shade(body, 0.85));
-  for (const sg of [-1, 1]) b.rod([sg * 0.85, yc + R + 0.75, -5.5], [sg * 0.85, yc + R + 0.75, 3.5], 0.03, steel);
-  b.box(-0.7, yc + R, 3.6, 0.7, yc + R + 1.3, 6.2, body, { top: shade(body, 1.1) });
-  b.box(-0.71, yc + R + 0.7, 5.4, 0.71, yc + R + 1.1, 6.21, glass);
-  b.box(-0.72, yc + R + 1.2, 3.6, 0.72, yc + R + 1.3, 6.2, trim);
+    for (let z = -5.5; z <= 6.5; z += 1.5) {
+      b.box(sg * (R + 0.02) - 0.05, yc - 0.47, z - 0.42, sg * (R + 0.02) + 0.05, yc + 0.12, z + 0.42, steel); // the rim
+      b.box(sg * (R + 0.08) - 0.03, yc - 0.4, z - 0.34, sg * (R + 0.08) + 0.03, yc + 0.05, z + 0.34, glass);
+    }
+  // the walkway on top, with stanchions and a rail each side, and the boarding hatch aft
+  const top = yc + R;
+  b.box(-0.9, top - 0.1, -6.2, 0.9, top + 0.08, 6.6, deck, { top: shade(deck, 1.08) });
+  for (const sg of [-1, 1]) {
+    for (let z = -6; z <= 3.5; z += 1.9) b.rod([sg * 0.85, top + 0.08, z], [sg * 0.85, top + 0.85, z], 0.025, steel);
+    b.rod([sg * 0.85, top + 0.85, -6], [sg * 0.85, top + 0.85, 3.5], 0.03, steel);
+  }
+  b.cyl(0, -4.6, top + 0.08, top + 0.3, 0.45, 0.45, 10, steel); // the hatch the riders climb down
+  b.box(-0.08, top + 0.3, -5.1, 0.08, top + 0.4, -4.1, dark); // its handle
+  // the sail: the skipper's windows wrap round its front, a trim cap on top, a mast with the nav light
+  b.box(-0.7, top, 3.6, 0.7, top + 1.3, 6.2, body, { top: shade(body, 1.1) });
+  b.box(-0.74, top + 0.7, 5.3, 0.74, top + 1.08, 6.0, glass); // side windows (proud of the sides)
+  b.box(-0.6, top + 0.7, 6.2, 0.6, top + 1.08, 6.26, glass); // the windscreen (proud of the front)
+  b.box(-0.76, top + 1.3, 3.55, 0.76, top + 1.42, 6.28, trim);
+  b.rod([0, top + 1.42, 4.2], [0, top + 2.3, 4.2], 0.04, steel);
+  b.box(-0.08, top + 2.3, 4.12, 0.08, top + 2.42, 4.28, col('#f2f0ea'));
+  // a lamp on each bow plane and the planes themselves
+  b.box(-R - 0.9, yc - 0.05, 6.4, R + 0.9, yc + 0.05, 7.2, trim);
   stern(b, -9.6, 0.9, yc, body, dark);
   return {
-    sternZ: -10, gunwale: yc + R, noOutboard: true, noNavLights: true, noFigurehead: true,
-    driver: [0, yc + R + 1.3, 4.6], passenger: [0.5, yc + R + 0.08, 0], eye: [0, yc + R + 1.75, 5.2], deckY: yc + R + 0.08,
-    periscope: [0, yc + R + 1.3, 4.3], searchlight: [0, yc, 9.8],
+    sternZ: -10, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
+    driver: [0, top + 1.3, 4.6], passenger: [0.5, top + 0.08, 0], eye: [0, top + 1.75, 5.2], deckY: top + 0.08,
+    periscope: [0, top + 1.42, 4.9], searchlight: [0, top + 1.45, 5.9], // (the Q lamp: on the sail's cap, forward)
   };
 }
+
+/** the military submarine, 100 m, nose +z: a long dark hull riding low, a tall sail with its planes, a
+ * hump of hatches aft of it and a big cross of fins at the stern */
+export function modelMilitarySub(b) {
+  const hull = col('#2b2f35'), deck = col('#24272c'), dark = col('#16181b'), steel = col('#5c6168'), white = col('#d9d6cc');
+  const yc = -1.5, R = 5.2, top = yc + R;
+  lathe(b, [[-50, 0.6], [-44, 2.6], [-34, 4.6], [-20, R], [30, R], [40, 4.6], [46, 3.2], [49, 1.6], [50, 0.6]], yc, hull, 14);
+  b.box(-1.6, top - 0.3, -40, 1.6, top + 0.15, 40, deck, { top: shade(deck, 1.08) }); // the flat casing along the top
+  b.box(-2.4, top - 0.3, -24, 2.4, top + 1.2, -6, deck, { top: shade(deck, 1.1) }); // the hump of hatches
+  for (let z = -22; z <= -8; z += 2.8) for (const sg of [-1, 1]) b.cyl(sg * 1.2, z, top + 1.2, top + 1.3, 0.75, 0.75, 8, steel);
+  // the sail: tall and narrow, rounded at the front, planes across it, masts on top
+  b.box(-1.3, top, 18, 1.3, top + 8, 27, hull, { top: shade(hull, 1.12) });
+  b.box(-1.0, top, 27, 1.0, top + 8, 28.4, hull, { top: shade(hull, 1.12) });
+  b.box(-5.2, top + 5.6, 22, 5.2, top + 5.9, 25, hull); // the sail planes
+  b.box(-1.32, top + 6.4, 24, 1.32, top + 7.4, 26.5, white); // its number board
+  b.box(-1.34, top + 6.6, 24.3, 1.34, top + 7.2, 26.2, dark);
+  for (const [z, h] of [[21, 2.6], [23, 3.2], [25.5, 2.2]]) b.rod([0, top + 8, z], [0, top + 8 + h, z], 0.12, steel);
+  b.box(-0.5, top + 7.4, 27.6, 0.5, top + 7.9, 28.5, glassy()); // the bridge windows at the front of the sail
+  stern(b, -47, 3.2, yc, hull, dark);
+  b.box(-4.5, yc - 0.1, 34, 4.5, yc + 0.1, 37, hull); // bow planes
+  return {
+    sternZ: -50, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true,
+    driver: [0, top + 8, 24], passenger: [0, top, 0], eye: [0, top + 9.5, 27], deckY: top + 0.15,
+    periscope: [0, top + 8, 26.5], searchlight: [0, top + 8.05, 27.8], // (the Q lamp: atop the sail, forward)
+  };
+}
+const glassy = () => col('#1e2c3a');
 
 let PERI_GEO = null;
 function periscopeGeo() {
@@ -114,7 +179,9 @@ export class Submarine {
     this.peri.userData.shared = true;
     const at = p.info && p.info.periscope;
     if (at) this.peri.position.set(...at);
-    this.peri.scale.y = 0.01;
+    this.periScale = this.cfg.periScale || 1;
+    this.peri.scale.setScalar(this.periScale);
+    this.peri.scale.y = 0.01 * this.periScale;
     p.tilt.add(this.peri);
   }
 
@@ -192,8 +259,8 @@ export class Submarine {
     const climb = (this.depth - was) / Math.max(1e-4, dt);
     p.lift = -this.depth;
     p.submerged = this.depth > 1.2;
-    // (the crew go below: the skipper's hidden in game.js with the cockpit camera's rule)
-    if (p.passenger) p.passenger.visible = !!p.hasPassenger && !p.submerged;
+    p.subTop = this.depth - this.cfg.sail; // (the tower's top, m under the surface)
+    if (p.passenger) p.passenger.visible = false; // (passengers ride inside, at the portholes)
     // under water the hull stops rocking: level, nose a little down while diving, up while rising
     const under = this.depth > 0.6;
     p.fixedAttitude = under;
@@ -206,7 +273,7 @@ export class Submarine {
       p.heave = 0;
     }
     // the periscope slides up at periscope depth and below
-    const up = this.level >= PERISCOPE ? 1 : 0.01;
+    const up = (this.level >= PERISCOPE ? 1 : 0.01) * this.periScale;
     this.peri.scale.y += (up - this.peri.scale.y) * Math.min(1, dt * 3);
     const deeper = this.level < this.allowed ? 'E: dive' : this.level > SURFACE ? 'E: rise' : '';
     this.msg = `${LEVEL_NAMES[this.level]}${this.depth > 0.5 ? ` · ${this.depth.toFixed(0)} m` : ''}${deeper ? ` · ${deeper}` : this.level === SURFACE ? ' · too shallow to dive' : ''}`;
@@ -216,6 +283,7 @@ export class Submarine {
     p.tilt.remove(this.peri);
     p.lift = 0;
     p.submerged = false;
+    p.subTop = 0;
     if (p.passenger) p.passenger.visible = !!p.hasPassenger;
     p.fixedAttitude = false;
     p.pitch = p.roll = 0;

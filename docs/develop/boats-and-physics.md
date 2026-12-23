@@ -37,14 +37,16 @@ That covers the skier on the tow line, the rooster tail, the spinnaker, the carg
 serenade, the fan boat's drift scoring and the rest. `boats/rowing.js` is the gondola's rhythm.
 
 Boats with a whole mechanism of their own get a class in their own file, listed in `SPECIAL` in
-`abilities.js`: `hydrofoil.js`, `fireboat.js`, `duckboat.js`, `seaplane.js` and `garbageBarge.js`. Each takes
+`abilities.js`: `hydrofoil.js`, `fireboat.js`, `duckboat.js`, `seaplane.js`, `seaHeli.js`, `garbageBarge.js` and
+`submarine.js` (one `Submarine` class for the mini-sub, the tourist sub and the military sub). Each takes
 `(game, player, previous)`, where `previous` is the same boat's last instance (so the seaplane stays in the air
 and the garbage barge keeps its load through a respawn), and may define `pre(p, mods, dt)` to change the
 step's thrust, drag and turn, `update(dt)`, `trigger()` for {kbd}`E`, a `msg` for the prompt, and `dispose()`.
 They drive the player body through three fields:
 
 `lift`
-: Metres above the water. The hydrofoil on its foils, the duck boat on land, the seaplane in the air.
+: Metres above the water. The hydrofoil on its foils, the duck boat on land, the seaplane in the air;
+  negative for a submarine under water.
   `updateVisual`, the camera, the bridges and the shallows all allow for it.
 
 `wallSdf`
@@ -53,6 +55,28 @@ They drive the player body through three fields:
 
 `noWalls`
 : Skip wall collisions (the seaplane in flight).
+
+`submerged`, `subTop`
+: Set by `submarine.js`: under water (deeper than 1.2 m), and how far under the surface the tower's top is.
+  Submerged, the boat skips the other boats, the moored boats, the regatta rivals and the bridges'
+  tide check, traffic stops steering round it, and it makes no spray or wake. `passesUnder(p, b)` keeps the
+  big ships solid until `subTop` is past their draft (`DRAFT`: barge and garbage barge 5 m, cruise ship 8 m,
+  liner 9 m).
+
+### Submarines and the seabed
+
+`world/seabed.js` gives the seabed's depth from the distance to land (`sdfWorld`): 2.6 m at a quay, 0.45 m
+deeper per metre out, at most 40 m. `limitFor(sdf, tide)` says how deep a sub may go there: `'surface'`,
+`'periscope'` (at least 3.5 m of water) or `'deep'` (at least 12 m, so never in a canal), and canals (within
+20 m of land) are surface only below a −0.2 m tide. Each sub checks the water here and a little ahead along its
+heading against its own keel and periscope depth (`SUBS` in `submarine.js`), steps between the levels on
+{kbd}`E`, and rises by itself when the room shrinks. The river-locks region is surface only.
+
+`environment/underwater.js` draws what's under the surface while the camera is below it: fog and background
+switched to murk, the sky, sun, moon, stars, clouds and rain (which draw no fog) hidden, the water's reflector
+hidden and a back-facing ripple plane drawn as the surface from below, a 320 m seabed patch rebuilt round the
+camera every 40 m, weed and rocks scattered by a hash of the world, and three fish shoals. Coming up puts
+every one of those back, including any fog the atmosphere set while you were down.
 
 ## The player boat
 
@@ -113,6 +137,9 @@ Boats
 Fixed things
 : Poles, piles, steps and lighthouses are listed per cell as obstacles `{g, r, a}`. `collideAnchored` treats
   them as immovable circles.
+
+Submarines
+: A submerged sub passes under everything but the big ships' hulls (see `passesUnder` above).
 
 Moored boats
 : These are live bodies too (`MooredFleet` in `boats/moored.js`): drawn as instances, pushed by collisions, and

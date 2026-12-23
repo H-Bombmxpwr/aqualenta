@@ -20,7 +20,7 @@ import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -48,6 +48,7 @@ export const QUIRKS = {
   heli: { name: 'Lift off', key: 'fly', text: 'E: straight up to cruising height from anywhere, and fly at up to 189 kn. E again to come straight down onto whatever is below: water, a quay, a square or a roof. On the water the rotor pushes it along slowly; on land it stays put until you lift off. V in the air: swap to the seaplane.' },
   minisub: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up. Canals are periscope depth at most; only the open lagoon is deep enough to dive, and it comes up by itself when the bottom rises ahead or the tide goes out. Surface only in the river locks. Slower under water. V under water: swap to the tourist sub.' },
   tourist: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up. It needs the wide canals for periscope depth, and the open lagoon to dive; it comes up by itself when the bottom rises ahead. Surface only in the river locks. V under water: swap to the mini-sub.' },
+  military: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up. Only the lakes are deep enough even for periscope depth; out in the deepest water it goes right down, under the cruise ship’s keel. B (surfaced): the next big ship; V: back to your boat.' },
   garbage: { name: 'Crane', key: 'crane', text: 'Stop beside floating junk (on the minimap) and press E: the crane grabs it and drops it in the hold. Paid by weight. B: the next big ship; V: back to your boat.' },
   cruise: { name: 'Helicopter', key: 'heli', text: 'E: the helicopter on the foredeck lifts off, flies a lap round the ship and lands again. E while it’s up: the ship’s horn, and everything ahead gets out of the way. B: the next big ship; V: back to your boat.' },
   liner: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. Switch to the cinematic camera for something special. O or V: back to your boat.' },

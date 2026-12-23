@@ -332,7 +332,7 @@ export class Traffic {
   _perceive(b, player, world) {
     const bodies = [], obstacles = [];
     for (const o of this.boats) if (o !== b && Math.abs(o.x - b.x) + Math.abs(o.z - b.z) < 160) bodies.push(o);
-    if (player) bodies.push(player);
+    if (player && !player.submerged) bodies.push(player); // (a sub under water is no one's problem)
     if (world) world.near(b.x, b.z, b.spec.L > 40 ? 2 : 1, (d) => {
       for (const o of d.obstaclesW) obstacles.push(o);
       for (const m of d.mooredBodies) bodies.push(m);

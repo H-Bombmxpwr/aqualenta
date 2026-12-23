@@ -137,6 +137,85 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['a submerged sub passes under a taxi but hits a cruise ship', async (page) => {
+    // a real traffic boat of `type`, held still across the way `ahead` m in front
+    const park = (type, ahead) => page.ev(`(() => { const g = ${G}, p = g.player, T = g.traffic; const x = p.x + Math.sin(p.heading) * ${ahead}, z = p.z + Math.cos(p.heading) * ${ahead}; const sh = T._create('${type}', [0, 0], [1, 0], 0.5, x, z); sh.heading = p.heading + Math.PI / 2; sh.pilot.update = () => ({ speed: 0, heading: sh.heading }); sh.smokeTest = true; sh.root.position.set(x, 0, z); sh.root.rotation.y = sh.heading; sh.root.updateMatrixWorld(true); return 1; })()`);
+    const unpark = () => page.ev(`(() => { const T = ${G}.traffic; for (const b of T.boats.filter((b) => b.smokeTest)) { T._remove(b); T.boats.splice(T.boats.indexOf(b), 1); } return 1; })()`);
+    const from = () => page.ev(`(() => { const p = ${G}.player; return [p.x, p.z, p.heading]; })()`);
+    const gone = (o) => page.ev(`(() => { const p = ${G}.player; return (p.x - ${o[0]}) * Math.sin(${o[2]}) + (p.z - ${o[1]}) * Math.cos(${o[2]}); })()`);
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.setBoat('minisub'), 1)`);
+    await sleep(800);
+    await page.ev(`(${G}.action('ability'), 1)`); // periscope depth
+    await sleep(3000);
+    ok(await page.ev(`${G}.player.submerged`), 'not submerged at periscope depth');
+    let o = await from();
+    await park('taxi', 12);
+    await throttle(page, 1);
+    await sleep(7000);
+    await throttle(page, 0);
+    let d = await gone(o);
+    // (clear of it: the taxi's 12 m ahead and 1.2 m thick, the sub 8 m long)
+    ok(d > 20, `the taxi stopped it at periscope depth: only ${d.toFixed(1)} m on`);
+    await unpark();
+    await sleep(2500);
+    o = await from();
+    await park('cruise', 45);
+    await throttle(page, 1);
+    await sleep(7000);
+    await throttle(page, 0);
+    d = await gone(o);
+    ok(d < 38, `went through the cruise ship's hull: ${d.toFixed(1)} m on`);
+    await unpark();
+    await reset(page);
+  }],
+
+  ['under water: murk, a seabed and fish, and the sky back on surfacing', async (page) => {
+    const view = () => page.ev(`(() => { const g = ${G}, u = g.underwater; return { under: u.under, floor: u.weed.count + u.rocks.count, fish: u.fish.count, far: g.scene.fog.far, sky: g.atmosphere.sky.visible, water: g.water.mesh.visible }; })()`);
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.setBoat('minisub'), 1)`);
+    await sleep(800);
+    const before = await view();
+    await page.ev(`(${G}.action('ability'), 1)`); await sleep(2500);
+    await page.ev(`(${G}.action('ability'), 1)`); await sleep(14000);
+    let v = await view();
+    ok(v.under && v.floor > 20 && v.fish > 0 && v.far < 80 && !v.sky && !v.water, `not a proper underwater view: ${j(v)}`);
+    await page.ev(`(${G}.action('ability'), 1)`); await page.ev(`(${G}.action('ability'), 1)`);
+    await page.waitFor(async () => !(await view()).under, 30000, 'the camera to come up');
+    await sleep(500);
+    v = await view();
+    ok(v.sky === before.sky && v.water && v.far > 100, `the sky or the fog didn't come back: ${j(v)} (before ${j(before)})`);
+    await reset(page);
+  }],
+
+  ['the military submarine: B to it on a lake, E dives it, B refused under water', async (page) => {
+    await teleport(page, 'lake');
+    const got = await page.ev(`${G}._bigShip('military')`);
+    ok(got, 'no room for the military sub on the lake');
+    // (out to water deep enough for it: every lake has room for the ship, not all are deep enough to dive it)
+    const deep = await page.ev(`(async () => {
+      const { sdfWorld } = await import('/src/world/layout.js');
+      const p = ${G}.player;
+      for (let r = 0; r < 2500; r += 25)
+        for (let a = 0; a < 6.28; a += 0.25) {
+          const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+          if (sdfWorld(x, z) > 50) { p.place(x, z, p.heading); return true; } // (open water reads at most 60)
+        }
+      return false;
+    })()`);
+    ok(deep, 'no deep water within 2.5 km');
+    await sleep(1000);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(10000);
+    let s = await boatState(page);
+    ok(s.type === 'military' && s.lift < -7, `not down at periscope depth: ${j(s)}`);
+    await page.ev(`(${G}.action('barge'), 1)`);
+    await sleep(500);
+    s = await boatState(page);
+    ok(s.type === 'military', `B under water left the sub: ${j(s)}`);
+    await reset(page);
+  }],
+
   ['a flier crashes into a cruise ship', async (page) => {
     await teleport(page, 'port');
     await page.ev(`(${G}.setBoat('heli'), 1)`);

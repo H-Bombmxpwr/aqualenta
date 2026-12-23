@@ -1,6 +1,6 @@
 # Boats
 
-<p class="lede">Eighteen boats to switch between, and the big ships besides, each with its own handling and one trick of its own: its quirk.</p>
+<p class="lede">Twenty-one boats to switch between, and the big ships besides, each with its own handling and one trick of its own: its quirk.</p>
 
 Change boat in the *Boats* panel (top bar, left), or cycle with {kbd}`V`. {kbd}`R` jumps to your saved
 favourite. Your boat's quirk is described in the panel. Where a quirk has an action, it's on {kbd}`E`.
@@ -39,8 +39,9 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
 
 ## The fleet
 
-The Boats panel sorts them into groups: **Small & fast**, **Classic**, **Working boats** and **Flying**
-(the seaplane and the sea helicopter). {kbd}`V` steps through them in that order.
+The Boats panel sorts them into groups: **Small & fast**, **Classic**, **Working boats**, **Flying**
+(the seaplane and the sea helicopter) and **Submarines** (the mini-sub and the tourist sub). {kbd}`V` steps
+through them in that order.
 
 | Boat | Character | Quirk |
 | --- | --- | --- |
@@ -62,11 +63,14 @@ The Boats panel sorts them into groups: **Small & fast**, **Classic**, **Working
 | **Duck boat** | A yellow amphibious tour bus (~16 kn), steady in the water. | *Amphibious:* drive up a gentle beach and keep going on land, faster than afloat. Its wheels turn as it goes, and spin and throw up grass if you floor it from a standstill. Walls and houses still stop it. |
 | **Seaplane** | A high-wing floatplane. | *Fly:* it reaches about 100 kn on the water, and with 58 kn on and a straight run of water ahead (a wide canal will do) {kbd}`E` takes off. Speed builds and falls slowly, and it stays up down to about 29 kn. It cruises at about 105 m, over the towers, at up to 211 kn, and a flight panel shows airspeed, altitude, climb, heading and what's below. {kbd}`E` again comes down anywhere you like, even into a canal; touch the rooftops instead of water and it bounces you back up to try again. Each time you take off, between three and eight other seaplanes, each in its own colours, join you one after another and fly in company (keeping a respectful distance). What happens when you land depends on what's below. On open water about a quarter of them come down with you and potter about on the water nearby, and the rest fly off into the sunset; take off again and the ones on the water rejoin you. Land in the city and they all just fly on. On the water you'll see one or a pair cross high overhead now and then. It climbs over the islands' mountains by itself; fly into a tower, a building or a mountainside anyway and you crash, and it's set down on the nearest open water, stopped. |
 | **Sea helicopter** | A slim orange light helicopter with a big glass nose, on two long pontoon floats like the seaplane's. | *Lift off:* on the water its rotor pushes it along slowly (about 6 kn), turning on the spot. {kbd}`E` lifts it straight up from anywhere to about 85 m, where it flies at up to 189 kn, hovers when you ease off, and climbs over whatever's ahead by itself. {kbd}`E` again brings it straight down, slowing so you can pick your spot, onto whatever is below: the water, a quay, a square or a roof. Coming down into a canal or by a quay, it drifts over to water with room for its floats before it touches down, so it never ends up wedged against a wall. Your lion figurehead, if you've won one, sits on top of its chin bubble. On land it stays put until {kbd}`E` lifts it off again. Two to four smaller helicopters in their own colours join you in the air and peel away when you land. Its searchlight ({kbd}`Q`) sits under the nose and points down ahead in flight, and from dusk it shows red, green and white lights and a strobe; by day only its red beacon blinks. In the air, {kbd}`V` swaps between it and the seaplane without landing. Like the seaplane, it crashes if it flies into a building, a hillside or one of the big ships (the cruise ship, the freighter), or comes down onto one. |
+| **Mini-sub** | A yellow two-seat submarine, 8 m, with a clear acrylic bow bubble, a squat tower and a periscope (~20 kn surfaced, ~14 kn under). The crew ride inside. | *Dive:* {kbd}`E` steps down a level, surface → periscope depth → deep, and {kbd}`E` again comes back up; it holds the depth by itself. See [Submarines](#submarines) for where it can go. {kbd}`V` under water swaps to the tourist sub, still submerged. |
+| **Tourist sub** | A 20 m sightseeing submarine: white with a blue stripe, a row of portholes down each side, a big viewing dome at the bow, a railed walkway on top and a sail forward (~12 kn, on top or under). | *Dive:* as the mini-sub, but it needs the wide canals even for periscope depth. {kbd}`V` under water swaps to the mini-sub. |
 | **Vaporetto** | The 22 m water bus (~27 kn). | *Water bus line:* the panel up top names the next stop, its distance and the timetable, and the minimap draws the way there. Pull up there and stop, and riders get on and off (€2 a ticket). Arrive on time for a bonus that grows with your streak. {kbd}`E` sounds the horn; sound it coming in and more riders come down to the stop. |
 | **Barge** | 104 m and 8,000 tonnes, open water only. | *Foghorn:* {kbd}`E`, and boats ahead scatter. Anything small that won't move is shoved aside. |
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
 | **Cruise ship** | 190 m, navy and white, eight decks of cabins with balconies, a foredeck with a helicopter on its pad and the anchor windlasses, and a lido deck on the roof: two pools, hot tubs, twin water slides, a bar and a sports court. You con it from the captain's post out on the starboard bridge wing: the cockpit view looks over the captain's right shoulder at the console and out through the windows. Its funnel smokes as you get under way, and its cabins light up after dark. Open water only; about 22 kn. | *Helicopter:* {kbd}`E` and it lifts off the foredeck, flies a lap round the ship and lands again (about 50 s). {kbd}`E` while it's up sounds the horn, and everything ahead gets out of the way. |
+| **Military submarine** | 100 m, a long dark hull riding low, a tall sail with its planes and a hump of hatches aft. Lakes only; about 25 kn, hardly less dived. | *Dive:* as the small subs, but only the lakes are deep enough even for periscope depth, and in the deepest water it goes right down, under the cruise ship's keel. {kbd}`B` and {kbd}`V` work only on the surface. |
 
 Out on the biggest lakes you may also meet the cruise ship, the barge or the garbage barge going about
 their business as traffic, but only one big ship at a time (the port's own working barges aside).
@@ -77,11 +81,29 @@ There is also a boat that isn't on the list. Finding it is one of the trophies.
 The big ships can't go up a canal. Anywhere with the room for one, whatever the region, {kbd}`B` takes the
 barge: it needs open water about 50 m wide with a ship's length clear ahead, and if that isn't right where you
 are it's set down on the nearest water within about 250 m that has it, turned the way there's room. Each
-{kbd}`B` after that moves on to the next big ship that fits: barge, garbage barge, cruise ship, and round
-again (the cruise ship needs a lot more room). {kbd}`V` takes you straight back
+{kbd}`B` after that moves on to the next big ship that fits: barge, garbage barge, cruise ship, military
+submarine, and round again (the cruise ship needs a lot more room). {kbd}`V` takes you straight back
 to your usual boat. If you teleport to a city place
 while aboard, you're put back in your usual boat.
 :::
+
+## Submarines
+
+How deep a submarine may go depends on the water under it: the seabed shelves down from the quays (about
+2.6 m of water hard against a wall) and falls away across the open lagoon, sloping up again round every island.
+
+- **Canals:** periscope depth at most, with only the top of the tower and the periscope showing. The mini-sub
+  fits any canal; the tourist sub needs the wide ones.
+- **Open lagoon and lakes:** deep enough to dive. Down deep the view turns to blue-green murk over a sandy seabed
+  with weed, rocks and shoals of fish, the surface a bright ripple overhead, darker the deeper and the later it is.
+- **It comes up by itself** when the bottom rises ahead (an island's slope, a canal mouth) or the tide goes out,
+  and the prompt says why.
+- **Low tide** shuts the canals to diving altogether. **The river locks** are surface only.
+- **Under water** it slips beneath the other boats, the moored boats and the bridges, and they don't swerve
+  for it. The big ships are the exception: the barge and the garbage barge reach 5 m down, the cruise ship 8 m,
+  and a sub whose tower is shallower than that hits their hulls.
+- **Searchlight ({kbd}`Q`):** the lamp sits on the front of each sub's tower (the sail).
+- **On the surface only:** fishing, and switching to any boat other than the other small sub.
 
 ## How the boats handle
 
@@ -102,9 +124,10 @@ everyone else's, travel outwards, fold back off the quay walls, and rock whateve
 ## The V rotation and your skipper
 
 {kbd}`V` steps through the fleet. In the air it swaps between the seaplane and the sea helicopter, still
-flying; sat on a roof in the helicopter, lift off first. In the Boats panel, each boat's card has an **In the V rotation**
+flying; sat on a roof in the helicopter, lift off first. Under water it swaps between the mini-sub and the
+tourist sub, still submerged; for any other boat, surface first. In the Boats panel, each boat's card has an **In the V rotation**
 button: switch it off and {kbd}`V` passes that boat by (it's struck through in the list). Each group in the
-list (Small & fast, Classic, Working boats, Flying) has its own **V on / V off** switch beside its name, which
+list (Small & fast, Classic, Working boats, Flying, Submarines) has its own **V on / V off** switch beside its name, which
 takes the whole group out of the rotation, or puts it all back. You can still pick any boat from the list. At
 least one boat always stays in.
 
@@ -123,5 +146,5 @@ In the *Boats* panel each boat can be repainted:
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
 lion standard flag at 9, and gold leaf, the winged lion flag and a bronze lion figurehead at all fourteen.
 The silver lion figurehead comes with 10 worlds' silver lions, and the gold one with 5 gold lions. Pick Off, Bronze, Silver or Gold in the Boats panel.
-The figurehead goes on the bow of every boat but the seaplane; switch it on or off in the Boats panel
-(see {doc}`activities`) (see {doc}`activities`).
+The figurehead goes on the bow of every boat but the seaplane (on the subs it stands on the bow deck); switch it on or off in the Boats panel
+(see {doc}`activities`).

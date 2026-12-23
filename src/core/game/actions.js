@@ -140,7 +140,7 @@ export const actionsMethods = {
           let next = null;
           for (let k = 1; k < BIG_SHIPS.length && !next; k++) { const t = BIG_SHIPS[(i0 + k) % BIG_SHIPS.length]; if (this._bigShip(t)) next = t; }
           if (!next) { this.ui.toast('No room here for the other big ships: find wider water'); break; }
-          this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The cruise ship: E for the helicopter' : 'Back in the barge', 3000, null, false);
+          this.ui.toast(next === 'garbage' ? 'The garbage barge: stop by floating junk and press E to work the crane' : next === 'cruise' ? 'The cruise ship: E for the helicopter' : next === 'military' ? 'The military submarine: E to dive' : 'Back in the barge', 3000, null, false);
         } else if (this._bigShip('barge')) {
           this.ui.toast('All aboard the barge');
         } else {

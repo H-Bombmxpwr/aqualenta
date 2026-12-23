@@ -14,7 +14,7 @@ import { modelFireboat } from './fireboat.js';
 import { modelDuckboat } from './duckboat.js';
 import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
 import { modelSeaHeli, SEAHELI_HULL } from './seaHeli.js';
-import { modelMiniSub, modelTouristSub } from './submarine.js';
+import { modelMiniSub, modelTouristSub, modelMilitarySub } from './submarine.js';
 import { modelGarbageBarge } from './garbageBarge.js';
 import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelLiner, LINER, linerGlow } from './liner.js';
@@ -281,7 +281,7 @@ export const PLAYER_BOATS = {
   },
   // the submarines (submarine.js): E steps down surface -> periscope -> deep, as far as the seabed allows
   minisub: {
-    noFigurehead: true,
+    figurehead: { at: [0, 1.0, 2.75], s: 0.45 }, // (on the bow deck, just aft of the glass bubble)
     name: 'Mini-sub',
     blurb: 'a two-seat submarine: periscope depth in the canals, dives deep out in the lagoon (E)',
     model: (b) => modelMiniSub(b),
@@ -292,7 +292,7 @@ export const PLAYER_BOATS = {
     engineSound: { pitch: 0.55, tone: 0.35, gain: 0.8 },
   },
   tourist: {
-    noFigurehead: true,
+    figurehead: { at: [0, 2.15, 7.6], s: 0.65 }, // (up on the bow, ahead of the sail)
     name: 'Tourist sub',
     blurb: 'twenty metres of portholes: dives in the wide canals and the lagoon, slow and steady (E)',
     model: (b) => modelTouristSub(b),
@@ -357,7 +357,24 @@ PLAYER_BOATS.liner = {
   engineSound: { pitch: 0.3, tone: 0.25, gain: 2.4, rumble: 1 },
 };
 /** the big ships B cycles through on a lake */
-export const BIG_SHIPS = ['barge', 'garbage', 'cruise'];
+export const BIG_SHIPS = ['barge', 'garbage', 'cruise', 'military'];
+
+// from the cruise ship (B again): the military submarine. Not in BOAT_ORDER: a big ship for the lakes, and it dives
+PLAYER_BOATS.military = {
+  lampMode: 'roof', // (the searchlight goes on the front of the sail)
+  figurehead: { at: [0, 3.85, 42], s: 1.6 }, // (on the casing, well forward)
+  name: 'Military submarine',
+  blurb: 'a 100 m submarine for the lakes: E dives it, and out in deep water it goes right down',
+  model: (b) => modelMilitarySub(b),
+  // ~25 kn surfaced, hardly less dived; as slow to turn as the barge
+  thrust: 0.9, linDrag: 0.004, quadDrag: dragFor(12.9, 0.9, 0.004), latDrag: 0.35, turn: 0.14, response: 0.3,
+  spool: 0.25, coastDrag: 0.04, reverse: 1.0,
+  hull: hullPts(50, 5.2), halfBeam: 5.2, length: 100, camDist: 95, camHeight: 26, build: 1.6,
+  heavy: true, openWaterOnly: true,
+  pitchHz: 0.2, rollHz: 0.25, damp: 0.65, trim: 0.05, bank: 0.1,
+  wake: { life: 26, spread: 0.3, scale: 5, churn: 0.8 },
+  engineSound: { pitch: 0.3, tone: 0.25, gain: 1.8, rumble: 1 },
+};
 
 // hidden (L on open water): the 73 m party yacht. Not in BOAT_ORDER or the menu.
 PLAYER_BOATS.yacht = {

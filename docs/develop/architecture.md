@@ -25,19 +25,20 @@ src/
   main.js            entry: creates the Game, wires dev helpers
   core/              game.js (the loop and the glue), settings.js, rng.js (seeded hashing and noise)
     game/            more of Game's methods by topic: actions, boats, map, travel, lions, hud
-  world/             the city: layout, cells, islands, giant islands, landmarks, streaming,
+  world/             the city: layout, cells, islands, giant islands, landmarks, streaming, seabed,
                      far LOD, lagoon channels, finder (teleport spots), showcase (teleport shots)
-  world/regions/     the ten region kinds, one file each, plus kit.js, index.js and riverWorks.js
+  world/regions/     the eleven region kinds, one file each, plus kit.js, index.js and riverWorks.js
   boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint, funnel smoke,
                      and one file each for the boats with a mechanism of their own (hydrofoil,
-                     fireboat, duckboat, seaplane, garbageBarge) plus the cruise ship's and the hidden ocean liner's models
+                     fireboat, duckboat, seaplane, seaHeli, garbageBarge, submarine) plus the cruise ship's and the
+                     hidden ocean liner's models
   navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot,
                      the minimap's guide line (guide.js: A* over the canal junctions)
   physics/           capsule collisions and momentum, masses
   missions/          trials, regatta, jobs (taxi, bottles, viewpoints), deliveries, parking, police,
                      fires (the fireboat's call-outs), salvage (junk for the garbage barge), fishing, ghosts, lions (the quest, the
                      cartographer's charts, rumours for the radio and passengers), trophies, daily challenge, leaderboard client
-  environment/       sky and atmosphere, time of day, weather, wind, tides, water, night lights
+  environment/       sky and atmosphere, time of day, weather, wind, tides, water, night lights, underwater view
   life/              pedestrians, birds, wildlife, quay life, dock workers, festival, radio, schedule
   audio/             synthesized sound, hull sounds, soundscape, music, the adaptive score
   camera/            the camera rig (chase, cockpit, cinematic)

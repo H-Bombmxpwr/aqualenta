@@ -41,9 +41,11 @@ Keys can be remapped in the Controls panel. Touch controls appear on phones.
 
 ## Features
 
-- **Boats:** sixteen to drive, from a skiff and a rowed gondola to a hydrofoil, a fireboat, an amphibious duck
-  boat and a seaplane, plus three big ships for the lakes (B cycles them: a barge, a garbage barge
-  with a crane and a 190 m cruise ship, which also sails the biggest lakes on its own), and a paint shop.
+- **Boats:** twenty-one to drive, from a skiff and a rowed gondola to a hydrofoil, a fireboat, an amphibious duck
+  boat, a seaplane and two submarines (a mini-sub and a tourist sub that dive to periscope depth in the canals and
+  deep in the lagoon, onto a seabed with weed, rocks and fish), plus four big ships for the lakes (B cycles them:
+  a barge, a garbage barge with a crane, a 190 m cruise ship, which also sails the biggest lakes on its own, and a
+  100 m military submarine), and a paint shop.
 - **World:** canal mazes, lagoons, islands, giant islands with rivers, and eleven regions. The regions are a fishing
   town, a painted village, glassworks, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled
   shipyard, a port, a river with locks and a grand bridge between two town quarters.

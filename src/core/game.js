@@ -84,6 +84,8 @@ import { boatsMethods } from './game/boats.js';
 import { travelMethods } from './game/travel.js';
 import { lionsMethods } from './game/lions.js';
 import { hudMethods } from './game/hud.js';
+import { passesUnder } from '../boats/submarine.js';
+import { Underwater } from '../environment/underwater.js';
 
 const STEP = 1 / 60;
 
@@ -121,6 +123,9 @@ export class Game {
     const qw = new URLSearchParams(location.search).get('weather');
     if (WEATHER_MODES.includes(qw)) settings.weather = qw;
     this.weather = new Weather(this.scene);
+    // (the submarines' view: the sky, sun, moon, stars, clouds and rain draw no fog, so they go while under)
+    const A = this.atmosphere;
+    this.underwater = new Underwater(this.scene, this.water.normals, [A.sky, A.sunSprite, A.moonSprite, A.stars, this.weather.dome, this.weather.rain]);
     this.weather.setMode(settings.weather || 'auto');
     this.weather.snap(); // start in it, not blending in
     this.tide = new Tide();
@@ -1174,6 +1179,7 @@ export class Game {
     if (!airborne) {
       // hit a boat with the police watching (or hit the police) and they come after you
       const hit = (b) => {
+        if (passesUnder(p, b)) return; // (a sub under water: the hulls go over it, the big ships' keels excepted)
         const vx = p.vx, vz = p.vz;
         pair(p, b);
         const dv = Math.hypot(p.vx - vx, p.vz - vz);
@@ -1186,7 +1192,7 @@ export class Game {
     const rv = R.rivals;
     for (let i = 0; i < rv.length; i++) {
       const a = rv[i].b;
-      if (!airborne) pair(p, a);
+      if (!airborne && !p.submerged) pair(p, a);
       for (let j = i + 1; j < rv.length; j++) pair(a, rv[j].b);
       for (const b of this.traffic.boats) pair(a, b);
       for (const o of obs) collideAnchored(a, o);
@@ -1311,7 +1317,7 @@ export class Game {
       if (pl.boosting) this.input.rumble(0.05, 0.12 + Math.min(0.2, pl.speed * 0.006), 120);
       this._wasBoosting = pl.boosting;
       // out of the water (flying, or the duck boat ashore): no spray, no wake
-      const dry = pl.noWalls || (pl.wallSdf && pl.lift > 0.3);
+      const dry = pl.noWalls || (pl.wallSdf && pl.lift > 0.3) || pl.submerged; // (and a sub under water)
       if (!dry) this.spray.emitBoat('player', dt, {
         x: pl.x, z: pl.z, heading: pl.heading, speed: pl.forwardSpeed, yawRate: pl.yawRate,
         throttle: pl.throttle, boosting: pl.boosting, L: pl.L, beam: pl.beam,
@@ -1423,7 +1429,7 @@ export class Game {
     const [ox, oy] = this.input.takeOrbit();
     if ((ox || oy) && !this.photo.active) this.rig.orbit(ox, oy);
     // in the cockpit you are the driver: hide their body so it never blocks the view
-    this.player.driver.visible = !this.player.info?.hideDriver && !this.player.submerged && (this.rig.mode !== 'cockpit' || !!this.player.info?.eyeBehind); // (the cruise ship: you stand behind the captain)
+    this.player.driver.visible = !this.player.info?.hideDriver && (this.rig.mode !== 'cockpit' || !!this.player.info?.eyeBehind); // (the cruise ship: you stand behind the captain)
     this.player.root.updateMatrixWorld(true);
     // smoke from the cruise ship's and the liner's funnels: a plume when you
     // open the throttle and she's gathering way, a wisp at a steady speed
@@ -1470,6 +1476,7 @@ export class Game {
     }
     wind.storm = Math.min(1, (this.player.chop || 0) * 1.3); // (a storm blows a gale for the sailboat)
     this.water.update(paused ? 0 : dt, this.camera.position, Math.min(1, this.player.sea + this.player.chop * 0.9), Math.min(1, (this.player.chop || 0) * 1.3));
+    this.underwater.update(paused ? 0 : dt, this.camera, this.player, this.atmosphere, this.water, this.atmosphere.night || 0);
     this.partyMusic.update(dt);
     if (this.bigMap) this._drawBigMap(dt);
 

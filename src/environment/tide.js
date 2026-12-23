@@ -90,7 +90,7 @@ export class Tide {
    * alone as before. Returns true when it was stopped.
    */
   bridges(p) {
-    if (this.h < 0.1 || p.lift > 1.5) return false; // (flying, or up on land)
+    if (this.h < 0.1 || p.lift > 1.5 || p.submerged) return false; // (flying, up on land, or under water)
     const air = AIR_DRAFT[p.type];
     if (!air) return false;
     const [gx, gz] = toGrid(p.x, p.z);

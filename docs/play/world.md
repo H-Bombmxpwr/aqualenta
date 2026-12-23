@@ -165,7 +165,8 @@ A storm blows a gale (about 40 kn) for the sailboat, whatever its wind panel say
 the seaplane's view: up high on a clear day you see for kilometres, but in fog or a storm you fly in it.
 
 **Tides.** The tide rises and falls with the moon and the weather:
-- **Low water:** deep boats scrape the bottom in the narrow rii.
+- **Low water:** deep boats scrape the bottom in the narrow rii, and the canals are too shallow for the
+  submarines to dive.
 - **Acqua alta:** storms bring it. The city's siren sounds, the fondamenta flood, and the low bridges get
   too low for tall boats.
 
