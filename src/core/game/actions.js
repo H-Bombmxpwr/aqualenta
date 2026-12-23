@@ -9,6 +9,9 @@ import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../../boats/playerBoats.js'
 import { QUIRKS } from '../../boats/abilities.js';
 import { Fishing } from '../../missions/fishing.js';
 import { Searchlight } from '../../boats/searchlight.js';
+import { SUBS } from '../../boats/submarine.js';
+import { seabedDepth } from '../../world/below/seabed.js';
+import { TIDE } from '../../environment/tide.js';
 
 export const actionsMethods = {
   action(a) {
@@ -92,7 +95,9 @@ export const actionsMethods = {
           break;
         }
         if (this.player.submerged) {
-          const next = { minisub: 'tourist', tourist: 'minisub' }[this.player.type];
+          // (from the military sub, V goes back to a small one, still under)
+          const small = ['minisub', 'tourist'].includes(this.homeBoat) ? this.homeBoat : 'minisub';
+          const next = { minisub: 'tourist', tourist: 'minisub', military: small }[this.player.type];
           if (!next || !this.boatFits(next)) { this.ui.toast('Surface first: under water you can only swap between the subs'); break; }
           this.setBoat(next);
           this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name} (E)`);
@@ -140,7 +145,16 @@ export const actionsMethods = {
         // B: a card of the big ships to choose from (B again closes it); each one goes where it has room to move
         if (this.ui.shipPickOpen) { this.ui.closeShipPick(); break; }
         if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
-        if (this.player.submerged) { this.ui.toast('Surface first'); break; }
+        if (this.player.submerged) {
+          // under water, B takes a small sub into the military one (still dived), where there's room and depth for it
+          if (this.player.type === 'military') { this.ui.toast('Surface first for the other big ships; V: back to a small sub'); break; }
+          const at = this.roomFor('military');
+          const S = this.abilities.special, need = SUBS.military.peri + SUBS.military.keel + 1;
+          if (!at || seabedDepth(at.x, at.z) + TIDE.h < need) { this.ui.toast('No room for the military sub down here: it needs a deep lake'); break; }
+          this._bigShip('military');
+          this.ui.toast(`The military submarine, ${S && S.level === 2 ? 'still deep' : 'at periscope depth'} · V: back to a small sub`, 2600, null, false);
+          break;
+        }
         this.ui.openShipPick(BIG_SHIPS.map((t) => ({ type: t, name: PLAYER_BOATS[t].name, cur: t === this.player.type, ok: t === this.player.type || !!this.roomFor(t) })), (t) => this.switchBoat(t));
         break;
       case 'minimap':
@@ -192,6 +206,7 @@ export const actionsMethods = {
         break;
       case 'menu':
         if (this.photo.active) { this.photo.exit(); break; }
+        if (this.ui.shipPickOpen) { this.ui.closeShipPick(); break; } // (Esc shuts the big-ship card, not opens the menu)
         if (this.bigMap) this._toggleMap(false);
         else this.ui.toggleMenu();
         break;

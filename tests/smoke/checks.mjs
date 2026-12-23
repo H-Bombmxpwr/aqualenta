@@ -188,7 +188,7 @@ export const CHECKS = [
     await reset(page);
   }],
 
-  ['the military submarine: B to it on a lake, E dives it, B refused under water', async (page) => {
+  ['the military submarine: B to it on a lake, E dives it, V and B swap with a small sub under water', async (page) => {
     await teleport(page, 'lake');
     const got = await page.ev(`${G}._bigShip('military')`);
     ok(got, 'no room for the military sub on the lake');
@@ -223,6 +223,15 @@ export const CHECKS = [
     await sleep(1200);
     const so = await page.ev(`JSON.stringify({ ring: ${G}.abilities.special.ring.visible, n: (${G}.abilities.special.contacts || []).length, shown: ${G}._markers().filter((m) => m.kind === 'sonar').length })`);
     ok(JSON.parse(so).ring && JSON.parse(so).shown === JSON.parse(so).n, `no sonar ping: ${so}`);
+    // V down there: back to a small sub, still dived; and B from it to the military one again
+    await page.ev(`(${G}.action('cycleBoat'), 1)`);
+    await sleep(800);
+    s = await boatState(page);
+    ok(['minisub', 'tourist'].includes(s.type) && s.lift < -5, `V under water didn't give a small sub, still under: ${j(s)}`);
+    await page.ev(`(${G}.action('barge'), 1)`);
+    await sleep(800);
+    s = await boatState(page);
+    ok(s.type === 'military' && s.lift < -5, `B in a dived small sub didn't give the military one: ${j(s)}`);
     await reset(page);
   }],
 
@@ -262,8 +271,12 @@ export const CHECKS = [
     s = await boatState(page);
     ok(s.type !== 'barge', `${i + 1} in the picker left you in the barge`);
     await page.ev(`(${G}.action('barge'), 1)`);
+    await sleep(300);
+    ok(await page.ev(`${G}.ui.shipPickOpen`), 'B did not open the picker again');
     await key('Escape');
+    await sleep(300);
     ok(!(await page.ev(`${G}.ui.shipPickOpen`)), 'Esc did not close the picker');
+    ok(!(await page.ev(`${G}.ui.menuOpen`)), 'Esc opened the menu as well as closing the picker');
     await reset(page);
   }],
 

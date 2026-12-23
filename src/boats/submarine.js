@@ -63,7 +63,6 @@ function lathe(b, profile, yc, color, seg = 10) {
 function stern(b, z, r, yc, color, dark, up = 1.5) {
   b.box(-0.05, yc - r * 1.5, z - 0.1, 0.05, yc + r * up, z + r * 0.9, color); // rudder fin, up and down
   b.box(-r * 1.5, yc - 0.05, z - 0.1, r * 1.5, yc + 0.05, z + r * 0.9, color); // dive planes
-  b.cyl(0, z - 0.2, yc - 0.01, yc + 0.01, r * 0.9, r * 0.9, 10, dark); // (the duct, seen end on, is a ring)
   b.rod([0, yc, z - 0.5], [0, yc, z + 0.2], r * 0.18, dark); // the shaft and hub
 }
 
@@ -126,7 +125,7 @@ export function modelTouristSub(b, pal = null) {
   stern(b, -9.6, 0.9, yc, body, dark);
   return {
     sternZ: -10, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
-    driver: [0, top + 1.3, 4.6], passenger: [0.5, top + 0.08, 0], eye: [0, top + 1.75, 5.2], deckY: top + 0.08,
+    driver: [0, top + 1.3, 4.6], passenger: [0.5, top + 0.08, 0], eye: [0, top + 2.75, 5.6], deckY: top + 0.08, // (eye: the crow's nest, above the mast)
     periscope: [0, top + 1.42, 4.9], searchlight: [0, top + 1.45, 5.9], // (the Q lamp: on the sail's cap, forward)
     prop: [0, yc, -10.2], propR: 0.75,
   };
@@ -153,7 +152,7 @@ export function modelMilitarySub(b) {
   b.box(-4.5, yc - 0.1, 34, 4.5, yc + 0.1, 37, hull); // bow planes
   return {
     sternZ: -50, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true,
-    driver: [0, top + 8, 24], passenger: [0, top, 0], eye: [0, top + 9.5, 27], deckY: top + 0.15,
+    driver: [0, top + 8, 24], passenger: [0, top, 0], eye: [0, top + 12, 28], deckY: top + 0.15, // (eye: the crow's nest, over the masts)
     periscope: [0, top + 8, 26.5], searchlight: [0, top + 8.05, 27.8], // (the Q lamp: atop the sail, forward)
     prop: [0, yc, -50.3], propR: 2.4,
   };
