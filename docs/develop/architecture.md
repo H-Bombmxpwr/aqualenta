@@ -25,7 +25,8 @@ src/
   main.js            entry: creates the Game, wires dev helpers
   core/              game.js (the loop and the glue), settings.js, rng.js (seeded hashing and noise)
     game/            more of Game's methods by topic: actions, boats, map, travel, lions, hud
-  world/             the city: layout, cells, islands, giant islands, landmarks, streaming, seabed,
+  world/             the city: layout, cells, islands, giant islands, landmarks, streaming; below/ is what's
+                     under the water (seabed, natural shores, footings down to the bed),
                      far LOD, lagoon channels, finder (teleport spots), showcase (teleport shots)
   world/regions/     the eleven region kinds, one file each, plus kit.js, index.js and riverWorks.js
   boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint, funnel smoke,

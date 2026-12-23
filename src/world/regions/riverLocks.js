@@ -89,6 +89,7 @@ export default {
     r.bridges = [0.02 * r.R, 0.66 * r.R];
   },
   sdf,
+  height, // (its ground, above and below the water: the seabed under its shores, world/below/shore.js)
   blocksEdge(r, gx, gz) { return shore(r, gx, gz) < 30; },
   build(out, r, ci, cj, quality, building) {
     terrainCell(out, ci, cj, quality, (x, z) => height(r, x, z), (x, y, z, slope) => {

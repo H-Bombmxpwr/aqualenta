@@ -65,17 +65,31 @@ They drive the player body through three fields:
 
 ### Submarines and the seabed
 
-`world/seabed.js` gives the seabed's depth from the distance to land (`sdfWorld`): 2.6 m at a quay, 0.45 m
-deeper per metre out, at most 40 m. `limitFor(sdf, tide)` says how deep a sub may go there: `'surface'`,
+`world/below/seabed.js` gives the seabed: `depthFor(sdf)` from the distance to land (2.6 m at a quay, 0.45 m
+deeper per metre out, 0.75 m more per metre past 30 m, at most 55 m; `sdfWorld` reads at most 60 m, so the
+lakes bottom out near 52 m), and `bedAt(x, z)` raises that to a natural shore's own ground where it's higher
+(`below/shore.js`: `islandHeight` for the islands, `height()` for the lido, marsh and river-locks regions,
+falling away past 30 m from their land so there's no cliff at a region's edge). `limitFor(sdf, tide, depth)`
+says how deep a sub may go there: `'surface'`,
 `'periscope'` (at least 3.5 m of water) or `'deep'` (at least 12 m, so never in a canal), and canals (within
 20 m of land) are surface only below a −0.2 m tide. Each sub checks the water here and a little ahead along its
 heading against its own keel and periscope depth (`SUBS` in `submarine.js`), steps between the levels on
-{kbd}`E`, and rises by itself when the room shrinks. The river-locks region is surface only.
+{kbd}`E`, and rises by itself when the room shrinks. The river-locks region is surface only. Each sub's
+`rate` is how fast it sinks (the military one 3.5 m/s). The periscope is up only at periscope depth, and the
+cockpit eye (`headLocal`) moves to its head there and back to the model's `eye` atop the sail otherwise. Deep
+down the sub sets `camUnder`, and the chase camera (`cameraRig.js`) keeps under the surface, closer in; following
+a sub it hops across the waterline instead of easing through it.
+
+`world/below/footings.js` takes everything built standing in the water down to that seabed: once a cell's
+`plain` and `facade` geometry is built, every vertex lower than −0.45 m is moved down to `bedAt − 0.6`, so
+quay walls, posts, piles, dikes and bridge piers land where their own things were spawned. Geometry built
+inside `MeshBuilder.afloat(fn)` (the port's and the arsenal's moored hulls) is left alone, and so is
+anything at −0.3 or higher (pontoons). Something new that floats in a cell goes inside `afloat`.
 
 `environment/underwater.js` draws what's under the surface while the camera is below it: fog and background
 switched to murk, the sky, sun, moon, stars, clouds and rain (which draw no fog) hidden, the water's reflector
 hidden and a back-facing ripple plane drawn as the surface from below, a 320 m seabed patch rebuilt round the
-camera every 40 m, weed and rocks scattered by a hash of the world, and three fish shoals. Coming up puts
+camera every 40 m (from `bedAt`, kept just under the surface), weed and rocks scattered by a hash of the world, and three fish shoals. Coming up puts
 every one of those back, including any fog the atmosphere set while you were down.
 
 ## The player boat
@@ -105,8 +119,9 @@ comes only on the foils, and gradually. The seaplane's air speed is rate-limited
 takes off at 34.5 m/s (67 kn). A special boat that sets its own attitude in the air sets `fixedAttitude`, which
 stops the hull's pitch and roll springs; a spec's `calm` (the duck boat's 0.4) scales down its rocking.
 
-The big ships (`BIG_SHIPS` in `playerBoats.js`: barge, garbage barge, cruise ship) are `openWaterOnly`; {kbd}`B`
-cycles them and {kbd}`V` returns to `homeBoat`. A model can place its own name plates (`plates`, with a yaw)
+The big ships (`BIG_SHIPS` in `playerBoats.js`: barge, garbage barge, cruise ship, military submarine) are
+`openWaterOnly`; {kbd}`B` cycles them (the Boats panel lists them too, for touch: `switchBoat` puts them where
+`roomFor` finds room) and {kbd}`V` returns to `homeBoat`. A model can place its own name plates (`plates`, with a yaw)
 or plate (`plate`) and flag (`flag`); see `paint.js`.
 
 ## Collisions

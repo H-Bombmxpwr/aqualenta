@@ -61,6 +61,7 @@ export default {
     r.f = frame(r.cx, r.cz, r.yaw);
   },
   sdf,
+  height, // (its ground, above and below the water: the seabed under its shores, world/below/shore.js)
   blocksEdge(r, gx, gz) {
     const [u, v] = r.f.local(gx, gz);
     return Math.abs(u - r.gap) < GAP + 20 && v > 0 && v < r.W + 240; // the breakwaters

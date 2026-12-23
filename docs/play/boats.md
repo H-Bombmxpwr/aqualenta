@@ -70,7 +70,7 @@ through them in that order.
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
 | **Cruise ship** | 190 m, navy and white, eight decks of cabins with balconies, a foredeck with a helicopter on its pad and the anchor windlasses, and a lido deck on the roof: two pools, hot tubs, twin water slides, a bar and a sports court. You con it from the captain's post out on the starboard bridge wing: the cockpit view looks over the captain's right shoulder at the console and out through the windows. Its funnel smokes as you get under way, and its cabins light up after dark. Open water only; about 22 kn. | *Helicopter:* {kbd}`E` and it lifts off the foredeck, flies a lap round the ship and lands again (about 50 s). {kbd}`E` while it's up sounds the horn, and everything ahead gets out of the way. |
-| **Military submarine** | 100 m, a long dark hull riding low, a tall sail with its planes and a hump of hatches aft. Lakes only; about 25 kn, hardly less dived. | *Dive:* as the small subs, but only the lakes are deep enough even for periscope depth, and in the deepest water it goes right down, under the cruise ship's keel. {kbd}`B` and {kbd}`V` work only on the surface. |
+| **Military submarine** | 100 m, a long dark hull riding low, a tall sail with its planes and a hump of hatches aft. Lakes only; about 25 kn, hardly less dived. | *Dive:* as the small subs, but only the lakes are deep enough even for periscope depth, and in the deepest water it goes right down (to about 45 m), under the cruise ship's keel; it dives fast. {kbd}`B` and {kbd}`V` work only on the surface. |
 
 Out on the biggest lakes you may also meet the cruise ship, the barge or the garbage barge going about
 their business as traffic, but only one big ship at a time (the port's own working barges aside).
@@ -82,17 +82,24 @@ The big ships can't go up a canal. Anywhere with the room for one, whatever the 
 barge: it needs open water about 50 m wide with a ship's length clear ahead, and if that isn't right where you
 are it's set down on the nearest water within about 250 m that has it, turned the way there's room. Each
 {kbd}`B` after that moves on to the next big ship that fits: barge, garbage barge, cruise ship, military
-submarine, and round again (the cruise ship needs a lot more room). {kbd}`V` takes you straight back
+submarine, and round again (the cruise ship needs a lot more room). On a phone or tablet they're in the
+Boats panel under **Big ships** (greyed out where there's no room). {kbd}`V` takes you straight back
 to your usual boat. If you teleport to a city place
 while aboard, you're put back in your usual boat.
 :::
 
 ## Submarines
 
-How deep a submarine may go depends on the water under it: the seabed shelves down from the quays (about
-2.6 m of water hard against a wall) and falls away across the open lagoon, sloping up again round every island.
+How deep a submarine may go depends on the water under it: the seabed drops sheer at the quays (about
+2.6 m of water hard against a wall) and falls away across the open lagoon, the lakes reaching some 50 m in the
+middle. By a natural shore (a beach, a rocky islet, the marsh's mud, a river bank) it shelves gently up to the
+land instead, so the subs come up sooner there. Everything built standing in the water, the quay walls, mooring
+posts, pier piles, dikes and bridge piers, goes all the way down to the bottom; moored ships float.
 
-- **Canals:** periscope depth at most, with only the top of the tower and the periscope showing. The mini-sub
+- **Periscope depth:** only the cap of the tower and the periscope show, and the periscope is up only here (it
+  goes down again when you surface or dive deep). The cockpit view ({kbd}`C`) looks out through the periscope at
+  this depth, and from the top of the tower otherwise. Down deep the chase camera follows the sub under.
+- **Canals:** periscope depth at most. The mini-sub
   fits any canal; the tourist sub needs the wide ones.
 - **Open lagoon and lakes:** deep enough to dive. Down deep the view turns to blue-green murk over a sandy seabed
   with weed, rocks and shoals of fish, the surface a bright ripple overhead, darker the deeper and the later it is.

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { S, toGrid, toWorld } from './layout.js';
 import { buildCell } from './cell.js';
+import { groundFootings } from './below/footings.js';
 import { makeFacadeTextures } from './textures.js';
 import { cellGameplay } from './cellGameplay.js';
 import { MooredFleet } from '../boats/moored.js';
@@ -245,6 +246,7 @@ export class World {
     for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow], ['terrain', data.terrain], ['cloth', data.cloth]]) {
       if (!b || b.empty) continue;
       const geo = b.build();
+      if (key === 'plain' || key === 'facade') groundFootings(geo); // (what stands in the water reaches the seabed)
       if (key === 'cloth') {
         const uv = geo.attributes.uv.array, n = uv.length / 2, hang = new Float32Array(n), ph = new Float32Array(n);
         for (let i = 0; i < n; i++) { ph[i] = uv[i * 2]; hang[i] = uv[i * 2 + 1]; }

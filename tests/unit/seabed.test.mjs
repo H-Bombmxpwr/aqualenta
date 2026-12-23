@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { setSeed } from '../../src/core/rng.js';
 import { sdfWorld, resetLayoutCache } from '../../src/world/layout.js';
 import { resetRegions } from '../../src/world/regions/index.js';
-import { depthFor, limitFor, diveLimit, seabedDepth } from '../../src/world/seabed.js';
+import { depthFor, limitFor, diveLimit, seabedDepth } from '../../src/world/below/seabed.js';
 
 test('seabed: shallow at the quay, deeper away from land, never bottomless', () => {
   assert.ok(depthFor(0) < 3);

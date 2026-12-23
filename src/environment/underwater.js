@@ -1,18 +1,17 @@
 // Under the water, for the submarines. While the camera is below the surface: blue-green murk instead of
 // the sky (fog close in, darker the deeper and the later it gets), the surface seen from underneath as a
-// bright rippling ceiling, a sandy seabed that follows the camera (its depth from world/seabed.js, rising
-// to the foot of the quay walls and up every island's slope), weed and rocks on it, and shoals of fish.
+// bright rippling ceiling, a sandy seabed that follows the camera (world/below/seabed.js: down to the foot of
+// the quay walls, up every beach and island's slope), weed and rocks on it, and shoals of fish.
 // Everything is hidden again, and the sky and fog given back, the moment the camera comes up.
 import * as THREE from 'three';
 import { TIDE } from './tide.js';
 import { sdfWorld } from '../world/layout.js';
-import { depthFor } from '../world/seabed.js';
+import { bedAt } from '../world/below/seabed.js';
 import { hash } from '../core/rng.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SPAN = 320, SEG = 64; // the seabed patch round the camera: 320 m across, a vertex every 5 m
 const RECENTER = 40; // m the camera moves before the patch is rebuilt round it
-const QUAY_FOOT = 2.6; // m: under the land the floor stays at the quay walls' foot
 const SCATTER = 12, REACH = 132; // weed and rocks: one chance per 12 m square out to 132 m
 const SHOALS = 3, FISH = 24;
 const MURK = new THREE.Color('#2f7570'), MURK_DEEP = new THREE.Color('#0e3442'), MURK_NIGHT = new THREE.Color('#04121a');
@@ -20,9 +19,9 @@ const SAND = new THREE.Color('#c8b48a'), SILT = new THREE.Color('#6f7a5a');
 
 /** the seabed's height (m, datum 0) under world point (x, z), with a gentle sandy ripple */
 export function floorAt(x, z) {
-  const s = sdfWorld(x, z);
-  const d = s <= 0 ? QUAY_FOOT : Math.max(QUAY_FOOT, depthFor(s));
-  return -d + 0.25 * Math.sin(x * 0.21 + z * 0.07) * Math.sin(z * 0.17 - x * 0.05);
+  // (a hair under the bed itself: where a beach's own ground carries on under the water, that wins; and never
+  // up out of the water, where the island itself is what you see)
+  return Math.min(TIDE.h - 0.3, bedAt(x, z) - 0.15 + 0.12 * Math.sin(x * 0.21 + z * 0.07) * Math.sin(z * 0.17 - x * 0.05));
 }
 
 export class Underwater {
@@ -159,7 +158,9 @@ export class Underwater {
     this.scene.fog.color.copy(c);
     this.scene.background.copy(c);
     this.scene.fog.near = 1;
-    this.scene.fog.far = 70 - 35 * deep - 20 * night;
+    // (and always far enough to see the sub you're chasing: the big one is followed from 50 m back)
+    const toSub = Math.hypot(camera.position.x - focus.x, camera.position.z - focus.z, camera.position.y - (focus.lift || 0));
+    this.scene.fog.far = Math.max(70 - 35 * deep - 20 * night, toSub + 30);
     this._lastFog = this.scene.fog.color.clone();
     this._lastFar = this.scene.fog.far;
     // the seabed and the surface follow the camera

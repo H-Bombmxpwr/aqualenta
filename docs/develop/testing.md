@@ -14,11 +14,12 @@ npm run check     # unit tests, a production build, then the smoke test
 
 - **Unit tests** (`tests/unit/*.test.mjs`) import the world modules straight into Node: the same seed makes
   the same world, every voyage starts on the water, the three towns are equally common, two towns never share
-  a block, the seabed's depths and dive limits, and so on. Anything that needs no browser can be tested here.
+  a block, the seabed's depths and dive limits, natural shores shelving up, footings reaching the bed (and
+  floating hulls left alone), the touch wording, and so on. Anything that needs no browser can be tested here.
 - **The smoke test** (`tests/smoke/`) starts the Vite dev server and a muted headless Chrome on spare ports,
   loads one fixed world and runs each check in `checks.mjs` through `window.__game`: every boat, every
   teleport, the seaplane and helicopter flights, the submarines (diving, the canal limit, passing under a taxi but
-  not a cruise ship, the underwater view and the military sub), crashing into a ship, big ships, the 5 km map, a map pin with
+  not a cruise ship, the underwater view and the military sub, its chase camera following it down), crashing into a ship, big ships, the 5 km map, a map pin with
   the autopilot following it (in the city and on open water), an air job (a ring race), a town job (the
   market, shut and then open) and the guided voyage (last, as it reloads the page into the practice world and
   back). Any uncaught

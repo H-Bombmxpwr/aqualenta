@@ -1,14 +1,14 @@
 // The submarines: a two-seat mini-sub and a twenty-metre tourist sub with a row of portholes. Both drive
 // like boats on the surface; E steps them down a level at a time (surface -> periscope depth -> deep) and
 // back up again, and they hold that depth by themselves. How deep they may go comes from the seabed
-// (world/seabed.js): canals are periscope depth at most, only the open lagoon is deep, and when the
+// (world/below/seabed.js): canals are periscope depth at most, only the open lagoon is deep, and when the
 // bottom rises ahead (an island's slope, a canal mouth, the tide going out) they come up on their own.
 // The river-and-locks region is surface only.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { sdfWorld, toGrid } from '../world/layout.js';
 import { TIDE } from '../environment/tide.js';
-import { depthFor, limitFor } from '../world/seabed.js';
+import { seabedDepth, limitFor } from '../world/below/seabed.js';
 import { regionAtPoint } from '../world/regions/index.js';
 
 const SURFACE = 0, PERISCOPE = 1, DEEP = 2;
@@ -19,12 +19,13 @@ const DEEP_CLEAR = 2; // m kept under the keel down deep
 // per sub: peri = depth (m) of the waterline at periscope depth (just the tower's top and the periscope
 // stay out); keel = how far the hull reaches below its surfaced waterline; maxDeep = the deepest it dives;
 // under = thrust kept submerged (the mini-sub is quicker on the surface, the tourist sub barely notices)
-// sail = height of the tower's top above the surfaced waterline
+// sail = height of the tower's top above the surfaced waterline; rate = how fast it sinks (m/s)
 export const SUBS = {
-  minisub: { peri: 1.7, keel: 0.85, maxDeep: 22, under: 0.5, sail: 1.7 },
-  tourist: { peri: 2.9, keel: 1.45, maxDeep: 30, under: 0.85, sail: 3.45 },
+  minisub: { peri: 1.7, keel: 0.85, maxDeep: 22, under: 0.5, sail: 1.7, rate: 1.3 },
+  // (at periscope depth only the sail's cap, the mast and the periscope stay out)
+  tourist: { peri: 3.35, keel: 1.45, maxDeep: 30, under: 0.85, sail: 3.45, rate: 1.3 },
   // the big one (a big ship: B cycles it on a lake): only the lakes are deep enough even for periscope depth
-  military: { peri: 10.5, keel: 6.5, maxDeep: 40, under: 0.95, sail: 11.5, periScale: 3 },
+  military: { peri: 11.2, keel: 6.5, maxDeep: 45, under: 0.95, sail: 11.7, periScale: 3, rate: 3.5 },
 };
 
 // how deep the big ships' hulls reach (m): a sub whose tower top is shallower than this hits them
@@ -183,6 +184,8 @@ export class Submarine {
     this.peri.scale.setScalar(this.periScale);
     this.peri.scale.y = 0.01 * this.periScale;
     p.tilt.add(this.peri);
+    this.nest = p.headLocal.clone(); // (the model's eye: on top of the sail)
+    this.periEye = new THREE.Vector3(0, 1.29 * this.periScale, 0.12 * this.periScale); // (the periscope's head, looking forward)
   }
 
   /** how deep it may go here: the least room under the hull here and just ahead along its heading */
@@ -191,9 +194,9 @@ export class Submarine {
     const L = (p.spec.length || 8) / 2;
     let allowed = DEEP, water = Infinity, why = '';
     for (const d of [0, L + 4, L + 4 + Math.max(0, p.forwardSpeed) * 3]) {
-      const sdf = sdfWorld(p.x + fx * d, p.z + fz * d);
-      const lim = limitFor(sdf, TIDE.h);
-      const w = depthFor(sdf) + TIDE.h;
+      const x = p.x + fx * d, z = p.z + fz * d, sdf = sdfWorld(x, z), bed = seabedDepth(x, z);
+      const lim = limitFor(sdf, TIDE.h, bed);
+      const w = bed + TIDE.h;
       water = Math.min(water, w);
       let a = lim === 'deep' && w - c.keel - DEEP_CLEAR >= c.peri + 3 ? DEEP : lim !== 'surface' && w >= c.peri + c.keel + CLEAR ? PERISCOPE : SURFACE;
       if (a < allowed) { allowed = a; why = sdf < 20 && TIDE.h < -0.2 ? 'low tide' : a === SURFACE ? 'too shallow' : 'not deep enough'; }
@@ -254,7 +257,7 @@ export class Submarine {
     }
     // ease towards the level's depth: slow down, quicker up, quickest when the bottom is rising
     const target = this._target(), was = this.depth;
-    const rate = target > this.depth ? 1.3 : this.water - this.cfg.keel - this.depth < 1.5 ? 4 : 2;
+    const rate = target > this.depth ? this.cfg.rate : this.water - this.cfg.keel - this.depth < 1.5 ? 4 : 2;
     this.depth += Math.max(-rate * dt, Math.min(rate * dt, target - this.depth));
     const climb = (this.depth - was) / Math.max(1e-4, dt);
     p.lift = -this.depth;
@@ -272,15 +275,22 @@ export class Submarine {
       p.pitchVel = p.rollVel = 0;
       p.heave = 0;
     }
-    // the periscope slides up at periscope depth and below
-    const up = (this.level >= PERISCOPE ? 1 : 0.01) * this.periScale;
+    // the periscope slides up at periscope depth only (down again when surfaced or deep), and the C view
+    // looks out of its head while it's up; otherwise from the top of the sail
+    const raised = this.level === PERISCOPE;
+    const up = (raised ? 1 : 0.01) * this.periScale;
     this.peri.scale.y += (up - this.peri.scale.y) * Math.min(1, dt * 3);
+    if (raised && this.peri.scale.y > 0.8 * this.periScale) p.headLocal.copy(this.peri.position).add(this.periEye);
+    else p.headLocal.copy(this.nest);
+    p.camUnder = this.level === DEEP && p.submerged; // (the chase view follows it down)
     const deeper = this.level < this.allowed ? 'E: dive' : this.level > SURFACE ? 'E: rise' : '';
     this.msg = `${LEVEL_NAMES[this.level]}${this.depth > 0.5 ? ` · ${this.depth.toFixed(0)} m` : ''}${deeper ? ` · ${deeper}` : this.level === SURFACE ? ' · too shallow to dive' : ''}`;
   }
 
   dispose(p) {
     p.tilt.remove(this.peri);
+    p.headLocal.copy(this.nest);
+    p.camUnder = false;
     p.lift = 0;
     p.submerged = false;
     p.subTop = 0;

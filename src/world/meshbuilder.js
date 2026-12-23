@@ -81,6 +81,16 @@ export class MeshBuilder {
       this.nxf = pnxf;
     }
   }
+  // Run fn, marking what it builds as floating (a moored ship's hull): world/below/footings.js draws every
+  // other thing standing in the water down to the seabed, but leaves these where they are.
+  afloat(fn) {
+    const a = this.pos.length / 3;
+    try {
+      fn();
+    } finally {
+      (this.floats ||= []).push([a, this.pos.length / 3]);
+    }
+  }
   clearPlacement() {
     this.xf = null;
     this.nxf = null;
@@ -212,6 +222,7 @@ export class MeshBuilder {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.computeVertexNormals();
     g.computeBoundingSphere();
+    if (this.floats) g.userData.afloat = this.floats;
     return g;
   }
 }

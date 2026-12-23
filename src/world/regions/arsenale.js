@@ -204,7 +204,7 @@ function plan(r) {
       let hi = (pk + k * 3) % HULLS.length;
       if (giant && hi === 4) hi = 0; // (the giant's in colour: black would hide it)
       const body = HULLS[hi], band = BANDS[Math.floor(r.h(41 + k) * BANDS.length) % BANDS.length], deck = col('#9a7a52');
-      b.withPlacement(x, 0, z, yawU, () => {
+      b.afloat(() => b.withPlacement(x, 0, z, yawU, () => { // (afloat in the basin)
         // (vs scales its heights: the giant's hull stands three times as tall)
         const n = giant ? 48 : 14, top = 6.5 * vs, Y = (y) => y * vs;
         for (let i = 0; i < n; i++) {
@@ -264,7 +264,7 @@ function plan(r) {
         });
         // gangway to the quay (the giant's moored mid-basin: none)
         if (!giant) b.obox(hb + 3, 0, 1, 0, 3.2, 0.9, top - 0.3, top - 0.1, WOOD);
-      });
+      }));
       const [lx, lz] = f.grid(su, sv);
       out.glow.box(lx - 0.25, 10.8 * vs, lz - 0.25, lx + 0.25, 11.2 * vs, lz + 0.25, GLOW);
     } });

@@ -3,7 +3,8 @@
 import { settings, saveSettings } from '../settings.js';
 import { sdfWorld, S } from '../../world/layout.js';
 import { wakeFor } from '../../boats/player.js';
-import { PLAYER_BOATS } from '../../boats/playerBoats.js';
+import { PLAYER_BOATS, BIG_SHIPS } from '../../boats/playerBoats.js';
+import { QUIRKS } from '../../boats/abilities.js';
 import { IS_TOUCH } from '../settings.js';
 
 export const boatsMethods = {
@@ -37,6 +38,13 @@ export const boatsMethods = {
     if (type === this.player.type) return true;
     if (this.player.lift > 2 || this.player.submerged) {
       this.ui.toast(this.player.submerged ? 'Surface first' : 'Land first');
+      this.ui.setSeg('m-boat', this.player.type);
+      return false;
+    }
+    if (BIG_SHIPS.includes(type)) {
+      // a big ship from the menu (what B does on a keyboard): it's put where there's open water to move in
+      if (this._bigShip(type)) { this.ui.toast(`${PLAYER_BOATS[type].name} · ${QUIRKS[type].name} (E)`); return true; }
+      this.ui.toast(`No room for the ${PLAYER_BOATS[type].name.toLowerCase()} here: find wide open water`);
       this.ui.setSeg('m-boat', this.player.type);
       return false;
     }

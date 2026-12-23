@@ -2,6 +2,7 @@
 // (driver's eyes, drag to look around) and cinematic (auto-cut shots).
 import * as THREE from 'three';
 import { sdfWorld } from '../world/layout.js';
+import { TIDE } from '../environment/tide.js';
 
 const SHOTS = ['side', 'drone', 'fixed', 'front', 'low'];
 
@@ -89,7 +90,13 @@ export class CameraRig {
     const spec = boat.spec || { camDist: 7, camHeight: 2.4 };
     let want = spec.camDist + Math.min(3, speed * 0.2) + (boat.boosting ? 1.2 : 0) + (boat.camExtra || 0);
     const lift = boat.lift || 0; // up on its foils, ashore, or flying
-    const h = spec.camHeight + this.orbitPitch * 4 + Math.min(0.9, speed * 0.05) + (boat.camExtra || 0) * 0.25 + lift;
+    let h = spec.camHeight + this.orbitPitch * 4 + Math.min(0.9, speed * 0.05) + (boat.camExtra || 0) * 0.25 + lift;
+    if (boat.camUnder) {
+      // a sub down deep: the camera goes under with it, closer in (the murk swallows a big sub at its usual
+      // distance), never far above the hull and never back up through the surface
+      want = Math.min(want, 12 + (boat.spec?.length || 8) * 0.4);
+      h = Math.min(TIDE.h - 1.5, lift + Math.min(spec.camHeight, 3 + (boat.spec?.length || 8) * 0.12) + this.orbitPitch * 4);
+    }
     // pull in if a building is between boat and camera (not when flying over them)
     const dx = Math.sin(yaw), dz = Math.cos(yaw);
     const sdf = boat.wallSdf || sdfWorld;
@@ -109,6 +116,9 @@ export class CameraRig {
     this.pos.x += (tx - this.pos.x) * k;
     this.pos.z += (tz - this.pos.z) * k;
     this.pos.y += (h - this.pos.y) * k;
+    // following a sub down or up, the camera hops across the waterline rather than easing through it: right
+    // at the surface it would see neither the water from above nor the murk from below, just a white glare
+    if (lift < -0.5 && Math.abs(this.pos.y - TIDE.h) < 0.8) this.pos.y = TIDE.h + (h < TIDE.h ? -0.8 : 0.8);
     const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
     const lx = boat.x + fx * 3, lz = boat.z + fz * 3;
     const kl = snap ? 1 : Math.min(1, dt * 6);

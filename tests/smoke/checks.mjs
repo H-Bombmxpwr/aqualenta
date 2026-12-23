@@ -213,6 +213,11 @@ export const CHECKS = [
     await sleep(500);
     s = await boatState(page);
     ok(s.type === 'military', `B under water left the sub: ${j(s)}`);
+    // E again: right down, and the chase camera goes under with it (it used to stay up in the air)
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(9000);
+    const cam = await page.ev(`JSON.stringify({ y: ${G}.camera.position.y, under: ${G}.underwater.under, lift: ${G}.player.lift })`);
+    ok(JSON.parse(cam).under && JSON.parse(cam).lift < -20, `deep dive: the camera didn't follow it down: ${cam}`);
     await reset(page);
   }],
 

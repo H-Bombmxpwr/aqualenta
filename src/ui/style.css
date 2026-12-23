@@ -516,6 +516,9 @@ body.touch #bigmap-legend { top: auto; bottom: calc(max(1rem, env(safe-area-inse
 }
 .seg.boats .bg-rot.on { color: var(--cream, #fbf3e6); border-color: rgba(230, 201, 142, 0.8); background: rgba(214, 178, 106, 0.22); }
 .seg.boats .bg-rot kbd { font-size: 0.65rem; padding: 0 0.25rem; }
+.seg.boats .bg-note { font: italic 0.7rem var(--serif, Georgia, serif); color: rgba(251, 243, 230, 0.55); padding-right: 0.4rem; }
+/* a touch screen has no V or R key: the rotation switches and the saved-boat button would do nothing there */
+body.touch .seg.boats .bg-rot, body.touch .boat-card .card-btns { display: none; }
 .seg.boats button { flex: 1 0 auto; border-radius: 999px; }
 .boat-card { margin: 0.2rem 0 0.8rem; font-size: 0.85rem; }
 .boat-card .quirk { margin-bottom: 0.45rem; line-height: 1.35; }

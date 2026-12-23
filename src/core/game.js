@@ -32,7 +32,7 @@ import { EXTRA_OBSTACLES } from '../physics/extras.js';
 import { TownJobs } from '../missions/townJobs.js';
 import { Salvage } from '../missions/salvage.js';
 import { Spray } from '../boats/spray.js';
-import { PLAYER_BOATS, BOAT_ORDER } from '../boats/playerBoats.js';
+import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../boats/playerBoats.js';
 import { Abilities } from '../boats/abilities.js';
 import { Trials, TRIALS, TRIAL_ORDER } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
@@ -236,7 +236,7 @@ export class Game {
         if (id === 'news-menu') this.ui.renderNews();
         if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));
         this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
-        this._boatRoom();
+        if (id === 'boats-menu') this._boatRoom(); // (the boat list lives there)
       },
     });
     this.ui.setSeed(seedToHex(getSeed()));
@@ -579,7 +579,7 @@ export class Game {
 
   /** grey out the boats in the menu that won't fit here */
   _boatRoom() {
-    this.ui.setBoatRoom((t) => t === this.player.type || this.boatFits(t));
+    this.ui.setBoatRoom((t) => t === this.player.type || (BIG_SHIPS.includes(t) ? !!this.roomFor(t) : this.boatFits(t)));
   }
 
   /** ghost: a recorded run to race (its course replaces a new one) */

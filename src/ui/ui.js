@@ -2,20 +2,21 @@ import { SHIRTS } from '../boats/models.js';
 // DOM overlay: title screen, fading HUD, toasts, settings menu, speed-trial
 // HUD and results, touch buttons.
 import { settings, saveSettings, IS_TOUCH, CAMERA_NAMES } from '../core/settings.js';
-import { PLAYER_BOATS, BOAT_ORDER, BOAT_GROUPS } from '../boats/playerBoats.js';
+import { PLAYER_BOATS, BOAT_ORDER, BOAT_GROUPS, BIG_SHIPS } from '../boats/playerBoats.js';
 import { QUIRKS } from '../boats/abilities.js';
 import { boatStats } from '../boats/boatStats.js';
 import { fmtClock } from '../environment/timeOfDay.js';
 import { PAINTS, FLAGS, paintFor, paintable, lionsNeeded } from '../boats/paint.js';
 import { SILVER_FIGURE, GOLD_FIGURE } from '../missions/lions.js';
 import { BINDINGS, keyFor, keyName } from '../input/input.js';
+import { forTouch } from './touchText.js';
 
 // the Controls table: [action or null, label, gamepad, touch] by group; keyboard keys come from the bindings
 const PAD = { throttleUp: 'RT', throttleDown: 'LT', steerLeft: 'left stick', steerRight: 'left stick', boost: 'A', autopilot: 'X', ability: 'B', searchlight: 'LB',
   fish: 'RB', camera: 'Y', map: 'Back', hud: 'L3', photo: 'R3', trial: 'D-pad ↑', minimap: 'D-pad ↓', cycleBoat: 'D-pad ←', favBoat: 'D-pad →', menu: 'Start' };
 const TOUCH = { throttleUp: 'stick up, or the lever (bottom right)', throttleDown: 'stick down, or the lever', cut: 'double-tap the lever', steerLeft: 'stick (bottom left)', steerRight: 'stick (bottom left)',
   boost: 'Boost button', autopilot: '<svg class="ic"><use href="#i-wheel"/></svg>', ability: '<svg class="ic"><use href="#i-spark"/></svg> over boost (glows when ready), or tap the prompt', searchlight: '<svg class="ic"><use href="#i-lamp"/></svg> over boost', cycleBoat: 'Menu › Boats', favBoat: 'Menu › Boats',
-  barge: 'tap the prompt', garbage: 'tap the prompt (in the barge)', fish: 'tap the prompt / panel', trial: 'Menu › Trials', photo: 'Menu › Photo mode', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: '<svg class="ic"><use href="#i-map"/></svg> in the dock, or tap the minimap', menu: '<svg class="ic"><use href="#i-menu"/></svg> top left', hud: 'Menu › Hide the HUD', minimap: 'Menu › Minimap', fullscreen: 'Menu › Full screen', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
+  barge: 'Menu › Boats › Big ships', garbage: 'tap the prompt (in the barge)', fish: 'tap the prompt / panel', trial: 'Menu › Trials', photo: 'Menu › Photo mode', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: '<svg class="ic"><use href="#i-map"/></svg> in the dock, or tap the minimap', menu: '<svg class="ic"><use href="#i-menu"/></svg> top left', hud: 'Menu › Hide the HUD', minimap: 'Menu › Minimap', fullscreen: 'Menu › Full screen', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
 const GROUPS = { drive: 'Driving', do: 'Things to do', screen: 'Camera & screen', sail: 'Sailing' };
 const NOTES = {
   drive: ['Gondola: row a stroke in time with the oar with throttle ahead (tap), a back stroke with astern'],
@@ -81,7 +82,9 @@ export class UI {
     this._seg('m-units', settings.units, (v) => { settings.units = v; saveSettings(); });
     // grouped (there are a lot of them), the fliers on their own
     // (each group's little V switch takes the whole group in or out of the V rotation)
-    $('m-boat').innerHTML = BOAT_GROUPS.map(([label, ks], gi) => `<div class="boat-group"><div class="bg-head"><span class="bg-label">${label}</span><button class="bg-rot" data-g="${gi}" title="Whether V stops at the boats in this group"></button></div><div class="bg-row">${ks.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('')}</div></div>`).join('');
+    $('m-boat').innerHTML = BOAT_GROUPS.map(([label, ks], gi) => `<div class="boat-group"><div class="bg-head"><span class="bg-label">${label}</span><button class="bg-rot" data-g="${gi}" title="Whether V stops at the boats in this group"></button></div><div class="bg-row">${ks.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('')}</div></div>`).join('')
+      // and the big ships (B on a keyboard; here for a touch screen too): out on open water only, never in V's round
+      + `<div class="boat-group big"><div class="bg-head"><span class="bg-label">Big ships</span><span class="bg-note">open water</span></div><div class="bg-row">${BIG_SHIPS.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('')}</div></div>`;
     this._seg('m-boat', settings.boat, (v) => this.h.onBoat(v));
     $('m-boat').addEventListener('click', (e) => {
       const g = e.target.closest('button.bg-rot');
@@ -387,21 +390,21 @@ export class UI {
     $('m-boat').querySelectorAll('button[data-v]').forEach((b) => {
       const fits = ok(b.dataset.v);
       b.disabled = !fits;
-      b.title = fits ? '' : 'Not enough room here';
+      b.title = fits ? '' : BIG_SHIPS.includes(b.dataset.v) ? 'Needs open water' : 'Not enough room here';
     });
   }
 
   setBoatBlurb(type) {
     this._blurbType = type;
     const b = PLAYER_BOATS[type];
-    $('m-boat-blurb').textContent = b ? `${b.name}: ${b.blurb}` : '';
+    $('m-boat-blurb').textContent = b ? forTouch(`${b.name}: ${b.blurb}`) : '';
     const q = QUIRKS[type];
     if (!b || b.hidden || !q) { $('m-boat-card').innerHTML = ''; return; }
     const st = boatStats(type);
     const bar = (label, v, note) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.round(v * 100)}%"></b></i><em>${note}</em></div>`;
     const fav = settings.favBoat === type, skip = (settings.skipBoats || []).includes(type);
     $('m-boat-card').innerHTML =
-      `<div class="quirk"><strong>★ ${q.name}</strong> ${q.text}</div>` +
+      `<div class="quirk"><strong>★ ${q.name}</strong> ${forTouch(q.text)}</div>` +
       bar('Speed', st.speed, `${st.kn} kn`) + bar('Acceleration', st.accel, '') +
       bar('Handling', st.handling, '') + bar('Size', st.size, `${st.m < 10 ? st.m.toFixed(1) : Math.round(st.m)} m · ${st.massLabel}`) +
       `<div class="card-btns"><button class="fav-btn${fav ? ' on' : ''}" id="m-fav">${fav ? `<kbd>R</kbd> Your saved boat` : `Save as my <kbd>R</kbd> boat`}</button>` +
@@ -518,7 +521,7 @@ export class UI {
 
   /** a message up top; with action ({ label, fn }) it's a button too: click it to act */
   toast(msg, ms = 1800, action = null, log = ms >= 3000 || !!action) {
-    msg = plain(msg);
+    msg = forTouch(plain(msg));
     if (!msg) return;
     // answering a key or button press, with button notices off: say nothing (game.action sets `pressing`)
     if (this.pressing && settings.pressNotes === false && !action) return;
@@ -830,7 +833,7 @@ export class UI {
     const el = $('prompt');
     el.classList.toggle('hidden', !text);
     el.classList.toggle('clickable', !!action);
-    if (text) el.innerHTML = text;
+    if (text) el.innerHTML = forTouch(text);
   }
 
   // ---- a job you came upon (a town's board, an air job's beam): take it (Y) or leave it (X) ----
@@ -984,7 +987,7 @@ export class UI {
     const b = Math.atan2(Math.sin(n.bearing), Math.cos(n.bearing));
     $('lead-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
     $('lead-dist').textContent = n.dist >= 1500 ? `${(n.dist / 1000).toFixed(1)} km` : `${Math.round(n.dist)} m`;
-    $('lead-sub').textContent = n.sub;
+    $('lead-sub').textContent = forTouch(n.sub);
     this._at('lead-xy', n.at);
     $('lead-tp').classList.toggle('hidden', !(n.dist > 10000));
     // under the job or trial panel when one's up (their height changes with what they say), else its own place
@@ -1004,7 +1007,7 @@ export class UI {
     const b = Math.atan2(Math.sin(j.bearing), Math.cos(j.bearing));
     $('job-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
     $('job-dist').textContent = `${Math.round(j.dist)} m`;
-    $('job-sub').textContent = j.sub;
+    $('job-sub').textContent = forTouch(j.sub);
     this._at('job-xy', j.at);
   }
   flash() {

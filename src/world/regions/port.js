@@ -348,7 +348,7 @@ function plan(r) {
     const [x, z] = f.grid(su, sv);
     T.push({ x, z, build(out) {
       const b = out.plain, rng = rngFor(r, 400 + k), hullC = HULLS[k % HULLS.length];
-      b.withPlacement(x, 0, z, au ? yawU : yawV, () => {
+      b.afloat(() => b.withPlacement(x, 0, z, au ? yawU : yawV, () => { // (moored: it floats)
         // an old cargo steamer: a dark riveted hull with a red boot-top, a wooden deck, a midships bridge
         // house in cream with a tall buff funnel, masts with derricks, and hatches under canvas
         b.box(-hb, -2, -hl + 6, hb, 5, hl - 8, hullC, { top: col('#8a6a48') });
@@ -372,7 +372,7 @@ function plan(r) {
           const c = rng() < 0.5 ? CANVAS : col('#5e6e48');
           b.box(-hb + 1.4, 5, a, hb - 1.4, 6.4, a + 7, c, { top: shade(c, 0.9) }); // a hatch under its tarpaulin
         }
-      });
+      }));
       out.glow.box(x - 0.3, 22.2, z - 0.3, x + 0.3, 22.6, z + 0.3, GLOW);
     } });
   });

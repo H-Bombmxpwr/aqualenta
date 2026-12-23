@@ -47,6 +47,7 @@ export default {
     r.dx = Math.cos(a); r.dz = Math.sin(a); r.ph = r.h(5) * 6.28;
   },
   sdf,
+  height, // (its ground, above and below the water: the seabed under its shores, world/below/shore.js)
   blocksEdge: () => false,
   build(out, r, ci, cj, quality) {
     terrainCell(out, ci, cj, quality, (x, z) => height(r, x, z), (x, y, z, slope) => {
