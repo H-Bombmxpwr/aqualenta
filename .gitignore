@@ -5,3 +5,6 @@ dist
 # Sphinx docs build output
 docs/_build
 tests/smoke/out/
+
+
+CLAUDE.md

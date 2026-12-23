@@ -23,19 +23,38 @@ export function deckY(r, u) {
   const t = Math.min(1, Math.abs(u) / r.E);
   return SLAB + (H - SLAB) * Math.pow(Math.cos(t * Math.PI / 2), 0.75);
 }
-/** the spans: an odd number (so the crown is a span's middle, not a pier), about 58 m each */
-function spans(r) {
-  if (r._spans) return r._spans;
-  let n = Math.round((2 * r.L) / 58);
-  if (n % 2 === 0) n++;
-  return (r._spans = { n, s: (2 * r.L) / n });
+/**
+ * The bridge's layout: stone arches from each quay out to a tower, and between the two towers one long
+ * suspended span hung from iron chains. A quarter fewer supports than an all-arch bridge of ~58 m spans
+ * would need (the towers count among them), so the arches reach a little farther and the middle is open.
+ * { sup: [{ u, tower }], spans: [{ ua, ub, main }], M, T } with u from -L to L.
+ */
+export function bridgeLayout(r) {
+  if (r._layout) return r._layout;
+  let n0 = Math.round((2 * r.L) / 58);
+  if (n0 % 2 === 0) n0++;
+  const want = Math.max(4, 2 * Math.round(((n0 - 1) * 0.75) / 2)); // supports in all, an even number
+  const k = want / 2; // each side: k - 1 piers and the tower
+  const M = 2 * r.L * 0.3, side = r.L - M / 2, sp = side / k;
+  const sup = [], spans = [];
+  for (const sg of [-1, 1]) for (let q = 1; q <= k; q++) sup.push({ u: sg * (r.L - q * sp), tower: q === k });
+  sup.sort((a, b) => a.u - b.u);
+  let ua = -r.L;
+  for (const p of sup) { spans.push({ ua, ub: p.u, main: false }); ua = p.u; }
+  spans.push({ ua, ub: r.L, main: false });
+  const mid = spans.findIndex((q) => q.ua < 0 && q.ub > 0);
+  spans[mid].main = true;
+  return (r._layout = { sup, spans, M, T: H + 30 });
 }
 const quarterSdf = (r, u, v) => Math.min(boxSdf(u - (r.L + WQ / 2), v, WQ / 2, HQ), boxSdf(u + (r.L + WQ / 2), v, WQ / 2, HQ));
 function pierSdf(r, u, v) {
   if (Math.abs(u) > r.L) return 1e3;
-  const { n, s } = spans(r), k = Math.round((u + r.L) / s);
-  if (k < 1 || k > n - 1) return 1e3;
-  return boxSdf(u - (-r.L + k * s), v, 2.4, BW + 3);
+  let d = 1e3;
+  for (const p of bridgeLayout(r).sup) {
+    if (Math.abs(u - p.u) > 30) continue;
+    d = Math.min(d, p.tower ? boxSdf(u - p.u, v, 4, BW + 5.5) : boxSdf(u - p.u, v, 2.4, BW + 3));
+  }
+  return d;
 }
 function sdf(r, gx, gz) {
   const [u, v] = r.f.local(gx, gz);
@@ -87,7 +106,13 @@ export default {
  *  door and the balcony, the back a smaller door, and the ends a column of windows each */
 function palazzo(b, w, d, h, c, rng) {
   const floors = Math.max(2, Math.round((h - 1) / 3.4)), fh = (h - 1) / floors;
-  b.box(-w / 2, 0, -d / 2, w / 2, h, d / 2, c, { top: shade(c, 0.8) });
+  // the walls in 2 m strips, so they bend with the world's warp the way the windows on them do (a flat
+  // 20 m wall would sag behind its own windows in the middle)
+  b.wall(-w / 2, d / 2, w / 2, d / 2, 0, h, c, [0, 1], 2);
+  b.wall(w / 2, -d / 2, -w / 2, -d / 2, 0, h, c, [0, -1], 2);
+  b.wall(w / 2, d / 2, w / 2, -d / 2, 0, h, c, [1, 0], 2);
+  b.wall(-w / 2, -d / 2, -w / 2, d / 2, 0, h, c, [-1, 0], 2);
+  b.quad([-w / 2, h, -d / 2], [w / 2, h, -d / 2], [w / 2, h, d / 2], [-w / 2, h, d / 2], shade(c, 0.8), [0, 1, 0]);
   b.box(-w / 2 - 0.05, 0, -d / 2 - 0.05, w / 2 + 0.05, 1, d / 2 + 0.05, ISTRIA, { noTop: true }); // a stone base all round
   const sh = rng() < 0.5 ? col('#3b5a40') : col('#6a3a2c'), DARK = col('#2e2a2a');
   // one face's windows: along a face of length len, with outward axis (nx, nz), at distance off from the centre
@@ -103,15 +128,15 @@ function palazzo(b, w, d, h, c, rng) {
       for (let k = 0; k < nw; k++) {
         const a = -len / 2 + (k + 0.5) * (len / nw);
         if (f === 0) {
-          if (door && k === Math.floor(nw / 2)) put(a - 1, a + 1, 0, 2.9, 0, 0.04, col('#4a3a2c'));
-          else if (door === 'shop' && k % 2) { put(a - 1.3, a + 1.3, 0.2, 2.8, 0, 0.04, DARK); put(a - 1.5, a + 1.5, 2.8, 3.1, 0, 1.2, shade(c, 0.7)); }
-          else put(a - 0.55, a + 0.55, y0 + 0.4, y0 + 2, 0, 0.04, col('#3a3230'));
+          if (door && k === Math.floor(nw / 2)) put(a - 1, a + 1, 0, 2.9, 0, 0.16, col('#4a3a2c'));
+          else if (door === 'shop' && k % 2) { put(a - 1.3, a + 1.3, 0.2, 2.8, 0, 0.16, DARK); put(a - 1.5, a + 1.5, 2.8, 3.1, 0, 1.2, shade(c, 0.7)); }
+          else put(a - 0.55, a + 0.55, y0 + 0.4, y0 + 2, 0, 0.16, col('#3a3230'));
           continue;
         }
-        put(a - 0.55, a + 0.55, y0 + 0.5, y0 + 2.4, 0, 0.04, DARK);
-        put(a - 1.05, a - 0.6, y0 + 0.5, y0 + 2.4, 0, 0.06, sh);
-        put(a + 0.6, a + 1.05, y0 + 0.5, y0 + 2.4, 0, 0.06, sh);
-        put(a - 0.7, a + 0.7, y0 + 0.38, y0 + 0.5, 0, 0.25, ISTRIA);
+        put(a - 0.55, a + 0.55, y0 + 0.5, y0 + 2.4, 0, 0.16, DARK);
+        put(a - 1.05, a - 0.6, y0 + 0.5, y0 + 2.4, 0, 0.2, sh);
+        put(a + 0.6, a + 1.05, y0 + 0.5, y0 + 2.4, 0, 0.2, sh);
+        put(a - 0.7, a + 0.7, y0 + 0.38, y0 + 0.5, 0, 0.32, ISTRIA);
       }
       if (balcony && f === 1) put(-len / 4, len / 4, 1 + fh, 1.25 + fh, 0, 1, ISTRIA);
     }
@@ -161,7 +186,7 @@ function plan(r) {
   const T = [], f = r.f;
   const [ux, uz] = f.dir(1, 0);
   const yawU = Math.atan2(ux, uz);
-  const { n: NS, s: SP } = spans(r);
+  const LAY = bridgeLayout(r);
   const yawTo = (fu, fv, tu, tv) => { const [ax, az] = f.grid(fu, fv), [bx, bz] = f.grid(tu, tv); return Math.atan2(bx - ax, bz - az); };
 
   // --- the two quarters: quay-walled paving, the garden, the palazzi, the church
@@ -269,10 +294,16 @@ function plan(r) {
     row(WQ - 46, -HQ + 50, HQ - 50, true, 16, [-1, 0], (mid, w) => Math.abs(mid) < 20 + w / 2); // the inner back row
     houses.push({ church: true, du: WQ - 62, dv: 0 });
     for (const sv of [-1, 1]) {
-      row(sv * (HQ - 12), 30, WQ - 26, false, 16, [0, sv]); // outer side rows, facing out
+      row(sv * (HQ - 12), 22, WQ - 26, false, 16, [0, sv]); // outer side rows, facing out
       row(sv * (HQ - 46), G0, WQ - 64, false, 16, [0, -sv]); // inner side rows, facing the campo
       // the quay rows by the bridge's foot, facing the water it crosses
-      for (let p = GV + 16; p < HQ - 32;) { const w = 18 + rng() * 10; if (p + w > HQ - 28) break; houses.push({ du: 12, dv: sv * (p + w / 2), w, d: 16, face: [-1, 0] }); p += w + 0.2; }
+      // (the last house takes whatever room is left up to the corner, so the corner is built up)
+      for (let p = GV + 16; HQ - 20 - p >= 12;) {
+        let w = 18 + rng() * 10;
+        if (p + w > HQ - 20 - 12) w = HQ - 20 - p;
+        houses.push({ du: 12, dv: sv * (p + w / 2), w, d: 16, face: [-1, 0] });
+        p += w + 0.2;
+      }
     }
     for (const hs of houses) {
       const [x, z] = f.grid(U(hs.du), hs.dv);
@@ -305,92 +336,176 @@ function plan(r) {
           out.glow.box(lx - 0.22, SLAB + 4.3, lz - 0.22, lx + 0.22, SLAB + 4.8, lz + 0.22, GLOW);
         }
       } });
-      // people strolling the outer fondamenta
-      if (i % 6 === 0 && (du > WQ - 2 || Math.abs(dv) > HQ - 2)) {
-        const along = du > WQ - 2 ? [[U(WQ - 5), dv - 6], [U(WQ - 5), dv + 6]] : [[U(du - 6), dv - Math.sign(dv) * 5], [U(du + 6), dv - Math.sign(dv) * 5]];
-        T.push({ x, z, build(out) { out.walkPaths.push({ type: 'line', a: f.grid(...along[0]), b: f.grid(...along[1]), y: SLAB }); } });
-      }
     });
+    // people strolling the outer fondamenta: one long walk along each outer quay (split in two, each half
+    // filed in its own part of the quay), so they spread out along it instead of bunching
+    const strolls = [[[WQ - 5, -HQ + 8], [WQ - 5, 0]], [[WQ - 5, 0], [WQ - 5, HQ - 8]]];
+    for (const sv of [-1, 1]) strolls.push([[8, sv * (HQ - 5)], [WQ / 2, sv * (HQ - 5)]], [[WQ / 2, sv * (HQ - 5)], [WQ - 8, sv * (HQ - 5)]]);
+    for (const [[au, av], [bu, bv]] of strolls) {
+      const [x, z] = f.grid(U((au + bu) / 2), (av + bv) / 2);
+      T.push({ x, z, build(out) { out.walkPaths.push({ type: 'line', a: f.grid(U(au), av), b: f.grid(U(bu), bv), y: SLAB }); } });
+    }
   }
 
-  // --- the bridge: each span its arch, spandrels, deck, parapets; a pier with a refuge at its far end
-  const stone = col('#ddd2bb');
-  for (let k = 0; k < NS; k++) {
-    const ua = -r.L + k * SP, uc = ua + SP / 2;
+  // --- the bridge. Arch spans: each its arch, spandrels, deck and parapets. The suspended span: an iron
+  // girder deck with railings on hangers. Piers with refuges (a statue or a lantern) over the cutwaters;
+  // two stone towers with an arched portal over the deck, copper caps and gilt balls; iron chains over them
+  const stone = col('#ddd2bb'), CHAIN = col('#2a2a2c'), GIRDER = col('#3a4a44');
+  const Ya = (u) => deckY(r, u);
+  // the deck, string course and parapets (stone) or railings (iron) between local z0 and z1 about uc
+  const deck = (b, uc, z0, z1, iron) => {
+    const m = Math.max(4, Math.round((z1 - z0) / 8)), w = BW + 0.4;
+    for (let q = 0; q < m; q++) {
+      const za = z0 + (q / m) * (z1 - z0), zb = z0 + ((q + 1) / m) * (z1 - z0), ya = Ya(uc + za), yb = Ya(uc + zb);
+      b.quad([-w, ya, za], [-w, yb, zb], [w, yb, zb], [w, ya, za], PAVING, [0, 1, 0]);
+      for (const sx of [-1, 1]) {
+        if (iron) {
+          // a riveted iron girder along the edge, and a railing of posts and two rails
+          b.quad([sx * (w + 0.2), ya - 1.8, za], [sx * (w + 0.2), yb - 1.8, zb], [sx * (w + 0.2), yb + 0.1, zb], [sx * (w + 0.2), ya + 0.1, za], GIRDER, [sx, 0, 0]);
+          b.quad([sx * (w + 0.2), ya - 1.8, za], [sx * (w + 0.2), yb - 1.8, zb], [-sx * (w + 0.2), yb - 1.8, zb], [-sx * (w + 0.2), ya - 1.8, za], shade(GIRDER, 0.7), [0, -1, 0]);
+          for (const yy of [0.55, 1.1]) b.rod([sx * w, ya + yy, za], [sx * w, yb + yy, zb], 0.05, IRON);
+          b.rod([sx * w, ya, za], [sx * w, ya + 1.15, za], 0.045, IRON);
+          continue;
+        }
+        b.quad([sx * (w + 0.1), ya - 1.2, za], [sx * (w + 0.1), yb - 1.2, zb], [sx * (w + 0.1), yb - 0.8, zb], [sx * (w + 0.1), ya - 0.8, za], ISTRIA, [sx, 0, 0]);
+        b.quad([sx * w, ya - 1.0, za], [sx * w, yb - 1.0, zb], [sx * w, yb, zb], [sx * w, ya, za], stone, [sx, 0, 0]);
+        for (const [o, nn] of [[0.3, sx], [-0.3, -sx]]) b.quad([sx * w + o, ya, za], [sx * w + o, yb, zb], [sx * w + o, yb + 1.1, zb], [sx * w + o, ya + 1.1, za], o > 0 === sx > 0 ? stone : shade(stone, 0.92), [nn, 0, 0]);
+        b.quad([sx * w - 0.38, ya + 1.1, za], [sx * w + 0.38, ya + 1.1, za], [sx * w + 0.38, yb + 1.1, zb], [sx * w - 0.38, yb + 1.1, zb], ISTRIA, [0, 1, 0]);
+      }
+    }
+  };
+  for (const sp of LAY.spans) {
+    const uc = (sp.ua + sp.ub) / 2, SL = sp.ub - sp.ua;
     const [x, z] = f.grid(uc, 0);
     T.push({ x, z, build(out) {
-      const b = out.plain, m = 16;
-      const Ya = (u) => deckY(r, u);
-      const spring = 1.0, crown = Ya(uc) - 2.2;
+      const b = out.plain;
       b.withPlacement(x, 0, z, yawU, () => {
-        const z0 = -SP / 2 + (k === 0 ? 0 : 2.4), z1 = SP / 2 - (k === NS - 1 ? 0 : 2.4);
+        if (sp.main) { deck(b, uc, -SL / 2, SL / 2, true); return; }
+        // a round stone arch springing near the water, brick soffit, Istrian ring, stone spandrels
+        const m = 18, spring = 1.0, crown = Ya(uc) - 2.2;
+        const z0 = -SL / 2 + (sp.ua <= -r.L + 0.1 ? 0 : 2.4), z1 = SL / 2 - (sp.ub >= r.L - 0.1 ? 0 : 2.4);
         const soff = (t, u) => Math.min(Ya(u) - 1.4, spring + (crown - spring) * Math.sqrt(Math.max(0, Math.sin(t * Math.PI))));
         for (let q = 0; q < m; q++) {
           const za = z0 + (q / m) * (z1 - z0), zb = z0 + ((q + 1) / m) * (z1 - z0);
-          const ya = soff(q / m, uc + za), yb = soff((q + 1) / m, uc + zb);
-          const da = Ya(uc + za) - 1.0, db = Ya(uc + zb) - 1.0;
+          const ya = soff(q / m, uc + za), yb = soff((q + 1) / m, uc + zb), da = Ya(uc + za) - 1.0, db = Ya(uc + zb) - 1.0;
           for (const sx of [-1, 1]) {
             b.quad([sx * BW, ya, za], [sx * BW, yb, zb], [sx * BW, db, zb], [sx * BW, da, za], stone, [sx, 0, 0]);
             b.quad([sx * (BW + 0.12), ya, za], [sx * (BW + 0.12), yb, zb], [sx * (BW + 0.12), Math.min(db, yb + 0.9), zb], [sx * (BW + 0.12), Math.min(da, ya + 0.9), za], ISTRIA, [sx, 0, 0]);
           }
           b.quad([-BW, ya, za], [BW, ya, za], [BW, yb, zb], [-BW, yb, zb], shade(BRICK, 0.85), [0, -1, 0]);
         }
-        // the deck, the string course under it and the parapets, following the rise
-        for (let q = 0; q < 8; q++) {
-          const za = -SP / 2 + (q / 8) * SP, zb = -SP / 2 + ((q + 1) / 8) * SP, ya = Ya(uc + za), yb = Ya(uc + zb), w = BW + 0.4;
-          b.quad([-w, ya, za], [-w, yb, zb], [w, yb, zb], [w, ya, za], PAVING, [0, 1, 0]);
-          for (const sx of [-1, 1]) {
-            b.quad([sx * (w + 0.1), ya - 1.2, za], [sx * (w + 0.1), yb - 1.2, zb], [sx * (w + 0.1), yb - 0.8, zb], [sx * (w + 0.1), ya - 0.8, za], ISTRIA, [sx, 0, 0]);
-            b.quad([sx * w, ya - 1.0, za], [sx * w, yb - 1.0, zb], [sx * w, yb, zb], [sx * w, ya, za], stone, [sx, 0, 0]);
-            for (const [o, nn] of [[0.3, sx], [-0.3, -sx]]) b.quad([sx * w + o, ya, za], [sx * w + o, yb, zb], [sx * w + o, yb + 1.1, zb], [sx * w + o, ya + 1.1, za], o > 0 === sx > 0 ? stone : shade(stone, 0.92), [nn, 0, 0]);
-            b.quad([sx * w - 0.38, ya + 1.1, za], [sx * w + 0.38, ya + 1.1, za], [sx * w + 0.38, yb + 1.1, zb], [sx * w - 0.38, yb + 1.1, zb], ISTRIA, [0, 1, 0]);
-          }
-        }
-        if (k < NS - 1) {
-          // the pier: cutwaters up to a refuge that juts out over each side, a statue or a lantern in it
-          const zp = SP / 2, yp = Ya(uc + zp);
-          b.box(-BW - 1, -1.5, zp - 2.4, BW + 1, yp - 1, zp + 2.4, stone);
-          for (const sx of [-1, 1]) {
-            b.quad([sx * (BW + 1), -1.5, zp - 2.4], [sx * (BW + 3.4), -1.5, zp], [sx * (BW + 3.4), yp - 3, zp], [sx * (BW + 1), yp - 3, zp - 2.4], stone, [sx, 0, -1]);
-            b.quad([sx * (BW + 3.4), -1.5, zp], [sx * (BW + 1), -1.5, zp + 2.4], [sx * (BW + 1), yp - 3, zp + 2.4], [sx * (BW + 3.4), yp - 3, zp], shade(stone, 0.93), [sx, 0, 1]);
-            b.box(sx > 0 ? BW + 0.4 : -BW - 3.6, yp - 3, zp - 2.6, sx > 0 ? BW + 3.6 : -BW - 0.4, yp, zp + 2.6, stone, { top: PAVING });
-            b.box(sx > 0 ? BW + 3.3 : -BW - 3.7, yp, zp - 2.6, sx > 0 ? BW + 3.7 : -BW - 3.3, yp + 1.1, zp + 2.6, stone, { top: ISTRIA });
-            for (const e of [-1, 1]) b.box(sx > 0 ? BW + 0.4 : -BW - 3.7, yp, zp + e * 2.6 - 0.2, sx > 0 ? BW + 3.7 : -BW - 0.4, yp + 1.1, zp + e * 2.6 + 0.2, stone, { top: ISTRIA });
-            const cx = sx * (BW + 2.1);
-            if ((k + (sx > 0 ? 0 : 1)) % 2 === 0) {
-              // a statue on a pedestal
-              b.box(cx - 0.8, yp, zp - 0.8, cx + 0.8, yp + 1.8, zp + 0.8, ISTRIA);
-              b.cyl(cx, zp, yp + 1.8, yp + 3.6, 0.45, 0.35, 8, BRONZE);
-              b.box(cx - 0.55, yp + 3.0, zp - 0.2, cx + 0.55, yp + 3.6, zp + 0.2, BRONZE);
-              b.dome(cx, zp, yp + 3.6, 0.32, BRONZE, 6, 3);
-            } else {
-              b.cyl(cx, zp, yp, yp + 4.8, 0.1, 0.08, 6, IRON);
-              b.box(cx - 0.35, yp + 4.8, zp - 0.35, cx + 0.35, yp + 5.6, zp + 0.35, IRON, { noTop: true });
-            }
-          }
-        }
-        if (k === (NS - 1) / 2) {
-          // over the crown, on both sides: a little domed kiosk on a balcony
-          for (const sx of [-1, 1]) {
-            const cx = sx * (BW + 2.6), y = Ya(uc);
-            b.box(cx - 2.6, y - 1.2, -3, cx + 2.6, y, 3, stone, { top: PAVING });
-            for (const [px, pz] of [[-1.9, -2.3], [1.9, -2.3], [1.9, 2.3], [-1.9, 2.3]]) b.box(cx + px - 0.25, y, pz - 0.25, cx + px + 0.25, y + 3.4, pz + 0.25, ISTRIA, { noTop: true });
-            b.box(cx - 2.4, y + 3.4, -2.8, cx + 2.4, y + 3.9, 2.8, ISTRIA);
-            b.dome(cx, 0, y + 3.9, 2.4, col('#7d9a8a'), 10, 4);
-            b.cyl(cx, 0, y + 6.2, y + 6.8, 0.25, 0.12, 6, col('#d8b04a'));
-          }
-        }
+        deck(b, uc, -SL / 2, SL / 2, false);
       });
-      // the refuges' lanterns, lit
-      if (k < NS - 1) for (const sx of [-1, 1]) if ((k + (sx > 0 ? 0 : 1)) % 2 === 1) {
-        const [lx, lz] = f.grid(uc + SP / 2, sx * (BW + 2.1)), y = deckY(r, uc + SP / 2);
-        out.glow.box(lx - 0.25, y + 4.9, lz - 0.25, lx + 0.25, y + 5.5, lz + 0.25, GLOW);
-      }
       // people walking over: the deck as a path that climbs and falls with it
       const pts = [];
-      for (let q = 0; q <= 8; q++) { const u = ua + (q / 8) * SP, [gx, gz] = f.grid(u, 0); pts.push([gx, gz, deckY(r, u)]); }
+      for (let q = 0; q <= 10; q++) { const u = sp.ua + (q / 10) * SL, [gx, gz] = f.grid(u, 0); pts.push([gx, gz, deckY(r, u)]); }
       out.walkPaths.push({ type: 'poly', pts, w: BW - 1.2 });
     } });
+  }
+  // the supports
+  LAY.sup.forEach((p, i) => {
+    const [x, z] = f.grid(p.u, 0), yp = Ya(p.u);
+    T.push({ x, z, build(out) {
+      const b = out.plain;
+      b.withPlacement(x, 0, z, yawU, () => {
+        if (!p.tower) {
+          // a pier: cutwaters up to a refuge jutting out over each side, a statue or a lantern in it
+          b.box(-BW - 1, -1.5, -2.4, BW + 1, yp - 1, 2.4, stone);
+          for (const sx of [-1, 1]) {
+            b.quad([sx * (BW + 1), -1.5, -2.4], [sx * (BW + 3.4), -1.5, 0], [sx * (BW + 3.4), yp - 3, 0], [sx * (BW + 1), yp - 3, -2.4], stone, [sx, 0, -1]);
+            b.quad([sx * (BW + 3.4), -1.5, 0], [sx * (BW + 1), -1.5, 2.4], [sx * (BW + 1), yp - 3, 2.4], [sx * (BW + 3.4), yp - 3, 0], shade(stone, 0.93), [sx, 0, 1]);
+            b.box(sx > 0 ? BW + 0.4 : -BW - 3.6, yp - 3, -2.6, sx > 0 ? BW + 3.6 : -BW - 0.4, yp, 2.6, stone, { top: PAVING });
+            b.box(sx > 0 ? BW + 3.3 : -BW - 3.7, yp, -2.6, sx > 0 ? BW + 3.7 : -BW - 3.3, yp + 1.1, 2.6, stone, { top: ISTRIA });
+            for (const e of [-1, 1]) b.box(sx > 0 ? BW + 0.4 : -BW - 3.7, yp, e * 2.6 - 0.2, sx > 0 ? BW + 3.7 : -BW - 0.4, yp + 1.1, e * 2.6 + 0.2, stone, { top: ISTRIA });
+            const cx = sx * (BW + 2.1);
+            if ((i + (sx > 0 ? 0 : 1)) % 2 === 0) {
+              b.box(cx - 0.8, yp, -0.8, cx + 0.8, yp + 1.8, 0.8, ISTRIA);
+              b.cyl(cx, 0, yp + 1.8, yp + 3.6, 0.45, 0.35, 8, BRONZE);
+              b.box(cx - 0.55, yp + 3.0, -0.2, cx + 0.55, yp + 3.6, 0.2, BRONZE);
+              b.dome(cx, 0, yp + 3.6, 0.32, BRONZE, 6, 3);
+            } else {
+              b.cyl(cx, 0, yp, yp + 4.8, 0.1, 0.08, 6, IRON);
+              b.box(cx - 0.35, yp + 4.8, -0.35, cx + 0.35, yp + 5.6, 0.35, IRON, { noTop: true });
+            }
+          }
+          return;
+        }
+        // a tower: two square stone legs either side of the deck on a plinth with cutwaters, joined over the
+        // deck by an arched portal and at the top by a cornice; copper caps and gilt balls; the chains' saddles
+        const TT = LAY.T, lx = BW + 2.2, lw = 1.9;
+        b.box(-lx - lw - 1, -1.5, -4, lx + lw + 1, 2.2, 4, stone, { top: ISTRIA });
+        for (const sx of [-1, 1]) {
+          b.quad([sx * (lx + lw + 1), -1.5, -4], [sx * (lx + lw + 4), -1.5, 0], [sx * (lx + lw + 4), 2.2, 0], [sx * (lx + lw + 1), 2.2, -4], stone, [sx, 0, -1]);
+          b.quad([sx * (lx + lw + 4), -1.5, 0], [sx * (lx + lw + 1), -1.5, 4], [sx * (lx + lw + 1), 2.2, 4], [sx * (lx + lw + 4), 2.2, 0], shade(stone, 0.93), [sx, 0, 1]);
+          const c = sx * lx;
+          b.box(c - lw, 2.2, -lw, c + lw, TT, lw, stone, { top: ISTRIA });
+          // bands of white stone, a tall niche on each face
+          for (let y = 6; y < TT - 2; y += 9) b.box(c - lw - 0.12, y, -lw - 0.12, c + lw + 0.12, y + 0.6, lw + 0.12, ISTRIA, { noTop: true });
+          for (const sz of [-1, 1]) b.box(c - 0.7, yp + 14, sz * lw - 0.06, c + 0.7, yp + 21, sz * lw + 0.06, col('#4a4036'), { noTop: true });
+          b.box(c - lw - 0.4, TT, -lw - 0.4, c + lw + 0.4, TT + 1, lw + 0.4, ISTRIA);
+          b.cyl(c, 0, TT + 1, TT + 5.5, lw * 1.25, 0.25, 4, col('#7d9a8a'));
+          b.dome(c, 0, TT + 5.4, 0.5, col('#d8b04a'), 8, 4);
+          b.box(c - 0.8, TT - 0.6, -0.8, c + 0.8, TT + 0.3, 0.8, CHAIN); // the saddle
+        }
+        // the portal: a round arch spanning the deck, and a cornice beam at the top between the legs
+        const yA = yp + 9, yB = yp + 13.5, m = 12;
+        for (let q = 0; q < m; q++) {
+          const xa = -lx + lw + (q / m) * 2 * (lx - lw), xb = -lx + lw + ((q + 1) / m) * 2 * (lx - lw), t = (q + 0.5) / m;
+          b.box(xa, yA + 3 * Math.sin(t * Math.PI), -1.4, xb, yB, 1.4, stone, { bottom: true, noTop: true });
+        }
+        b.box(-lx + lw, yB, -1.6, lx - lw, yB + 0.8, 1.6, ISTRIA);
+        b.box(-lx + lw, TT - 4, -1.2, lx - lw, TT - 1.5, 1.2, stone, { bottom: true, top: ISTRIA });
+      });
+      out.obstacles.push({ g: [x, z], r: 0.1 });
+    } });
+    // lanterns in the refuges
+    if (!p.tower) for (const sx of [-1, 1]) if ((i + (sx > 0 ? 0 : 1)) % 2 === 1) {
+      const [lx, lz] = f.grid(p.u, sx * (BW + 2.1));
+      T.push({ x: lx, z: lz, build(out) { out.glow.box(lx - 0.25, yp + 4.9, lz - 0.25, lx + 0.25, yp + 5.5, lz + 0.25, GLOW); } });
+    }
+  });
+  // the chains: over the towers in a hanging curve across the main span, and down to anchor blocks on the
+  // deck beyond each tower; hangers every 6 m carry the suspended deck. Built in short pieces (each its cell)
+  {
+    const towers = LAY.sup.filter((p) => p.tower).map((p) => p.u).sort((a, b) => a - b);
+    const ut = towers[1], TT = LAY.T - 0.2, low = Ya(0) + 2.4, cx = BW + 2.2;
+    const chainY = (u) => {
+      const a = Math.abs(u);
+      if (a <= ut) return low + (TT - low) * (a / ut) ** 2;
+      const ua = ut + 70; // the back span, straight down to the anchor on the deck
+      return TT + (Ya(ua) + 1.2 - TT) * Math.min(1, (a - ut) / (ua - ut));
+    };
+    const ends = ut + 70;
+    for (let u0 = -ends; u0 < ends - 0.1; u0 += 12) {
+      const u1 = Math.min(ends, u0 + 12), um = (u0 + u1) / 2, [x, z] = f.grid(um, 0);
+      T.push({ x, z, build(out) {
+        const b = out.plain;
+        for (const sx of [-1, 1]) {
+          const st = 6, segs = Math.round((u1 - u0) / 3);
+          for (let q = 0; q < segs; q++) {
+            const ua = u0 + (q / segs) * (u1 - u0), ub = u0 + ((q + 1) / segs) * (u1 - u0);
+            const off = (u) => (Math.abs(u) > ut ? BW + 0.9 + (cx - BW - 0.9) * Math.max(0, 1 - (Math.abs(u) - ut) / 70) : cx);
+            const [ax, az] = f.grid(ua, sx * off(ua)), [bx, bz] = f.grid(ub, sx * off(ub));
+            b.rod([ax, chainY(ua), az], [bx, chainY(ub), bz], 0.32, CHAIN);
+          }
+          // hangers in the main span
+          for (let u = Math.ceil(u0 / st) * st; u < u1; u += st) {
+            if (Math.abs(u) >= ut - 3) continue;
+            const [hx, hz] = f.grid(u, sx * (BW + 0.6)), [tx, tz] = f.grid(u, sx * cx);
+            b.rod([hx, Ya(u) + 0.1, hz], [tx, chainY(u), tz], 0.06, CHAIN);
+          }
+        }
+      } });
+    }
+    // anchor blocks where the chains come down, with a lantern on each
+    for (const sg of [-1, 1]) for (const sx of [-1, 1]) {
+      const ua = sg * ends, [x, z] = f.grid(ua, sx * (BW + 0.9)), y = Ya(ua);
+      T.push({ x, z, build(out) {
+        out.plain.box(x - 1.3, y - 0.2, z - 1.3, x + 1.3, y + 2.4, z + 1.3, ISTRIA, { top: stone });
+        out.plain.cyl(x, z, y + 2.4, y + 4.6, 0.12, 0.09, 6, IRON);
+        out.glow.box(x - 0.25, y + 4.6, z - 0.25, x + 0.25, y + 5.2, z + 0.25, GLOW);
+      } });
+    }
   }
   // the ramps on the land, from the quay to where the bridge comes down onto the paving
   for (const sg of [-1, 1]) {
@@ -425,8 +540,10 @@ function mapShapes(r) {
   const f = r.f, P = (u, v) => f.grid(u, v), out = [];
   const rect = (u0, u1, v0, v1) => [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)];
   out.push({ poly: rect(-r.E, r.E, -BW - 0.4, BW + 0.4), fill: '#e6dcc6', stroke: '#8a7a62' });
-  const { n, s } = spans(r);
-  for (let k = 1; k < n; k++) { const u = -r.L + k * s; for (const sv of [-1, 1]) out.push({ poly: rect(u - 2.6, u + 2.6, sv * (BW + 0.4), sv * (BW + 3.6)), fill: '#e6dcc6' }); }
+  for (const p of bridgeLayout(r).sup) {
+    if (p.tower) { for (const sv of [-1, 1]) out.push({ poly: rect(p.u - 2, p.u + 2, sv * (BW + 0.3), sv * (BW + 4.1)), fill: '#b8ab92', stroke: '#6a5a44' }); continue; }
+    for (const sv of [-1, 1]) out.push({ poly: rect(p.u - 2.6, p.u + 2.6, sv * (BW + 0.4), sv * (BW + 3.6)), fill: '#e6dcc6' });
+  }
   for (const sg of [-1, 1]) {
     const U = (d) => sg * (r.L + d);
     const a = Math.min(U(G0), U(G1)), b = Math.max(U(G0), U(G1));

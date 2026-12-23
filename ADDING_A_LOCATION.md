@@ -24,6 +24,9 @@ The deeper reference for the kind interface and the kit lives in `docs/develop/r
 - [ ] **People.** Push walk paths for the pedestrians: `out.walkPaths.push({ type: 'line', a, b, y })`, or
       `{ type: 'poly', pts: [[gx, gz, y], ...], w }` for paths that climb (a bridge deck).
 - [ ] **Lamps.** Lit lanterns go in `out.glow`, which lights up at night.
+- [ ] **Walls bend with the world.** Every vertex is bent through the world warp, so a long flat box wall
+      sags behind small details stuck on it (windows vanish in the middle). Build long walls with
+      `b.wall(x0, z0, x1, z1, y0, y1, colour, normal, 2)` (2 m strips), and let details stand at least 0.15 m proud.
 - [ ] **Look.** Keep to the world's palette: warm stone, Istrian white trim, brick, terracotta tiles, green
       copper domes, oxide-red or bottle-green ironwork. Nothing concrete-grey or modern.
 
