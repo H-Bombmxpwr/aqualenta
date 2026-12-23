@@ -1,4 +1,5 @@
 import './ui/style.css';
+import './ui/menus.css';
 import { Game } from './core/game.js';
 
 const game = new Game(document.getElementById('app'));

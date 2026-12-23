@@ -13,10 +13,10 @@ const ISTRIA = col('#e9e1cf'), PAVING = col('#a89a84'), GRAVEL = col('#d6c7a6'),
 const TILES = col('#9a4f36'), HEDGE = col('#4f6a36'), WATERC = col('#5f8ea0'), BRONZE = col('#6f6a4e');
 const HOUSES = ['#e9c98f', '#e3a77a', '#efe2c6', '#d98f6f', '#f1d8a8', '#c97b5a', '#e8cfa0', '#dcb88e'].map(col);
 const BW = 7; // the deck's half width
-const H = 15; // the deck at the crown, above the water
-const WQ = 230, HQ = 150; // a quarter's land: this deep (u) from its quay, this half wide (v)
+const H = 19.5; // the deck at the crown, above the water
+const WQ = 300, HQ = 200; // a quarter's land: this deep (u) from its quay, this half wide (v)
 const SLAB = 1.4; // the paving's top
-const G0 = 34, G1 = 150, GV = 58; // the garden courtyard: from u = L + G0 to L + G1, half wide GV
+const G0 = 34, G1 = 200, GV = 90; // the garden courtyard: from u = L + G0 to L + G1, half wide GV
 
 /** the deck's top at u (it comes down to the paving at ±E) */
 export function deckY(r, u) {
@@ -82,28 +82,44 @@ export default {
   },
 };
 
-/** a palazzo in its own frame: front at +z, w wide, d deep, h to the eaves */
+/** a palazzo in its own frame: front at +z, w wide, d deep, h to the eaves. Every face has its windows (the
+ *  quarters are seen from the water, the lanes and the air as well as from the garden); the front has the
+ *  door and the balcony, the back a smaller door, and the ends a column of windows each */
 function palazzo(b, w, d, h, c, rng) {
   const floors = Math.max(2, Math.round((h - 1) / 3.4)), fh = (h - 1) / floors;
   b.box(-w / 2, 0, -d / 2, w / 2, h, d / 2, c, { top: shade(c, 0.8) });
-  b.box(-w / 2 - 0.05, 0, d / 2 - 0.2, w / 2 + 0.05, 1, d / 2 + 0.05, ISTRIA, { noTop: true }); // a stone base
-  const nw = Math.max(2, Math.floor(w / 3.6)), sh = rng() < 0.5 ? col('#3b5a40') : col('#6a3a2c');
-  for (let f = 0; f < floors; f++) {
-    const y0 = 1 + f * fh;
-    for (let k = 0; k < nw; k++) {
-      const x = -w / 2 + (k + 0.5) * (w / nw);
-      if (f === 0) {
-        if (k === Math.floor(nw / 2)) b.box(x - 1, 0, d / 2, x + 1, 2.9, d / 2 + 0.04, col('#4a3a2c'), { noTop: true });
-        else b.box(x - 0.6, y0 + 0.4, d / 2, x + 0.6, y0 + 2, d / 2 + 0.04, col('#3a3230'), { noTop: true });
-        continue;
+  b.box(-w / 2 - 0.05, 0, -d / 2 - 0.05, w / 2 + 0.05, 1, d / 2 + 0.05, ISTRIA, { noTop: true }); // a stone base all round
+  const sh = rng() < 0.5 ? col('#3b5a40') : col('#6a3a2c'), DARK = col('#2e2a2a');
+  // one face's windows: along a face of length len, with outward axis (nx, nz), at distance off from the centre
+  const face = (len, off, nx, nz, door, balcony) => {
+    const nw = Math.max(1, Math.floor(len / 3.6));
+    // (local box from along-face coordinate a, height y0..y1, depth out from the wall)
+    const put = (a0, a1, y0, y1, out0, out1, color) => {
+      if (nz) { const z0 = nz * (off + out0), z1 = nz * (off + out1); b.box(a0, y0, Math.min(z0, z1), a1, y1, Math.max(z0, z1), color, { noTop: true }); }
+      else { const x0 = nx * (off + out0), x1 = nx * (off + out1); b.box(Math.min(x0, x1), y0, a0, Math.max(x0, x1), y1, a1, color, { noTop: true }); }
+    };
+    for (let f = 0; f < floors; f++) {
+      const y0 = 1 + f * fh;
+      for (let k = 0; k < nw; k++) {
+        const a = -len / 2 + (k + 0.5) * (len / nw);
+        if (f === 0) {
+          if (door && k === Math.floor(nw / 2)) put(a - 1, a + 1, 0, 2.9, 0, 0.04, col('#4a3a2c'));
+          else if (door === 'shop' && k % 2) { put(a - 1.3, a + 1.3, 0.2, 2.8, 0, 0.04, DARK); put(a - 1.5, a + 1.5, 2.8, 3.1, 0, 1.2, shade(c, 0.7)); }
+          else put(a - 0.55, a + 0.55, y0 + 0.4, y0 + 2, 0, 0.04, col('#3a3230'));
+          continue;
+        }
+        put(a - 0.55, a + 0.55, y0 + 0.5, y0 + 2.4, 0, 0.04, DARK);
+        put(a - 1.05, a - 0.6, y0 + 0.5, y0 + 2.4, 0, 0.06, sh);
+        put(a + 0.6, a + 1.05, y0 + 0.5, y0 + 2.4, 0, 0.06, sh);
+        put(a - 0.7, a + 0.7, y0 + 0.38, y0 + 0.5, 0, 0.25, ISTRIA);
       }
-      // a window with its shutters and a stone sill; a balcony on the piano nobile
-      b.box(x - 0.55, y0 + 0.5, d / 2, x + 0.55, y0 + 2.4, d / 2 + 0.04, col('#2e2a2a'), { noTop: true });
-      for (const sx of [-1, 1]) b.box(x + sx * 0.6, y0 + 0.5, d / 2, x + sx * 1.05, y0 + 2.4, d / 2 + 0.06, sh, { noTop: true });
-      b.box(x - 0.7, y0 + 0.38, d / 2, x + 0.7, y0 + 0.5, d / 2 + 0.25, ISTRIA);
+      if (balcony && f === 1) put(-len / 4, len / 4, 1 + fh, 1.25 + fh, 0, 1, ISTRIA);
     }
-    if (f === 1 && rng() < 0.6) b.box(-w / 4, 1 + fh, d / 2, w / 4, 1.25 + fh, d / 2 + 1, ISTRIA);
-  }
+  };
+  face(w, d / 2, 0, 1, true, rng() < 0.6);
+  face(w, d / 2, 0, -1, 'shop', false);
+  face(d, w / 2, 1, 0, false, false);
+  face(d, w / 2, -1, 0, false, false);
   b.box(-w / 2 - 0.3, h - 0.4, -d / 2 - 0.3, w / 2 + 0.3, h, d / 2 + 0.3, ISTRIA); // the cornice
   // a hipped roof of tiles
   const rw = w / 2 + 0.5, rd = d / 2 + 0.5, rh = Math.min(w, d) * 0.22, ridge = Math.max(0.5, rw - rd);
@@ -235,21 +251,29 @@ function plan(r) {
         out.obstacles.push({ g: [x, z], r: 1.8 });
       } });
     }
-    // the palazzi: a row along the back facing the garden, rows down both sides, two on the quay by the bridge
+    // the palazzi, in back-to-back pairs of rows with a lane between: the inner rows face the garden and its
+    // campo, the outer rows face the water, so the quarter has a front on every side; a row on the quay
+    // either side of the bridge's foot; the church in the middle of the inner back row
     const rng = rngFor(r, sg > 0 ? 400 : 500);
     const houses = [];
-    for (let dv = -HQ + 14; dv < HQ - 14;) {
-      const w = 16 + rng() * 10;
-      if (Math.abs(dv + w / 2) < 16) { houses.push({ church: true, du: WQ - 30, dv: 0 }); dv += 34; continue; }
-      houses.push({ du: WQ - 14, dv: dv + w / 2, w, d: 18, face: [-1, 0] });
-      dv += w + 0.2;
+    const row = (fixed, from, to, alongV, d, face, skip) => {
+      for (let p = from; p < to;) {
+        const w = 15 + rng() * 10;
+        if (p + w > to + 4) break;
+        const mid = p + w / 2;
+        if (!(skip && skip(mid, w))) houses.push(alongV ? { du: fixed, dv: mid, w, d, face } : { du: mid, dv: fixed, w, d, face });
+        p += w + 0.2;
+      }
+    };
+    row(WQ - 12, -HQ + 12, HQ - 12, true, 16, [1, 0]); // the outer back row, facing out over the water
+    row(WQ - 46, -HQ + 50, HQ - 50, true, 16, [-1, 0], (mid, w) => Math.abs(mid) < 20 + w / 2); // the inner back row
+    houses.push({ church: true, du: WQ - 62, dv: 0 });
+    for (const sv of [-1, 1]) {
+      row(sv * (HQ - 12), 30, WQ - 26, false, 16, [0, sv]); // outer side rows, facing out
+      row(sv * (HQ - 46), G0, WQ - 64, false, 16, [0, -sv]); // inner side rows, facing the campo
+      // the quay rows by the bridge's foot, facing the water it crosses
+      for (let p = GV + 16; p < HQ - 32;) { const w = 18 + rng() * 10; if (p + w > HQ - 28) break; houses.push({ du: 12, dv: sv * (p + w / 2), w, d: 16, face: [-1, 0] }); p += w + 0.2; }
     }
-    for (const sv of [-1, 1]) for (let du = G0 - 6; du < WQ - 34;) {
-      const w = 15 + rng() * 9;
-      houses.push({ du: du + w / 2, dv: sv * (HQ - 12), w, d: 16, face: [0, -sv] });
-      du += w + 0.2;
-    }
-    for (const sv of [-1, 1]) houses.push({ du: 12, dv: sv * (GV + 52), w: 34, d: 16, face: [-1, 0] }, { du: 12, dv: sv * (GV + 84), w: 26, d: 16, face: [-1, 0] });
     for (const hs of houses) {
       const [x, z] = f.grid(U(hs.du), hs.dv);
       if (hs.church) {
@@ -258,18 +282,35 @@ function plan(r) {
         continue;
       }
       const yaw = yawTo(U(hs.du), hs.dv, U(hs.du) + sg * hs.face[0], hs.dv + hs.face[1]);
-      const c = HOUSES[Math.floor(rng() * HOUSES.length)], h = 11 + Math.floor(rng() * 3) * 3.4, seed = rng() * 1e9;
+      const c = HOUSES[Math.floor(rng() * HOUSES.length)], h = 11 + Math.floor(rng() * 4) * 3.4, seed = rng() * 1e9;
       T.push({ x, z, build(out) {
         const b = out.plain, rr = rngFor(r, Math.floor(seed) % 100000);
         b.withPlacement(x, SLAB, z, yaw, () => palazzo(b, hs.w, hs.d, h, c, rr));
       } });
     }
-    // mooring posts and a few boats' worth of bollards along both quays either side of the bridge
-    for (let dv = -HQ + 10; dv < HQ - 8; dv += 12) {
-      if (Math.abs(dv) < BW + 10) continue;
-      const [x, z] = f.grid(U(1.2), dv);
-      T.push({ x, z, build(out) { out.plain.cyl(x, z, SLAB, SLAB + 0.7, 0.24, 0.2, 8, IRON, { top: col('#1c1c1c') }); } });
-    }
+    // bollards round every quay, and lanterns on the outer ones (the fondamenta in front of the outer rows)
+    const edge = [];
+    for (let dv = -HQ + 10; dv < HQ - 8; dv += 12) if (Math.abs(dv) > BW + 10) edge.push([1.2, dv]);
+    for (let dv = -HQ + 10; dv < HQ - 8; dv += 12) edge.push([WQ - 1.2, dv]);
+    for (const sv of [-1, 1]) for (let du = 10; du < WQ - 8; du += 12) edge.push([du, sv * (HQ - 1.2)]);
+    edge.forEach(([du, dv], i) => {
+      const [x, z] = f.grid(U(du), dv);
+      T.push({ x, z, build(out) {
+        out.plain.cyl(x, z, SLAB, SLAB + 0.7, 0.24, 0.2, 8, IRON, { top: col('#1c1c1c') });
+        if (i % 4 === 2) {
+          // a lantern a step in from the edge
+          const [lx, lz] = f.grid(U(du < 2 ? 3 : du > WQ - 2 ? du - 1.8 : du), Math.abs(dv) > HQ - 2 ? dv - Math.sign(dv) * 1.8 : dv);
+          out.plain.cyl(lx, lz, SLAB, SLAB + 4.2, 0.09, 0.07, 6, IRON);
+          out.plain.box(lx - 0.3, SLAB + 4.2, lz - 0.3, lx + 0.3, SLAB + 4.9, lz + 0.3, IRON, { noTop: true });
+          out.glow.box(lx - 0.22, SLAB + 4.3, lz - 0.22, lx + 0.22, SLAB + 4.8, lz + 0.22, GLOW);
+        }
+      } });
+      // people strolling the outer fondamenta
+      if (i % 6 === 0 && (du > WQ - 2 || Math.abs(dv) > HQ - 2)) {
+        const along = du > WQ - 2 ? [[U(WQ - 5), dv - 6], [U(WQ - 5), dv + 6]] : [[U(du - 6), dv - Math.sign(dv) * 5], [U(du + 6), dv - Math.sign(dv) * 5]];
+        T.push({ x, z, build(out) { out.walkPaths.push({ type: 'line', a: f.grid(...along[0]), b: f.grid(...along[1]), y: SLAB }); } });
+      }
+    });
   }
 
   // --- the bridge: each span its arch, spandrels, deck, parapets; a pier with a refuge at its far end
@@ -398,7 +439,7 @@ function mapShapes(r) {
     const c = (U(G0) + U(G1)) / 2, ring = [];
     for (let q = 0; q < 12; q++) { const t = (q / 12) * Math.PI * 2; ring.push(P(c + Math.cos(t) * 5.4, Math.sin(t) * 5.4)); }
     out.push({ poly: ring, fill: '#6d9fb3', stroke: '#e9e1cf' });
-    out.push({ poly: rect(Math.min(U(WQ - 50), U(WQ - 4)), Math.max(U(WQ - 50), U(WQ - 4)), -12, 12), fill: '#cdbfa6', stroke: '#8a7a62' });
+    out.push({ poly: rect(Math.min(U(WQ - 90), U(WQ - 55)), Math.max(U(WQ - 90), U(WQ - 55)), -12, 12), fill: '#cdbfa6', stroke: '#8a7a62' });
   }
   return out;
 }

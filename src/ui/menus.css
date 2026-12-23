@@ -1,0 +1,320 @@
+/* Menus, each dressed as the thing it is (to the same care as the radio set and the log cabinet):
+ *   trophy cabinet: a glass-fronted mahogany case, velvet shelves, brass nameplates, spotlights
+ *   settings: a ship's bridge console, painted steel, rivets, toggle switches with lamps, rocker banks
+ *   trials: the race committee's board, navy enamel, a chequered flag, split-flap times
+ *   tide planner: a chart table at night, a compass rose, the chart in a brass bezel
+ *   boats: the boatyard, varnished teak planks, a rope edge, paint pots
+ *   teleport: the ticket office, stamps and postcards, luggage-label sections
+ *   daily challenge: the morning paper, newsprint, a masthead, ruled columns
+ *   controls: a typewriter, round keycaps in chrome rims, a stitched leather case
+ *   postcards: a leather photo album with cream pages and photo corners, a lined catch log
+ *   time and weather: a walnut barometer clock, an enamel dial, brass knobs
+ *   trial result: a rosette and an engraved plaque
+ */
+
+.menu-panel .panel, #trial-result .panel { position: relative; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.mn-plate { margin: -0.4rem auto 0.9rem; width: fit-content; max-width: 100%; text-align: center; }
+
+/* ---------------------------------------------------------------- trophy cabinet */
+#cabinet-menu .panel {
+  color: #fbf1dc;
+  border: 10px solid #4a2412; border-radius: 10px 10px 6px 6px;
+  outline: 2px solid #c9a45a; outline-offset: -14px;
+  background:
+    linear-gradient(115deg, transparent 0 30%, rgba(255, 255, 255, 0.07) 34%, transparent 40%, transparent 62%, rgba(255, 255, 255, 0.04) 64%, transparent 68%) fixed,
+    radial-gradient(ellipse 30% 18% at 20% 0, rgba(255, 226, 160, 0.28), transparent 70%),
+    radial-gradient(ellipse 30% 18% at 50% 0, rgba(255, 226, 160, 0.32), transparent 70%),
+    radial-gradient(ellipse 30% 18% at 80% 0, rgba(255, 226, 160, 0.28), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 9px, rgba(255, 200, 150, 0.03) 9px 11px, transparent 11px 17px),
+    linear-gradient(180deg, #5a2614, #3a160a);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 150, 0.15), inset 0 12px 30px rgba(0, 0, 0, 0.5), 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+#cabinet-menu .panel::before {
+  /* the three little picture lights along the top rail */
+  content: ''; position: absolute; top: 0; left: 15%; right: 15%; height: 8px; pointer-events: none;
+  background: radial-gradient(circle at 10% 0, #ffe9b0 0 4px, transparent 5px), radial-gradient(circle at 50% 0, #ffe9b0 0 4px, transparent 5px), radial-gradient(circle at 90% 0, #ffe9b0 0 4px, transparent 5px);
+  filter: drop-shadow(0 0 6px #ffd27a);
+}
+#cabinet-menu h2 {
+  width: fit-content; margin: 0.2rem auto 0.8rem; padding: 0.25rem 1.6rem 0.35rem; border-radius: 4px;
+  font-style: normal; font-size: 1.45rem; letter-spacing: 0.14em; text-transform: uppercase; color: #3a2408;
+  background: linear-gradient(180deg, #f6dfa6, #d2ae62 50%, #b08a46 51%, #e2c27c);
+  box-shadow: 0 0 0 1px #5e4420, 0 3px 6px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.7);
+}
+#cabinet-menu h3 { font-style: normal; text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.85rem; color: #e6c98e; border-bottom: none; text-align: center; margin-top: 1.4rem; }
+#cabinet-menu h3::before, #cabinet-menu h3::after { content: '◆'; font-size: 0.55rem; margin: 0 0.6rem; vertical-align: 2px; color: #c9a45a; }
+#cabinet-menu .lion-grid, #cabinet-menu .lion-world, #cabinet-menu .medals, #cabinet-menu .charts {
+  /* velvet shelves with a brass lip */
+  padding: 0.7rem; border-radius: 4px 4px 0 0;
+  background: radial-gradient(ellipse at 50% 0, rgba(255, 220, 160, 0.16), transparent 70%), repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px), linear-gradient(180deg, #2f4a34, #1f3324);
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.6), 0 6px 0 -1px #6a3a1c, 0 7px 0 #c9a45a, 0 12px 14px rgba(0, 0, 0, 0.45);
+  margin-bottom: 1.2rem;
+}
+#cabinet-menu .medal-card, #cabinet-menu .lion-grid > *, #cabinet-menu .lion-world > * {
+  background: linear-gradient(180deg, rgba(255, 245, 220, 0.07), rgba(0, 0, 0, 0.12)); border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(214, 178, 106, 0.25);
+}
+#cabinet-menu .medal-card b { color: #f6dfa6; }
+#cabinet-menu .cab-tabs { gap: 0.3rem; border-bottom: 2px solid #c9a45a; }
+#cabinet-menu .cab-tabs button { border-radius: 6px 6px 0 0; border: 1px solid rgba(214, 178, 106, 0.5); border-bottom: none; background: rgba(0, 0, 0, 0.25); color: #e6c98e; }
+#cabinet-menu .cab-tabs button.on { background: linear-gradient(180deg, #f6dfa6, #c9a45a); color: #3a2408; }
+#cabinet-menu .purse-big { background: linear-gradient(180deg, #2a1a0e, #1a0f08); border: 1px solid #c9a45a; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7); }
+
+/* ---------------------------------------------------------------- settings: the bridge console */
+#menu .panel {
+  color: #eef0e6;
+  border: 1px solid #1a2420; border-radius: 12px;
+  background:
+    radial-gradient(circle at 14px 14px, #9aa79a 0 2px, #2a3430 2.5px, transparent 3.5px) 0 0 / 100% 100% no-repeat,
+    radial-gradient(circle at calc(100% - 14px) 14px, #9aa79a 0 2px, #2a3430 2.5px, transparent 3.5px) 0 0 / 100% 100% no-repeat,
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #46564e, #34423c 60%, #2c3833);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 6px #3c4a44, inset 0 0 0 7px rgba(0, 0, 0, 0.35), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+#menu h2 {
+  width: fit-content; margin: 0.1rem auto 1rem; padding: 0.2rem 1.4rem; font-style: normal; font-size: 1.15rem; letter-spacing: 0.3em; text-transform: uppercase;
+  color: #2a2014; border-radius: 3px; background: linear-gradient(180deg, #e9e1c8, #c9bf9f);
+  box-shadow: 0 0 0 2px #1c2420, 0 2px 4px rgba(0, 0, 0, 0.5);
+  background-image: radial-gradient(circle at 7px 50%, #6a6252 0 2px, transparent 2.5px), radial-gradient(circle at calc(100% - 7px) 50%, #6a6252 0 2px, transparent 2.5px), linear-gradient(180deg, #e9e1c8, #c9bf9f);
+}
+#menu h3 {
+  /* stencilled section labels on a black plate */
+  display: block; width: fit-content; margin: 1.4rem 0 0.5rem; padding: 0.15rem 0.7rem; border: none; border-radius: 2px;
+  font: 700 0.72rem/1.3 'Courier New', monospace; letter-spacing: 0.3em; text-transform: uppercase; font-style: normal; opacity: 1;
+  color: #ffd27a; background: #161c1a; box-shadow: inset 0 0 0 1px rgba(255, 210, 122, 0.25);
+}
+#menu .row label { font: 600 0.82rem/1.2 'Courier New', monospace; letter-spacing: 0.08em; text-transform: uppercase; color: #d8dccd; opacity: 1; }
+#menu .row.hint { color: #b9c2b3; font-style: italic; }
+#menu .seg { border: 1px solid #10161a; border-radius: 5px; background: #1b2320; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6); gap: 2px; padding: 2px; }
+#menu .seg button { border-radius: 3px; background: linear-gradient(180deg, #5d6b63, #46524c); color: #e2e6da; font: 600 0.8rem 'Courier New', monospace; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 0 rgba(0, 0, 0, 0.5); }
+#menu .seg button.on { background: linear-gradient(180deg, #ffd27a, #e8a94e); color: #2a1a06; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 8px rgba(255, 190, 80, 0.5); }
+#menu button.toggle {
+  /* a toggle switch with a pilot lamp */
+  position: relative; min-width: 5.2rem; padding: 0.3rem 0.8rem 0.3rem 1.9rem; border-radius: 5px;
+  font: 700 0.78rem 'Courier New', monospace; letter-spacing: 0.1em; text-transform: uppercase;
+  background: linear-gradient(180deg, #3a4440, #252e2b); border: 1px solid #10161a; color: #c9cfc2;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+#menu button.toggle::before { content: ''; position: absolute; left: 0.6rem; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #7a3a2a, #3a1610); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6); }
+#menu button.toggle.on { background: linear-gradient(180deg, #3a4440, #252e2b); color: #c8f0b4; }
+#menu button.toggle.on::before { background: radial-gradient(circle at 35% 30%, #e8ffd4, #5ad04a 60%, #2a7a20); box-shadow: 0 0 8px #6aff5a; }
+#menu input[type='range'] { accent-color: #e8a94e; }
+#menu button:not(.toggle):not(.primary):not(.seg button) { border-radius: 5px; background: linear-gradient(180deg, #5d6b63, #46524c); border-color: #10161a; }
+#menu .primary { border-radius: 6px; background: linear-gradient(180deg, #d85a3a, #a8381e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #5a1a0c, 0 6px 14px rgba(0, 0, 0, 0.4); }
+#menu .seed-row code, #menu #m-seed-input { background: #0e1412; color: #8aff7a; border-color: #10161a; font-family: 'Courier New', monospace; text-shadow: 0 0 4px rgba(120, 255, 100, 0.5); }
+
+/* ---------------------------------------------------------------- trials: the race committee's board */
+#trials-menu .panel {
+  color: #f4f1e8; padding-top: 2.6rem;
+  border: 3px solid #e9e4d6; border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 0, rgba(255, 255, 255, 0.08), transparent 60%), linear-gradient(180deg, #1f3a5c, #142844);
+  box-shadow: inset 0 0 0 2px #142844, inset 0 0 0 4px #c9a45a, 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+#trials-menu .panel::before {
+  content: ''; position: absolute; top: 0.9rem; left: 2rem; right: 2rem; height: 16px; border-radius: 2px;
+  background: repeating-conic-gradient(#111 0 25%, #f4f1e8 0 50%) 0 0 / 16px 16px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+#trials-menu h2 { font-style: normal; text-transform: uppercase; letter-spacing: 0.22em; font-size: 1.4rem; color: #ffd27a; }
+#trials-menu .trial-btn {
+  border-radius: 8px !important; border: 1px solid rgba(233, 228, 214, 0.35) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.15)) !important;
+}
+#trials-menu .trial-btn:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.1)) !important; }
+#trials-menu .trial-btn svg.ic { color: #ffd27a; padding: 4px; width: 34px; height: 34px; border-radius: 50%; background: #0f1e34; box-shadow: 0 0 0 2px #c9a45a; }
+#trials-menu .trial-btn em {
+  /* split-flap times */
+  font: 700 0.95rem 'Courier New', monospace !important; color: #ffd27a; background: #0a0f18; padding: 0.25rem 0.45rem; border-radius: 3px; letter-spacing: 0.06em;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(0, 0, 0, 0.6); background-image: linear-gradient(180deg, transparent 49%, rgba(0, 0, 0, 0.8) 49% 51%, transparent 51%);
+}
+#trials-menu .trial-btn em:empty { display: none; }
+#trials-menu .primary { background: linear-gradient(180deg, #ffd27a, #e8a94e); color: #1a1206; }
+
+/* ---------------------------------------------------------------- tide planner: the chart table at night */
+#tides-menu .panel {
+  color: #eaf1f2;
+  border: 8px solid #2a1a10; border-radius: 8px; outline: 1px solid #c9a45a; outline-offset: -10px;
+  background:
+    radial-gradient(circle, transparent 0 21px, rgba(201, 164, 90, 0.35) 22px 23px, transparent 24px 52px, rgba(201, 164, 90, 0.3) 53px 54px, transparent 55px 66px, rgba(201, 164, 90, 0.22) 67px 68px, transparent 69px) right 24px bottom 24px / 150px 150px no-repeat,
+    conic-gradient(rgba(201, 164, 90, 0.3) 0 3deg, transparent 3deg 42deg, rgba(201, 164, 90, 0.18) 42deg 48deg, transparent 48deg 87deg, rgba(201, 164, 90, 0.3) 87deg 93deg, transparent 93deg 132deg, rgba(201, 164, 90, 0.18) 132deg 138deg, transparent 138deg 177deg, rgba(201, 164, 90, 0.3) 177deg 183deg, transparent 183deg 222deg, rgba(201, 164, 90, 0.18) 222deg 228deg, transparent 228deg 267deg, rgba(201, 164, 90, 0.3) 267deg 273deg, transparent 273deg 312deg, rgba(201, 164, 90, 0.18) 312deg 318deg, transparent 318deg 357deg, rgba(201, 164, 90, 0.3) 357deg) right 24px bottom 24px / 150px 150px no-repeat,
+    repeating-linear-gradient(0deg, rgba(160, 200, 210, 0.07) 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(90deg, rgba(160, 200, 210, 0.07) 0 1px, transparent 1px 32px),
+    linear-gradient(180deg, #17303c, #0f2028);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.5), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+#tides-menu h2 { font-variant: small-caps; letter-spacing: 0.12em; color: #f6dfa6; }
+#tides-menu canvas { border-radius: 6px; background: rgba(0, 0, 0, 0.25); box-shadow: 0 0 0 2px #8a6a2a, 0 0 0 4px #e2c27c, 0 0 0 5px #5e4420, inset 0 0 20px rgba(0, 0, 0, 0.6); margin: 0.4rem 0; }
+#tides-menu #td-list li { border-bottom: 1px dashed rgba(201, 164, 90, 0.3); }
+#tides-menu .primary { background: linear-gradient(180deg, #f6dfa6, #c9a45a); color: #2a1a06; }
+
+/* ---------------------------------------------------------------- boats: the boatyard */
+#boats-menu .panel {
+  color: #fff6e6;
+  border: 7px solid transparent; border-radius: 12px;
+  border-image: repeating-linear-gradient(45deg, #d8c08a 0 4px, #a8864a 4px 7px, #e8d4a2 7px 10px) 7;
+  background:
+    repeating-linear-gradient(0deg, rgba(20, 10, 4, 0.28) 0 1px, rgba(255, 230, 190, 0.05) 1px 2px, transparent 2px 64px),
+    repeating-linear-gradient(0deg, rgba(255, 220, 170, 0.03) 0 3px, rgba(0, 0, 0, 0.04) 3px 5px),
+    linear-gradient(180deg, #8a5a32, #6a4024);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 30px rgba(0, 0, 0, 0.4);
+}
+#boats-menu h2 { font-style: normal; text-transform: uppercase; letter-spacing: 0.2em; font-size: 1.4rem; color: #fff1d2; text-shadow: 0 2px 0 #3a1e0c; }
+#boats-menu h3 {
+  /* a painted sign board */
+  display: block; width: fit-content; padding: 0.15rem 0.9rem; border: none; border-radius: 3px; opacity: 1;
+  font-style: normal; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.85rem; color: #fff6e6;
+  background: #2f5a48; box-shadow: 0 0 0 2px #f1e6cc, 0 0 0 3px #2f5a48, 0 3px 5px rgba(0, 0, 0, 0.4);
+}
+#boats-menu .boat-card, #boats-menu .seg.boats { background: rgba(30, 16, 8, 0.45); border-radius: 8px; padding: 0.6rem; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5); }
+#boats-menu .swatches button, #boats-menu .swatches > * {
+  /* paint pots: a tin rim round the colour */
+  border-radius: 50% !important; box-shadow: 0 0 0 2px #c8c8c0, 0 0 0 3px #6a6a62, 0 2px 3px rgba(0, 0, 0, 0.5) !important;
+}
+#boats-menu .row.hint { color: #f1dfc0; }
+#boats-menu .primary { background: linear-gradient(180deg, #2f5a48, #1f4032); }
+
+/* ---------------------------------------------------------------- teleport: the ticket office */
+#teleport-menu .panel {
+  color: #f5ecd6;
+  border: 2px solid #c9a45a; border-radius: 10px;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0 2px, transparent 2px 6px), linear-gradient(180deg, #24443a, #17302a);
+  box-shadow: inset 0 0 0 5px #17302a, inset 0 0 0 6px rgba(201, 164, 90, 0.6), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+#teleport-menu h2 {
+  /* a ticket */
+  width: fit-content; margin: 0 auto 1rem; padding: 0.3rem 2rem; font-style: normal; text-transform: uppercase; letter-spacing: 0.2em; font-size: 1.2rem; color: #6a2416;
+  background: radial-gradient(circle at 0 50%, transparent 8px, #f3e3bd 8.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 8px, #f3e3bd 8.5px) right / 51% 100% no-repeat;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+}
+#teleport-menu .tp-sections h3 {
+  /* luggage labels */
+  justify-self: start; width: fit-content; padding: 0.15rem 0.8rem 0.15rem 1.3rem; opacity: 1; color: #3a2408; font-style: normal; font-weight: 700;
+  background: radial-gradient(circle at 0.55rem 50%, #17302a 0 3px, transparent 3.5px), #e8c98a; clip-path: polygon(0.4rem 0, 100% 0, 100% 100%, 0.4rem 100%, 0 50%);
+}
+#teleport-menu .tp-card {
+  /* stamps: a white margin bitten by perforations (holes through to the green board), a little tilt */
+  color: #3a2408 !important; border: none !important; border-radius: 0 !important; padding: 6px !important;
+  background: radial-gradient(circle, transparent 2.6px, #fbf5e6 3px) -5px -5px / 10px 10px !important;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); transition: transform 0.2s;
+}
+#teleport-menu .tp-card span { background: #fbf5e6; }
+#teleport-menu .tp-card img { box-shadow: 0 0 0 3px #fbf5e6; }
+#teleport-menu .tp-card:nth-child(3n) { transform: rotate(-1deg); }
+#teleport-menu .tp-card:nth-child(3n + 1) { transform: rotate(0.8deg); }
+#teleport-menu .tp-card:hover { transform: rotate(0) translateY(-2px) scale(1.03); }
+#teleport-menu .tp-card img { border-radius: 0; }
+#teleport-menu .tp-card span { font-style: italic; text-align: center; }
+
+/* ---------------------------------------------------------------- daily challenge: the morning paper */
+#daily-menu .panel {
+  color: #1e1a14; border-radius: 2px; border: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.018) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 30% 20%, #f3ecdb, #e4d9c0);
+  box-shadow: 0 1px 0 #cfc3a6, 0 3px 0 #ebe2cc, 0 4px 0 #cfc3a6, 0 24px 50px rgba(0, 0, 0, 0.55);
+}
+#daily-menu h2 {
+  margin: 0 0 0.3rem; padding: 0.35rem 0; border-top: 3px double #1e1a14; border-bottom: 3px double #1e1a14;
+  font: 900 2rem/1 Georgia, 'Times New Roman', serif; letter-spacing: 0.06em; text-transform: uppercase; font-style: normal;
+}
+#daily-menu .row.hint, #daily-menu #dl-day { color: #4a4234; opacity: 1; }
+#daily-menu #dl-day { font: italic 0.85rem Georgia, serif; border-bottom: 1px solid #1e1a14; padding-bottom: 0.3rem; margin-top: 0; }
+#daily-menu .dl-boards { column-gap: 1rem; }
+#daily-menu .dl-boards > * { border-left: 1px solid #8a7e66; padding-left: 0.8rem; }
+#daily-menu .dl-boards > *:first-child { border-left: none; padding-left: 0; }
+#daily-menu .dl-boards h4 { font: 900 0.95rem Georgia, serif; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #1e1a14; opacity: 1; }
+#daily-menu .dl-boards li.me { color: #9a2a16; font-weight: 700; }
+#daily-menu button { color: #1e1a14; background: transparent; border: 1.5px solid #1e1a14; border-radius: 2px; font-family: Georgia, serif; }
+#daily-menu button:hover { background: rgba(0, 0, 0, 0.06); }
+#daily-menu .primary { background: #1e1a14; color: #f3ecdb; box-shadow: none; }
+#daily-menu .trial-btn { padding: 0.55rem 1.2rem; }
+#daily-menu .streak { font: 700 1rem Georgia, serif; color: #9a2a16; }
+#daily-menu .field, #daily-menu input { background: #fffaf0; color: #1e1a14; border: 1px solid #8a7e66; }
+
+/* ---------------------------------------------------------------- controls: a typewriter */
+#controls-menu .panel {
+  color: #efe7d6;
+  border-radius: 14px; border: 1px solid #120c08;
+  outline: 1.5px dashed rgba(230, 201, 142, 0.55); outline-offset: -9px;
+  background: radial-gradient(ellipse at 50% -20%, rgba(255, 255, 255, 0.08), transparent 60%), repeating-linear-gradient(35deg, rgba(255, 255, 255, 0.012) 0 2px, transparent 2px 5px), linear-gradient(180deg, #2e2620, #1c1612);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+#controls-menu h2 { font: 700 1.3rem 'Courier New', monospace; letter-spacing: 0.25em; text-transform: uppercase; font-style: normal; color: #e6c98e; }
+#controls-menu table.ctl tr.grp th { font: 700 0.8rem 'Courier New', monospace; letter-spacing: 0.2em; text-transform: uppercase; color: #e6c98e; border-bottom: 1px dashed rgba(230, 201, 142, 0.3); }
+#controls-menu table.ctl tr:not(.hd):not(.grp):nth-child(odd) td { background: rgba(255, 255, 255, 0.03); }
+#controls-menu .ctl button.kbind, #controls-menu table.ctl kbd {
+  /* round keycaps in chrome rims */
+  display: inline-grid; place-items: center; min-width: 2rem; height: 2rem; padding: 0 0.45rem; border-radius: 1rem;
+  font: 700 0.78rem 'Courier New', monospace; color: #f6efe0; border: none;
+  background: radial-gradient(circle at 40% 30%, #3a3632, #141210 70%);
+  box-shadow: 0 0 0 2px #c8c8c0, 0 0 0 3px #6a6a62, 0 3px 0 3px #3a3a34, 0 4px 6px 3px rgba(0, 0, 0, 0.5);
+  margin: 4px 5px 7px;
+}
+#controls-menu .ctl button.kbind:active { transform: translateY(2px); box-shadow: 0 0 0 2px #c8c8c0, 0 0 0 3px #6a6a62, 0 1px 0 3px #3a3a34; }
+#controls-menu .primary { background: linear-gradient(180deg, #e6c98e, #b08a46); color: #1c1612; }
+
+/* ---------------------------------------------------------------- postcards: a leather photo album */
+#album-menu .panel {
+  color: #3a2814;
+  border: 16px solid #5a2e1a; border-radius: 6px 14px 14px 6px;
+  border-image: repeating-linear-gradient(45deg, #5a2e1a 0 3px, #4e2716 3px 6px) 16;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.12), transparent 4%),
+    repeating-linear-gradient(0deg, rgba(120, 90, 50, 0.04) 0 2px, transparent 2px 4px),
+    #f4ead2;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(120, 80, 30, 0.2);
+}
+#album-menu h2 { color: #5a2e1a; font-family: Georgia, serif; }
+#album-menu h2::after { content: ''; display: block; width: 40%; height: 1px; margin: 0.35rem auto 0; background: linear-gradient(90deg, transparent, #8a6a3a, transparent); }
+#album-menu .row.hint { color: #6a4a28; opacity: 1; }
+#album-menu #album-grid .card { background: #fffdf6 !important; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25) !important; position: relative; color: #3a2814; }
+#album-menu #album-grid .card::before, #album-menu #album-grid .card::after {
+  /* photo corners */
+  content: ''; position: absolute; width: 18px; height: 18px; background: #3a2214; pointer-events: none;
+}
+#album-menu #album-grid .card::before { left: -3px; top: -3px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+#album-menu #album-grid .card::after { right: -3px; bottom: -3px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+#album-menu #catch-log { color: #3a2814; opacity: 1; background: repeating-linear-gradient(180deg, transparent 0 1.45rem, rgba(60, 110, 160, 0.25) 1.45rem 1.5rem); border-left: 2px solid rgba(200, 70, 60, 0.4); padding: 0.4rem 0.8rem; border-radius: 0; }
+#album-menu button { color: #3a2814; border-color: #8a6a3a; background: rgba(255, 250, 235, 0.6); }
+#album-menu .primary { background: #5a2e1a; color: #f4ead2; border: none; }
+
+/* ---------------------------------------------------------------- time and weather: a barometer clock */
+#time-menu .panel {
+  color: #fbf1dc;
+  border-radius: 24px; border: 1px solid #1a0e06;
+  background: repeating-linear-gradient(97deg, rgba(255, 220, 170, 0.035) 0 3px, rgba(0, 0, 0, 0.05) 3px 7px), linear-gradient(180deg, #6b4128, #4a2c1a 55%, #3a2214);
+  box-shadow: inset 0 0 0 4px #3a2214, inset 0 0 0 5px rgba(214, 178, 106, 0.7), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+#time-menu h2 { color: #f6dfa6; font-variant: small-caps; letter-spacing: 0.1em; }
+#time-menu .clock {
+  /* the enamel dial in a brass bezel, with hour ticks round the rim */
+  width: 9.5rem; height: 9.5rem; margin: 0 auto 0.8rem; border-radius: 50%; display: grid; place-items: center;
+  font: 700 1.9rem Georgia, serif; color: #2a1a0c;
+  border: 6px solid #c9a45a;
+  background:
+    radial-gradient(circle, #fbf6ea 0 78%, transparent 78.5%),
+    repeating-conic-gradient(from -1.5deg, #2a1a0c 0 3deg, #f1e6cc 3deg 30deg);
+  box-shadow: 0 0 0 1px #5e4420, inset 0 0 0 1px #5e4420, inset 0 3px 8px rgba(0, 0, 0, 0.3), 0 6px 12px rgba(0, 0, 0, 0.5);
+}
+#time-menu .seg { border: 1px solid #c9a45a; background: rgba(0, 0, 0, 0.25); }
+#time-menu .seg button.on { background: linear-gradient(180deg, #f6dfa6, #c9a45a); color: #3a2408; }
+#time-menu input[type='range'] { accent-color: #c9a45a; }
+#time-menu .row.hint { color: #e9d6b0; }
+#time-menu .primary { background: linear-gradient(180deg, #f6dfa6, #c9a45a); color: #3a2408; }
+
+/* ---------------------------------------------------------------- trial result: a rosette and a plaque */
+#trial-result .panel {
+  color: #f4f1e8; padding-top: 1rem;
+  border: 3px solid #c9a45a; border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 0, rgba(255, 220, 140, 0.18), transparent 60%), linear-gradient(180deg, #1f3a5c, #142844);
+  box-shadow: inset 0 0 0 6px #142844, inset 0 0 0 7px rgba(201, 164, 90, 0.6), 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+#trial-result .medal {
+  width: 5.4rem; height: 5.4rem; margin: 0 auto 0.4rem; display: grid; place-items: center; border-radius: 50%; position: relative;
+  background: repeating-conic-gradient(#b8312f 0 10deg, #e8524a 10deg 20deg); box-shadow: 0 0 0 4px #f4f1e8, 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+#trial-result .medal::after { content: ''; position: absolute; bottom: -1.6rem; left: 50%; width: 2.4rem; height: 2rem; margin-left: -1.2rem; z-index: -1; background: linear-gradient(90deg, #b8312f 50%, #8a1e1c 50%); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
+#trial-result h2 { font-style: normal; text-transform: uppercase; letter-spacing: 0.2em; color: #ffd27a; margin-top: 1.4rem; }
+#trial-result .res-time { font: 700 2.6rem 'Courier New', monospace; color: #ffd27a; background: #0a0f18; width: fit-content; margin: 0.2rem auto; padding: 0.1rem 0.9rem; border-radius: 6px; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 0 0 2px #c9a45a; }
+#trial-result .primary { background: linear-gradient(180deg, #ffd27a, #e8a94e); color: #1a1206; }
+
+@media (prefers-reduced-motion: reduce) { #teleport-menu .tp-card { transform: none !important; } }

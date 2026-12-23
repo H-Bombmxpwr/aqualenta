@@ -80,7 +80,7 @@ export default {
   make(r) {
     r.f = frame(r.cx, r.cz, r.yaw);
     r.U = 640; r.D = 560; // the land: 1280 m of quay, 560 m deep
-    r.B = 700 + r.h(3) * 150; // the terminal island, this far out the other way
+    r.B = 20 + r.h(3) * 40; // the terminal island, this far out the other way (a short causeway: ~160–200 m of water)
     r.bu = -520 + r.h(4) * 140; // where the causeway leaves the quay
   },
   sdf,
@@ -113,7 +113,7 @@ export default {
   spots(r) {
     return [
       { g: r.f.grid(0, Q - 120), look: r.f.grid(0, Q + 100) },
-      { g: r.f.grid(r.bu + 60, Q - 300), look: r.f.grid(r.bu, Q - 260) },
+      { g: r.f.grid(r.bu + 170, Q - 120), look: r.f.grid(r.bu, Q - 60) },
       { g: r.f.grid(DOCKS[1], Q - 60), look: r.f.grid(DOCKS[1], Q + 200) },
     ];
   },
