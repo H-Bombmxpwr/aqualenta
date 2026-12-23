@@ -19,7 +19,7 @@ npm run check     # unit tests, a production build, then the smoke test
 - **The smoke test** (`tests/smoke/`) starts the Vite dev server and a muted headless Chrome on spare ports,
   loads one fixed world and runs each check in `checks.mjs` through `window.__game`: every boat, every
   teleport, the seaplane and helicopter flights, the submarines (diving, the canal limit, passing under a taxi but
-  not a cruise ship, the underwater view and the military sub, its chase camera following it down), crashing into a ship, big ships, the 5 km map, a map pin with
+  not a cruise ship, the underwater view and the military sub, its chase camera following it down and its sonar ping), crashing into a ship, the big-ship picker, the 5 km map, a map pin with
   the autopilot following it (in the city and on open water), an air job (a ring race), a town job (the
   market, shut and then open) and the guided voyage (last, as it reloads the page into the practice world and
   back). Any uncaught

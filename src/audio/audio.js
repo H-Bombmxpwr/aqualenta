@@ -354,6 +354,14 @@ export class AudioEngine {
     this._tone(247, t0 + 0.18, 0.6, 'triangle', 0.14);
   }
 
+  // a submarine's sonar: one long ping, and its faint echo coming back
+  sonar() {
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    this._tone(1320, t0, 1.4, 'sine', 0.16);
+    this._tone(1320, t0 + 0.75, 0.9, 'sine', 0.05);
+  }
+
   // rising whoosh when boost kicks in
   whoosh() {
     if (!this.ctx) return;

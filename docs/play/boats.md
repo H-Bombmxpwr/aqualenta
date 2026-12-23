@@ -78,12 +78,12 @@ their business as traffic, but only one big ship at a time (the port's own worki
 There is also a boat that isn't on the list. Finding it is one of the trophies.
 
 :::{note}
-The big ships can't go up a canal. Anywhere with the room for one, whatever the region, {kbd}`B` takes the
-barge: it needs open water about 50 m wide with a ship's length clear ahead, and if that isn't right where you
-are it's set down on the nearest water within about 250 m that has it, turned the way there's room. Each
-{kbd}`B` after that moves on to the next big ship that fits: barge, garbage barge, cruise ship, military
-submarine, and round again (the cruise ship needs a lot more room). On a phone or tablet they're in the
-Boats panel under **Big ships** (greyed out where there's no room). {kbd}`V` takes you straight back
+The big ships can't go up a canal. {kbd}`B` opens a card of the four (barge, garbage barge, cruise ship,
+military submarine): pick one with {kbd}`1`–{kbd}`4` or a click, and {kbd}`B` or {kbd}`Esc` closes it. Each
+needs open water about 50 m wide with a ship's length clear ahead (the cruise ship a lot more), and if that
+isn't right where you are it's set down on the nearest water within about 250 m that has it, turned the way
+there's room; one with no room anywhere near is greyed out. On a phone or tablet they're in the Boats panel
+under **Big ships**. {kbd}`V` takes you straight back
 to your usual boat. If you teleport to a city place
 while aboard, you're put back in your usual boat.
 :::
@@ -109,7 +109,12 @@ posts, pier piles, dikes and bridge piers, goes all the way down to the bottom; 
 - **Under water** it slips beneath the other boats, the moored boats and the bridges, and they don't swerve
   for it. The big ships are the exception: the barge and the garbage barge reach 5 m down, the cruise ship 8 m,
   and a sub whose tower is shallower than that hits their hulls.
+- **Sonar ({kbd}`G`):** a ping spreads a ring out through the water, and as it reaches them the boats, the
+  shoals of fish and anything worth salvaging within about 300 m show on the minimap for a few seconds (pale
+  green: a ring for a boat, dots for fish, a diamond to salvage). On a touch screen a sonar button appears over
+  boost while you're in a sub.
 - **Searchlight ({kbd}`Q`):** the lamp sits on the front of each sub's tower (the sail).
+- **Propeller:** each sub's propeller turns with the throttle, and under water it trails bubbles.
 - **On the surface only:** fishing, and switching to any boat other than the other small sub.
 
 ## How the boats handle

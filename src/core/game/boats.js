@@ -7,6 +7,14 @@ import { PLAYER_BOATS, BIG_SHIPS } from '../../boats/playerBoats.js';
 import { QUIRKS } from '../../boats/abilities.js';
 import { IS_TOUCH } from '../settings.js';
 
+// what to do with each big ship, said as you step aboard
+const SHIP_TIPS = {
+  barge: 'All aboard the barge: E for the foghorn',
+  garbage: 'The garbage barge: stop by floating junk and press E to work the crane',
+  cruise: 'The cruise ship: E for the helicopter',
+  military: 'The military submarine: E to dive, G for the sonar',
+};
+
 export const boatsMethods = {
   setBoat(type) {
     if (!PLAYER_BOATS[type]) return;
@@ -43,7 +51,7 @@ export const boatsMethods = {
     }
     if (BIG_SHIPS.includes(type)) {
       // a big ship from the menu (what B does on a keyboard): it's put where there's open water to move in
-      if (this._bigShip(type)) { this.ui.toast(`${PLAYER_BOATS[type].name} · ${QUIRKS[type].name} (E)`); return true; }
+      if (this._bigShip(type)) { this.ui.toast(SHIP_TIPS[type] || `${PLAYER_BOATS[type].name} · ${QUIRKS[type].name} (E)`, 3000, null, false); return true; }
       this.ui.toast(`No room for the ${PLAYER_BOATS[type].name.toLowerCase()} here: find wide open water`);
       this.ui.setSeg('m-boat', this.player.type);
       return false;

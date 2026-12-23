@@ -6,7 +6,7 @@ import { IS_TOUCH } from '../core/settings.js';
 // what each key is on a touch screen (✦ is the boat's quirk button, bottom right)
 const BUTTON = {
   E: '✦', Q: 'the lamp', C: 'the camera button', P: 'the wheel button', M: 'the minimap', J: 'the prompt',
-  T: '✕ Cancel', V: 'Boats', B: 'Boats › Big ships', R: 'Boats', N: 'Menu › Minimap', L: 'Boats',
+  T: '✕ Cancel', G: 'the sonar button', V: 'Boats', B: 'Boats › Big ships', R: 'Boats', N: 'Menu › Minimap', L: 'Boats',
 };
 const K = `[${Object.keys(BUTTON).join('')}]`;
 const RULES = [

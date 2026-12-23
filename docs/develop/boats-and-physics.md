@@ -84,7 +84,16 @@ a sub it hops across the waterline instead of easing through it.
 `plain` and `facade` geometry is built, every vertex lower than −0.45 m is moved down to `bedAt − 0.6`, so
 quay walls, posts, piles, dikes and bridge piers land where their own things were spawned. Geometry built
 inside `MeshBuilder.afloat(fn)` (the port's and the arsenal's moored hulls) is left alone, and so is
-anything at −0.3 or higher (pontoons). Something new that floats in a cell goes inside `afloat`.
+anything at −0.3 or higher (pontoons). Something new that floats in a cell goes inside `afloat`. A post the
+builders would drive into more than `POST_WATER` (5 m) of water is a buoy instead: `below/buoys.js` has
+`postFits(gx, gz)` and `buoy(out, gx, gz, { lit, big, tint })` (used by the channel markers, the canal mouths'
+posts and the regions' `pile`).
+
+Each sub also has a propeller (`info.prop`, `info.propR` from its model) that spins with the throttle and,
+under water, lets go a stream of bubbles (`boats/bubbles.js`), and a sonar: {kbd}`G` (the `sonar` action) calls
+`Submarine.ping`, which snapshots the traffic boats, the underwater view's fish shoals and the salvage within
+320 m as `contacts` (`kind: 'sonar'`, each revealed as the 140 m/s ring reaches it, fading out after 7 s). The
+maps draw them with the other markers (`_markers` in `core/game/map.js`).
 
 `environment/underwater.js` draws what's under the surface while the camera is below it: fog and background
 switched to murk, the sky, sun, moon, stars, clouds and rain (which draw no fog) hidden, the water's reflector
@@ -120,8 +129,8 @@ takes off at 34.5 m/s (67 kn). A special boat that sets its own attitude in the 
 stops the hull's pitch and roll springs; a spec's `calm` (the duck boat's 0.4) scales down its rocking.
 
 The big ships (`BIG_SHIPS` in `playerBoats.js`: barge, garbage barge, cruise ship, military submarine) are
-`openWaterOnly`; {kbd}`B` cycles them (the Boats panel lists them too, for touch: `switchBoat` puts them where
-`roomFor` finds room) and {kbd}`V` returns to `homeBoat`. A model can place its own name plates (`plates`, with a yaw)
+`openWaterOnly`; {kbd}`B` opens a picker card (`ui.openShipPick`; the Boats panel lists them too, for touch), and
+`switchBoat` puts the chosen one where `roomFor` finds room and {kbd}`V` returns to `homeBoat`. A model can place its own name plates (`plates`, with a yaw)
 or plate (`plate`) and flag (`flag`); see `paint.js`.
 
 ## Collisions

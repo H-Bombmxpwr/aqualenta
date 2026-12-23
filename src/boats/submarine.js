@@ -10,6 +10,8 @@ import { sdfWorld, toGrid } from '../world/layout.js';
 import { TIDE } from '../environment/tide.js';
 import { seabedDepth, limitFor } from '../world/below/seabed.js';
 import { regionAtPoint } from '../world/regions/index.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Bubbles } from './bubbles.js';
 
 const SURFACE = 0, PERISCOPE = 1, DEEP = 2;
 const LEVEL_NAMES = ['Surfaced', 'Periscope depth', 'Deep'];
@@ -56,9 +58,10 @@ function lathe(b, profile, yc, color, seg = 10) {
     }
 }
 
-/** the stern: a cross of fins and a ducted propeller */
-function stern(b, z, r, yc, color, dark) {
-  b.box(-0.05, yc - r * 1.5, z - 0.1, 0.05, yc + r * 1.5, z + r * 0.9, color); // rudder fin, up and down
+/** the stern: a cross of fins and the propeller's shaft (the propeller itself spins: Submarine.prop).
+ * up: how far the upper rudder rises, in r (the big sub's stays low, under its after casing) */
+function stern(b, z, r, yc, color, dark, up = 1.5) {
+  b.box(-0.05, yc - r * 1.5, z - 0.1, 0.05, yc + r * up, z + r * 0.9, color); // rudder fin, up and down
   b.box(-r * 1.5, yc - 0.05, z - 0.1, r * 1.5, yc + 0.05, z + r * 0.9, color); // dive planes
   b.cyl(0, z - 0.2, yc - 0.01, yc + 0.01, r * 0.9, r * 0.9, 10, dark); // (the duct, seen end on, is a ring)
   b.rod([0, yc, z - 0.5], [0, yc, z + 0.2], r * 0.18, dark); // the shaft and hub
@@ -82,6 +85,7 @@ export function modelMiniSub(b, pal = null) {
     sternZ: -4, gunwale: yc + R, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
     driver: [0, yc + 1.55, 0.2], passenger: [0, yc + 0.2, 3.1], eye: [0, yc + 1.9, 0.6], deckY: yc + 1.55,
     periscope: [0, yc + 1.55, 0.7], searchlight: [0, yc + 1.6, 1.0], // (the Q lamp: on the tower's front edge)
+    prop: [0, yc, -4.2], propR: 0.42,
   };
 }
 
@@ -124,6 +128,7 @@ export function modelTouristSub(b, pal = null) {
     sternZ: -10, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
     driver: [0, top + 1.3, 4.6], passenger: [0.5, top + 0.08, 0], eye: [0, top + 1.75, 5.2], deckY: top + 0.08,
     periscope: [0, top + 1.42, 4.9], searchlight: [0, top + 1.45, 5.9], // (the Q lamp: on the sail's cap, forward)
+    prop: [0, yc, -10.2], propR: 0.75,
   };
 }
 
@@ -144,12 +149,13 @@ export function modelMilitarySub(b) {
   b.box(-1.34, top + 6.6, 24.3, 1.34, top + 7.2, 26.2, dark);
   for (const [z, h] of [[21, 2.6], [23, 3.2], [25.5, 2.2]]) b.rod([0, top + 8, z], [0, top + 8 + h, z], 0.12, steel);
   b.box(-0.5, top + 7.4, 27.6, 0.5, top + 7.9, 28.5, glassy()); // the bridge windows at the front of the sail
-  stern(b, -47, 3.2, yc, hull, dark);
+  stern(b, -47, 3.2, yc, hull, dark, 0.5);
   b.box(-4.5, yc - 0.1, 34, 4.5, yc + 0.1, 37, hull); // bow planes
   return {
     sternZ: -50, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true,
     driver: [0, top + 8, 24], passenger: [0, top, 0], eye: [0, top + 9.5, 27], deckY: top + 0.15,
     periscope: [0, top + 8, 26.5], searchlight: [0, top + 8.05, 27.8], // (the Q lamp: atop the sail, forward)
+    prop: [0, yc, -50.3], propR: 2.4,
   };
 }
 const glassy = () => col('#1e2c3a');
@@ -163,6 +169,20 @@ function periscopeGeo() {
   PERI_GEO = b.build();
   return PERI_GEO;
 }
+
+const SONAR_R = 320, SONAR_V = 140, SONAR_SHOW = 7; // m it reaches; m/s the ping spreads; s the contacts stay
+
+const PROP_GEO = new Map();
+/** a five-bladed bronze propeller of radius R, spinning about z */
+function propGeo(R) {
+  if (PROP_GEO.has(R)) return PROP_GEO.get(R);
+  const parts = [new THREE.CylinderGeometry(R * 0.16, R * 0.1, R * 0.45, 8).rotateX(Math.PI / 2)];
+  for (let k = 0; k < 5; k++) parts.push(new THREE.BoxGeometry(R * 0.34, R * 0.9, R * 0.05).translate(0, R * 0.55, 0).rotateY(0.5).rotateZ((k / 5) * Math.PI * 2));
+  const g = mergeGeometries(parts);
+  PROP_GEO.set(R, g);
+  return g;
+}
+const PROP_MAT = new THREE.MeshLambertMaterial({ color: 0xb08a4a });
 
 export class Submarine {
   constructor(g, p, prev = null) {
@@ -185,7 +205,25 @@ export class Submarine {
     this.peri.scale.y = 0.01 * this.periScale;
     p.tilt.add(this.peri);
     this.nest = p.headLocal.clone(); // (the model's eye: on top of the sail)
-    this.periEye = new THREE.Vector3(0, 1.29 * this.periScale, 0.12 * this.periScale); // (the periscope's head, looking forward)
+    // the propeller, turning with the throttle, and the bubbles it leaves under water
+    const info = p.info || {};
+    this.prop = new THREE.Mesh(propGeo(info.propR || 0.5), PROP_MAT);
+    this.prop.userData.shared = true;
+    this.prop.position.set(...(info.prop || [0, 0, -(p.spec.length || 8) / 2]));
+    p.tilt.add(this.prop);
+    this.spin = 0;
+    this.bubbles = new Bubbles(g.scene);
+    this.propR = info.propR || 0.5;
+    this._pw = new THREE.Vector3();
+    // the sonar (G): its ring spreading through the water, and what it found
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 72).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x9ff7e0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    this.ring.visible = false;
+    this.ring.frustumCulled = false;
+    g.scene.add(this.ring);
+    this.pingT = 0;
+    this.contacts = null;
+    this.periEye = new THREE.Vector3(0, 1.29 * this.periScale, 0.32 * this.periScale); // (just in front of the periscope's lens: inside its head the big sub's view was black)
   }
 
   /** how deep it may go here: the least room under the hull here and just ahead along its heading */
@@ -230,6 +268,42 @@ export class Submarine {
     const next = this.level === SURFACE ? 'Surfacing' : this.level === PERISCOPE ? 'Periscope depth' : 'Diving deep';
     const more = this.level === PERISCOPE && max === PERISCOPE ? ': as deep as it goes here' : '';
     g.ui.toast(`${this.level === SURFACE ? '⬆' : '⬇'} ${next}${more}`, 2000);
+  }
+
+  /** G: a sonar ping. A ring spreads out through the water, and as it reaches them the minimap shows the boats,
+   * the shoals of fish and anything worth salvaging round about, where they were, for a few seconds */
+  ping(p) {
+    const g = this.g;
+    if (this.pingT > SONAR_SHOW - 1.5) return; // (let the last one spread first)
+    const found = [], add = (x, z, what, label) => {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < SONAR_R) found.push({ x, z, kind: 'sonar', what, label, at: d / SONAR_V, fade: 0 });
+    };
+    for (const b of g.traffic.boats) add(b.x, b.z, 'boat', 'Sonar: a boat');
+    for (const s of g.underwater.shoals) if (s) add(s.x, s.z, 'fish', 'Sonar: a shoal of fish');
+    for (const it of g.salvage.items) add(it.x, it.z, 'salvage', `Sonar: ${it.name || 'something to salvage'}`);
+    this.contacts = found;
+    this.pingT = SONAR_SHOW;
+    this.ringAt = [p.x, -this.depth, p.z];
+    this.ring.visible = true;
+    g.audio.sonar();
+    const n = (w) => found.filter((c) => c.what === w).length;
+    g.ui.toast(`🔊 Sonar ping · ${n('boat')} boats, ${n('fish')} shoals, ${n('salvage')} to salvage`, 2600, null, false);
+  }
+
+  _sonar(dt) {
+    if (!this.contacts) return;
+    this.pingT -= dt;
+    const t = SONAR_SHOW - this.pingT;
+    for (const c of this.contacts) c.fade = t < c.at ? 0 : Math.min(1, this.pingT / 2);
+    const r = t * SONAR_V;
+    this.ring.visible = r < SONAR_R;
+    if (this.ring.visible) {
+      this.ring.position.set(this.ringAt[0], this.ringAt[1], this.ringAt[2]);
+      this.ring.scale.setScalar(Math.max(0.1, r));
+      this.ring.material.opacity = 0.6 * (1 - r / SONAR_R);
+    }
+    if (this.pingT <= 0) this.contacts = null;
   }
 
   pre(dt, p, m, ctrl) {
@@ -283,12 +357,27 @@ export class Submarine {
     if (raised && this.peri.scale.y > 0.8 * this.periScale) p.headLocal.copy(this.peri.position).add(this.periEye);
     else p.headLocal.copy(this.nest);
     p.camUnder = this.level === DEEP && p.submerged; // (the chase view follows it down)
+    this._sonar(dt);
+    // the propeller: spun up by the throttle, and turning a little with the way the sub carries
+    const want = (p.throttle || 0) * 14 + (p.forwardSpeed || 0) * 0.6;
+    this.spin += (want - this.spin) * Math.min(1, dt * 1.5);
+    this.prop.rotation.z += this.spin * dt;
+    // bubbles from it while it's under water: more the harder it turns
+    p.tilt.updateMatrixWorld();
+    const w = this._pw.copy(this.prop.position).applyMatrix4(p.tilt.matrixWorld);
+    const fizz = w.y < TIDE.h - 0.4 ? Math.min(60, Math.abs(this.spin) * 3 + (this.depth - was) / Math.max(1e-4, dt) * 4) : 0;
+    this.bubbles.update(dt, w.x, w.y, w.z, fizz, 0.02 + this.propR * 0.015);
     const deeper = this.level < this.allowed ? 'E: dive' : this.level > SURFACE ? 'E: rise' : '';
     this.msg = `${LEVEL_NAMES[this.level]}${this.depth > 0.5 ? ` · ${this.depth.toFixed(0)} m` : ''}${deeper ? ` · ${deeper}` : this.level === SURFACE ? ' · too shallow to dive' : ''}`;
   }
 
   dispose(p) {
     p.tilt.remove(this.peri);
+    p.tilt.remove(this.prop);
+    this.bubbles.dispose();
+    this.g.scene.remove(this.ring);
+    this.ring.geometry.dispose();
+    this.ring.material.dispose();
     p.headLocal.copy(this.nest);
     p.camUnder = false;
     p.lift = 0;

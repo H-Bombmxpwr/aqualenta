@@ -191,6 +191,8 @@
     </div>
     <!-- a job you came upon: take it or leave it -->
     <div id="ask" class="hidden"><small id="ask-did"></small><b id="ask-t"></b><p id="ask-d"></p><div class="ask-row"><button id="ask-y"><kbd id="ask-ky">Y</kbd> Take it</button><button id="ask-n"><kbd id="ask-kn">X</kbd> Not now</button></div></div>
+    <!-- B: the big ships, one card to choose from (greyed where there's no room to move) -->
+    <div id="ship-pick" class="hidden"><small>Big ships · open water</small><div class="sp-row"></div><p class="desktop-only"><kbd>1</kbd>–<kbd>4</kbd> or click · <kbd>B</kbd> or <kbd>Esc</kbd> to close</p></div>
     <div id="radio" class="hidden"><div class="rd-set"><div class="rd-grille"></div><div class="rd-knobs"><i></i><i></i></div></div><div class="rd-body"><div class="rd-dial"><span id="radio-f">RADIO LAGUNA</span><b id="radio-needle"></b><em class="rd-lamp"></em></div><span id="radio-t"></span></div></div>
     <!-- the gondola's rhythm bar: stroke when the marker is in the green -->
     <div id="row-meter" class="hidden"><div class="rm-l">Row in time<span class="desktop-only">: tap <kbd>W</kbd></span></div><div class="rm-bar"><div class="rm-zone"></div><div class="rm-mk"></div></div><div class="rm-g" id="rm-g"></div></div>
@@ -252,6 +254,7 @@
     <div id="touch-pad" class="touch-only">
       <button id="touch-lamp" data-action="searchlight" aria-label="Searchlight"><svg class="ic"><use href="#i-lamp"/></svg></button>
       <button id="touch-quirk" data-action="ability" aria-label="Quirk"><svg class="ic"><use href="#i-spark"/></svg><span></span></button>
+      <button id="touch-sonar" class="hidden" data-action="sonar" aria-label="Sonar"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></button>
     </div>
     <button id="touch-boost" class="touch-only" aria-label="Boost"><span>Boost</span></button>
     <!-- touch: the whole toolbar, as a sheet of labelled tiles -->

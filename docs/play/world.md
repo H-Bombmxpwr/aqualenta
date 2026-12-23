@@ -40,7 +40,9 @@ pass, and on warm dry afternoons kids jump off the quay and swim.
 
 Here and there the city opens onto **lagoons**: open water with small wooded islands, some with a villa or
 a chapel and a little jetty. Lines of **bricole**, wooden posts lashed in threes, mark channels across the
-open water, and their lamps blink after dark and in fog. Lighthouses stand well out in the bigger basins, never
+open water where it's shallow; where it's deeper than about 5 m a moored buoy takes the post's place (yellow
+when it carries a lamp, red when not, and red and green either side of a canal mouth). Their lamps blink after
+dark and in fog. Lighthouses stand well out in the bigger basins, never
 close to one another. Herons, cormorants and jumping fish live out there.
 
 **Giant islands**, some over a kilometre across, rise out of their own lagoons. They have:

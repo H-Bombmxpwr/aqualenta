@@ -4,6 +4,7 @@
 // poplars, piles, ruined walls).
 import { hash, rngFrom, vnoise } from '../../core/rng.js';
 import { col, shade, mix, shades } from '../meshbuilder.js';
+import { postFits, buoy } from '../below/buoys.js';
 export { shades };
 
 export const CELL = 72; // grid cell size (layout.S, as a literal: layout imports the regions)
@@ -169,6 +170,7 @@ export function poplar(b, x, z, y, s = 1) {
 
 /** a wooden pile out of the water (top y1), with an obstacle */
 export function pile(out, x, z, y1 = 2.6, r = 0.16) {
+  if (!postFits(x, z)) return void buoy(out, x, z); // (over deep water: a buoy, below/buoys.js)
   out.plain.cyl(x, z, -1.2, y1, r, r * 0.85, 5, shade(WOOD, 0.85));
   out.obstacles.push({ g: [x, z], r: r + 0.15, a: 'pile' });
 }

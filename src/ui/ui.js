@@ -15,7 +15,7 @@ import { forTouch } from './touchText.js';
 const PAD = { throttleUp: 'RT', throttleDown: 'LT', steerLeft: 'left stick', steerRight: 'left stick', boost: 'A', autopilot: 'X', ability: 'B', searchlight: 'LB',
   fish: 'RB', camera: 'Y', map: 'Back', hud: 'L3', photo: 'R3', trial: 'D-pad ↑', minimap: 'D-pad ↓', cycleBoat: 'D-pad ←', favBoat: 'D-pad →', menu: 'Start' };
 const TOUCH = { throttleUp: 'stick up, or the lever (bottom right)', throttleDown: 'stick down, or the lever', cut: 'double-tap the lever', steerLeft: 'stick (bottom left)', steerRight: 'stick (bottom left)',
-  boost: 'Boost button', autopilot: '<svg class="ic"><use href="#i-wheel"/></svg>', ability: '<svg class="ic"><use href="#i-spark"/></svg> over boost (glows when ready), or tap the prompt', searchlight: '<svg class="ic"><use href="#i-lamp"/></svg> over boost', cycleBoat: 'Menu › Boats', favBoat: 'Menu › Boats',
+  sonar: 'the sonar button over boost (in a sub)', boost: 'Boost button', autopilot: '<svg class="ic"><use href="#i-wheel"/></svg>', ability: '<svg class="ic"><use href="#i-spark"/></svg> over boost (glows when ready), or tap the prompt', searchlight: '<svg class="ic"><use href="#i-lamp"/></svg> over boost', cycleBoat: 'Menu › Boats', favBoat: 'Menu › Boats',
   barge: 'Menu › Boats › Big ships', garbage: 'tap the prompt (in the barge)', fish: 'tap the prompt / panel', trial: 'Menu › Trials', photo: 'Menu › Photo mode', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: '<svg class="ic"><use href="#i-map"/></svg> in the dock, or tap the minimap', menu: '<svg class="ic"><use href="#i-menu"/></svg> top left', hud: 'Menu › Hide the HUD', minimap: 'Menu › Minimap', fullscreen: 'Menu › Full screen', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
 const GROUPS = { drive: 'Driving', do: 'Things to do', screen: 'Camera & screen', sail: 'Sailing' };
 const NOTES = {
@@ -301,6 +301,38 @@ export class UI {
   closeSheet() {
     $('touch-sheet').classList.add('hidden');
     document.body.classList.remove('sheet-open');
+  }
+
+  /** B: the big-ship picker. ships: [{ type, name, ok, cur }]; pick(type) on 1-4, a click or a tap */
+  openShipPick(ships, pick) {
+    const el = $('ship-pick'), row = el.querySelector('.sp-row');
+    row.innerHTML = ships.map((s, i) => `<button data-v="${s.type}"${s.ok ? '' : ' disabled'} class="${s.cur ? 'on' : ''}"><kbd class="desktop-only">${i + 1}</kbd> ${s.name}<em>${s.cur ? 'aboard' : s.ok ? '' : 'no room here'}</em></button>`).join('');
+    const choose = (s) => { if (s && s.ok && !s.cur) { this.closeShipPick(); pick(s.type); } };
+    row.querySelectorAll('button').forEach((b, i) => this._press(b, () => choose(ships[i])));
+    // while it's up, 1-4 choose and Esc closes (before the game sees the key)
+    this._shipKeys = (e) => {
+      const n = /^Digit([1-9])$/.exec(e.code);
+      if (n) { e.preventDefault(); e.stopImmediatePropagation(); choose(ships[Number(n[1]) - 1]); }
+      else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.closeShipPick(); }
+    };
+    window.addEventListener('keydown', this._shipKeys, true);
+    el.classList.remove('hidden');
+  }
+
+  get shipPickOpen() { return !$('ship-pick').classList.contains('hidden'); }
+
+  closeShipPick() {
+    $('ship-pick').classList.add('hidden');
+    if (this._shipKeys) window.removeEventListener('keydown', this._shipKeys, true);
+    this._shipKeys = null;
+  }
+
+  /** touch: the sonar button, there only in a submarine */
+  setSonar(on) {
+    if (on === this._sonarOn) return;
+    this._sonarOn = on;
+    const b = $('touch-sonar');
+    if (b) b.classList.toggle('hidden', !on);
   }
 
   /** touch: the quirk button says what the boat's quirk is, and glows when there's something to do with it */

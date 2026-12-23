@@ -16,6 +16,7 @@ import { buildIslands, islandSdf } from './islands.js';
 import { buildGiants } from './giantIslands.js';
 import { buildRegions, regionStyle, inRegionLagoon } from './regions/index.js';
 import { buildChannelMarkers } from './channels.js';
+import { postFits, buoy, BUOY } from './below/buoys.js';
 
 const WALL_COLORS = shades([
   '#d9a55b', '#c8603f', '#e08f6a', '#e3a6a0', '#efdcb5', '#b5523b',
@@ -918,10 +919,14 @@ function canalMouth(out, ci, cj) {
       const x = nx + o[0] * 7 + a[0] * sgn * (hw + 1.6), z = nz + o[1] * 7 + a[1] * sgn * (hw + 1.6);
       if (sdfGrid(x, z) < 1) continue;
       const red = sgn < 0;
-      pole(out.plain, x, z, 0.2, -1, 3.4, red ? RED_POST : GREEN_POST);
-      out.glow.box(x - 0.15, 3.75, z - 0.15, x + 0.15, 4.05, z + 0.15, col(red ? '#ff6a5a' : '#6aff8a'));
-      out.obstacles.push({ g: [x, z], r: 0.4, a: 'pile' });
-      out.navLights.push({ g: [x, z], y: 4.2, kind: red ? 'red' : 'green' });
+      // a striped post where it's shallow enough to drive one in; over deeper water a red or green buoy (below/buoys.js)
+      let top = 3.75;
+      if (postFits(x, z)) {
+        pole(out.plain, x, z, 0.2, -1, 3.4, red ? RED_POST : GREEN_POST);
+        out.obstacles.push({ g: [x, z], r: 0.4, a: 'pile' });
+      } else top = buoy(out, x, z, { tint: red ? BUOY.red : BUOY.green });
+      out.glow.box(x - 0.15, top, z - 0.15, x + 0.15, top + 0.3, z + 0.15, col(red ? '#ff6a5a' : '#6aff8a'));
+      out.navLights.push({ g: [x, z], y: top + 0.45, kind: red ? 'red' : 'green' });
     }
   }
 }

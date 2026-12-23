@@ -20,8 +20,11 @@ export const depthFor = (sdf) => (sdf <= 0 ? 0 : Math.min(MAX, QUAY + SLOPE * sd
 
 /** the seabed's height (m, datum 0) under world point (x, z): the walled-quay bed, or a natural shore's ground
  * where that's higher. Under quay-walled land it stays at the walls' foot */
-export function bedAt(x, z) {
-  const [gx, gz] = toGrid(x, z), s = sdfGrid(gx, gz);
+export const bedAt = (x, z) => bedGrid(...toGrid(x, z));
+
+/** the same, at a grid point (where the world's builders work) */
+export function bedGrid(gx, gz) {
+  const s = sdfGrid(gx, gz);
   return Math.max(s <= 0 ? -QUAY : -depthFor(s), shoreGround(gx, gz));
 }
 

@@ -9,7 +9,7 @@ import { whereAmI } from '../../world/whereAmI.js';
 // what the map's markers are, for the legend and a tap on one
 const MARKER_NAMES = {
   taxi: 'Fares waiting', dest: 'Where to', dock: 'Cargo to collect', fire: 'Fires', debris: 'Floating junk', bottle: 'Message bottles',
-  view: 'Viewpoints', lion: 'Lions', fruit: 'Fruit stands', ferry: 'People stranded', raft: 'Rafts',
+  view: 'Viewpoints', sonar: 'Sonar contacts', lion: 'Lions', fruit: 'Fruit stands', ferry: 'People stranded', raft: 'Rafts',
   'air-rescue': 'Sea rescue (helicopter)', 'air-taxi': 'Air taxi', 'air-race': 'Ring race', 'air-photo': 'Aerial photos', 'air-hospital': 'Hospital pad',
   'town-board': 'Town jobs', 'town-stop': 'Town job stops',
 };
@@ -34,6 +34,8 @@ export const mapMethods = {
     if (this.player.type === 'market') this.jobs._around(this.player.x, this.player.z, 5, (c) => { for (const st of c.fruit) fr.push({ x: st.water[0], z: st.water[1], kind: 'fruit' }); });
     const vm = this.abilities && this.abilities.lineMarker;
     if (vm) fr.push(vm);
+    const so = this.abilities && this.abilities.special && this.abilities.special.contacts; // (a sub's sonar echoes)
+    if (so) fr.push(...so);
     return f.length || j.length || l.length || fr.length ? a.concat(f, j, l, fr) : a;
   },
 

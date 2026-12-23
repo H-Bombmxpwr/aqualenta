@@ -218,6 +218,11 @@ export const CHECKS = [
     await sleep(9000);
     const cam = await page.ev(`JSON.stringify({ y: ${G}.camera.position.y, under: ${G}.underwater.under, lift: ${G}.player.lift })`);
     ok(JSON.parse(cam).under && JSON.parse(cam).lift < -20, `deep dive: the camera didn't follow it down: ${cam}`);
+    // G: a sonar ping spreads its ring and puts what it found on the minimap
+    await page.ev(`(${G}.action('sonar'), 1)`);
+    await sleep(1200);
+    const so = await page.ev(`JSON.stringify({ ring: ${G}.abilities.special.ring.visible, n: (${G}.abilities.special.contacts || []).length, shown: ${G}._markers().filter((m) => m.kind === 'sonar').length })`);
+    ok(JSON.parse(so).ring && JSON.parse(so).shown === JSON.parse(so).n, `no sonar ping: ${so}`);
     await reset(page);
   }],
 
@@ -235,16 +240,30 @@ export const CHECKS = [
     await reset(page);
   }],
 
-  ['big ships spawn where there is room', async (page) => {
+  ['big ships: B opens the picker, 1 and 2 choose, each set down where there is room', async (page) => {
     await teleport(page, 'port');
+    const key = (code) => page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: '${code}', bubbles: true })), 1)`);
     await page.ev(`(${G}.action('barge'), 1)`);
+    await sleep(300);
+    ok(await page.ev(`${G}.ui.shipPickOpen`), 'B did not open the big-ship picker');
+    const n = await page.ev(`document.querySelectorAll('#ship-pick button').length`);
+    ok(n === 4, `the picker lists ${n} ships`);
+    await key('Digit1');
     await sleep(500);
     let s = await boatState(page);
-    ok(s.type === 'barge', `B at the port gave ${s.type}`);
+    ok(s.type === 'barge' && !(await page.ev(`${G}.ui.shipPickOpen`)), `1 in the picker gave ${s.type}`);
     await page.ev(`(${G}.action('barge'), 1)`);
+    await sleep(300);
+    // (the next one with room here: the cruise ship needs far more than the barges)
+    const i = await page.ev(`[...document.querySelectorAll('#ship-pick button')].findIndex((b) => !b.disabled && !b.classList.contains('on'))`);
+    ok(i > 0, 'no other big ship has room at the port');
+    await key(`Digit${i + 1}`);
     await sleep(500);
     s = await boatState(page);
-    ok(s.type !== 'barge', 'B again did not move on to the next big ship');
+    ok(s.type !== 'barge', `${i + 1} in the picker left you in the barge`);
+    await page.ev(`(${G}.action('barge'), 1)`);
+    await key('Escape');
+    ok(!(await page.ev(`${G}.ui.shipPickOpen`)), 'Esc did not close the picker');
     await reset(page);
   }],
 

@@ -15,7 +15,8 @@
 | Searchlight (after dark): a lamp rises on the bow, sized to the boat (on a submarine's tower) | {kbd}`Q` | LB | lamp button, over the quirk |
 | Next boat (in a big ship: back to your own; under water: the other small sub) | {kbd}`V` | | Menu → Boats |
 | Your saved boat | {kbd}`R` | | |
-| Big ships, wherever there's room: barge, garbage barge, cruise ship, military submarine, in turn | {kbd}`B` | | Menu → Boats → Big ships |
+| Big ships: a card of the four (barge, garbage barge, cruise ship, military submarine), {kbd}`1`–{kbd}`4` to pick | {kbd}`B` | | Menu → Boats → Big ships |
+| Submarine sonar ping | {kbd}`G` | | the sonar button (in a sub) |
 
 Backing up ({kbd}`S` with the boat going astern), the helm works as a car's does: the stern swings the way
 you steer. Knocked backwards off a wall with the throttle still ahead, it doesn't: left stays left.

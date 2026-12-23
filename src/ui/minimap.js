@@ -590,6 +590,20 @@ export class Minimap {
         else { g.beginPath(); g.moveTo(x, y - r * 0.6); g.lineTo(x + r * 0.35, y + r * 0.4); g.lineTo(x - r * 0.35, y + r * 0.4); g.closePath(); g.fill(); }
         continue;
       }
+      if (m.kind === 'sonar') {
+        // a sub's sonar echo: pale green, fading out (a ring for a boat, a scatter for fish, a diamond to salvage)
+        if (!m.fade) continue;
+        const r = o.big ? 5 : 3.6;
+        g.save();
+        g.globalAlpha = m.fade;
+        g.strokeStyle = g.fillStyle = '#9ff7e0';
+        g.lineWidth = 1.6;
+        if (m.what === 'boat') { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); }
+        else if (m.what === 'fish') for (const [a, b] of [[-1, 0], [1, -0.6], [0.4, 1], [-0.5, -1]]) { g.beginPath(); g.arc(x + a * r * 0.6, y + b * r * 0.6, 1.1, 0, Math.PI * 2); g.fill(); }
+        else { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); }
+        g.restore();
+        continue;
+      }
       if (m.kind === 'bottle') {
         g.fillStyle = PAL.bottle;
         g.beginPath(); g.arc(x, y, 2.6, 0, Math.PI * 2); g.fill();

@@ -10,6 +10,7 @@ import { S, cellOpen, toGrid } from './layout.js';
 import { islandSdf } from './islandLayout.js';
 import { inRegionLagoon } from './regions/index.js';
 import { col, shade } from './meshbuilder.js';
+import { postFits, buoy } from './below/buoys.js';
 
 const WG = 560; // waypoint lattice (m)
 const STEP = 40, HALF = 11; // posts: spacing along a channel, offset either side
@@ -60,6 +61,15 @@ function channel(I, J, l) {
 }
 
 function bricola(out, x, z, lit, seed, big = false) {
+  // (out over deep water a buoy marks the channel instead: below/buoys.js)
+  if (!postFits(x, z)) {
+    const top = buoy(out, x, z, { lit, big });
+    if (lit) {
+      out.glow.box(x - 0.13, top, z - 0.13, x + 0.13, top + 0.25, z + 0.13, LAMP);
+      out.navLights.push({ g: [x, z], y: top + 0.4, kind: 'amber' });
+    }
+    return;
+  }
   const { plain } = out;
   const rng = rngFrom(seed, 0, 9963);
   const parts = big ? 5 : 3, lean = big ? 0.6 : 0.35;

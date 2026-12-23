@@ -862,6 +862,25 @@ body.touch #radio #radio-t { font-size: 0.78rem; }
 body.touch #ask kbd { display: none; }
 body.menu-open #ask, body.photo-mode #ask, body:not(.playing) #ask { visibility: hidden; }
 
+/* ---- B: the big-ship picker (the job card's look) ---- */
+#ship-pick {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 16; width: min(420px, 88vw);
+  padding: 0.85rem 1.1rem 0.8rem; border-radius: 14px; color: #fbf1dc; font: 1rem/1.4 Georgia, serif; text-align: center;
+  background: linear-gradient(180deg, rgba(255, 236, 196, 0.08), rgba(255, 236, 196, 0) 40%), linear-gradient(180deg, rgba(38, 28, 20, 0.92), rgba(24, 17, 12, 0.92));
+  border: 1px solid rgba(214, 178, 106, 0.75);
+  box-shadow: 0 0 0 3px rgba(24, 17, 12, 0.55), 0 0 0 4px rgba(214, 178, 106, 0.35), 0 14px 34px rgba(0, 0, 0, 0.45);
+}
+#ship-pick.hidden { display: none; }
+#ship-pick small { display: block; font-style: italic; opacity: 0.8; font-size: 0.85rem; margin-bottom: 0.5rem; }
+#ship-pick .sp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+#ship-pick button { padding: 0.5rem 0.6rem; border-radius: 12px; border: 1px solid rgba(214, 178, 106, 0.85); background: rgba(214, 178, 106, 0.22); color: #ffe39a; font: 600 0.95rem Georgia, serif; cursor: pointer; }
+#ship-pick button:hover:not(:disabled) { background: rgba(214, 178, 106, 0.45); }
+#ship-pick button.on { background: rgba(200, 96, 63, 0.75); color: #fff; }
+#ship-pick button:disabled { opacity: 0.4; cursor: default; }
+#ship-pick button em { display: block; font: italic 0.72rem Georgia, serif; opacity: 0.8; }
+#ship-pick kbd { display: inline-block; min-width: 1.2em; padding: 0 0.25em; border-radius: 4px; border: 1px solid rgba(214, 178, 106, 0.7); font: 700 0.78rem/1.4 Georgia, serif; }
+#ship-pick p { margin: 0.55rem 0 0; font-size: 0.8rem; opacity: 0.75; }
+
 /* ---- the gondola's rhythm bar ---- */
 #row-meter {
   position: fixed; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 62px); transform: translateX(-50%); z-index: 13;
@@ -1279,6 +1298,7 @@ body.touch #touch-lamp { width: 46px !important; height: 46px !important; }
 body.touch #touch-lamp.on { background: rgba(255, 220, 140, 0.45); color: #fff; }
 body.touch #touch-quirk span { position: absolute; right: calc(100% + 6px); white-space: nowrap; font-size: 0.68rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: rgba(24, 20, 16, 0.55); color: #f3e2b8; pointer-events: none; }
 body.touch #touch-quirk.dim { opacity: 0.45; }
+body.touch #touch-sonar.hidden { display: none; }
 body.touch #touch-quirk.ready { background: rgba(200, 96, 63, 0.85); color: #fff; animation: quirk-glow 1.2s ease-in-out infinite; }
 @keyframes quirk-glow { 50% { box-shadow: inset 0 0 0 2px #ffe2a8, 0 0 18px 4px rgba(255, 190, 110, 0.6); } }
 body.touch #touch-lever { right: calc(var(--t-r) + 86px); bottom: var(--t-b); width: 54px; height: min(48vh, 230px); }
