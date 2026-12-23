@@ -66,6 +66,7 @@ each town stands on its own, with open water round it, and the three kinds of to
   <figure><img src="../_static/tp/arsenale.jpg" alt="" /><figcaption>Walled shipyard</figcaption></figure>
   <figure><img src="../_static/tp/port.jpg" alt="" /><figcaption>Mainland port</figcaption></figure>
   <figure><img src="../_static/tp/riverLocks.jpg" alt="" /><figcaption>River &amp; locks</figcaption></figure>
+  <figure><img src="../_static/tp/grandBridge.jpg" alt="" /><figcaption>Grand bridge</figcaption></figure>
 </div>
 
 ### Towns

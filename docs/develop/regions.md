@@ -1,6 +1,6 @@
 # Regions
 
-<p class="lede">The ten kinds of place beyond the city, and how to add an eleventh.</p>
+<p class="lede">The eleven kinds of place beyond the city, and how to add a twelfth (the full checklist is `ADDING_A_LOCATION.md` in the repository root).</p>
 
 Each region kind is one file in `src/world/regions/`. A kind is a plain object that answers a handful of
 questions about itself. `regions/index.js` places the regions and asks those questions on behalf of the rest of
@@ -12,7 +12,7 @@ src/world/regions/
   kit.js             shared helpers: shapes, frames, terrain, props, planning by cell
   fishingTown.js     paintedVillage.js   glassworks.js        towns
   marsh.js           fishFarms.js        ruins.js             lagoon places
-  lido.js            arsenale.js         port.js   riverLocks.js
+  lido.js            arsenale.js         port.js   riverLocks.js   grandBridge.js
   riverWorks.js      the working lock gates and swing bridges
 ```
 
@@ -27,6 +27,7 @@ src/world/regions/
   <figure><img src="../_static/tp/arsenale.jpg" alt="" loading="lazy" /><figcaption>arsenale</figcaption></figure>
   <figure><img src="../_static/tp/port.jpg" alt="" loading="lazy" /><figcaption>port</figcaption></figure>
   <figure><img src="../_static/tp/riverLocks.jpg" alt="" loading="lazy" /><figcaption>riverLocks</figcaption></figure>
+  <figure><img src="../_static/tp/grandBridge.jpg" alt="" loading="lazy" /><figcaption>grandBridge</figcaption></figure>
 </div>
 
 ## The kind interface
@@ -48,6 +49,7 @@ src/world/regions/
 | `mapKind(r, gx, gz)` | | `2` for built works (quays, dikes) rather than natural land. |
 | `mapSdf(r, gx, gz)` | | A simpler outline for the map than `sdf` (the port leaves out its ships and causeway piers). |
 | `mapShapes(r)` | | Polygons the map draws over the land: `[{ poly: [[gx, gz], …], fill, stroke? }]` (the port's ships, cranes, containers, causeway). |
+| `labels(r)` | | Extra names for the big map: `[{ text, g: [gx, gz] }]` (the grand bridge's two quarters). |
 | `trafficLoop(r)` | | A closed loop of grid points that a couple of AI barges follow while the player is in the region. |
 | `edge(r, axis, i, j)` | town | Its own canal plan: is this grid edge a canal? |
 | `major(r, axis, i, j)` | town | Its grand canal's half width on this edge (0 for none). |

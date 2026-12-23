@@ -447,13 +447,21 @@ export class Traffic {
     this.loopT = 30; // (a frame count: try again in half a second)
     const pts = this._loopPts(reg);
     if (!pts) return;
-    const taken = this.boats.filter((b) => b.loop).map((b) => b.loopI);
+    // spread out round the loop: each new one at least an even share of the loop's length (along it) from
+    // every other, measured in metres (the points bunch up on the corners, so counting points let them queue
+    // nose to tail)
+    const cum = [0];
+    for (let i = 1; i <= pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i % pts.length]; cum.push(cum[i - 1] + Math.hypot(bx - ax, bz - az)); }
+    const per = cum[pts.length], gap = per / ((reg.K.loopCount || 2) + 1);
+    const along = (b) => { const [ax, az] = pts[b.loopI], [bx, bz] = pts[(b.loopI + 1) % pts.length]; return cum[b.loopI] + Math.min(Math.hypot(bx - ax, bz - az), Math.hypot(b.x - ax, b.z - az)); };
+    const taken = this.boats.filter((b) => b.loop).map(along);
     const order = pts.map((_, i) => i).sort(() => Math.random() - 0.5);
     for (const i of order) {
       const [x, z] = pts[i];
       const d = Math.hypot(x - player.x, z - player.z);
       if (d < 150 || d > (reg.K.loopFar || 340)) continue; // out of sight, but not so far it's culled at once
-      if (taken.some((j) => Math.min(Math.abs(j - i), pts.length - Math.abs(j - i)) < pts.length / 6)) continue;
+      if (taken.some((s) => { const dd = Math.abs(s - cum[i]); return Math.min(dd, per - dd) < gap; })) continue;
+      if (this.boats.some((o) => Math.hypot(o.x - x, o.z - z) < o.spec.L / 2 + 80)) continue; // (nor on top of other traffic)
       const kinds = reg.K.loopBoats || ['barge'];
       const b = this._create(kinds[Math.floor(Math.random() * kinds.length)], null, null, 0, x, z);
       b.loop = pts; b.loopI = i;

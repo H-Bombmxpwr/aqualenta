@@ -103,7 +103,7 @@ export class Deliveries {
       if (dd < nd) { nd = dd; near = d; }
     }
     if (!near || nd > 6 + player.beam * 0.5) { this.hold = 0; return near && nd < 45 ? 'Loading dock: stop alongside for a delivery' : null; }
-    if (player.speed > 1.2) { this.hold = 0; return 'Loading dock: stop alongside for a delivery'; }
+    if (player.speed > 1.2 || player.lift > 1) { this.hold = 0; return 'Loading dock: stop alongside for a delivery'; }
     this.hold += dt;
     if (this.hold > 1.2) { this.hold = 0; this._start(player, near); return null; }
     return `Loading ${cap} crate${cap > 1 ? 's' : ''}…`;
@@ -136,7 +136,7 @@ export class Deliveries {
       time: j.daily ? j.t : left > 0 ? left : null, up: !!j.daily, dist: d, at: [wx, wz], bearing: Math.atan2(dx, dz) - player.heading,
       sub: j.daily ? `${j.knocks || 0} knock${j.knocks === 1 ? '' : 's'} (+${(j.knocks || 0) * 5} s) · stop at the quay to finish` : `${j.crates} crate${j.crates > 1 ? 's' : ''} · ${Math.round(intact * 100)}% intact · €${Math.round(j.pay * intact)}${left > 0 ? ' + speed bonus' : ''}`,
     });
-    if (d < 7 + player.beam * 0.5 && player.speed < 1.3) {
+    if (d < 7 + player.beam * 0.5 && player.speed < 1.3 && !(player.lift > 1)) {
       const pay = Math.round(j.pay * intact), bonus = left > 0 ? Math.round(j.pay * 0.3 * intact) : 0;
       this.jobs.earn(pay + bonus);
       this.jobs.deliveries = (this.jobs.deliveries || 0) + 1;

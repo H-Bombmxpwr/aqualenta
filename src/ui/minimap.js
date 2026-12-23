@@ -33,7 +33,7 @@ const TILE = 192, STEP = 4; // region land: contoured in world-space tiles (m), 
 const KIND_COL = {
   fishingTown: '#eb9f5a', paintedVillage: '#eaa6bd', glassworks: '#86c3c6', // (the towns: clear of the city's sand and of each other)
   marsh: '#a9b47c', fishFarms: '#8fae73', ruins: '#bfb08c', lido: '#eadca8',
-  arsenale: '#c47c64', port: '#c9c4b8', riverLocks: '#b3c47a',
+  arsenale: '#c47c64', port: '#c9b28c', riverLocks: '#b3c47a', grandBridge: '#d8c7a2',
 };
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
 const MAX_RANGE = 2500; // m: the big map zoomed right out (see game/map.js)
@@ -190,6 +190,8 @@ export class Minimap {
     for (const r of regionsNear(gx, gz, span)) {
       const [x, z] = toWorld(r.cx, r.cz);
       L(r.name || r.K.label, x, z, r.type === 'town' ? 16 : 14, r.type === 'town' ? '#fff3dc' : '#f1ead2', 9999, r.K.label);
+      // (and any names of its own parts: the grand bridge's two quarters)
+      if (r.K.labels) for (const l of r.K.labels(r)) { const [lx, lz] = toWorld(l.g[0], l.g[1]); L(l.text, lx, lz, 12, '#efe4c8', 3000, null, false); }
     }
     // districts of the city (where the middle of one is city, not water or a region)
     const d0i = Math.floor((ci - rc) / DISTRICT), d1i = Math.floor((ci + rc) / DISTRICT);

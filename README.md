@@ -44,11 +44,11 @@ Keys can be remapped in the Controls panel. Touch controls appear on phones.
 - **Boats:** sixteen to drive, from a skiff and a rowed gondola to a hydrofoil, a fireboat, an amphibious duck
   boat and a seaplane, plus three big ships for the lakes (B cycles them: a barge, a garbage barge
   with a crane and a 190 m cruise ship, which also sails the biggest lakes on its own), and a paint shop.
-- **World:** canal mazes, lagoons, islands, giant islands with rivers, and ten regions. The regions are a fishing
+- **World:** canal mazes, lagoons, islands, giant islands with rivers, and eleven regions. The regions are a fishing
   town, a painted village, glassworks, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled
-  shipyard, a port and a river with locks.
+  shipyard, a port, a river with locks and a grand bridge between two town quarters.
 - **Things to do:** speed trials, a regatta, taxi fares, deliveries, parking, fishing, firefighting, salvage,
-  postcards, a quest to collect thirteen lions across the regions (with charts to buy),
+  postcards, a quest to collect fourteen lions across the regions (with charts to buy),
   trophies, police chases and a daily challenge with a shared leaderboard.
 - **Living city:** traffic that follows the time of day, people on the quays, festa nights with fireworks.
 - **Weather and tides:** day and night, rain, fog and storms, acqua alta, and a tide planner.

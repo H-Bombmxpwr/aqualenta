@@ -31,25 +31,56 @@ const DESC = {
 };
 const ICON = { rescue: '🚁', taxi: '🛩', race: '🏁', photo: '📷' };
 const COLOUR_NAME = { rescue: 'orange', taxi: 'blue', race: 'gold', photo: 'violet' };
+const BADGE_R = 450; // m: the beam's icon shows only this close (from further off, the coloured light alone)
 const PICK_R = 26, PICK_V = 2.5; // m, m/s: right beside the stage, and all but stopped
 
-/** a round badge for an offer's beam: its colour and its icon, drawn once */
 const badgeTex = {};
+/** a badge for an offer's beam, drawn in the game's own style rather than an emoji: a dark lacquer disc with a
+ *  rim in the job's colour, and a brass line-art icon (a lifebuoy, a suitcase, a gold ring, a camera) */
 function badge(kind) {
   if (badgeTex[kind] || typeof document === 'undefined') return badgeTex[kind] || null;
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
   const col = '#' + KIND_COL[kind].toString(16).padStart(6, '0');
-  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2);
-  g.fillStyle = 'rgba(24,17,12,0.85)'; g.fill();
-  g.lineWidth = 8; g.strokeStyle = col; g.stroke();
-  g.font = '64px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(ICON[kind], 64, 70);
+  const disc = g.createRadialGradient(64, 52, 6, 64, 64, 58);
+  disc.addColorStop(0, '#3a2c20'); disc.addColorStop(1, '#17110c');
+  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.fillStyle = disc; g.fill();
+  g.lineWidth = 7; g.strokeStyle = col; g.stroke();
+  g.beginPath(); g.arc(64, 64, 47, 0, Math.PI * 2); g.lineWidth = 1.5; g.strokeStyle = 'rgba(230,201,142,0.55)'; g.stroke();
+  const brass = g.createLinearGradient(0, 30, 0, 98);
+  brass.addColorStop(0, '#f6dfa6'); brass.addColorStop(1, '#b8904a');
+  g.strokeStyle = brass; g.fillStyle = brass; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round';
+  g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowOffsetY = 2; g.shadowBlur = 2;
+  const P = new Path2D();
+  if (kind === 'rescue') {
+    // a lifebuoy: a ring with four bands and a rope loop
+    g.beginPath(); g.arc(64, 64, 24, 0, Math.PI * 2); g.lineWidth = 11; g.stroke();
+    g.strokeStyle = col; g.lineWidth = 12;
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; g.beginPath(); g.arc(64, 64, 24, a - 0.22, a + 0.22); g.stroke(); }
+    g.strokeStyle = brass; g.lineWidth = 2.5; g.beginPath(); g.arc(64, 64, 33, 0, Math.PI * 2); g.stroke();
+  } else if (kind === 'taxi') {
+    // a suitcase with a handle and straps
+    P.roundRect(38, 50, 52, 36, 6); g.stroke(P);
+    g.beginPath(); g.moveTo(54, 50); g.lineTo(54, 40); g.lineTo(74, 40); g.lineTo(74, 50); g.stroke();
+    g.lineWidth = 4; g.beginPath(); g.moveTo(50, 52); g.lineTo(50, 84); g.moveTo(78, 52); g.lineTo(78, 84); g.stroke();
+  } else if (kind === 'race') {
+    // a gold ring seen at an angle, with a pennant flying through it
+    g.beginPath(); g.ellipse(64, 66, 26, 20, -0.35, 0, Math.PI * 2); g.lineWidth = 7; g.stroke();
+    g.lineWidth = 4; g.beginPath(); g.moveTo(44, 92); g.lineTo(80, 38); g.stroke();
+    g.beginPath(); g.moveTo(80, 38); g.lineTo(96, 44); g.lineTo(76, 54); g.closePath(); g.fill();
+  } else {
+    // a bellows camera: a body, a lens, a flash
+    P.roundRect(36, 50, 56, 36, 6); g.stroke(P);
+    g.beginPath(); g.moveTo(48, 50); g.lineTo(54, 42); g.lineTo(70, 42); g.lineTo(76, 50); g.stroke();
+    g.beginPath(); g.arc(64, 68, 11, 0, Math.PI * 2); g.lineWidth = 5; g.stroke();
+    g.beginPath(); g.arc(84, 58, 2.5, 0, Math.PI * 2); g.fill();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return (badgeTex[kind] = t);
 }
+
 
 
 const RING_R = 17, RING_Y = 95, RINGS = 8;
@@ -151,7 +182,7 @@ export class AirJobs {
     if (tex) {
       const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, sizeAttenuation: false }));
       b.scale.setScalar(0.065);
-      b.position.y = 150;
+      b.position.y = 60;
       b.renderOrder = 3;
       g.add(b);
       g.userData.badge = b;
@@ -165,7 +196,7 @@ export class AirJobs {
     const w = Math.max(1, d / 420);
     beam.userData.col.scale.set(w, 1, w);
     beam.userData.col.material.opacity = (0.22 + 0.08 * Math.sin(performance.now() / 400 + beam.position.x)) * k * (d < 60 ? 0.5 : 1);
-    if (beam.userData.badge) beam.userData.badge.visible = d > 90;
+    if (beam.userData.badge) beam.userData.badge.visible = d > 60 && d < BADGE_R;
   }
 
   /** the same, for a beam inside something else (a taxi stop, the hospital) at world (x, z) */
@@ -173,7 +204,7 @@ export class AirJobs {
     const d = Math.hypot(x - player.x, z - player.z), w = Math.max(1, d / 420);
     beam.userData.col.scale.set(w, 1, w);
     beam.userData.col.material.opacity = d < 60 ? 0.14 : 0.3;
-    if (beam.userData.badge) beam.userData.badge.visible = d > 90;
+    if (beam.userData.badge) beam.userData.badge.visible = d > 60 && d < BADGE_R;
   }
 
   _disposeBeam(b) {

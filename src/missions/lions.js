@@ -1,5 +1,5 @@
 // The lions: the game's long quest. Thirteen core lions stand in every world
-// (the same thirteen, each with its name); find one and it goes into your
+// (the same fourteen, each with its name); find one and it goes into your
 // collection for good, whichever world you found it in. Ten keep watch over the
 // ten kinds of region (the salt marsh, the glassworks, the port…), each on a
 // little gilded boat of its own, moored off the nearest region of its kind,
@@ -102,7 +102,7 @@ export function placeLions(startX, startZ, want = 12) {
 }
 
 /** a winged lion on a plinth, facing +z, base at y = 0 */
-/** kind: false (bronze, on grey stone: the thirteen), true (gold, on pale marble: found by luck) or 'silver'
+/** kind: false (bronze, on grey stone: the fourteen), true (gold, on pale marble: found by luck) or 'silver'
  *  (polished silver, on a black obsidian plinth: each world's own) */
 export function modelLion(b, gold = false, plinth = true) {
   const silver = gold === 'silver';
@@ -217,6 +217,8 @@ export const CORE = [
   { id: 'island', name: 'Hillside lion', need: 'duck', how: 'up on an island’s slope near the city: only a boat that can drive ashore reaches it' },
   { id: 'column', name: 'Column lion', need: 'seaplane', how: 'atop a tall column over the city’s rooftops: fly low past it in the seaplane' },
   { id: 'rio', name: 'Canal lion', need: 'gondola', how: 'up the narrowest canal near the start: it shows itself only to a gondolier' },
+  // (newer places go on the end, so older saves that kept only a count still mean the same lions)
+  { id: 'grandBridge', name: 'Bridge lion', region: 'grandBridge' },
 ];
 for (const c of CORE) if (c.region) c.how = `aboard a little gilded boat moored off the nearest ${REGIONS[c.region].label.toLowerCase()}`;
 export const N_LIONS = CORE.length;
@@ -252,7 +254,7 @@ export class Lions {
     this.scene = scene;
     this.h = hooks;
     const b = new MeshBuilder(false);
-    modelLion(b); // the thirteen: bronze lions, on grey stone
+    modelLion(b); // the fourteen: bronze lions, on grey stone
     this.geo = b.build();
     const lb = new MeshBuilder(false);
     modelLion(lb, true); // gold lions: found by luck, adrift anywhere
@@ -416,7 +418,7 @@ export class Lions {
     if (rio) lions.push({ ...rio, ...this._afloat(rio), core: idx('rio'), rio: true });
     // this world's silver lion: anywhere in the world, not just round the start: a quay 1.2-5 km off in a
     // direction the seed picks (the same spot every visit); failing a city there, another bearing; at worst near the start
-    // and of any bronze lion's kind, as the seed says: on a gilded boat off one of the ten regions, up an island's
+    // and of any bronze lion's kind, as the seed says: on a gilded boat off one of the eleven regions, up an island's
     // slope (the duck boat's), atop a column (the seaplane's) or up a narrow canal (the gondola's); a kind that
     // can't be placed out there falls back to a raft by a quay
     const kind = this._forceSilver || CORE[Math.floor(hash(1, 2, 9144) * CORE.length) % CORE.length].id; // (_forceSilver: for testing)

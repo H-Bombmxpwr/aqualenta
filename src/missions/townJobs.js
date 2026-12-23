@@ -140,6 +140,7 @@ export class TownJobs {
         }
       }
     }
+    this._flying = !!flying;
     if (this.job) this._step(dt, player);
   }
 
@@ -174,6 +175,9 @@ export class TownJobs {
     if (j.left <= 0) return this._end(j.kind === 'market' ? '⌛ The stalls opened without the produce' : j.kind === 'glass' ? '⌛ Too late: the shop has closed' : '⌛ The catch has spoiled');
     const next = this.goal;
     const d = Math.hypot(next.x - player.x, next.z - player.z);
+    // nothing is handed over, loaded or hauled from the air: down on the water (or ground) first
+    const up = this._flying || (player.lift || 0) > 1;
+    const near = (r) => !up && d < r;
     let sub = '';
     if (j.kind === 'glass') {
       // a fresh knock (the hull's hit heat jumps): a piece breaks
@@ -192,25 +196,25 @@ export class TownJobs {
         const [qx, qz] = shop.userData.quay, h = quayHeight(this.h.world, qx, qz);
         if (h != null) { shop.userData.shop.position.y = h; shop.userData.grounded = true; }
       }
-      if (d < 16 && Math.abs(player.forwardSpeed) < 3) {
+      if (near(16) && Math.abs(player.forwardSpeed) < 3) {
         const pay = j.pieces * 45 + (j.pieces === 4 ? 40 : 0) + Math.round(Math.max(0, j.left) * 0.4);
         return this._done(`🏺 Delivered ${j.pieces} of 4${j.pieces === 4 ? ', not a scratch' : ''} · €${pay}`, pay);
       }
-      if (d < 16) sub = 'Slow down to hand it over';
+      if (d < 16) sub = up ? 'Land first to hand it over' : 'Slow down to hand it over';
     } else if (j.kind === 'market') {
       const p = j.todo[0];
       if (!p.done) {
         sub = `Fetch ${p.what}`;
-        if (d < 15) { p.done = true; this._drop(p); j.back = j.board; ui.toast(`🍑 Loaded! Back to ${j.town}`, 2200); }
+        if (near(15)) { p.done = true; this._drop(p); j.back = j.board; ui.toast(`🍑 Loaded! Back to ${j.town}`, 2200); }
       } else {
         sub = `Bring it in to ${j.town}`;
-        if (d < BOARD_R) { const pay = 110 + Math.round(Math.max(0, j.left) * 0.5); return this._done(`🍑 Just in time for the market · €${pay}`, pay); }
+        if (near(BOARD_R)) { const pay = 110 + Math.round(Math.max(0, j.left) * 0.5); return this._done(`🍑 Just in time for the market · €${pay}`, pay); }
       }
     } else {
       const p = j.todo.find((q) => !q.done);
       if (p) {
         const slow = Math.abs(player.forwardSpeed) < 3;
-        if (d < 12 && slow) p.haul += dt; else p.haul = Math.max(0, p.haul - dt);
+        if (near(12) && slow) p.haul += dt; else p.haul = Math.max(0, p.haul - dt);
         sub = d < 12 ? (slow ? `Hauling… ${Math.round((p.haul / 1.6) * 100)}%` : 'Slow down to haul it') : `Nets: ${j.todo.filter((q) => q.done).length} of ${j.todo.length}`;
         if (p.haul > 1.6) {
           p.done = true; this._drop(p);
@@ -220,7 +224,7 @@ export class TownJobs {
         }
       } else {
         sub = `Sell the catch at ${j.town}`;
-        if (d < BOARD_R) { const pay = 50 * j.todo.length + 60 + Math.round(Math.max(0, j.left) * 0.3); return this._done(`🐟 The fishmonger pays €${pay} for the catch`, pay); }
+        if (near(BOARD_R)) { const pay = 50 * j.todo.length + 60 + Math.round(Math.max(0, j.left) * 0.3); return this._done(`🐟 The fishmonger pays €${pay} for the catch`, pay); }
       }
     }
     if (!this.panel) { ui.jobShow(); this.panel = true; }

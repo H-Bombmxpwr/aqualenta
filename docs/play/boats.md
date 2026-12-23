@@ -121,7 +121,7 @@ In the *Boats* panel each boat can be repainted:
 - **Name:** painted across the transom.
 
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
-lion standard flag at 9, and gold leaf, the winged lion flag and a bronze lion figurehead at all thirteen.
+lion standard flag at 9, and gold leaf, the winged lion flag and a bronze lion figurehead at all fourteen.
 The silver lion figurehead comes with 10 worlds' silver lions, and the gold one with 5 gold lions. Pick Off, Bronze, Silver or Gold in the Boats panel.
 The figurehead goes on the bow of every boat but the seaplane; switch it on or off in the Boats panel
 (see {doc}`activities`) (see {doc}`activities`).

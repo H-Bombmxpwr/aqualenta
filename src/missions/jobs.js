@@ -254,7 +254,7 @@ export class Jobs {
           m.children[0].rotation.z = flood ? Math.sin(this.t * 6) * 0.12 : 0;
           const dw = Math.hypot(st.water[0] - px, st.water[1] - pz);
           if (enabled) {
-            if (dw < 6 + player.beam * 0.5 && player.speed < 1.3) (flood ? this._pickupFerry(st, player) : this._pickup(st, player));
+            if (dw < 6 + player.beam * 0.5 && player.speed < 1.3 && !(player.lift > 1)) (flood ? this._pickupFerry(st, player) : this._pickup(st, player));
             else if (dw < 30 && !prompt) prompt = flood ? 'Stranded in the acqua alta! Pull up by them and stop' : 'Taxi! Pull up next to the passenger and stop';
           }
         }
@@ -293,7 +293,7 @@ export class Jobs {
           : P ? P.sub(f.time == null || f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : 'Late: no tip')
             : f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : `Late: fare €${f.fare}, no tip`,
       });
-      if (d < 7 + player.beam * 0.5 && player.speed < 1.5) this._dropoff(player);
+      if (d < 7 + player.beam * 0.5 && player.speed < 1.5 && !(player.lift > 1)) this._dropoff(player);
       else if (d < 40) prompt = `Pull up at ${f.dest.name} and stop`;
     } else if (!this.cargoRun) {
       this.beam.visible = false;
@@ -512,7 +512,7 @@ export class Jobs {
       this.beam.material.opacity = 0.16 + 0.07 * Math.sin(this.t * 3);
       this.ui.jobUpdate({ at: [player.x + dx, player.z + dz], title: 'Cargo run', time: null, dist: d, bearing: Math.atan2(dx, dz) - player.heading, sub: 'Pull up alongside the cargo boat and stop' });
     }
-    if (d < 6 + player.beam * 0.5 && player.speed < 1.3) {
+    if (d < 6 + player.beam * 0.5 && player.speed < 1.3 && !(player.lift > 1)) {
       this.cargoRun = null;
       if (!this.taxi) { this.ui.jobHide(); this.beam.visible = false; }
       if (this.onCargoLoaded) this.onCargoLoaded();

@@ -127,6 +127,11 @@ const REGION = {
     const eye = r.f.grid(-90, PORT_QUAY - 115), at = r.f.grid(10, PORT_QUAY + 20);
     return G([eye[0], 10, eye[1]], [at[0], 17, at[1]], 55);
   },
+  // the grand bridge: from the water off one side, the arches running away to the far quarter
+  grandBridge(r) {
+    const eye = r.f.grid(-r.L * 0.55, -190), at = r.f.grid(r.L * 0.15, 0);
+    return G([eye[0], 9, eye[1]], [at[0], 11, at[1]], 55);
+  },
   // the river: up to the first lock, its gates and the keeper's house
   riverLocks(r) {
     const tk = r.locks[0], p = riverAt(r, tk - 48), q = riverAt(r, tk + 4);

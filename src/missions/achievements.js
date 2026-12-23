@@ -23,7 +23,7 @@ export const TROPHIES = [
   { id: 'daily3', name: 'Abitudine', text: 'Play the daily challenge three days running', tier: 'bronze', icon: 'calendar', test: (c) => c.streak >= 3 },
   { id: 'daily7', name: 'Ogni giorno', text: 'Play the daily challenge seven days running', tier: 'gold', icon: 'calendar', test: (c) => c.streak >= 7 },
   { id: 'lion1', name: 'Il leone', text: 'Find one of the bronze lions', tier: 'bronze', icon: 'lion', test: (c) => c.lions >= 1 },
-  { id: 'lions', name: 'Pride of lions', text: 'Collect all thirteen bronze lions', tier: 'gold', icon: 'lion', test: (c) => c.lionsAll },
+  { id: 'lions', name: 'Pride of lions', text: 'Collect all fourteen bronze lions', tier: 'gold', icon: 'lion', test: (c) => c.lionsAll },
   { id: 'goldLion', name: 'Leone d’argento', text: 'Find a world’s silver lion', tier: 'silver', icon: 'lion', test: (c) => c.goldLions >= 1 },
   { id: 'goldLions5', name: 'Il collezionista', text: 'Find the silver lions of five different worlds (seeds)', tier: 'gold', icon: 'lion', test: (c) => c.goldLions >= 5 },
   { id: 'luckLion', name: 'Leone d’oro', text: 'Find a gold lion, adrift somewhere by luck', tier: 'gold', icon: 'lion', test: (c) => (c.luckLions || 0) >= 1 },

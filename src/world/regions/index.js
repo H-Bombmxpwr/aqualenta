@@ -30,9 +30,10 @@ import ruins from './ruins.js';
 import fishFarms from './fishFarms.js';
 import port from './port.js';
 import riverLocks from './riverLocks.js';
+import grandBridge from './grandBridge.js';
 
 export const RG = 2700; // region grid (m): close enough that one is never far away
-export const KINDS = { fishingTown, paintedVillage, glassworks, marsh, lido, arsenale, ruins, fishFarms, port, riverLocks };
+export const KINDS = { fishingTown, paintedVillage, glassworks, marsh, lido, arsenale, ruins, fishFarms, port, riverLocks, grandBridge };
 const ORDER = Object.keys(KINDS);
 
 const memo = new Map();
@@ -68,6 +69,7 @@ const PAIRS = {
   arsenale: ['port', 'town'],
   port: ['arsenale', 'riverLocks'],
   riverLocks: ['port', 'marsh'],
+  grandBridge: ['marsh', 'ruins', 'fishFarms'],
 };
 const TOWNS = ['fishingTown', 'paintedVillage', 'glassworks'], TOWN_W = [0.37, 0.25];
 const P_PAIR = 0.5;

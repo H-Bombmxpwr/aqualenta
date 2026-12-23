@@ -9,7 +9,9 @@ import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, mix, IRON, G
 // an old working harbour rather than a modern terminal: worn stone quays, brick warehouses with tiled roofs,
 // riveted lattice cranes in oxide red and bottle green, cargo in weathered wooden boxes and sacks under canvas,
 // and steamers with tall funnels
-const CONCRETE = col('#b9ab90'), ASPHALT = col('#77705f'), RUST = col('#8a4a30');
+// the ground: trachyte paving (warm grey-brown blocks) in the working yards, brick herringbone behind,
+// both crossed by white Istrian stone bands, as in the city's squares
+const CONCRETE = col('#9a8d7a'), PAVE_BRICK = col('#b27a5c'), ISTRIA = col('#e4dccb'), ASPHALT = col('#8f8574'), RUST = col('#8a4a30');
 const CONTAINERS = ['#9a4a34', '#4f6a72', '#b98a46', '#5e6e48', '#c9bda4', '#7a5a46', '#a8643e', '#56645c'].map(col);
 const CRANE = col('#7a3a26'), CRANE2 = col('#3f5a44'), HULLS = ['#24282c', '#3a2a24', '#2b3530', '#4a2a24'].map(col);
 const BRICKW = col('#a8644a'), TILES = col('#9a4f36'), CANVAS = col('#cdbf98'), PLANK = col('#8a6a48'), FUNNEL = col('#c9a45a');
@@ -40,12 +42,18 @@ function ships(r) {
   return (r._ships = s);
 }
 // the causeway runs from the quay at u = r.bu out along -v to the terminal island
+/** the causeway's spans: as near SPAN m as divides the water between the quay and the terminal evenly */
+function spans(r) {
+  if (r._spans) return r._spans;
+  const L = Q - (-r.B + 60), n = Math.max(2, Math.round(L / SPAN));
+  return (r._spans = { n, span: L / n });
+}
 function bridgeSdf(r, u, v) {
-  if (v > Q || v < -r.B - 40) return 1e3;
-  const k = Math.round((v - Q) / SPAN);
-  if (k >= 0 || Q + k * SPAN < -r.B + 30) return 1e3;
-  const pv = Q + k * SPAN;
-  return boxSdf(u - r.bu, v - pv, BW + 1, 1.6); // a pier: a wall across the deck's width
+  if (v > Q || v < -r.B + 60) return 1e3;
+  const { n, span } = spans(r), k = Math.round((Q - v) / span);
+  if (k < 1 || k > n - 1) return 1e3;
+  const pv = Q - k * span;
+  return boxSdf(u - r.bu, v - pv, BW + 1.6, 1.6); // a pier: a wall across the deck's width (and its cutwaters)
 }
 function terminalSdf(r, u, v) {
   return boxSdf(u - r.bu, v + r.B, 90, 60);
@@ -115,14 +123,23 @@ function plan(r) {
   const T = [], f = r.f;
   const [ux, uz] = f.dir(1, 0), [vx, vz] = f.dir(0, 1);
   const yawU = Math.atan2(ux, uz), yawV = Math.atan2(vx, vz);
-  // the land: concrete slabs, quay-walled, in ~60 m pieces
+  // the land: paved, quay-walled, in ~60 m pieces: trachyte in the yards by the water, brick herringbone
+  // further back, white stone bands across both (a grid of them, like a campo's)
   const land = (u0, u1, v0, v1, y = 1.4) => {
     const n = Math.max(1, Math.ceil((u1 - u0) / 64)), m = Math.max(1, Math.ceil((v1 - v0) / 64));
+    const px = -uz, pz = ux; // (across: obox's perpendicular)
     for (let a = 0; a < n; a++) for (let b = 0; b < m; b++) {
       const cu = u0 + (a + 0.5) * ((u1 - u0) / n), cv = v0 + (b + 0.5) * ((v1 - v0) / m);
       const [x, z] = f.grid(cu, cv);
       const hl = (u1 - u0) / n / 2 + 0.05, hw = (v1 - v0) / m / 2 + 0.05;
-      T.push({ x, z, build(out) { quaySlab(out.plain, x, z, ux, uz, hl, hw, y, (a + b) % 2 ? CONCRETE : shade(CONCRETE, 0.94)); } });
+      const back = cv > Q + 250;
+      T.push({ x, z, build(out) {
+        const top = back ? shade(PAVE_BRICK, (a + b) % 2 ? 1 : 0.95) : shade(CONCRETE, (a + b) % 2 ? 1 : 0.95);
+        quaySlab(out.plain, x, z, ux, uz, hl, hw, y, top);
+        const band = (du, dv, along, len) => out.plain.obox(x + ux * du + px * dv, z + uz * du + pz * dv, along ? ux : px, along ? uz : pz, len, 0.35, y, y + 0.02, ISTRIA);
+        for (let d = -hw + 8; d < hw - 4; d += 16) band(0, d, true, hl);
+        for (let d = -hl + 8; d < hl - 4; d += 16) band(d, 0, false, hw);
+      } });
     }
   };
   for (const q of rects(r)) land(...q);
@@ -176,6 +193,7 @@ function plan(r) {
     for (let v = Q + 60; v < Q + r.D - 120; v += 34) {
       if (DOCKS.some((dc) => Math.abs(u - dc) < DOCK_W + 30) && v < Q + DOCK_L + 20) continue;
       if (hash(Math.round(u), Math.round(v), r.I * 7 + 9900) < 0.3) continue;
+      if (Math.abs(u - r.bu) < 34 && v < Q + 110) continue; // (the causeway's ramp and gateway)
       const [x, z] = f.grid(u, v);
       T.push({ x, z, build(out) {
         const rng = rngFrom(Math.round(u), Math.round(v), 9901), b = out.plain;
@@ -187,10 +205,12 @@ function plan(r) {
               // three short stacks of crates with walkways between, each crate banded at its ends
               for (let q = 0; q < 3; q++) {
                 const za = z0 + 0.6 + q * 3.6, hgt = 1 + Math.floor(rng() * 2.4), w = 1.0 + rng() * 0.25;
+                let y = 0; // (each crate sits right on the one below)
                 for (let h = 0; h < hgt; h++) {
-                  const c = CONTAINERS[Math.floor(rng() * CONTAINERS.length)], ch = 1.5 + rng() * 0.3, y = h * 1.85;
-                  b.box(x0 - w, y, za, x0 + w, y + ch, za + 2.8, c, { top: shade(c, 0.82) });
-                  for (const e of [za + 0.15, za + 2.65]) b.box(x0 - w - 0.03, y, e - 0.1, x0 + w + 0.03, y + ch, e + 0.1, shade(c, 0.65), { noTop: true });
+                  const c = CONTAINERS[Math.floor(rng() * CONTAINERS.length)], ch = 1.5 + rng() * 0.3, ww = w - h * 0.08;
+                  b.box(x0 - ww, y, za + h * 0.08, x0 + ww, y + ch, za + 2.8 - h * 0.08, c, { top: shade(c, 0.82), bottom: h > 0 });
+                  for (const e of [za + 0.15, za + 2.65]) b.box(x0 - ww - 0.03, y, e - 0.1, x0 + ww + 0.03, y + ch, e + 0.1, shade(c, 0.65), { noTop: true });
+                  y += ch;
                 }
               }
             } else if (kind < 0.8) {
@@ -207,13 +227,89 @@ function plan(r) {
         });
       } });
     }
-  // oil tanks and a striped chimney toward the back
-  for (let k = 0; k < 6; k++) {
-    const u = 380 + (k % 3) * 46, v = Q + r.D - 70 - Math.floor(k / 3) * 46;
-    const [x, z] = f.grid(u, v);
+  // where the oil tanks were: two long salt warehouses, and between them a domed customs tower with a gilt ball
+  for (let k = 0; k < 2; k++) {
+    const [x, z] = f.grid(400 + k * 110, Q + r.D - 110);
     T.push({ x, z, build(out) {
-      out.plain.cyl(x, z, 1.4, 16, 18, 18, 20, col('#c9bda4'), { top: col('#a89c86') });
-      out.plain.cyl(x, z, 15, 15.6, 18.3, 18.3, 20, RUST, { noTop: true });
+      const b = out.plain;
+      b.withPlacement(x, 1.4, z, yawV, () => {
+        b.box(-14, 0, -48, 14, 1, 48, ISTRIA);
+        b.box(-13.6, 1, -47.6, 13.6, 9, 47.6, col('#c99a72'), { noTop: true });
+        for (let q = -40; q <= 40; q += 10) for (const sx of [-1, 1]) {
+          b.box(sx * 13.62 - 0.02, 1, q - 2, sx * 13.62 + 0.02, 6.2, q + 2, col('#4a3a2c'), { noTop: true });
+          b.box(sx * 13.65 - 0.03, 6.2, q - 2.4, sx * 13.65 + 0.03, 6.9, q + 2.4, ISTRIA, { noTop: true });
+        }
+        for (const sx of [-1, 1]) b.quad([sx * 14.6, 8.8, -48.6], [sx * 14.6, 8.8, 48.6], [0, 15, 48.6], [0, 15, -48.6], sx < 0 ? TILES : shade(TILES, 0.9), [sx * 6.2, 14.6, 0]);
+        for (const sz of [-1, 1]) b.tri([-14, 9, sz * 47.6], [14, 9, sz * 47.6], [0, 14.8, sz * 47.6], col('#c99a72'), [0, 0, sz]);
+      });
+    } });
+  }
+  {
+    const [x, z] = f.grid(455, Q + r.D - 110);
+    T.push({ x, z, build(out) {
+      const b = out.plain, G = col('#d8b04a');
+      b.box(x - 7, 1.4, z - 7, x + 7, 14, z + 7, ISTRIA, { top: col('#cfc3a6') });
+      b.cyl(x, z, 14, 20, 5.6, 5.6, 12, col('#e8dfcc'), { noTop: true });
+      b.cyl(x, z, 20, 21, 6.2, 6.2, 12, ISTRIA, { noTop: true });
+      b.dome(x, z, 21, 5.8, col('#7d9a8a'), 12, 5);
+      b.cyl(x, z, 26.6, 28.5, 0.35, 0.3, 6, G, { noTop: true });
+      b.dome(x, z, 28.4, 1.3, G, 8, 4);
+      b.cyl(x, z, 27.4, 28.4, 0.5, 1.3, 8, G, { noTop: true });
+    } });
+  }
+  // a bell tower for the harbour, and a little harbour master's house at its foot
+  {
+    const [x, z] = f.grid(-200, Q + 70);
+    T.push({ x, z, build(out) {
+      const b = out.plain, BR = col('#b5614a');
+      b.box(x - 3.6, 1.4, z - 3.6, x + 3.6, 30, z + 3.6, BR, { top: ISTRIA });
+      b.box(x - 3.9, 30, z - 3.9, x + 3.9, 31, z + 3.9, ISTRIA);
+      for (const [cx, cz] of [[-3.1, -3.1], [3.1, -3.1], [3.1, 3.1], [-3.1, 3.1]]) b.box(x + cx - 0.5, 31, z + cz - 0.5, x + cx + 0.5, 36, z + cz + 0.5, ISTRIA, { noTop: true });
+      b.box(x - 3.9, 36, z - 3.9, x + 3.9, 37, z + 3.9, ISTRIA);
+      b.box(x - 1.1, 31, z - 1.1, x + 1.1, 33, z + 1.1, col('#8a6a2a'));
+      b.cyl(x, z, 37, 44, 3.6, 0.2, 4, col('#7d9a8a'));
+      out.glow.box(x - 0.3, 44, z - 0.3, x + 0.3, 44.4, z + 0.3, GLOW);
+      b.withPlacement(x + 10, 1.4, z, yawU, () => {
+        b.box(-5, 0, -4, 5, 7, 4, col('#e3c79f'));
+        for (const sz of [-1, 1]) b.quad([-5.6, 6.8, sz * 4.6], [5.6, 6.8, sz * 4.6], [5.6, 9.4, 0], [-5.6, 9.4, 0], TILES, [0, 4.6, sz * 2.6]);
+        for (const sx of [-1, 1]) b.tri([sx * 5, 7, -4], [sx * 5, 7, 4], [sx * 5, 9.2, 0], col('#e3c79f'), [sx, 0, 0]);
+        for (const xx of [-2.5, 2.5]) b.box(xx - 0.6, 3.6, -4.03, xx + 0.6, 5.2, -4.01, col('#3b5a40'), { noTop: true });
+        b.box(-0.8, 0, -4.03, 0.8, 2.6, -4.01, col('#4a3a2c'), { noTop: true });
+      });
+    } });
+  }
+  // the quay's edge: an Istrian stone kerb with iron bollards, lanterns, and clusters of mooring posts in the water
+  for (let u = -620; u < 620; u += 12) {
+    if (DOCKS.some((dc) => Math.abs(u - dc) < DOCK_W + 2) || Math.abs(u - r.bu) < 12) continue;
+    const [x, z] = f.grid(u, Q + 1.2);
+    const k = Math.round(u / 12);
+    T.push({ x, z, build(out) {
+      const b = out.plain;
+      b.obox(x, z, ux, uz, 6.05, 1.0, 1.4, 1.62, ISTRIA);
+      b.cyl(x, z, 1.62, 2.3, 0.26, 0.2, 8, IRON, { top: col('#1c1c1c') });
+      if (k % 4 === 0) {
+        const [lx, lz] = f.grid(u + 6, Q + 2.4);
+        b.cyl(lx, lz, 1.4, 5.6, 0.1, 0.08, 6, IRON);
+        b.box(lx - 0.3, 5.6, lz - 0.3, lx + 0.3, 6.3, lz + 0.3, IRON, { noTop: true });
+        out.glow.box(lx - 0.22, 5.7, lz - 0.22, lx + 0.22, 6.2, lz + 0.22, GLOW);
+      }
+      if (k % 7 === 3) {
+        // a briccola: three leaning oak piles lashed together
+        const [px, pz] = f.grid(u, Q - 22);
+        for (const [dx, dz] of [[0.4, 0], [-0.3, 0.35], [-0.2, -0.4]]) b.rod([px + dx * 1.6, -1, pz + dz * 1.6], [px + dx * 0.25, 4.2, pz + dz * 0.25], 0.16, col('#6a5038'));
+        out.obstacles.push({ g: [px, pz], r: 1.0, a: 'pile' });
+      }
+    } });
+  }
+  // rows of plane trees between the yards and the warehouses
+  for (let u = -590; u < 600; u += 22) {
+    if (DOCKS.some((dc) => Math.abs(u - dc) < DOCK_W + 10)) continue;
+    const [x, z] = f.grid(u, Q + r.D - 100);
+    if (u > 330 && u < 580) continue; // (the salt warehouses)
+    T.push({ x, z, build(out) {
+      const b = out.plain;
+      b.cyl(x, z, 1.4, 5.5, 0.35, 0.28, 6, col('#8a7a62'));
+      b.dome(x, z, 4.6, 3.6, col('#6f8a45'), 8, 4, 1.1);
     } });
   }
   {
@@ -280,34 +376,104 @@ function plan(r) {
       out.glow.box(x - 0.3, 22.2, z - 0.3, x + 0.3, 22.6, z + 0.3, GLOW);
     } });
   });
-  // the causeway: piers every SPAN m, arches between, the deck on top, lamps along it
-  for (let v = Q - SPAN, k = 0; v > -r.B + 30; v -= SPAN, k++) {
+  // the causeway: from the quay's edge to the terminal island's, in even spans (so it reaches both shores),
+  // round brick arches on stone piers with cutwaters, a paved deck between parapets, lanterns; at each end a
+  // ramp down onto the paving, and on the quay a stone gateway
+  const { n: NS, span: SP } = spans(r), stone = col('#d9cdb4'), brick = col('#b0664a');
+  for (let k = 0; k < NS; k++) {
+    const v = Q - k * SP;
     const [x, z] = f.grid(r.bu, v);
-    const [nx, nz] = f.grid(r.bu, v - SPAN);
     T.push({ x, z, build(out) {
-      const b = out.plain, stone = col('#d9cdb4'), brick = col('#b0664a');
+      const b = out.plain;
       b.withPlacement(x, 0, z, yawV, () => {
-        b.box(-BW - 1, -1.5, -1.6, BW + 1, DECK - 1.2, 1.6, stone); // the pier
-        // the arch to the next pier: a curved soffit made of flat steps
-        const n = 6;
-        for (let s = 0; s < n; s++) {
-          const z0 = -1.6 - (s / n) * (SPAN - 3.2), z1 = -1.6 - ((s + 1) / n) * (SPAN - 3.2);
-          const t = (s + 0.5) / n, y = DECK - 1.6 - (1 - Math.sin(t * Math.PI)) * 2.2; // springing low at the piers
-          b.box(-BW, y, z1, BW, DECK - 0.6, z0, brick, { bottom: true, noTop: true });
+        // the pier at the far end of this span (the ends are the shores)
+        if (k < NS - 1) {
+          b.box(-BW - 1, -1.5, -SP - 1.6, BW + 1, DECK - 0.6, -SP + 1.6, stone);
+          for (const sx of [-1, 1]) {
+            // cutwaters, pointed, on both faces
+            b.quad([sx * (BW + 1), -1.5, -SP - 1.6], [sx * (BW + 1), -1.5, -SP + 1.6], [sx * (BW + 3), -1.5, -SP], [sx * (BW + 3), -1.5, -SP], stone, [0, -1, 0]);
+            for (const sz of [-1, 1]) b.quad([sx * (BW + 1), -1.5, -SP + sz * 1.6], [sx * (BW + 3), -1.5, -SP], [sx * (BW + 3), 2.4, -SP], [sx * (BW + 1), 2.4, -SP + sz * 1.6], stone, [sx, 0, sz]);
+            b.tri([sx * (BW + 1), 2.4, -SP - 1.6], [sx * (BW + 1), 2.4, -SP + 1.6], [sx * (BW + 3), 2.4, -SP], shade(stone, 0.9), [0, 1, 0]);
+          }
         }
-        b.box(-BW - 0.4, DECK - 0.6, -SPAN + 0.0, BW + 0.4, DECK, 0, col('#7a7670'), { top: ASPHALT }); // deck
-        for (const sx of [-1, 1]) b.box(sx * (BW + 0.4) - 0.2, DECK, -SPAN, sx * (BW + 0.4) + 0.2, DECK + 1, 0, stone); // parapets
+        // the arch: a round soffit springing near the water at each pier, up to its crown under the deck,
+        // with a stone ring of voussoirs on both faces
+        const z0 = k === 0 ? 0 : -1.6, z1 = k === NS - 1 ? -SP : -SP + 1.6, L = z0 - z1, m = 22;
+        const Y = (t) => 0.6 + (DECK - 2.2) * Math.sqrt(Math.max(0, Math.sin(Math.min(1, Math.max(0, t)) * Math.PI))); // (a rounder curve)
+        for (let q = 0; q < m; q++) {
+          const za = z0 - (q / m) * L, zb = z0 - ((q + 1) / m) * L, ya = Y(q / m), yb = Y((q + 1) / m);
+          // the spandrel faces, stone, cut to the curve; the brick soffit under; a brick ring round the arch's mouth
+          for (const sx of [-1, 1]) {
+            b.quad([sx * BW, ya, za], [sx * BW, yb, zb], [sx * BW, DECK - 0.6, zb], [sx * BW, DECK - 0.6, za], stone, [sx, 0, 0]);
+            b.quad([sx * (BW + 0.12), ya, za], [sx * (BW + 0.12), yb, zb], [sx * (BW + 0.12), yb + 0.7, zb], [sx * (BW + 0.12), ya + 0.7, za], brick, [sx, 0, 0]);
+          }
+          b.quad([-BW, ya, za], [BW, ya, za], [BW, yb, zb], [-BW, yb, zb], shade(brick, 0.8), [0, -1, 0]);
+        }
+        b.box(-BW - 0.4, DECK - 0.6, -SP, BW + 0.4, DECK, 0, stone, { top: ASPHALT }); // the deck, paved
+        b.box(-BW - 0.5, DECK - 0.9, -SP, BW + 0.5, DECK - 0.6, 0, stone, { bottom: true, noTop: true }); // a string course
+        for (const sx of [-1, 1]) {
+          b.box(sx * (BW + 0.4) - 0.25, DECK, -SP, sx * (BW + 0.4) + 0.25, DECK + 1.1, 0, stone); // parapets
+          b.box(sx * (BW + 0.4) - 0.32, DECK + 1.1, -SP, sx * (BW + 0.4) + 0.32, DECK + 1.25, 0, ISTRIA);
+        }
       });
-      if (k % 2 === 0) {
-        const [lx, lz] = f.grid(r.bu + BW, v - SPAN / 2);
-        out.plain.cyl(lx, lz, DECK, DECK + 6, 0.1, 0.08, 5, IRON);
-        out.glow.box(lx - 0.25, DECK + 6, lz - 0.25, lx + 0.25, DECK + 6.4, lz + 0.25, GLOW);
+      if (k % 2 === 0) for (const sx of [-1, 1]) {
+        const [lx, lz] = f.grid(r.bu + sx * (BW + 0.4), v - SP / 2);
+        out.plain.cyl(lx, lz, DECK + 1.25, DECK + 5.2, 0.09, 0.07, 6, IRON);
+        out.plain.box(lx - 0.3, DECK + 5.2, lz - 0.3, lx + 0.3, DECK + 5.9, lz + 0.3, IRON, { noTop: true });
+        out.glow.box(lx - 0.22, DECK + 5.3, lz - 0.22, lx + 0.22, DECK + 5.8, lz + 0.22, GLOW);
+      }
+    } });
+  }
+  // the ramps down onto the land at both ends: an embanked stone approach with parapets
+  const ramp = (v0, dir, len) => {
+    const [x, z] = f.grid(r.bu, v0);
+    T.push({ x, z, build(out) {
+      const b = out.plain, y1 = 1.4, w = BW + 0.4;
+      b.withPlacement(x, 0, z, yawV, () => {
+        const Z = dir * len;
+        b.quad([-w, DECK, 0], [w, DECK, 0], [w, y1, Z], [-w, y1, Z], ASPHALT, [0, 1, 0]);
+        for (const sx of [-1, 1]) {
+          b.quad([sx * w, y1 - 0.2, 0], [sx * w, y1 - 0.2, Z], [sx * w, y1, Z], [sx * w, DECK, 0], stone, [sx, 0, 0]);
+          // the parapet, following the slope down
+          b.quad([sx * (w + 0.25), DECK + 1.1, 0], [sx * (w + 0.25), y1 + 1.1, Z], [sx * (w + 0.25), y1, Z], [sx * (w + 0.25), DECK, 0], stone, [sx, 0, 0]);
+          b.quad([sx * (w - 0.25), DECK + 1.1, 0], [sx * (w - 0.25), y1 + 1.1, Z], [sx * (w - 0.25), y1, Z], [sx * (w - 0.25), DECK, 0], shade(stone, 0.92), [-sx, 0, 0]);
+          b.quad([sx * (w - 0.3), DECK + 1.25, 0], [sx * (w + 0.3), DECK + 1.25, 0], [sx * (w + 0.3), y1 + 1.25, Z], [sx * (w - 0.3), y1 + 1.25, Z], ISTRIA, [0, 1, 0]);
+          b.box(sx * w - 0.5, y1, Z - dir * 1, sx * w + 0.5, y1 + 2, Z, ISTRIA); // a newel post at the foot
+        }
+        b.quad([-w, y1, 0], [w, y1, 0], [w, DECK, 0], [-w, DECK, 0], stone, [0, 0, -dir]); // (closed under the top)
+      });
+    } });
+  };
+  ramp(Q, 1, 64);
+  ramp(-r.B + 60, -1, 36);
+  // the gateway at the foot of the quay ramp: two stone piers with a round arch and a tiled cap
+  {
+    const [x, z] = f.grid(r.bu, Q + 70);
+    T.push({ x, z, build(out) {
+      const b = out.plain, w = BW + 0.6;
+      b.withPlacement(x, 1.4, z, yawV, () => {
+        for (const sx of [-1, 1]) {
+          b.box(sx * w, 0, -2, sx * (w + 3.4), 9.5, 2, stone);
+          b.box(sx * (w - 0.2), 0, -2.2, sx * (w + 3.6), 0.8, 2.2, ISTRIA);
+        }
+        const m = 10;
+        for (let q = 0; q < m; q++) {
+          const xa = -w + (q / m) * 2 * w, xb = -w + ((q + 1) / m) * 2 * w, t = (q + 0.5) / m;
+          b.box(xa, 6.4 + 1.8 * Math.sin(t * Math.PI), -2, xb, 9.5, 2, stone, { bottom: true, noTop: true });
+        }
+        b.box(-w - 3.8, 9.5, -2.4, w + 3.8, 10.3, 2.4, ISTRIA);
+        for (const sz of [-1, 1]) b.quad([-w - 4.2, 10.2, sz * 2.8], [w + 4.2, 10.2, sz * 2.8], [w + 4.2, 11.8, 0], [-w - 4.2, 11.8, 0], TILES, [0, 2.8, sz * 1.6]);
+        for (const sx of [-1, 1]) b.tri([sx * (w + 4.2), 10.2, -2.8], [sx * (w + 4.2), 10.2, 2.8], [sx * (w + 4.2), 11.8, 0], TILES, [sx, 0, 0]);
+      });
+      for (const sx of [-1, 1]) {
+        const [lx, lz] = f.grid(r.bu + sx * (BW + 2.3), Q + 67.6);
+        out.glow.box(lx - 0.25, 7.5, lz - 0.25, lx + 0.25, 8.1, lz + 0.25, GLOW);
       }
     } });
   }
   // the terminal island at the far end: a station shed and a few cars
   {
-    const [x, z] = f.grid(r.bu, -r.B);
+    const [x, z] = f.grid(r.bu, -r.B - 20); // (beyond the foot of the ramp)
     T.push({ x, z, build(out) {
       const b = out.plain;
       b.withPlacement(x, 1.4, z, yawU, () => {
@@ -338,12 +504,13 @@ function mapShapes(r) {
   const f = r.f, P = (u, v) => f.grid(u, v), out = [];
   const rect = (u0, u1, v0, v1) => [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)];
   // the causeway and the terminal's apron
-  out.push({ poly: rect(r.bu - BW, r.bu + BW, -r.B + 60, Q), fill: '#9d988d', stroke: '#5f5b53' });
+  out.push({ poly: rect(r.bu - BW, r.bu + BW, -r.B + 60, Q), fill: '#c7b89a', stroke: '#7a6a52' });
   // container stacks, from the same rows the 3D port uses
   for (let u = -600; u < 600; u += 40)
     for (let v = Q + 60; v < Q + r.D - 120; v += 34) {
       if (DOCKS.some((dc) => Math.abs(u - dc) < DOCK_W + 30) && v < Q + DOCK_L + 20) continue;
       if (hash(Math.round(u), Math.round(v), r.I * 7 + 9900) < 0.3) continue;
+      if (Math.abs(u - r.bu) < 34 && v < Q + 110) continue;
       // muted on the map: a yard of colour, not a barcode
       const c = ['#a98a74', '#8b9a94', '#c2a676', '#93a083', '#c9bda4', '#b08a6c'][Math.floor(hash(Math.round(u), Math.round(v), 9905) * 6)];
       out.push({ poly: rect(u - 18.5, u + 18.5, v - 4, v + 4), fill: c });

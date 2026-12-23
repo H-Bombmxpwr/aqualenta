@@ -68,6 +68,17 @@ export class Pedestrians {
       const [x, z] = toWorld(gx + lx * w.lat * 0.8, gz + lz * w.lat * 0.8);
       return { x, z, y: p.y, len };
     }
+    if (p.type === 'poly') {
+      // a path that climbs and falls (the grand bridge's deck): points [gx, gz, y]
+      if (!p.len) { p.cum = [0]; for (let i = 1; i < p.pts.length; i++) p.cum.push(p.cum[i - 1] + Math.hypot(p.pts[i][0] - p.pts[i - 1][0], p.pts[i][1] - p.pts[i - 1][1])); p.len = p.cum[p.cum.length - 1]; }
+      const s = w.t * p.len;
+      let i = 1;
+      while (i < p.pts.length - 1 && p.cum[i] < s) i++;
+      const A = p.pts[i - 1], B = p.pts[i], seg = Math.max(1e-6, p.cum[i] - p.cum[i - 1]), q = Math.min(1, Math.max(0, (s - p.cum[i - 1]) / seg));
+      const lx = -(B[1] - A[1]) / seg, lz = (B[0] - A[0]) / seg, off = w.lat * 2 * (p.w || 1);
+      const [x, z] = toWorld(A[0] + (B[0] - A[0]) * q + lx * off, A[1] + (B[1] - A[1]) * q + lz * off);
+      return { x, z, y: A[2] + (B[2] - A[2]) * q, len: p.len };
+    }
     const b = p.bridge;
     const a = -b.hs + 0.6 + (2 * b.hs - 1.2) * w.t;
     const g = bridgePoint(b, a, w.lat * (b.bw - 1.0));

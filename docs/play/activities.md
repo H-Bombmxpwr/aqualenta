@@ -112,7 +112,7 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
 
 <figure class="shot narrow"><img src="../_static/shots/panel-lead.webp" alt="The guidance panel: the lion, an arrow, the distance and its coordinate" loading="lazy" /><figcaption>Following a chart: arrow, distance and the coordinate it leads to</figcaption></figure>
 
-- **The thirteen bronze lions** (bronze, on grey stone) stand in every world (every seed), each with a name. Find one and it goes
+- **The fourteen bronze lions** (bronze, on grey stone) stand in every world (every seed), each with a name. Find one and it goes
   into your collection for good: find the salt-marsh lion in one world and it's yours in all of them.
   Each pays €25. Hover a lion in the cabinet to see where it stands.
   - **Ten region lions,** one for each kind of region: the salt marsh, the glassworks, the fishing town,
@@ -127,7 +127,7 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
   - **The canal lion** rides a small raft up the narrowest canal near the start. It shows itself only to
     a gondolier.
 - **The silver lion:** every world hides one silver lion of its own on a black obsidian plinth, worth €100.
-  It can take the form of any of the thirteen bronze lions, whichever the world picks: aboard a gilded boat
+  It can take the form of any of the fourteen bronze lions, whichever the world picks: aboard a gilded boat
   moored off one of the ten kinds of region (often a far-off one, 6–10 km out, since regions of a kind are few),
   up an island's slope (drive ashore in the duck boat), atop a tall column (fly past it in the seaplane) or up a
   narrow canal (only a gondolier sees it). If its kind can't be placed, it rides a small raft against a quay.

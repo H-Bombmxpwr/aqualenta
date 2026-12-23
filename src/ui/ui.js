@@ -498,7 +498,21 @@ export class UI {
     const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
     $('news-list').innerHTML = L.length
       ? L.map((n, i) => `<div class="news-item ${n.kind}"><span class="news-k">${n.kind === 'trophy' ? '<svg class="ic"><use href="#i-trophy"/></svg>' : n.kind === 'radio' ? '<svg class="ic"><use href="#i-radio"/></svg>' : '<svg class="ic"><use href="#i-bell"/></svg>'}</span><div><b>${esc(n.text)}</b>${n.extra ? `<span>${esc(n.extra)}</span>` : ''}</div>${n.action ? `<button class="news-act" data-i="${i}">${esc(n.action.label)} →</button>` : ''}<em>${ago(n.at)}</em></div>`).join('')
-      : '<div class="row hint center">Nothing yet: messages show up here as they happen.</div>';
+      : '';
+    // the newest slip types itself out, like the radio
+    clearInterval(this._newsType);
+    const first = $('news-list').querySelector('.news-item:first-child b');
+    if (first && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const full = first.textContent;
+      let k = 0;
+      first.textContent = '';
+      first.classList.add('nw-typing');
+      this._newsType = setInterval(() => {
+        k += 2;
+        first.textContent = full.slice(0, k);
+        if (k >= full.length) { clearInterval(this._newsType); first.classList.remove('nw-typing'); }
+      }, 1000 / 30);
+    }
     for (const b of $('news-list').querySelectorAll('.news-act')) b.onclick = () => { const n = L[+b.dataset.i]; if (n && n.action) { n.action.fn(); this.closeMenu(); } };
   }
 
@@ -625,7 +639,7 @@ export class UI {
       b.classList.toggle('on', (settings.flag || '') === b.dataset.v);
     });
     $('paint-name').value = settings.boatName || '';
-    // the figurehead: bronze (all thirteen bronze lions; `true` in older saves), silver (25 worlds' silver
+    // the figurehead: bronze (all fourteen bronze lions; `true` in older saves), silver (25 worlds' silver
     // lions) or gold (5 gold lions)
     const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, goldN = this.h.goldLions ? this.h.goldLions() : 0;
     const figOk = { off: true, bronze: all, silver: silverN >= SILVER_FIGURE, gold: goldN >= 5 };
@@ -743,7 +757,7 @@ export class UI {
       return `<div class="medal-card${a.won ? ' won' : ''}">${medalSVG(a, a.won)}<b>${name}</b><span>${text}</span>${a.won ? `<em>${new Date(a.at).toLocaleDateString()}</em>` : ''}</div>`;
     }).join('');
     const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
-    // the thirteen, each named, with where it's found
+    // the fourteen, each named, with where it's found
     $('cab-lions').innerHTML = lions.collection.map((c) =>
       `<div class="lt${c.got ? ' got' : ''}" title="${esc(c.how)}"><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'In your collection' : c.here === false ? 'Not in this world' : c.need ? `Needs the ${c.need === 'seaplane' ? 'seaplane' : c.need === 'gondola' ? 'gondola' : 'duck boat'}` : 'Still to find'}</em></div>`).join('');
     // this world: its own silver lion, and the silver lions of every world you've found
