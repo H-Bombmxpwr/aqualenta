@@ -195,8 +195,7 @@ export function cafe(b, rng, P, s, u0, u1, dF, nrm) {
 export function gondolaStation(out, P, s, u0, pal, pole) {
   for (let k = 0; k < 6; k++) {
     const [x, z] = P(s, u0 + k * 2.6, -2.2);
-    pole(out.plain, x, z, 0.14, -1, 3.4, pal);
-    out.obstacles.push({ g: [x, z], r: 0.35 });
+    pole(out.plain, x, z, 0.14, -1, 3.4, pal); // (cell.js adds its obstacle, unless a boat is in the way)
   }
   for (let k = 0; k < 5; k += 2) {
     const p = P(s, u0 + k * 2.6 + 1.3, -0.9), q = P(s, u0 + k * 2.6 + 1.3, -0.9 + 1);

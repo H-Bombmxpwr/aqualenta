@@ -26,6 +26,10 @@ export const actionsMethods = {
       if (!['menu', 'pause', 'fullscreen', 'mute', 'cycleBoat'].includes(a)) return;
     }
     switch (a) {
+      case 'accept':
+      case 'decline':
+        this.ui.answer(a === 'accept');
+        break;
       case 'searchlight': {
         if (this.photo.active) break;
         const on = this.searchlight.toggle();
@@ -166,7 +170,8 @@ export const actionsMethods = {
         if (this.fishing.active) { this.fishing.press(this.player); break; }
         const p = this.player;
         if (this.trials.active) break;
-        if (!this._openWater) this.ui.toast('🎣 Fishing is out on open water, away from the canals');
+        if (this._onDryLand()) this.ui.toast('🎣 Not on dry land: fishing is from the water');
+        else if (!this._openWater) this.ui.toast('🎣 Fishing is out on open water, away from the canals');
         else if (p.speed > 0.8) this.ui.toast('🎣 Stop the boat to cast a line');
         else if (this.jobs.taxi) this.ui.toast('🎣 Not with a passenger aboard');
         else { if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); } this.fishing.press(p); }

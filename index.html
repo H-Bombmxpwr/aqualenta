@@ -150,7 +150,9 @@
       <div class="xy hidden" id="lead-xy" title="Where it is: metres from 0, 0 (X, Y)"></div>
       <button id="lead-tp" class="hidden" title="A long way off: jump to within 1.5 km of it">Teleport within 1.5 km</button>
     </div>
-    <div id="radio" class="hidden"><span class="rd-ic"><svg class="ic"><use href="#i-radio"/></svg></span><span id="radio-t"></span></div>
+    <!-- a job you came upon: take it or leave it -->
+    <div id="ask" class="hidden"><small id="ask-did"></small><b id="ask-t"></b><p id="ask-d"></p><div class="ask-row"><button id="ask-y"><kbd id="ask-ky">Y</kbd> Take it</button><button id="ask-n"><kbd id="ask-kn">X</kbd> Not now</button></div></div>
+    <div id="radio" class="hidden"><div class="rd-set"><div class="rd-grille"></div><div class="rd-knobs"><i></i><i></i></div></div><div class="rd-body"><div class="rd-dial"><span id="radio-f">RADIO LAGUNA</span><b id="radio-needle"></b><em class="rd-lamp"></em></div><span id="radio-t"></span></div></div>
     <!-- the gondola's rhythm bar: stroke when the marker is in the green -->
     <div id="row-meter" class="hidden"><div class="rm-l">Row in time<span class="desktop-only">: tap <kbd>W</kbd></span></div><div class="rm-bar"><div class="rm-zone"></div><div class="rm-mk"></div></div><div class="rm-g" id="rm-g"></div></div>
     <!-- the tour -->

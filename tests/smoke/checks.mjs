@@ -155,13 +155,22 @@ export const CHECKS = [
     await sleep(600);
     await page.ev(`(${G}.action('ability'), 1)`);
     await sleep(8000);
-    await page.waitFor(() => page.ev(`${G}.airJobs.offers.length >= 3`), 15000, 'air job offers');
+    // (offers are sparse, a new one every 35-70 s: speed the timer up rather than wait)
+    await page.ev(`(${G}.airJobs.t = 0, 1)`);
+    await page.waitFor(() => page.ev(`${G}.airJobs.offers.length >= 1`), 15000, 'air job offers');
+    ok(await page.ev(`${G}.airJobs.offers.length <= 2`), 'too many air jobs on offer at once');
     ok(await page.ev(`${G}._markers().some((m) => m.kind.startsWith('air-'))`), 'air jobs not on the map');
+    // (they're sparse now: put a race on offer rather than wait for one)
+    await page.ev(`(${G}.airJobs.offers.some((o) => o.kind === 'race') || ${G}.airJobs._offer(${G}.player, 'race'), 1)`);
     await page.waitFor(() => page.ev(`${G}.airJobs.offers.some((o) => o.kind === 'race')`), 15000, 'a ring race on offer');
     const go = (expr) => page.ev(`(() => { const t = ${expr}; const p = ${G}.player; p.place(t.x, t.z, Math.atan2(t.x - p.x, t.z - p.z)); return 1; })()`);
     await go(`${G}.airJobs.offers.find((o) => o.kind === 'race')`);
     await sleep(1000);
-    ok(await page.ev(`${G}.airJobs.job && ${G}.airJobs.job.kind === 'race'`), 'the race did not start at its marker');
+    ok(!(await page.ev(`!!${G}.airJobs.job`)), 'the race started without being accepted');
+    ok(String(await page.ev(`${G}.ui.asking`)).startsWith('airrace'), 'no offer to take the race at its marker');
+    await page.ev(`(${G}.action('accept'), 1)`);
+    await sleep(300);
+    ok(await page.ev(`${G}.airJobs.job && ${G}.airJobs.job.kind === 'race'`), 'the race did not start once accepted');
     const before = await page.ev(`${G}.jobs.earned`);
     for (let n = 0; n < 10 && (await page.ev(`!!${G}.airJobs.job`)); n++) { await go(`${G}.airJobs.job.target`); await sleep(700); }
     ok(!(await page.ev(`!!${G}.airJobs.job`)), 'the race did not finish');
@@ -182,6 +191,10 @@ export const CHECKS = [
     ok(!(await page.ev(`!!${G}.townJobs.job`)), 'the market started after hours');
     await page.ev(`(${G}.townJobs._nagT = 0, ${G}.clock = 8, 1)`);
     await sleep(1200);
+    ok(!(await page.ev(`!!${G}.townJobs.job`)), 'the market started without being accepted');
+    ok(String(await page.ev(`${G}.ui.asking`)).startsWith('town'), 'no offer of the market job at the board');
+    await page.ev(`(${G}.action('accept'), 1)`);
+    await sleep(300);
     ok(await page.ev(`${G}.townJobs.job && ${G}.townJobs.job.kind === 'market'`), 'the market did not start in the morning');
     const before = await page.ev(`${G}.jobs.earned`);
     for (let n = 0; n < 6 && (await page.ev(`!!${G}.townJobs.job`)); n++) { await go(`${G}.townJobs.goal`); await sleep(2000); }

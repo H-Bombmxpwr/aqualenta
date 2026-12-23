@@ -281,8 +281,7 @@ export function buildCell(ci, cj, quality) {
           const keep = side.hw < 4.4 ? 0.11 : 0.33;
           if (hash(ci * 17 + s, cj * 3 + Math.round(u), 7300) < keep) for (const k of [-1, 1]) {
             const [px, pz] = P(s, u + w / 2 + k * 1.3, -1.0);
-            pole(plain, px, pz, 0.13, -1, 3.6, pal);
-            out.obstacles.push({ g: [px, pz], r: 0.35 });
+            laterPole(out, px, pz, 0.13, -1, 3.6, pal, 0.35);
           }
         }
         u += w;
@@ -334,7 +333,7 @@ export function buildCell(ci, cj, quality) {
           const pal = POLE_STRIPES[Math.floor(rng() * POLE_STRIPES.length)]; // drawn either way, so the rest of the block stays put
           // 65% of would-be stations are left out: rows of gondolas moored across the quay were too common
           if (hash(ci * 13 + s, cj, 5502) >= 0.65) {
-            CD.gondolaStation(out, P, s, u, pal, pole);
+            CD.gondolaStation(out, P, s, u, pal, (b, x, z, r, y0, y1, pl) => laterPole(out, x, z, r, y0, y1, pl, null));
             parked = true;
           }
         }
@@ -523,7 +522,30 @@ export function buildCell(ci, cj, quality) {
   }
   if (town) town.reg.K.buildBlock(out, town.reg, ci, cj, sl, rng, quality, building, f);
   if (isMajorBlock) out.grand = true;
+  placePoles(out);
   return out;
+}
+
+// Striped mooring poles go in last, once every boat tied up in the block is known: a pole that would stand
+// through a moored boat's hull is left out (they used to spear the boats parked along the quay).
+const MOORED_SIZE = { gondola: [10.8, 1.44], skiff: [5, 1.5], topo: [8, 2.1], vaporetto: [22, 4.1] }; // L, beam (boats/moored.js)
+function laterPole(out, x, z, r, y0, y1, pal, obsR) {
+  (out._poles ||= []).push({ x, z, r, y0, y1, pal, obsR });
+}
+function placePoles(out) {
+  for (const p of out._poles || []) {
+    let hit = false;
+    for (const m of out.moored) {
+      const [L, beam] = MOORED_SIZE[m.type] || [11, 3.1];
+      const dl = Math.hypot(m.dir[0], m.dir[1]) || 1, ux = m.dir[0] / dl, uz = m.dir[1] / dl, h = Math.max(0, L / 2 - beam / 2);
+      const t = Math.max(-h, Math.min(h, (p.x - m.g[0]) * ux + (p.z - m.g[1]) * uz));
+      if (Math.hypot(p.x - (m.g[0] + ux * t), p.z - (m.g[1] + uz * t)) < beam / 2 + p.r + 0.25) { hit = true; break; }
+    }
+    if (hit) continue;
+    pole(out.plain, p.x, p.z, p.r, p.y0, p.y1, p.pal);
+    out.obstacles.push({ g: [p.x, p.z], r: p.obsR ?? 0.35 });
+  }
+  delete out._poles;
 }
 
 // A loading dock against the quay: a wooden pontoon on posts with a gangway,

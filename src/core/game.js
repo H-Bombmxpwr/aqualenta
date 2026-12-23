@@ -28,6 +28,7 @@ import { UI, fmtTime } from '../ui/ui.js';
 import { Minimap } from '../ui/minimap.js';
 import { Fires } from '../missions/fires.js';
 import { AirJobs } from '../missions/airJobs.js';
+import { EXTRA_OBSTACLES } from '../physics/extras.js';
 import { TownJobs } from '../missions/townJobs.js';
 import { Salvage } from '../missions/salvage.js';
 import { Spray } from '../boats/spray.js';
@@ -473,6 +474,7 @@ export class Game {
     this.rig.setMode(auto ? settings.camera : 'cinematic');
     this.rig.titleShots = !auto;
     if (auto) { this.ui.hideTitle(); document.getElementById('title').classList.add('hidden'); }
+    else this._titleMusic();
 
     window.addEventListener('resize', () => this.resize());
     // a new world is a new page: a changed seed in the URL reloads, straight into driving if you were playing
@@ -596,9 +598,30 @@ export class Game {
       .catch(() => this.ui.toast(url));
   }
 
+  /**
+   * Music on the title screen: browsers let sound start only after a click or a key, so the score starts
+   * at once if the browser allows it, else with the first press anywhere on the title. No engine noise yet.
+   */
+  _titleMusic() {
+    const go = () => {
+      if (this.started) return off();
+      this.audio.titleQuiet = true;
+      this.audio.start();
+      this._applyVolumes();
+      this._musicStyle();
+      if (this.audio.ctx && this.audio.ctx.state === 'running') off();
+    };
+    const evs = ['pointerdown', 'keydown', 'touchstart'];
+    const off = () => evs.forEach((e) => window.removeEventListener(e, go, true));
+    evs.forEach((e) => window.addEventListener(e, go, true));
+    // (a browser that remembers you've played before lets it start straight away)
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && navigator.userActivation?.hasBeenActive) go(); } catch { /* wait for a press */ }
+  }
+
   start() {
     if (this.started) return;
     this.started = true;
+    this.audio.titleQuiet = false;
     this.audio.start();
     this._musicStyle();
     this.partyMusic.preload();
@@ -1098,6 +1121,7 @@ export class Game {
       for (const o of d.obstaclesW) obs.push(o);
       for (const m of d.mooredBodies) moor.push(m);
     });
+    if (!(p.lift > 2)) for (const o of EXTRA_OBSTACLES) if (Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 200) obs.push(o);
     const ctrl = this.autopilot.enabled
       ? this.autopilot.drive(p, { bodies: [...this.traffic.boats, ...moor], obstacles: obs }, STEP)
       : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };
@@ -1523,6 +1547,8 @@ export class Game {
         this._miniT = now + (qualityLevel() === 0 ? 50 : 33);
         this.minimap.draw({ player: this.player, traffic: this.traffic, world: this.world, gates: this.trials.upcoming, parkingDone: this.parking.done, markers: this._markers(), guide: this.guide.path, pin: this.mapPin });
       }
+      // (and gets the zoomed-out big map ready in the background)
+      if (!this.bigMap) this.minimap.warm(this.player, qualityLevel() === 0 ? 0.8 : 1.5);
     }
     // photos show the place, not the game's markers (the viewpoint ring and its camera, beams, gates)
     const clean = this.photo.active || !!this._snapCb;

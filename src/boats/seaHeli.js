@@ -14,6 +14,7 @@ import { sdfWorld } from '../world/layout.js';
 import { TIDE } from '../environment/tide.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { modelRotor } from './cruiseHeli.js';
+import { LANDING_PADS } from '../physics/extras.js';
 import { navLights } from './navLights.js';
 import { hitAhead, waterNear, terrainAt } from './seaplane.js';
 
@@ -87,6 +88,7 @@ function roomyWater(x, z, r = 40) {
 }
 
 export function surfaceAt(world, x, z) {
+  for (const p of LANDING_PADS) if (Math.hypot(x - p.x, z - p.z) < p.r) return { h: p.h, water: false, pad: true };
   if (sdfWorld(x, z) > 2.4) return { h: 0, water: true };
   FROM.set(x, 600, z);
   ray.set(FROM, DOWN);

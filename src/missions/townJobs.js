@@ -5,7 +5,7 @@
 //  - the glassworks' fragile glass (8:00-18:00): four pieces to a quay in the city; every hard knock breaks one;
 //  - the fishing town's dawn nets (4:00-11:00): haul three net buoys out in the lagoon, then sell the catch
 //    back at the quay.
-// Outside its hours a board says when it opens. Pulling up to a board (in a boat) starts its job.
+// Outside its hours a board says when it opens. Pulling up to a board (in a boat) offers its job: take it (Y) or leave it (X).
 import * as THREE from 'three';
 import { S, toGrid, sdfWorld } from '../world/layout.js';
 import { nearestRegion } from '../world/finder.js';
@@ -15,10 +15,13 @@ import { fmtClock } from '../environment/timeOfDay.js';
 
 export const TOWN_JOBS = {
   paintedVillage: { id: 'market', name: 'Morning market', icon: '🍑', open: 6, close: 12, col: 0xeaa6bd, css: '#eaa6bd',
+    desc: 'Fetch the produce barge from out on the water and bring it in before the stalls open.',
     radio: (n) => `${n} market: the produce barge is waiting out on the water, and the stalls open soon. Any skipper free?` },
   glassworks: { id: 'glass', name: 'Fragile glass', icon: '🏺', open: 8, close: 18, col: 0x6fd3e0, css: '#6fd3e0',
+    desc: 'Carry four pieces of fresh glass to a shop in the city. Every hard knock breaks one.',
     radio: (n) => `${n} furnaces here: a crate of fresh glass for the city. Gently does it, please.` },
   fishingTown: { id: 'nets', name: 'Dawn nets', icon: '🐟', open: 4, close: 11, col: 0x8fd18a, css: '#8fd18a',
+    desc: 'Haul three net buoys out in the lagoon, then sell the catch back at the quay.',
     radio: (n) => `${n} harbour: the nets are out and full. Haul them in and the fishmonger will pay well.` },
 };
 const BOARD_R = 18; // m: pull up this close to a board
@@ -79,6 +82,7 @@ export class TownJobs {
   }
 
   _setBoard(b) {
+    this.h.ui.unask('town');
     if (this.board) { this.root.remove(this.board.mesh); this.board.mesh.traverse((o) => { if (o.material) o.material.dispose(); if (o.geometry) o.geometry.dispose(); }); }
     this.board = null;
     if (!b) return;
@@ -115,12 +119,24 @@ export class TownJobs {
     if (B) {
       B.open = openAt(B.T, hour);
       B.mesh.children[2].material.color.set(B.open ? 0xffe0a0 : 0x555046);
-      if (!this.job && !flying && Math.hypot(B.x - player.x, B.z - player.z) < BOARD_R) {
+      const d = Math.hypot(B.x - player.x, B.z - player.z);
+      if (B.declined && d > BOARD_R * 3) B.declined = false; // (went away and came back: ask again)
+      const canAsk = !this.job && !flying && d < BOARD_R && B.open && !B.declined && !this.h.busy();
+      if (canAsk) {
+        // pulling up to the board offers the job; it starts only if you say so
+        this._player = player;
+        this.h.ui.ask('town', 'town' + B.kind + Math.round(B.x), {
+          icon: B.T.icon, title: B.T.name, desc: B.T.desc,
+          did: `You pulled up to the job board at ${B.name}.`,
+          accept: () => { if (this.board === B && !this.job) this._start(this._player); },
+          decline: () => { B.declined = true; },
+        });
+      } else this.h.ui.unask('town');
+      if (!this.job && !flying && d < BOARD_R && !canAsk && !B.declined) {
         if (!(this._nagT > performance.now())) {
           this._nagT = performance.now() + 9000;
           if (!B.open) this.h.ui.toast(`${B.T.icon} ${B.T.name} at ${B.name}: open ${fmtClock(B.T.open)}–${fmtClock(B.T.close)}. Come back then`, 3200);
           else if (this.h.busy()) this.h.ui.toast(`${B.T.icon} Finish what you’re doing first`, 2200);
-          else this._start(player);
         }
       }
     }

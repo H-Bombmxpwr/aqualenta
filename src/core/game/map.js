@@ -98,7 +98,18 @@ export const mapMethods = {
     const near = (px, pz, r = 14) => Math.hypot((px - x) * k, (pz - z) * k) < r;
     if (this.mapPin && near(this.mapPin.x, this.mapPin.z - 10 / k, 16)) return this._setPin(null);
     const m = this._markers().find((q) => q.kind !== 'lionArea' && near(q.x, q.z));
-    if (m) return this._mapTip(e.clientX, e.clientY, `${m.label || MARKER_NAMES[m.kind] || 'Something to do'}${m.open === false ? ' · closed now' : ''} · ${this._dist(m.x, m.z)}`);
+    if (m) {
+      const name = m.label || MARKER_NAMES[m.kind] || 'Something to do';
+      // a second tap on the same marker (a double click): the guide line, and the autopilot, take you there
+      const now = performance.now(), last = this._mapTapM;
+      this._mapTapM = { m, at: now };
+      if (last && now - last.at < 450 && Math.hypot(last.m.x - m.x, last.m.z - m.z) < 1) {
+        this._mapTapM = null;
+        this._setPin({ x: m.x, z: m.z, name });
+        return this._mapTip(e.clientX, e.clientY, `📍 Heading for: ${name} · ${this._dist(m.x, m.z)}`);
+      }
+      return this._mapTip(e.clientX, e.clientY, `${name}${m.open === false ? ' · closed now' : ''} · ${this._dist(m.x, m.z)} · double-click to go there`);
+    }
     this._setPin({ x, z });
   },
 
@@ -108,7 +119,7 @@ export const mapMethods = {
     this._pinButtons();
     if (!pin) { this.autopilot.setRoute(null); this.ui.toast('📍 Pin cleared', 1400, null, false); return; }
     const wet = sdfWorld(pin.x, pin.z) > 0;
-    this.ui.toast(`📍 Pin dropped · ${this._dist(pin.x, pin.z)}${wet ? '' : ' (on land: the line leads to the nearest water)'} · the line on the map leads there${this.autopilot.enabled ? ', and the autopilot is on its way' : ' · P to let the autopilot take you'}`, 3200, null, false);
+    this.ui.toast(`📍 ${pin.name ? `Route set to ${pin.name}` : 'Pin dropped'} · ${this._dist(pin.x, pin.z)}${wet ? '' : ' (on land: the line leads to the nearest water)'} · the line on the map leads there${this.autopilot.enabled ? ', and the autopilot is on its way' : ' · P to let the autopilot take you'}`, 3200, null, false);
   },
 
   /** each frame: feed the route to the autopilot, and arrive */
@@ -173,7 +184,7 @@ export const mapMethods = {
     const rows = Object.entries(counts).map(([k, n]) => `<li><b class="lg lg-${k}"></b>${MARKER_NAMES[k]} <em>${n}</em></li>`);
     rows.push(`<li><b class="lg lg-boat"></b>Boats about <em>${boats}</em></li>`);
     if (fl) rows.push(`<li><b class="lg lg-plane"></b>In the air <em>${fl}</em></li>`);
-    rows.push(`<li class="hint">Tap the map to drop a pin${this.mapPin ? ' · tap the pin to clear it' : ''}</li>`);
+    rows.push(`<li class="hint">Tap the map to drop a pin · double-tap a marker to go there${this.mapPin ? ' · tap the pin to clear it' : ''}</li>`);
     document.getElementById('bigmap-legend').innerHTML = `<ul>${rows.join('')}</ul>`;
   },
 };

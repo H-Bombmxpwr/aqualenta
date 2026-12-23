@@ -92,7 +92,7 @@ export class Radio {
       const m = this.queue.shift();
       this.h.setLine(m.text, m.urgent, m.action);
       this.h.audio.radioBlip(m.urgent);
-      this.lineT = SHOW + Math.min(4, m.text.length / 30);
+      this.lineT = SHOW + Math.min(6, m.text.length / 25); // (it types out as it comes over the air)
       this.quiet = this.lineT + GAP;
     }
   }

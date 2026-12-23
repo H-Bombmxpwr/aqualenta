@@ -23,6 +23,8 @@ export const BINDINGS = [
   ['fish', 'KeyJ', null, 'Fish: cast, strike, reel', 'do'],
   ['trial', 'KeyT', null, 'Speed trial / cancel a job', 'do'],
   ['photo', 'KeyI', null, 'Photo mode', 'do'],
+  ['accept', 'KeyY', null, 'Take the job you’re offered', 'do'],
+  ['decline', 'KeyX', null, 'Turn the offered job down', 'do'],
   ['camera', 'KeyC', null, 'Change camera', 'screen'],
   ['map', 'KeyM', null, 'Map', 'screen'],
   ['minimap', 'KeyN', null, 'Minimap on/off', 'screen'],

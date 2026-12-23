@@ -8,6 +8,7 @@
 // shoved by collisions (physics/collide.js) and they bounce off the quays.
 // Now and then one launches out of a shipyard's boatshed; they spawn and
 // despawn out of sight.
+import { EXTRA_OBSTACLES } from '../physics/extras.js';
 import { TIDE } from '../environment/tide.js';
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
@@ -298,7 +299,7 @@ export class Traffic {
     boat.self = boat;
     boat.onImpact = (nx, nz, dv) => { boat.rock = Math.min(1, boat.rock + dv * 0.4); };
     let laneDir = null;
-    if (spec.lakeOnly) pilot.start(boat);
+    if (spec.lakeOnly || !a) pilot.start(boat); // (no canal edge: a lake boat, or a region's loop boat, which _loopBoats steers)
     else {
       pilot.startEdge(a, b, boat);
       // Spawn already in the lane, pointing along the canal. (Spawned on the
@@ -336,6 +337,7 @@ export class Traffic {
       for (const o of d.obstaclesW) obstacles.push(o);
       for (const m of d.mooredBodies) bodies.push(m);
     });
+    for (const o of EXTRA_OBSTACLES) if (Math.abs(o.x - b.x) + Math.abs(o.z - b.z) < 200) obstacles.push(o);
     b.ctx = { bodies, obstacles };
   }
 
@@ -385,7 +387,7 @@ export class Traffic {
       const b = this.boats[i];
       const far = Math.hypot(b.x - player.x, b.z - player.z);
       // gone out of range, or hopelessly stuck somewhere out of sight
-      if (far > 380 || (!b.chase && b.pilot.stuckCount > 6 && far > 120)) {
+      if (far > (b.loop ? 760 : 380) || (!b.loop && !b.chase && b.pilot.stuckCount > 6 && far > 120)) { // (loop boats: seen from across their town)
         this._remove(b);
         this.boats.splice(i, 1);
       }
@@ -399,7 +401,7 @@ export class Traffic {
     const reg = regionAtPoint(pgx, pgz);
     const lim = reg ? Math.max(1, Math.ceil(max * (reg.type === 'town' ? 0.45 : 0.25)))
       : cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(max * 0.6) : max;
-    if (reg && reg.K.trafficLoop) this._loopBarges(player, reg);
+    if (reg && reg.K.trafficLoop) this._loopBoats(player, reg);
     if (this.boats.length < lim && this.spawnTimer <= 0) {
       this._spawn(player);
       this.spawnTimer = 0.4;
@@ -435,22 +437,25 @@ export class Traffic {
   }
 
   /**
-   * The port's working barges: two of them going round the basin on a fixed
-   * loop (the region's trafficLoop), spawned out of sight at points on it.
+   * Boats that keep to a region's own loop (its trafficLoop), spawned out of sight at points on it: the port's
+   * two working barges round its basin, the fishing town's bragozzi sailing round the town. The region says
+   * which boats (loopBoats) and how many (loopCount).
    */
-  _loopBarges(player, reg) {
+  _loopBoats(player, reg) {
     const n = this.boats.filter((b) => b.loop).length;
-    if (n >= 2 || (this.loopT = (this.loopT ?? 0) - 1) > 0) return;
+    if (n >= (reg.K.loopCount || 2) || (this.loopT = (this.loopT ?? 0) - 1) > 0) return;
     this.loopT = 30; // (a frame count: try again in half a second)
-    const pts = reg.K.trafficLoop(reg).map(([gx, gz]) => toWorld(gx, gz));
+    const pts = this._loopPts(reg);
+    if (!pts) return;
     const taken = this.boats.filter((b) => b.loop).map((b) => b.loopI);
     const order = pts.map((_, i) => i).sort(() => Math.random() - 0.5);
     for (const i of order) {
       const [x, z] = pts[i];
       const d = Math.hypot(x - player.x, z - player.z);
-      if (d < 150 || d > 340) continue; // out of sight, but not so far it's culled at once
+      if (d < 150 || d > (reg.K.loopFar || 340)) continue; // out of sight, but not so far it's culled at once
       if (taken.some((j) => Math.min(Math.abs(j - i), pts.length - Math.abs(j - i)) < pts.length / 6)) continue;
-      const b = this._create('barge', null, null, 0, x, z);
+      const kinds = reg.K.loopBoats || ['barge'];
+      const b = this._create(kinds[Math.floor(Math.random() * kinds.length)], null, null, 0, x, z);
       b.loop = pts; b.loopI = i;
       const [nx, nz] = pts[(i + 1) % pts.length];
       b.heading = Math.atan2(nx - x, nz - z);
@@ -458,6 +463,32 @@ export class Traffic {
       b.pilot.update = (body, ctx) => loopSteer(body, ctx, pts);
       return;
     }
+  }
+
+  /** a region's loop in world space, each point eased out from the region's middle until it's in open water
+   *  (null if some point can't be: then no boats on it rather than boats run aground) */
+  _loopPts(reg) {
+    const key = `${reg.kind}${reg.cx | 0},${reg.cz | 0}`;
+    if (this._loops?.key === key) return this._loops.pts;
+    const [cx, cz] = toWorld(reg.cx, reg.cz);
+    let pts = reg.K.trafficLoop(reg).map(([gx, gz]) => toWorld(gx, gz));
+    if (reg.K.loopClear) {
+      pts = pts.map(([x, z]) => {
+        const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1;
+        for (let k = 0; k < 16; k++) { const px = x + (dx / l) * k * 20, pz = z + (dz / l) * k * 20; if (sdfWorld(px, pz) > reg.K.loopClear) return [px, pz]; }
+        return null;
+      });
+      // (a point with land all the way out is left out, the loop going round it; too many and there's no loop)
+      if (pts.filter((p) => !p).length > pts.length / 4) pts = null;
+      else pts = pts.filter((p) => p);
+      // and every leg in clear water, or no loop at all
+      if (pts) for (let i = 0; i < pts.length && pts; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length], L = Math.hypot(bx - ax, bz - az);
+        for (let t = 0; t <= L; t += 10) if (sdfWorld(ax + ((bx - ax) * t) / L, az + ((bz - az) * t) / L) < reg.K.loopClear * 0.5) { pts = null; break; }
+      }
+    }
+    this._loops = { key, pts };
+    return pts;
   }
 
   /** Boats near the player pull over: radius m, cone = only ahead, hold s, shift m to the side. */

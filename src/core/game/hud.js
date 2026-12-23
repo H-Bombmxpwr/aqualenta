@@ -10,6 +10,12 @@ import { AIR_DRAFT } from '../../environment/tide.js';
 import { LOOKS } from '../../environment/weather.js';
 
 export const hudMethods = {
+  /** the helicopter set down ashore, or the duck boat up on its wheels: no fishing from there */
+  _onDryLand() {
+    const s = this.abilities && this.abilities.special;
+    return !!(s && (s.flying || s.onLand || s.ashore));
+  },
+
   _prompts(dt) {
     const bumped = !!this._bumped;
     this._bumped = false;
@@ -20,8 +26,15 @@ export const hudMethods = {
     if (this._dockT <= 0) { this._dockT = 1; this.deliveries.refreshDocks(this.world, this.player); }
     const delMsg = this.deliveries.update(dt, this.player, !this.trials.active, bumped);
     // stopped out on open water: a line over the side
-    this._fishT = this._openWater && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
+    this._fishT = this._openWater && !this._onDryLand() && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
     this._canFish = this._fishT > 1.5;
+    { // the top bar's live badges: a route set, a trial running, the quirk ready, today's daily still to do
+      const q = QUIRKS[this.player.type], ap0 = this.abilities.prompt;
+      this.ui.setBadges({
+        pin: !!this.mapPin, trial: !!this.trials.active, daily: !(this.daily && this.daily.playedToday),
+        quirk: !!(q && q.key) || !!(ap0 && ap0.key) || !!this.abilities.special, ready: !!(ap0 && ap0.key),
+      });
+    }
     if (IS_TOUCH) { // (the quirk button: its name, dim when there's nothing to press, glowing when there is)
       const q = QUIRKS[this.player.type], ap0 = this.abilities.prompt;
       this.ui.setQuirk(q ? q.name : '', !!(q && q.key) || !!(ap0 && ap0.key) || !!this.abilities.special, !!(ap0 && ap0.key));

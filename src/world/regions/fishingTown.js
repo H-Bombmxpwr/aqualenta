@@ -97,6 +97,22 @@ export default {
       }
     }
   },
+  /** a few bragozzi out under sail, round and round the town (traffic.js eases the loop out into clear water) */
+  trafficLoop(r) {
+    if (r._loop) return r._loop;
+    const pts = [], R = r.town + 120, n = 24;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      // a rounded square, to follow the town's blocks
+      const c = Math.cos(a), sn = Math.sin(a), m = Math.pow(Math.pow(Math.abs(c), 4) + Math.pow(Math.abs(sn), 4), -0.25);
+      pts.push([r.cx + c * R * m, r.cz + sn * R * m]);
+    }
+    return (r._loop = pts);
+  },
+  loopBoats: ['sailBragozzo1', 'sailBragozzo2', 'sailBragozzo3'],
+  loopCount: 3,
+  loopClear: 14,
+  loopFar: 650, // (spawned and kept further off than most traffic, so they're seen from anywhere in the town)
   /** teleport: in the spine canal, at the town's edge, looking in */
   spots(r) {
     const line = r.l0 * CELL, c = r.axis === 0 ? r.cz : r.cx, out = [];

@@ -170,16 +170,14 @@ function plan(r) {
       const C = [[-hw, hd], [hw, hd], [hw, -hd], [-hw, -hd]].map(([a, b]) => at(t + a, off - sg * b).slice(0, 2)); // the front (c0 -> c1) on the river side
       const y = height(r, x, z);
       building(out, rng, C, [nx, nz], { base: y, frontDetails: true, quality, floors: 3, style: 1, color: VILLA[Math.floor(rng() * VILLA.length)], roof: 'balustrade', deepCornice: true });
-      // the portico: six columns and a pediment on the river front
+      // the portico: a temple front on the river side (a stepped podium, six columns with bases and capitals,
+      // an entablature, and a pediment roofed in tiles), built square to the front wall in its own frame
       const b = out.plain;
-      for (let k = 0; k < 6; k++) {
-        const [cx, cz] = at(t - 7 + k * 2.8, off - sg * (hd + 3));
-        b.cyl(cx, cz, y, y + 9, 0.45, 0.4, 8, STONE);
+      {
+        const [fx, fz] = at(t, off - sg * hd);
+        const ox = at(t, off - sg * (hd + 1))[0] - fx, oz = at(t, off - sg * (hd + 1))[1] - fz, ol = Math.hypot(ox, oz) || 1;
+        b.withPlacement(fx, y, fz, Math.atan2(ox / ol, oz / ol), () => portico(b));
       }
-      const [a1, a2] = [at(t - 8.5, off - sg * (hd + 3.6)), at(t + 8.5, off - sg * (hd + 3.6))];
-      const [m1] = [at(t, off - sg * (hd + 3.6))];
-      b.box(Math.min(a1[0], a2[0]) - 0.1, y + 9, Math.min(a1[1], a2[1]) - 0.1, Math.max(a1[0], a2[0]) + 0.1, y + 10, Math.max(a1[1], a2[1]) + 0.1, STONE);
-      b.tri([a1[0], y + 10, a1[1]], [a2[0], y + 10, a2[1]], [m1[0], y + 13, m1[1]], STONE, [nx, 0, nz]);
       // the garden: clipped hedges down to the river, a pair of statues
       for (const sx of [-1, 1]) {
         const [gx, gz] = at(t + sx * 6, off - sg * (hd + 14));
@@ -192,6 +190,40 @@ function plan(r) {
   }
   return T;
 }
+const PORTICO_ROOF = col('#a4553a'), TYMPANUM = col('#e2d9c6'), CAP = col('#f3eee2');
+/** a Palladian portico in local space: the front wall at z = 0, the river toward +z, the ground at y = 0 */
+function portico(b) {
+  const W = 8.8, D = 5.6, P = 1.1, COL_TOP = 8.9, ENT = 1.3, RIDGE = 3.0;
+  // the podium and its steps down to the garden
+  b.box(-W, 0, -0.3, W, P, D, STONE, { top: shade(STONE, 0.95) });
+  for (let k = 0; k < 3; k++) b.box(-W * 0.55, 0, D + k * 0.45, W * 0.55, P - (k + 1) * (P / 3.4), D + (k + 1) * 0.45, shade(STONE, 0.97 - k * 0.02));
+  // six columns: a square base, a tapering shaft, a capital and abacus
+  for (let k = 0; k < 6; k++) {
+    const cx = -W + 1.1 + k * ((2 * W - 2.2) / 5), cz = D - 0.9;
+    b.box(cx - 0.6, P, cz - 0.6, cx + 0.6, P + 0.35, cz + 0.6, STONE);
+    b.cyl(cx, cz, P + 0.35, COL_TOP - 0.55, 0.46, 0.38, 12, STONE, { noTop: true });
+    b.cyl(cx, cz, COL_TOP - 0.55, COL_TOP - 0.25, 0.4, 0.58, 12, CAP, { noTop: true });
+    b.box(cx - 0.64, COL_TOP - 0.25, cz - 0.64, cx + 0.64, COL_TOP, cz + 0.64, CAP);
+  }
+  // pilasters against the wall behind the end columns
+  for (const sx of [-1, 1]) b.box(sx * (W - 1.1) - 0.5, P, -0.05, sx * (W - 1.1) + 0.5, COL_TOP, 0.25, CAP, { noTop: true });
+  // the entablature (architrave, frieze, cornice), with a coffered-looking ceiling under it
+  b.box(-W, COL_TOP, -0.3, W, COL_TOP + ENT * 0.55, D, STONE, { bottom: true, top: shade(STONE, 0.9) });
+  b.box(-W - 0.3, COL_TOP + ENT * 0.55, -0.3, W + 0.3, COL_TOP + ENT, D + 0.3, CAP, { bottom: true });
+  // the pediment: a triangular gable on the front, a tiled roof running back into the house
+  const y0 = COL_TOP + ENT, y1 = y0 + RIDGE, e = W + 0.3, z0 = -0.3, z1 = D + 0.3;
+  b.tri([-e, y0, z1], [e, y0, z1], [0, y1, z1], TYMPANUM, [0, 0, 1]);
+  b.tri([-e, y0, z0], [e, y0, z0], [0, y1, z0], TYMPANUM, [0, 0, -1]);
+  for (const sx of [-1, 1]) {
+    b.quad([sx * (e + 0.25), y0 - 0.12, z0], [sx * (e + 0.25), y0 - 0.12, z1 + 0.35], [0, y1 + 0.18, z1 + 0.35], [0, y1 + 0.18, z0], PORTICO_ROOF, [sx * RIDGE, e, 0]);
+    // the raking cornice along each sloping edge
+    b.rod([sx * (e + 0.2), y0 + 0.05, z1 + 0.2], [0, y1 + 0.12, z1 + 0.2], 0.2, CAP);
+  }
+  b.box(-0.35, y1 - 0.1, z0, 0.35, y1 + 0.35, z1 + 0.4, shade(PORTICO_ROOF, 0.85)); // the ridge
+  // a round window (oculus) in the tympanum
+  b.box(-0.5, y0 + RIDGE * 0.22, z1 + 0.01, 0.5, y0 + RIDGE * 0.5, z1 + 0.06, col('#3b4a58'), { noTop: true });
+}
+
 // ---- the fields: crops on the strips the ground is painted in (the same strip, the same crop), and a
 // farmhouse here and there. A patch is a strip's width (42 m along the river) by 40 m across; rows run across.
 const STRIP = 42, PATCH = 40;

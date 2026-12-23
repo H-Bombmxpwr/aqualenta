@@ -175,7 +175,8 @@ export class AudioEngine {
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol.master, t, 0.1);
     // the mix, balanced by measurement: the engine sat ~20 dB over the score, so it's trimmed ~5 dB here and
     // the score brought up (score.js, music.js), the sliders still scaling each from there
-    this.engineBus.gain.setTargetAtTime(this.vol.engine * ENGINE_TRIM, t, 0.1);
+    // (on the title, only the music and the water: no engine until you cast off)
+    this.engineBus.gain.setTargetAtTime(this.titleQuiet ? 0 : this.vol.engine * ENGINE_TRIM, t, 0.1);
     this.ambBus.gain.setTargetAtTime(this.vol.ambience * AMB_TRIM, t, 0.1);
   }
 

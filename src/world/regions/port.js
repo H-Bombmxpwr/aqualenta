@@ -1,14 +1,18 @@
-// The mainland port: a long straight industrial waterfront on its own stretch
-// of lagoon, with two deep docks cut into it, gantry cranes along the quay,
-// stacks of containers, oil tanks, warehouses and a striped chimney, and
-// container ships tied up. From the quay a long arched causeway bridge runs
+// The mainland port: a long straight working waterfront on its own stretch
+// of lagoon, with two deep docks cut into it, old riveted cranes along the quay,
+// cargo yards of freight boxes, sacks and barrels, tanks, brick warehouses and a
+// brick chimney, and cargo steamers tied up. From the quay a long arched causeway bridge runs
 // far out across the water to a terminal island; boats pass under its arches.
 import { hash, rngFrom } from '../../core/rng.js';
 import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, mix, IRON, GLOW, STONE } from './kit.js';
 
-const CONCRETE = col('#a9a49a'), ASPHALT = col('#6e6c68'), RUST = col('#9a4e32');
-const CONTAINERS = ['#b8402e', '#2f5d8c', '#e0a43a', '#3f7d4a', '#d9d4c8', '#7a4a7a', '#c86a2a', '#4a6a8a'].map(col);
-const CRANE = col('#d7782a'), HULLS = ['#2b3a4a', '#6a2a24', '#23272b', '#2f4a3a'].map(col);
+// an old working harbour rather than a modern terminal: worn stone quays, brick warehouses with tiled roofs,
+// riveted lattice cranes in oxide red and bottle green, cargo in weathered wooden boxes and sacks under canvas,
+// and steamers with tall funnels
+const CONCRETE = col('#b9ab90'), ASPHALT = col('#77705f'), RUST = col('#8a4a30');
+const CONTAINERS = ['#9a4a34', '#4f6a72', '#b98a46', '#5e6e48', '#c9bda4', '#7a5a46', '#a8643e', '#56645c'].map(col);
+const CRANE = col('#7a3a26'), CRANE2 = col('#3f5a44'), HULLS = ['#24282c', '#3a2a24', '#2b3530', '#4a2a24'].map(col);
+const BRICKW = col('#a8644a'), TILES = col('#9a4f36'), CANVAS = col('#cdbf98'), PLANK = col('#8a6a48'), FUNNEL = col('#c9a45a');
 const Q = 200; // the quay line, this far from the centre (v)
 const DOCKS = [-330, 260], DOCK_W = 52, DOCK_L = 360;
 const SPAN = 24, DECK = 7, BW = 7; // the causeway: pier spacing, deck height, half width
@@ -129,16 +133,35 @@ function plan(r) {
     T.push({ x, z, build(out) {
       const b = out.plain, yaw = along ? yawU : yawV;
       b.withPlacement(x, 1.4, z, yaw, () => {
-        // four legs, a portal beam, the boom out over the water
-        for (const [a, c] of [[-6, -8], [6, -8], [6, 8], [-6, 8]]) b.box(a - 0.6, 0, c - 0.6, a + 0.6, 34, c + 0.6, CRANE);
-        b.box(-7, 34, -9, 7, 37, 9, CRANE);
-        b.box(-1.2, 35, -50, 1.2, 37.5, 24, CRANE);
-        b.box(-3, 37, -2, 3, 42, 6, col('#e8e2d4'));
-        b.rod([0, 42, 2], [0, 37.5, -48], 0.15, IRON);
-        b.rod([0, 42, 2], [0, 37.5, 22], 0.15, IRON);
-        b.box(-1.4, 30, -30 + ((k * 13) % 24), 1.4, 31.5, -27 + ((k * 13) % 24), IRON); // the spreader
+        // an old riveted portal crane: four braced legs, a slewing cab with a pitched roof, and a lattice jib
+        // reaching out over the water (two colours of harbour paint)
+        const C = k % 3 ? CRANE : CRANE2, H = 14;
+        for (const [a, c] of [[-4, -4], [4, -4], [4, 4], [-4, 4]]) b.box(a - 0.35, 0, c - 0.35, a + 0.35, H, c + 0.35, C);
+        for (const c of [-4, 4]) { b.rod([-4, 1, c], [4, H - 1, c], 0.14, C); b.rod([4, 1, c], [-4, H - 1, c], 0.14, C); }
+        for (const a of [-4, 4]) { b.rod([a, 1, -4], [a, H - 1, 4], 0.14, C); b.rod([a, 1, 4], [a, H - 1, -4], 0.14, C); }
+        b.box(-4.6, H, -4.6, 4.6, H + 0.8, 4.6, C);
+        // the cab: planked sides, small windows, a tiled pitched roof
+        b.box(-2.6, H + 0.8, -1.5, 2.6, H + 4.6, 4.2, PLANK);
+        b.box(-2.62, H + 2.6, -1.52, 2.62, H + 3.6, -1.48, col('#3b4a58'), { noTop: true });
+        b.quad([-3, H + 4.6, -2], [-3, H + 4.6, 4.6], [0, H + 6.2, 4.6], [0, H + 6.2, -2], TILES, [-1, 1.8, 0]);
+        b.quad([3, H + 4.6, -2], [3, H + 4.6, 4.6], [0, H + 6.2, 4.6], [0, H + 6.2, -2], TILES, [1, 1.8, 0]);
+        b.box(1.2, H + 5, 2.5, 1.9, H + 7.5, 3.2, IRON); // the boiler's stovepipe
+        // the jib: two lattice chords, angled up and out over the quay's edge, with braces between
+        const tip = [0, H + 16, -26], root = [0, H + 1.4, -1.2];
+        for (const sx of [-0.9, 0.9]) b.rod([root[0] + sx, root[1], root[2]], [tip[0] + sx * 0.4, tip[1], tip[2]], 0.18, C);
+        for (let q = 1; q < 8; q++) {
+          const t0 = q / 8, t1 = (q + 0.5) / 8;
+          const P = (t, sx) => [sx * (0.9 - 0.5 * t), root[1] + (tip[1] - root[1]) * t, root[2] + (tip[2] - root[2]) * t];
+          b.rod(P(t0, -1), P(t1, 1), 0.08, C);
+          b.rod(P(t1, 1), P(t1 + 0.0625, -1), 0.08, C);
+        }
+        b.rod([0, H + 6.2, 3.6], tip, 0.07, IRON); // the luffing rope
+        // the hook hanging from the jib's tip, a cargo sling on it
+        const hd = 6 + ((k * 7) % 9);
+        b.rod(tip, [0, tip[1] - hd, tip[2]], 0.05, IRON);
+        b.box(-1.1, tip[1] - hd - 1.6, tip[2] - 1.1, 1.1, tip[1] - hd, tip[2] + 1.1, CONTAINERS[k % CONTAINERS.length]);
       });
-      out.glow.box(x - 0.3, 42.2, z - 0.3, x + 0.3, 42.6, z + 0.3, col('#ff4a3a'));
+      out.glow.box(x - 0.25, 22, z - 0.25, x + 0.25, 22.4, z + 0.25, GLOW);
       out.obstacles.push({ g: [x, z], r: 1 });
     } });
   };
@@ -157,11 +180,28 @@ function plan(r) {
       T.push({ x, z, build(out) {
         const rng = rngFrom(Math.round(u), Math.round(v), 9901), b = out.plain;
         b.withPlacement(x, 1.4, z, yawU, () => {
+          // a cargo yard bay: low stacks of weathered wooden freight boxes, sack piles under canvas, barrels
           for (let i = -1; i <= 1; i++) for (let j = 0; j < 3; j++) {
-            const hgt = 1 + Math.floor(rng() * 4);
-            for (let h = 0; h < hgt; h++) {
-              const c = CONTAINERS[Math.floor(rng() * CONTAINERS.length)];
-              b.box(i * 2.6 - 1.2, h * 2.6, j * 12.4 - 18.4, i * 2.6 + 1.2, h * 2.6 + 2.55, j * 12.4 - 6.4, c, { top: shade(c, 0.85) });
+            const kind = rng(), z0 = j * 12.4 - 18.4, x0 = i * 2.8;
+            if (kind < 0.55) {
+              // three short stacks of crates with walkways between, each crate banded at its ends
+              for (let q = 0; q < 3; q++) {
+                const za = z0 + 0.6 + q * 3.6, hgt = 1 + Math.floor(rng() * 2.4), w = 1.0 + rng() * 0.25;
+                for (let h = 0; h < hgt; h++) {
+                  const c = CONTAINERS[Math.floor(rng() * CONTAINERS.length)], ch = 1.5 + rng() * 0.3, y = h * 1.85;
+                  b.box(x0 - w, y, za, x0 + w, y + ch, za + 2.8, c, { top: shade(c, 0.82) });
+                  for (const e of [za + 0.15, za + 2.65]) b.box(x0 - w - 0.03, y, e - 0.1, x0 + w + 0.03, y + ch, e + 0.1, shade(c, 0.65), { noTop: true });
+                }
+              }
+            } else if (kind < 0.8) {
+              // sacks heaped up under a tarpaulin
+              b.box(x0 - 1.3, 0, z0 + 1, x0 + 1.3, 1.6, z0 + 11, CANVAS);
+              b.quad([x0 - 1.3, 1.6, z0 + 1], [x0 - 1.3, 1.6, z0 + 11], [x0, 2.5, z0 + 11], [x0, 2.5, z0 + 1], shade(CANVAS, 0.92), [-1, 1.4, 0]);
+              b.quad([x0 + 1.3, 1.6, z0 + 1], [x0 + 1.3, 1.6, z0 + 11], [x0, 2.5, z0 + 11], [x0, 2.5, z0 + 1], shade(CANVAS, 0.85), [1, 1.4, 0]);
+            } else {
+              // barrels on a pallet
+              b.box(x0 - 1.3, 0, z0 + 1, x0 + 1.3, 0.25, z0 + 11, PLANK);
+              for (let q = 0; q < 4; q++) b.cyl(x0, z0 + 2.3 + q * 2.5, 0.25, 1.55, 0.55, 0.55, 8, q % 2 ? RUST : col('#6a4a30'), { top: col('#4a3424') });
             }
           }
         });
@@ -172,15 +212,18 @@ function plan(r) {
     const u = 380 + (k % 3) * 46, v = Q + r.D - 70 - Math.floor(k / 3) * 46;
     const [x, z] = f.grid(u, v);
     T.push({ x, z, build(out) {
-      out.plain.cyl(x, z, 1.4, 16, 18, 18, 20, col('#dcd8cc'), { top: col('#b9b4a8') });
+      out.plain.cyl(x, z, 1.4, 16, 18, 18, 20, col('#c9bda4'), { top: col('#a89c86') });
       out.plain.cyl(x, z, 15, 15.6, 18.3, 18.3, 20, RUST, { noTop: true });
     } });
   }
   {
     const [x, z] = f.grid(-560, Q + r.D - 60);
     T.push({ x, z, build(out) {
-      for (let k = 0; k < 8; k++) out.plain.cyl(x, z, 1.4 + k * 11, 1.4 + (k + 1) * 11, 4 - k * 0.25, 4 - (k + 1) * 0.25, 10, k % 2 ? col('#f1ede4') : col('#c8443a'), { noTop: k < 7 });
-      out.glow.box(x - 0.4, 90, z - 0.4, x + 0.4, 90.6, z + 0.4, col('#ff4a3a'));
+      // an old brick works chimney with stone bands and a corbelled crown
+      out.plain.box(x - 5, 1.4, z - 5, x + 5, 8, z + 5, BRICKW, { top: col('#cfc3a6') });
+      for (let k = 0; k < 6; k++) out.plain.cyl(x, z, 8 + k * 9, 8 + (k + 1) * 9, 3.4 - k * 0.22, 3.4 - (k + 1) * 0.22, 10, k % 2 ? shade(BRICKW, 0.92) : BRICKW, { noTop: true });
+      for (const y of [26, 44]) out.plain.cyl(x, z, y, y + 0.8, 3.0, 3.0, 10, col('#d9cdb4'), { noTop: true });
+      out.plain.cyl(x, z, 62, 64, 2.3, 2.8, 10, col('#d9cdb4'), { top: col('#2a2420') });
     } });
   }
   // warehouses along the back
@@ -189,9 +232,18 @@ function plan(r) {
     T.push({ x, z, build(out) {
       const b = out.plain;
       b.withPlacement(x, 1.4, z, yawU, () => {
-        b.box(-28, 0, -18, 28, 11, 18, col('#c9c1b0'));
-        b.box(-28.5, 11, -18.5, 28.5, 12, 18.5, col('#8f8a80'));
-        for (let k = -20; k <= 20; k += 13) b.box(k - 3, 0, -18.06, k + 3, 6, -18.02, col('#5a5f64'), { noTop: true });
+        // a brick magazzino: stone plinth and quoins, arched loading doors, a tiled roof with a ridge
+        b.box(-28, 0, -18, 28, 1.2, 18, col('#cfc3a6'));
+        b.box(-27.6, 1.2, -17.6, 27.6, 10, 17.6, BRICKW, { noTop: true });
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(sx * 27.6 - 0.7, 1.2, sz * 17.6 - 0.7, sx * 27.6 + 0.7, 10, sz * 17.6 + 0.7, col('#d9cdb4'), { noTop: true });
+        for (let k = -20; k <= 20; k += 10) {
+          b.box(k - 2.2, 1.2, -17.66, k + 2.2, 5.6, -17.62, col('#4a3a2c'), { noTop: true });
+          b.box(k - 2.6, 5.6, -17.7, k + 2.6, 6.4, -17.6, col('#d9cdb4'), { noTop: true }); // the arch's stone head
+          b.box(k - 1, 7.4, -17.66, k + 1, 8.8, -17.62, col('#3b4a58'), { noTop: true }); // a window over it
+        }
+        b.box(-28.2, 10, -18.2, 28.2, 10.6, 18.2, col('#d9cdb4'), { noTop: true });
+        for (const sz of [-1, 1]) b.quad([-28.8, 10.4, sz * 19], [28.8, 10.4, sz * 19], [28.8, 16.5, 0], [-28.8, 16.5, 0], sz < 0 ? TILES : shade(TILES, 0.9), [0, 19, sz * 6.1]);
+        for (const sx of [-1, 1]) b.tri([sx * 28, 10.6, -18.2], [sx * 28, 10.6, 18.2], [sx * 28, 16.2, 0], BRICKW, [sx, 0, 0]);
       });
     } });
   }
@@ -201,18 +253,28 @@ function plan(r) {
     T.push({ x, z, build(out) {
       const b = out.plain, rng = rngFor(r, 400 + k), hullC = HULLS[k % HULLS.length];
       b.withPlacement(x, 0, z, au ? yawU : yawV, () => {
-        b.box(-hb, -2, -hl + 6, hb, 5, hl - 8, hullC, { top: col('#7a3a2a') });
+        // an old cargo steamer: a dark riveted hull with a red boot-top, a wooden deck, a midships bridge
+        // house in cream with a tall buff funnel, masts with derricks, and hatches under canvas
+        b.box(-hb, -2, -hl + 6, hb, 5, hl - 8, hullC, { top: col('#8a6a48') });
         b.cyl(0, hl - 8, -2, 5, hb, 0.6, 8, hullC, { noTop: false }); // the bow, rounded
         b.box(-hb + 0.1, 0, -hl + 6.05, hb - 0.1, 0.8, hl - 8, col('#8a2a22'), { noTop: true });
-        b.box(-hb + 1, 5, -hl + 7, hb - 1, 17, -hl + 16, col('#f1ede4'));
-        b.box(-hb - 1, 15, -hl + 12, hb + 1, 17, -hl + 15, col('#f1ede4'));
-        b.box(-1.2, 17, -hl + 9, 1.2, 22, -hl + 11, col('#c8443a'));
-        for (let a = -hl + 20; a < hl - 14; a += 12.4) {
-          const hgt = 1 + Math.floor(rng() * 4);
-          for (let h = 0; h < hgt; h++) for (let i = -1; i <= 1; i++) {
-            const c = CONTAINERS[Math.floor(rng() * CONTAINERS.length)];
-            b.box(i * 2.6 - 1.2, 5 + h * 2.6, a, i * 2.6 + 1.2, 5 + h * 2.6 + 2.55, a + 12, c);
-          }
+        b.box(-hb - 0.05, 4.4, -hl + 6, hb + 0.05, 5, hl - 8, col('#d9cdb4'), { noTop: true }); // the sheer strake
+        const mid = -hl * 0.15;
+        b.box(-hb + 1, 5, mid - 6, hb - 1, 10, mid + 6, col('#e8dcc0'));
+        b.box(-hb + 1.6, 10, mid - 4, hb - 1.6, 13, mid + 3, col('#e8dcc0'));
+        b.box(-hb - 0.6, 12.4, mid + 0.5, hb + 0.6, 13.2, mid + 3, col('#e8dcc0')); // the bridge wings
+        b.box(-hb + 1.6, 11.2, mid + 2.98, hb - 1.6, 12.2, mid + 3.02, col('#3b4a58'), { noTop: true });
+        b.cyl(0, mid - 1.5, 13, 21, 1.5, 1.4, 10, FUNNEL, { noTop: true });
+        b.cyl(0, mid - 1.5, 21, 22.5, 1.4, 1.4, 10, col('#1e1e1e'), { top: col('#111111') });
+        b.box(-hb + 1.5, 5, -hl + 7, hb - 1.5, 8.5, -hl + 13, col('#e8dcc0')); // the poop house aft
+        for (const mz of [-hl * 0.55, hl * 0.4]) {
+          b.cyl(0, mz, 5, 20, 0.35, 0.25, 6, col('#6a4a30'), { noTop: true });
+          for (const sx of [-1, 1]) b.rod([0, 7, mz], [sx * (hb - 1), 12, mz + 7], 0.12, col('#6a4a30')); // derricks
+        }
+        for (let a = -hl + 16; a < hl - 14; a += 11) {
+          if (Math.abs(a + 5 - mid) < 9) continue;
+          const c = rng() < 0.5 ? CANVAS : col('#5e6e48');
+          b.box(-hb + 1.4, 5, a, hb - 1.4, 6.4, a + 7, c, { top: shade(c, 0.9) }); // a hatch under its tarpaulin
         }
       });
       out.glow.box(x - 0.3, 22.2, z - 0.3, x + 0.3, 22.6, z + 0.3, GLOW);
@@ -249,9 +311,15 @@ function plan(r) {
     T.push({ x, z, build(out) {
       const b = out.plain;
       b.withPlacement(x, 1.4, z, yawU, () => {
-        b.box(-40, 0, -14, 40, 9, 14, col('#e8e2d4'));
-        b.box(-42, 9, -16, 42, 10, 16, col('#7a7670'));
-        for (let k = -36; k <= 36; k += 6) b.box(k - 2, 1, -14.05, k + 2, 7, -14.01, col('#3a4a5a'), { noTop: true });
+        // a stone customs house: arcaded front, a cornice and a low tiled hip roof
+        b.box(-40, 0, -14, 40, 9, 14, col('#e2d6bc'), { noTop: true });
+        for (let k = -36; k <= 36; k += 6) {
+          b.box(k - 2, 1, -14.05, k + 2, 5.4, -14.01, col('#4a3a2c'), { noTop: true });
+          b.box(k - 2.4, 5.4, -14.1, k + 2.4, 6, -14, col('#cfc3a6'), { noTop: true });
+        }
+        b.box(-41, 9, -15, 41, 10, 15, col('#cfc3a6'));
+        for (const sz of [-1, 1]) b.quad([-41.5, 10, sz * 15.5], [41.5, 10, sz * 15.5], [34, 14, 0], [-34, 14, 0], TILES, [0, 15.5, sz * 4]);
+        for (const sx of [-1, 1]) b.tri([sx * 41.5, 10, -15.5], [sx * 41.5, 10, 15.5], [sx * 34, 14, 0], shade(TILES, 0.9), [sx * 4, 7.5, 0]);
       });
       out.glow.box(x - 1, 10.1, z - 1, x + 1, 10.4, z + 1, GLOW);
     } });
@@ -277,7 +345,7 @@ function mapShapes(r) {
       if (DOCKS.some((dc) => Math.abs(u - dc) < DOCK_W + 30) && v < Q + DOCK_L + 20) continue;
       if (hash(Math.round(u), Math.round(v), r.I * 7 + 9900) < 0.3) continue;
       // muted on the map: a yard of colour, not a barcode
-      const c = ['#b98a7c', '#8b9bab', '#c9b07c', '#8fa48f', '#a3909f', '#bf9a7c'][Math.floor(hash(Math.round(u), Math.round(v), 9905) * 6)];
+      const c = ['#a98a74', '#8b9a94', '#c2a676', '#93a083', '#c9bda4', '#b08a6c'][Math.floor(hash(Math.round(u), Math.round(v), 9905) * 6)];
       out.push({ poly: rect(u - 18.5, u + 18.5, v - 4, v + 4), fill: c });
     }
   // the ships at the quays: dark hulls with a pointed bow and a white bridge aft
@@ -292,7 +360,7 @@ function mapShapes(r) {
   // the gantry cranes: orange bars along the quay edge
   for (let u = -560; u < 560; u += 70) {
     if (DOCKS.some((dc) => Math.abs(u - dc) < DOCK_W + 14) || Math.abs(u - r.bu) < 30) continue;
-    out.push({ poly: rect(u - 7, u + 7, Q + 4, Q + 24), fill: '#d7782a' });
+    out.push({ poly: rect(u - 5, u + 5, Q + 9, Q + 19), fill: '#7a3a26' });
   }
   return out;
 }

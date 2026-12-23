@@ -458,7 +458,28 @@ export class UI {
     L.unshift({ kind, text, extra, action, at: Date.now() });
     if (L.length > 80) L.length = 80;
     if (this.openPanel === 'news-menu') this.renderNews();
-    else document.querySelector('#tb-news .news-dot')?.classList.remove('hidden');
+    else this._newsCount((this._unread || 0) + 1);
+  }
+
+  /** how many messages you haven't looked at yet: a number on the Log's bell (0 hides it) */
+  _newsCount(n) {
+    this._unread = n;
+    for (const d of document.querySelectorAll('#tb-news .news-dot, #ts-news .news-dot')) {
+      d.classList.toggle('hidden', !n);
+      d.textContent = n > 9 ? '9+' : n ? String(n) : '';
+    }
+  }
+
+  /** the top bar shows what's going on: { pin, trial, daily, quirk, ready } */
+  setBadges(b) {
+    const k = `${b.pin}${b.trial}${b.daily}${b.quirk}${b.ready}`;
+    if (k === this._badgeKey) return;
+    this._badgeKey = k;
+    const q = (sel) => document.querySelectorAll(`#topbar ${sel}`);
+    q('[data-action="autopilot"]').forEach((x) => x.classList.toggle('pin', b.pin));
+    q('[data-panel="trials-menu"]').forEach((x) => x.classList.toggle('live', b.trial));
+    q('[data-panel="daily-menu"]').forEach((x) => x.classList.toggle('todo', b.daily));
+    q('[data-action="ability"]').forEach((x) => { x.classList.toggle('dim', !b.quirk); x.classList.toggle('ready', b.ready); });
   }
 
   /** a new world: forget what belonged to the old one (its messages, radio clues and their Follow buttons);
@@ -466,7 +487,7 @@ export class UI {
   resetNews() {
     this.news = (this.news || []).filter((n) => n.kind === 'trophy');
     if (this.openPanel === 'news-menu') this.renderNews();
-    document.querySelector('#tb-news .news-dot')?.classList.add('hidden');
+    this._newsCount(0);
   }
 
   /** the Recent panel */
@@ -798,22 +819,82 @@ export class UI {
     if (text) el.innerHTML = text;
   }
 
-  // ---- Radio Venezia: one line at the top left ----
+  // ---- a job you came upon (a town's board, an air job's beam): take it (Y) or leave it (X) ----
+  /** owner: who asked (only they can take it back); o: { icon, did, title, desc, accept, decline } */
+  ask(owner, key, o) {
+    if (this._ask && this._ask.key === key) return;
+    this._ask = { owner, key, ...o };
+    $('ask-did').textContent = o.did;
+    $('ask-t').textContent = `${o.icon ? o.icon + ' ' : ''}${o.title}?`;
+    $('ask-d').textContent = o.desc || '';
+    $('ask-ky').textContent = keyName(keyFor('accept'));
+    $('ask-kn').textContent = keyName(keyFor('decline'));
+    $('ask-y').onclick = () => this.answer(true);
+    $('ask-n').onclick = () => this.answer(false);
+    const el = $('ask');
+    el.classList.remove('hidden');
+    requestAnimationFrame(() => el.classList.add('show'));
+  }
+
+  /** take the question away (it was owner's, and, given a key, that one) */
+  unask(owner, key = null) {
+    const a = this._ask;
+    if (!a || a.owner !== owner || (key && a.key !== key)) return;
+    this._ask = null;
+    const el = $('ask');
+    el.classList.remove('show');
+    setTimeout(() => { if (!this._ask) el.classList.add('hidden'); }, 300);
+  }
+
+  /** Y or X (or a click): true if there was a question to answer */
+  answer(yes) {
+    const a = this._ask;
+    if (!a) return false;
+    this.unask(a.owner);
+    (yes ? a.accept : a.decline)?.();
+    return true;
+  }
+
+  get asking() { return this._ask ? this._ask.key : null; }
+
+  // ---- the radio: a little wireless set at the top left; its line types out as it's spoken ----
   setRadio(text, urgent = false, action = null) {
     const el = $('radio');
-    if (!text) { el.classList.remove('show', 'act'); el.onclick = null; return; }
+    clearInterval(this._radioType);
+    if (!text) { el.classList.remove('show', 'act', 'on-air'); el.onclick = null; return; }
     text = plain(text);
-    $('radio-t').textContent = text;
+    const t = $('radio-t');
+    t.textContent = '';
     this.note('radio', text, '', action);
     el.classList.toggle('act', !!action);
     el.onclick = null;
-    if (action) {
-      const b = document.createElement('button');
-      b.className = 'toast-act';
-      b.textContent = `${action.label} →`;
-      $('radio-t').appendChild(b);
-      el.onclick = () => { action.fn(); el.classList.remove('act'); el.onclick = null; b.remove(); };
-    }
+    // the dial: a station for the kind of line (an urgent call comes in on the harbour channel)
+    const freq = $('radio-f');
+    if (freq) freq.textContent = urgent ? 'CH 16 · HARBOUR' : `RADIO LAGUNA · ${(96 + (text.length % 30) / 10).toFixed(1)}`;
+    const needle = $('radio-needle');
+    if (needle) needle.style.left = `${urgent ? 84 : 18 + (text.length * 7) % 56}%`;
+    // the words come over the air a few at a time
+    const cps = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 1e4 : 42;
+    let i = 0;
+    const tStart = performance.now();
+    const step = () => {
+      const n = Math.min(text.length, Math.ceil(((performance.now() - tStart) / 1000) * cps));
+      if (n > i) { i = n; t.textContent = text.slice(0, i); }
+      if (i >= text.length) {
+        clearInterval(this._radioType);
+        el.classList.remove('on-air');
+        if (action) {
+          const b = document.createElement('button');
+          b.className = 'toast-act';
+          b.textContent = `${action.label} →`;
+          t.appendChild(b);
+          el.onclick = () => { action.fn(); el.classList.remove('act'); el.onclick = null; b.remove(); };
+        }
+      }
+    };
+    el.classList.add('on-air');
+    this._radioType = setInterval(step, 30);
+    step();
     el.classList.toggle('urgent', urgent);
     el.classList.remove('hidden');
     el.classList.add('show');

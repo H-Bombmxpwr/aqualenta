@@ -8,18 +8,52 @@
 //  - Aerial photos: a tour of three landmarks; hold each in front of you, from the air, for its picture
 //    (it goes in your album).
 import * as THREE from 'three';
-import { sdfWorld } from '../world/layout.js';
+import { sdfWorld, toGrid } from '../world/layout.js';
+import { regionAtPoint } from '../world/regions/index.js';
 import { nearestLandmark, nearestLighthouse, nearestRegion, nearestBigIsland } from '../world/finder.js';
 import { KINDS as REGION_KINDS } from '../world/regions/index.js';
 import { surfaceAt } from '../boats/seaHeli.js';
 import { getSeed, seedToHex } from '../core/rng.js';
 import { TIDE } from '../environment/tide.js';
 import { glowTexture } from '../environment/nightLights.js';
+import { EXTRA_OBSTACLES, LANDING_PADS } from '../physics/extras.js';
 
 const KIND_COL = { rescue: 0xff7a2a, taxi: 0x4fc3ff, race: 0xffcf4a, photo: 0xd98cff };
 const NAMES = { rescue: 'Sea rescue', taxi: 'Air taxi', race: 'Ring race', photo: 'Aerial photos' };
-const START_R = 75; // m: how close (on the map) to start one
+const START_R = 75; // m: how close (on the map) to be offered one
+const MAX_OFFERS = 2; // at most this many on offer at once (they're meant to be a find, not wallpaper)
+const REFILL = [35, 70]; // s between new offers
+const DESC = {
+  rescue: 'A boat adrift needs everyone winched up and flown to the hospital.',
+  taxi: 'A passenger on the landing stage wants a lift. Set down slowly right beside them.',
+  race: 'Eight gold rings at cruising height, against the clock.',
+  photo: 'Photograph three landmarks from the air for your album.',
+};
+const ICON = { rescue: '🚁', taxi: '🛩', race: '🏁', photo: '📷' };
+const COLOUR_NAME = { rescue: 'orange', taxi: 'blue', race: 'gold', photo: 'violet' };
+const PICK_R = 26, PICK_V = 2.5; // m, m/s: right beside the stage, and all but stopped
+
+/** a round badge for an offer's beam: its colour and its icon, drawn once */
+const badgeTex = {};
+function badge(kind) {
+  if (badgeTex[kind] || typeof document === 'undefined') return badgeTex[kind] || null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const col = '#' + KIND_COL[kind].toString(16).padStart(6, '0');
+  g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(24,17,12,0.85)'; g.fill();
+  g.lineWidth = 8; g.strokeStyle = col; g.stroke();
+  g.font = '64px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(ICON[kind], 64, 70);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (badgeTex[kind] = t);
+}
+
+
 const RING_R = 17, RING_Y = 95, RINGS = 8;
+const HOSP_R = 6.5, HOSP_H = 13; // m: the hospital tower's radius and height (the pad is its roof)
 const BEST_KEY = 'acqua-lenta-air-best';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -34,10 +68,14 @@ export class AirJobs {
     this.job = null;
     this.t = 0;
     this.panel = false;
-    this.root = new THREE.Group();
+    this.root = new THREE.Group(); // (beams and markers: only seen from a flier)
     scene.add(this.root);
+    this.always = new THREE.Group(); // (boats adrift, the hospital: there whatever you're in)
+    scene.add(this.always);
+    this.t = 6;
     this.beamGeo = new THREE.CylinderGeometry(2.6, 2.6, 220, 10, 1, true);
     this.beamGeo.translate(0, 110, 0);
+    this.beamGeo.userData.shared = true;
     this.ringGeo = new THREE.TorusGeometry(RING_R, 1.3, 8, 40);
     this.best = (() => { try { return JSON.parse(localStorage.getItem(BEST_KEY) || '{}'); } catch { return {}; } })();
   }
@@ -45,7 +83,7 @@ export class AirJobs {
   /** the map's markers: offers (only in a flier) and the current job's target */
   get markers() {
     const out = [];
-    if (this._flier) for (const o of this.offers) out.push({ x: o.x, z: o.z, kind: 'air-' + o.kind });
+    if (this._flier) for (const o of this.offers) out.push({ x: o.x, z: o.z, kind: 'air-' + o.kind, label: `${NAMES[o.kind]}${o.kind === 'photo' && o.name ? ` (${o.name})` : ''}` });
     const j = this.job;
     if (j && j.target) out.push({ x: j.target.x, z: j.target.z, kind: j.kind === 'rescue' && j.stage === 'deliver' ? 'air-hospital' : 'air-' + j.kind });
     return out;
@@ -61,7 +99,7 @@ export class AirJobs {
 
   _spot(player, kind) {
     for (let k = 0; k < 40; k++) {
-      const a = Math.random() * Math.PI * 2, d = rnd(700, 2200);
+      const a = Math.random() * Math.PI * 2, d = rnd(900, 2600);
       const x = player.x + Math.sin(a) * d, z = player.z + Math.cos(a) * d;
       const s = sdfWorld(x, z);
       if (kind === 'rescue' && s > 40) return { x, z };
@@ -93,16 +131,61 @@ export class AirJobs {
   _offer(player, kind) {
     let at = kind === 'photo' ? this._landmark(player.x, player.z, 500) : this._spot(player, kind);
     if (!at) return;
-    const beam = new THREE.Mesh(this.beamGeo, new THREE.MeshBasicMaterial({ color: KIND_COL[kind], transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    const beam = this._beam(KIND_COL[kind], kind);
     beam.position.set(at.x, TIDE.h, at.z);
     this.root.add(beam);
-    this.offers.push({ kind, x: at.x, z: at.z, name: at.name, id: `${kind}${Math.round(at.x)},${Math.round(at.z)}`, beam });
+    const o = { kind, x: at.x, z: at.z, name: at.name, id: `${kind}${Math.round(at.x)},${Math.round(at.z)}`, beam };
+    // a boat adrift is out there for anyone to see, with its flare going, not just from the helicopter
+    if (kind === 'rescue') o.wreck = this._wreck(at.x, at.z);
+    this.offers.push(o);
   }
 
-  _drop(o) {
-    this.root.remove(o.beam);
-    o.beam.material.dispose();
+  /** a tall column of coloured light, wide enough to see from kilometres off, with the job's badge on top */
+  _beam(col, kind = null) {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(this.beamGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.3, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    m.renderOrder = 2;
+    g.add(m);
+    g.userData.col = m;
+    const tex = kind && badge(kind);
+    if (tex) {
+      const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, sizeAttenuation: false }));
+      b.scale.setScalar(0.065);
+      b.position.y = 150;
+      b.renderOrder = 3;
+      g.add(b);
+      g.userData.badge = b;
+    }
+    return g;
+  }
+
+  /** keep a beam readable at any range: wider the further off it is (so it's a few pixels at least) */
+  _fitBeam(beam, player, k = 1) {
+    const d = Math.hypot(beam.position.x - player.x, beam.position.z - player.z);
+    const w = Math.max(1, d / 420);
+    beam.userData.col.scale.set(w, 1, w);
+    beam.userData.col.material.opacity = (0.22 + 0.08 * Math.sin(performance.now() / 400 + beam.position.x)) * k * (d < 60 ? 0.5 : 1);
+    if (beam.userData.badge) beam.userData.badge.visible = d > 90;
+  }
+
+  /** the same, for a beam inside something else (a taxi stop, the hospital) at world (x, z) */
+  _fitBeamAt(beam, x, z, player) {
+    const d = Math.hypot(x - player.x, z - player.z), w = Math.max(1, d / 420);
+    beam.userData.col.scale.set(w, 1, w);
+    beam.userData.col.material.opacity = d < 60 ? 0.14 : 0.3;
+    if (beam.userData.badge) beam.userData.badge.visible = d > 90;
+  }
+
+  _disposeBeam(b) {
+    this.root.remove(b);
+    b.traverse((o) => { if (o.material) o.material.dispose(); });
+  }
+
+  _drop(o, keepWreck = false) {
+    this._disposeBeam(o.beam);
+    if (o.wreck && !keepWreck) this._removeWreck(o);
     this.offers.splice(this.offers.indexOf(o), 1);
+    if (this.h.ui.asking === 'air' + o.id) this.h.ui.unask('air');
   }
 
   // ---- each frame ----
@@ -111,35 +194,62 @@ export class AirJobs {
     const flier = player.type === 'seaplane' || player.type === 'heli';
     const flying = !!(special && special.flying);
     this._flier = flier;
+    this._player = player;
+    this._flying = flying;
     this.root.visible = flier;
     this.t -= dt;
-    if (flier && !this.job && this.t <= 0) {
-      this.t = 3;
-      // keep one of each on offer, and move any that are now far behind
-      for (const o of this.offers.slice()) if (Math.hypot(o.x - player.x, o.z - player.z) > 3800) this._drop(o);
-      for (const k of ['rescue', 'taxi', 'race', 'photo']) if (!this.offers.some((o) => o.kind === k)) this._offer(player, k);
-    }
-    for (const o of this.offers) o.beam.material.opacity = 0.16 + 0.08 * Math.sin(performance.now() / 400 + o.x);
-    if (!this.job && flier) {
-      for (const o of this.offers) {
-        if (Math.hypot(o.x - player.x, o.z - player.z) > START_R) continue;
-        if (o.kind === 'rescue' && player.type !== 'heli') {
-          if (!(o.warned > performance.now())) { o.warned = performance.now() + 8000; this.h.ui.toast('🚁 A rescue needs the helicopter: V swaps to it in the air'); }
-          continue;
-        }
-        this._start(o, player, flying);
-        break;
+    // drop any that are now far behind
+    for (const o of this.offers.slice()) if (Math.hypot(o.x - player.x, o.z - player.z) > 3600) this._drop(o);
+    if (!this.job && this.t <= 0) {
+      // now and then a new one, a different kind from what's out there, up to a couple at a time
+      this.t = rnd(REFILL[0], REFILL[1]);
+      if (this.offers.length < MAX_OFFERS) {
+        const kinds = ['rescue', 'taxi', 'race', 'photo'].filter((k) => !this.offers.some((o) => o.kind === k));
+        if (kinds.length) this._offer(player, kinds[Math.floor(Math.random() * kinds.length)]);
       }
     }
+    for (const o of this.offers) this._fitBeam(o.beam, player);
+    for (const o of this.offers) if (o.wreck) this._flare(o.wreck);
+    if (!this.job) this._askNear(player, flier);
     if (this.job) this._step(dt, player, special, flying);
     this._animStops(dt, player);
+    this._hospitalTick(player);
+  }
+
+  /** over an offer's beam: ask whether you'd like it (a job never just starts because you flew through it) */
+  _askNear(player, flier) {
+    const ui = this.h.ui;
+    let near = null;
+    for (const o of this.offers) {
+      const d = Math.hypot(o.x - player.x, o.z - player.z);
+      if (o.declined && d > START_R * 3) o.declined = false; // (left and came back: ask again)
+      if (d > START_R || o.declined) continue;
+      if (!flier) {
+        // a boat comes upon the wreck: someone's in trouble, but it's a job for the helicopter
+        if (o.kind === 'rescue' && d < 60 && !(o.warned > performance.now())) { o.warned = performance.now() + 20000; ui.toast('🛟 A boat adrift, waving a flare: they need a helicopter’s winch. Switch to it (Boats → Flying) to take the job'); }
+        continue;
+      }
+      if (o.kind === 'rescue' && player.type !== 'heli') {
+        if (!(o.warned > performance.now())) { o.warned = performance.now() + 8000; ui.toast('🚁 A rescue needs the helicopter: V swaps to it in the air'); }
+        continue;
+      }
+      near = o;
+      break;
+    }
+    if (!near) { ui.unask('air'); return; }
+    ui.ask('air', 'air' + near.id, {
+      icon: ICON[near.kind], title: NAMES[near.kind] + (near.kind === 'photo' && near.name ? `: starting at ${near.name}` : ''), desc: DESC[near.kind],
+      did: `You flew into the ${COLOUR_NAME[near.kind]} beam.`,
+      accept: () => { if (this.offers.includes(near) && !this.job) this._start(near, this._player, this._flying); },
+      decline: () => { near.declined = true; },
+    });
   }
 
   _start(o, player, flying) {
     const ui = this.h.ui;
-    this._drop(o);
+    this._drop(o, true);
     if (o.kind === 'rescue') {
-      const boat = this._wreck(o.x, o.z);
+      const boat = o.wreck || this._wreck(o.x, o.z);
       this.job = { kind: 'rescue', stage: 'winch', target: { x: o.x, z: o.z }, boat, prog: 0, left: 300, t: 0 };
       ui.toast('🚁 Mayday! Come down (E) over the boat, or beside it on the water, and hold still for the winch', 3600);
     } else if (o.kind === 'taxi') {
@@ -191,14 +301,16 @@ export class AirJobs {
           setTimeout(() => this._removeWreck(j), 1500);
         }
       } else {
-        sub = landed ? 'Land on the pad (E)' : 'Land on the hospital pad (E)';
+        sub = landed ? (d < 45 ? 'Up on the roof: lift off (E) and set down on the pad' : 'Land on the hospital’s roof pad (E)') : 'Land on the hospital’s roof pad (E)';
         this._placePad(j);
-        if (landed && d < 45) return this._done(`🏥 Delivered safe and sound · €${this._pay(220, j)}`, 220, j);
+        if (landed && d < HOSP_R + 1.5) return this._done(`🏥 Delivered safe and sound · €${this._pay(220, j)}`, 220, j);
       }
     } else if (j.kind === 'taxi') {
       if (j.stage === 'pickup') {
-        sub = landed ? (d < 70 ? 'Boarding: the launch is bringing them out' : 'Closer to the beam') : 'Come down (E) beside the beam';
-        if (landed && d < 70) {
+        const slow = Math.abs(player.forwardSpeed ?? player.speed ?? 0) < PICK_V;
+        const here = landed && d < PICK_R && (slow || j.ferry);
+        sub = !landed ? 'Come down (E) beside the beam' : d >= PICK_R ? 'Closer: right up beside the stage' : !here ? 'Slow right down so they can board' : 'Boarding: the launch is bringing them out';
+        if (here) {
           // the launch brings them out from the stage to you
           if (!j.ferry) j.ferry = this._launch(j.stop, player, true);
           if (this._ferry(j.ferry, dt, player)) {
@@ -215,8 +327,9 @@ export class AirJobs {
           }
         } else if (j.ferry && !landed) { this._removeLaunch(j.ferry); j.ferry = null; j.stop.who.visible = true; } // (took off before they were aboard: back on the stage)
       } else {
-        sub = landed ? (d < 80 ? '' : 'Not here: by the beam') : 'Land (E) by the beam';
-        if (landed && d < 80) {
+        const slow = Math.abs(player.forwardSpeed ?? player.speed ?? 0) < PICK_V;
+        sub = !landed ? 'Land (E) by the beam' : d >= PICK_R + 6 ? 'Not here: right beside the stage' : !slow ? 'Slow right down to let them off' : '';
+        if (landed && d < PICK_R + 6 && slow) {
           // the launch takes them across to the stage (it stays a few seconds after the job's done)
           this._fadeStop(j.stop, this._launch(j.stop, player, false));
           j.stop = null;
@@ -290,7 +403,12 @@ export class AirJobs {
       this._removeWreck(j);
       if (j.rope) { this.root.remove(j.rope); j.rope.geometry.dispose(); }
       if (j.rings) for (const r of j.rings) { this.root.remove(r.mesh); r.mesh.material.dispose(); }
-      if (j.pad) { this.root.remove(j.pad); j.pad.traverse((o) => o.material && o.material.dispose()); }
+      if (j.pad) {
+        // (the hospital stays a little while after you've landed, rather than vanish from under you)
+        const keep = { ...j };
+        setTimeout(() => this._removePad(keep), 8000);
+        j.pad = null;
+      }
       if (j.ferry) this._removeLaunch(j.ferry);
       if (j.stop) this._fadeStop(j.stop, null, 0);
     }
@@ -335,7 +453,7 @@ export class AirJobs {
     const who = this._person(passenger ? coat : 0x8a5a2b, passenger);
     who.position.set(-0.6, 0.33, 0);
     g.add(who);
-    const beam = new THREE.Mesh(this.beamGeo, new THREE.MeshBasicMaterial({ color: KIND_COL.taxi, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    const beam = this._beam(KIND_COL.taxi, 'taxi');
     g.add(beam);
     g.position.set(x, TIDE.h, z);
     this.root.add(g);
@@ -391,6 +509,7 @@ export class AirJobs {
     if (!this.stops) return;
     for (const st of this.stops.slice()) {
       st.g.position.y = TIDE.h + Math.sin(performance.now() * 0.0013 + st.x) * 0.04;
+      if (st.beam.visible) { st.beam.position.set(0, 0, 0); this._fitBeamAt(st.beam, st.x, st.z, player); }
       const arm = st.who.userData.arm;
       if (st.wave && st.who.visible) {
         // waving both ways as you come in, and turned to face you
@@ -436,15 +555,22 @@ export class AirJobs {
       g.userData.flare = flare;
     }
     g.position.set(x, TIDE.h, z);
-    this.root.add(g);
+    this.always.add(g);
     return g;
   }
 
+  _flare(g) {
+    if (g.userData.flare) g.userData.flare.scale.setScalar(12 + 4 * Math.sin(performance.now() / 120 + g.position.x));
+    g.position.y = TIDE.h + Math.sin(performance.now() * 0.0011 + g.position.z) * 0.12;
+  }
+
+  /** take away the boat adrift (a job's, or an offer's) */
   _removeWreck(j) {
-    if (!j || !j.boat) return;
-    this.root.remove(j.boat);
-    j.boat.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-    j.boat = null;
+    const key = j && (j.boat ? 'boat' : j.wreck ? 'wreck' : null);
+    if (!key) return;
+    this.always.remove(j[key]);
+    j[key].traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    j[key] = null;
   }
 
   _rope(j, player, on) {
@@ -453,7 +579,7 @@ export class AirJobs {
       this.root.add(j.rope);
     }
     j.rope.visible = on;
-    if (j.boat && j.boat.userData.flare) j.boat.userData.flare.scale.setScalar(12 + 4 * Math.sin(performance.now() / 120));
+    if (j.boat) this._flare(j.boat);
     if (!on || !j.boat) return;
     // the line hangs from the helicopter down to the boat
     const p = j.rope.geometry.attributes.position;
@@ -463,40 +589,117 @@ export class AirJobs {
     j.rope.geometry.computeBoundingSphere();
   }
 
-  /** a hospital pad on land in the city, some way off */
+  /** the hospital: its own building, out on the water at the city's edge (a quay-side tower with a pad on
+   *  the roof), so the pad is always solid and clear whatever the city happens to have built there */
   _pad(player) {
-    for (let k = 0; k < 60; k++) {
+    let best = null;
+    for (let k = 0; k < 160; k++) {
       const a = Math.random() * Math.PI * 2, d = rnd(600, 1600);
       const x = player.x + Math.sin(a) * d, z = player.z + Math.cos(a) * d;
-      if (sdfWorld(x, z) < -6) return { x, z };
+      const s = sdfWorld(x, z);
+      // clear water all round the tower (it's 13 m across), but close by the city's quays (not out at a
+      // region: the marshes, the farms or a town of its own)
+      if (!(s > HOSP_R + 6 && s < 70)) continue;
+      const city = !regionAtPoint(...toGrid(x, z));
+      if (city && s < 40) return { x, z };
+      if (!best || (city && !best.city)) best = { x, z, city };
     }
-    return { x: player.x + 900, z: player.z };
+    return best ? { x: best.x, z: best.z } : { x: player.x + 900, z: player.z };
   }
 
   _padMesh(pad) {
     const g = new THREE.Group();
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(9, 28), new THREE.MeshBasicMaterial({ color: 0xf4f1ea }));
+    const M = (c) => new THREE.MeshLambertMaterial({ color: c });
+    const H = HOSP_H;
+    // a stone footing in the water, then a pale plaster tower with a terracotta band, rows of windows and
+    // a red cross on each side
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(HOSP_R + 1.4, HOSP_R + 2, 2.4, 10), M(0x9a8f80));
+    base.position.y = 0.4;
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(HOSP_R, HOSP_R, H - 1.6, 10), M(0xeee6d6));
+    tower.position.y = 1.6 + (H - 1.6) / 2;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(HOSP_R + 0.15, HOSP_R + 0.15, 0.6, 10), M(0xb8573a));
+    band.position.y = 5.2;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(HOSP_R + 0.5, HOSP_R + 0.3, 0.8, 10), M(0xcfc6b4));
+    cap.position.y = H - 0.4;
+    g.add(base, tower, band, cap);
+    const win = M(0x3b4a58), red = new THREE.MeshBasicMaterial({ color: 0xd8282e }), wg = new THREE.BoxGeometry(1.1, 1.5, 0.2);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 10, nx = Math.sin(a), nz = Math.cos(a);
+      if (i % 5 === 0) {
+        // the cross
+        for (const [w, h] of [[2.6, 0.8], [0.8, 2.6]]) {
+          const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.2), red);
+          c.position.set(nx * (HOSP_R * 0.96), H - 3.2, nz * (HOSP_R * 0.96));
+          c.rotation.y = a;
+          g.add(c);
+        }
+        continue;
+      }
+      for (const y of [3.4, 7.6, 10.6]) {
+        if (y > H - 2) continue;
+        const w = new THREE.Mesh(wg, win);
+        w.position.set(nx * (HOSP_R * 0.96), y, nz * (HOSP_R * 0.96));
+        w.rotation.y = a;
+        g.add(w);
+      }
+    }
+    // a little landing stage for boats, and a lamp
+    const jetty = new THREE.Mesh(new THREE.BoxGeometry(3, 0.4, 6), M(0x7a5a3a));
+    jetty.position.set(0, 0.3, HOSP_R + 4.5);
+    g.add(jetty);
+    // the pad on the roof: a white disc with a red H in a ring, and lights round its edge
+    const top = new THREE.Group();
+    top.position.y = H + 0.02;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(HOSP_R - 0.6, 28), new THREE.MeshLambertMaterial({ color: 0x3a3d40 }));
     disc.rotation.x = -Math.PI / 2;
-    g.add(disc);
-    for (const [w, l] of [[2.6, 10], [10, 2.6]]) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(HOSP_R - 2.2, HOSP_R - 1.6, 28), new THREE.MeshBasicMaterial({ color: 0xf4f1ea }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02;
+    top.add(disc, ring);
+    for (const [w, l, x] of [[0.9, 5, -1.4], [0.9, 5, 1.4], [2, 0.9, 0]]) {
       const bar = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ color: 0xd8282e }));
       bar.rotation.x = -Math.PI / 2;
-      bar.position.y = 0.05;
-      g.add(bar);
+      bar.position.set(x, 0.04, 0);
+      top.add(bar);
     }
-    const beam = new THREE.Mesh(this.beamGeo, new THREE.MeshBasicMaterial({ color: 0xff4a4a, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    const lampM = new THREE.MeshBasicMaterial({ color: 0x9cff9c }), lg = new THREE.SphereGeometry(0.18, 6, 4);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, l = new THREE.Mesh(lg, lampM);
+      l.position.set(Math.sin(a) * (HOSP_R - 0.4), 0.15, Math.cos(a) * (HOSP_R - 0.4));
+      top.add(l);
+    }
+    g.add(top);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const beam = this._beam(0xff4a4a);
+    beam.position.y = H;
     g.add(beam);
-    g.position.set(pad.x, TIDE.h + 30, pad.z);
-    this.root.add(g);
+    g.userData.beam = beam;
+    g.position.set(pad.x, TIDE.h, pad.z);
+    this.always.add(g);
     this.job.pad = g;
-    pad.placed = false;
+    // solid for boats, and somewhere to land for the helicopter
+    this.job.padObs = [{ x: pad.x, z: pad.z, r: HOSP_R + 1.6, m: Infinity }];
+    EXTRA_OBSTACLES.push(...this.job.padObs);
+    this.job.padLand = { x: pad.x, z: pad.z, r: HOSP_R + 1.2, h: H + 0.05 };
+    LANDING_PADS.push(this.job.padLand);
+    pad.placed = true;
   }
 
-  /** the pad sits on whatever is there (a roof, a square), once that part of the city is built */
-  _placePad(j) {
-    if (!j.pad || j.target.placed) return;
-    const s = surfaceAt(this.h.world, j.target.x, j.target.z);
-    if (this.h.world.cells.size && s.h > 0) { j.pad.position.y = TIDE.h + s.h + 0.3; j.target.placed = true; }
+  /** (the roof is HOSP_H up: on it counts as landed on the pad) */
+  _placePad() {}
+
+  _hospitalTick(player) {
+    const j = this.job;
+    if (j && j.pad) this._fitBeamAt(j.pad.userData.beam, j.target.x, j.target.z, player);
+  }
+
+  _removePad(j) {
+    if (!j.pad) return;
+    this.always.remove(j.pad);
+    j.pad.traverse((o) => { if (o.material) o.material.dispose(); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
+    j.pad = null;
+    for (const o of j.padObs || []) EXTRA_OBSTACLES.splice(EXTRA_OBSTACLES.indexOf(o), 1);
+    if (j.padLand) LANDING_PADS.splice(LANDING_PADS.indexOf(j.padLand), 1);
+    j.padObs = null; j.padLand = null;
   }
 
   _course(x, z, heading) {

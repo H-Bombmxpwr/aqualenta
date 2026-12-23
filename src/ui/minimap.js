@@ -36,6 +36,7 @@ const KIND_COL = {
   arsenale: '#c47c64', port: '#c9c4b8', riverLocks: '#b3c47a',
 };
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
+const MAX_RANGE = 2500; // m: the big map zoomed right out (see game/map.js)
 const BASE_PAD = 1.5; // the big map's cached base is this much wider than the view, so you can move before it redraws
 // two palettes: the usual one, and one that keeps its colours apart for
 // red-green colour blindness (blues, oranges, yellow, white; Okabe-Ito based)
@@ -126,6 +127,45 @@ export class Minimap {
     if (tiles.size > 8000) tiles.delete(tiles.keys().next().value); // (the 5 km map holds ~1,600)
     tiles.set(k, t);
     return t;
+  }
+
+  /**
+   * In spare time, every frame: work out what the fully zoomed-out big map needs around you (the region
+   * shores and the land blocks), nearest first, a ring at a time, for up to `ms` ms. Then opening the map
+   * (M) at 5 km finds it all ready rather than filling in its edges over a second or two.
+   */
+  warm(p, ms = 1.5) {
+    const end = performance.now() + ms;
+    const span = MAX_RANGE * BASE_PAD;
+    // region tiles
+    const cx = Math.floor(p.x / TILE), cz = Math.floor(p.z / TILE), key = `${cx},${cz}`;
+    if (key !== this._wKey) { this._wKey = key; this._wR = 0; }
+    const R = Math.ceil(span / TILE) + 1, none = { n: 0 };
+    while (this._wR <= R) {
+      const r = this._wR;
+      for (let a = -r; a <= r; a++)
+        for (let b = -r; b <= r; b += (Math.abs(a) === r ? 1 : 2 * r || 1)) {
+          if (this._regionTile(cx + a, cz + b, none) !== undefined) continue;
+          if (performance.now() > end) return;
+          this._regionTile(cx + a, cz + b, { n: 1 });
+        }
+      this._wR++;
+    }
+    // land blocks
+    const [gx, gz] = toGrid(p.x, p.z);
+    const ci = Math.floor(gx / S), cj = Math.floor(gz / S), ck = `${ci},${cj}`;
+    if (ck !== this._cKey) { this._cKey = ck; this._cR = 0; }
+    const RC = Math.ceil(span / S) + 1;
+    while (this._cR <= RC) {
+      const r = this._cR;
+      for (let a = -r; a <= r; a++)
+        for (let b = -r; b <= r; b += (Math.abs(a) === r ? 1 : 2 * r || 1)) {
+          if (this.cache.has(`${ci + a},${cj + b}`)) continue;
+          if (performance.now() > end) return;
+          this._poly(ci + a, cj + b);
+        }
+      this._cR++;
+    }
   }
 
   /** work out up to n region tiles not yet done within `span` m of (p.x, p.z); true while some remain */
@@ -262,7 +302,7 @@ export class Minimap {
     const off = b ? Math.max(Math.abs(p.x - b.x), Math.abs(p.z - b.z)) * k : Infinity;
     // (far region tiles are worked out a few a frame in between, and the base redrawn once they're all in or
     // every 1.5 s meanwhile; newly remembered detail (piers, lights, berths) every few seconds)
-    if (b && b.pending) b.pending = this._warmTiles(p, range * BASE_PAD, 6);
+    if (b && b.pending) { this.warm(p, 10); b.pending = this._warmTiles(p, range * BASE_PAD, 6); }
     const stale = !b || b.range !== range || b.css !== css || b.cvd !== cvd || off > css * (BASE_PAD - 1) * 0.4
       || (b.hadPending && !b.pending) || (b.pending && now - b.t > 1500)
       || (this.features.size !== b.nFeat && now - b.t > (range > 1500 ? 6000 : 2500));
@@ -468,10 +508,13 @@ export class Minimap {
         }
 
     // lighthouses: from the layout, so the big map shows ones not built yet
+    // (a built one is drawn where it really stands, below: not twice, once from the layout and once built)
+    const built = new Set();
+    for (const d of cells) for (const l of d.lights) { const [lx, lz] = toGrid(l[0], l[1]); built.add(`${Math.floor(lx / S)},${Math.floor(lz / S)}`); }
     const lc = Math.ceil((o.range * EX) / S) + 1;
     for (let a = -lc; a <= lc; a++)
       for (let b = -lc; b <= lc; b++) {
-        if (!lighthouseCell(ci + a, cj + b)) continue;
+        if (!lighthouseCell(ci + a, cj + b) || built.has(`${ci + a},${cj + b}`)) continue;
         const [x, y] = tx(...toWorld((ci + a + 0.5) * S, (cj + b + 0.5) * S));
         if (!onMap(x, y)) continue;
         g.fillStyle = '#fff3c8'; g.strokeStyle = '#8a3b2b'; g.lineWidth = 1.2;

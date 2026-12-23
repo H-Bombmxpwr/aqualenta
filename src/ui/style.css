@@ -783,17 +783,81 @@ body.touch table.ctl th:nth-child(3), body.touch table.ctl td:nth-child(3) { dis
 /* ---- Radio Venezia ---- */
 #radio {
   position: fixed; left: max(1rem, env(safe-area-inset-left)); top: max(1rem, env(safe-area-inset-top)); z-index: 15;
-  max-width: min(46vw, 460px); display: flex; gap: 0.5rem; align-items: flex-start;
-  padding: 0.6rem 1rem; border-radius: 12px; background: linear-gradient(180deg, rgba(38, 28, 20, 0.85), rgba(24, 17, 12, 0.85)); border: 1px solid rgba(214, 178, 106, 0.55); color: #fbf1dc; font: 1rem/1.4 Georgia, serif; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  max-width: min(48vw, 480px); min-width: 300px; display: flex; gap: 0; align-items: stretch;
+  border-radius: 14px 14px 12px 12px; overflow: hidden;
+  /* a walnut wireless set with a brass rim */
+  background:
+    repeating-linear-gradient(97deg, rgba(255, 220, 170, 0.035) 0 3px, rgba(0, 0, 0, 0.05) 3px 7px),
+    linear-gradient(180deg, #6b4128, #4a2c1a 55%, #3a2214);
+  border: 1px solid rgba(214, 178, 106, 0.8);
+  box-shadow: 0 0 0 3px rgba(24, 17, 12, 0.55), 0 0 0 4px rgba(214, 178, 106, 0.3), 0 12px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 230, 190, 0.25);
+  color: #fbf1dc; font: 1rem/1.4 Georgia, serif;
   opacity: 0; transform: translateY(-8px); transition: opacity 0.5s, transform 0.5s; pointer-events: none;
 }
 #radio.show { opacity: 1; transform: none; }
 #radio.hidden { display: none; }
-#radio.urgent { background: rgba(120, 30, 24, 0.7); }
-#radio .rd-ic { font-size: 1.05rem; }
+/* the speaker: a woven cloth grille behind brass bars, and two knobs */
+#radio .rd-set { flex: none; width: 74px; padding: 9px 8px; display: flex; flex-direction: column; gap: 7px; border-right: 1px solid rgba(214, 178, 106, 0.45); }
+#radio .rd-grille {
+  flex: 1; min-height: 34px; border-radius: 8px 8px 4px 4px; border: 1px solid rgba(214, 178, 106, 0.6);
+  background:
+    repeating-linear-gradient(90deg, rgba(214, 178, 106, 0.75) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px),
+    radial-gradient(circle at 50% 40%, #c4a679, #8a6c45);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+#radio.on-air .rd-grille { animation: rd-hum 0.18s infinite alternate; }
+@keyframes rd-hum { from { filter: brightness(1); } to { filter: brightness(1.12); } }
+#radio .rd-knobs { display: flex; justify-content: space-between; }
+#radio .rd-knobs i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f6dfa6, #b08a46 55%, #5e4420); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); position: relative; }
+#radio .rd-knobs i::after { content: ''; position: absolute; left: 8px; top: 2px; width: 2px; height: 6px; background: #3a2814; border-radius: 1px; }
+#radio.on-air .rd-knobs i:last-child { transform: rotate(40deg); transition: transform 0.6s; }
+#radio .rd-body { flex: 1; min-width: 0; padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+/* the tuning dial: an amber glass strip with a scale, a red needle and an on-air lamp */
+#radio .rd-dial {
+  position: relative; height: 20px; border-radius: 5px; overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, rgba(70, 40, 10, 0.55) 0 1px, transparent 1px 9px) 0 100% / 100% 6px no-repeat,
+    linear-gradient(180deg, #ffdf9a, #e8a94e);
+  border: 1px solid rgba(60, 36, 14, 0.7); box-shadow: inset 0 0 8px rgba(255, 190, 80, 0.7), 0 0 10px rgba(255, 190, 80, 0.25);
+  font: 700 0.62rem/20px Georgia, serif; letter-spacing: 0.16em; color: #4a2a0e; text-align: center;
+}
+#radio .rd-dial span { position: relative; z-index: 1; padding: 0 0.4em; background: linear-gradient(90deg, transparent, #f7cf80 15%, #f7cf80 85%, transparent); }
+#radio .rd-dial b { z-index: 0; position: absolute; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; background: #b3201a; box-shadow: 0 0 3px rgba(179, 32, 26, 0.8); transition: left 0.9s cubic-bezier(.3, 1.4, .5, 1); }
+#radio .rd-lamp { position: absolute; right: 5px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: #5a2a18; }
+#radio.on-air .rd-lamp { background: #ff4a2a; box-shadow: 0 0 6px #ff4a2a; }
+#radio #radio-t { font-family: 'Courier New', Courier, monospace; font-size: 0.95rem; line-height: 1.35; color: #fbecc8; text-shadow: 0 0 6px rgba(255, 200, 120, 0.25); min-height: 1.35em; }
+#radio.on-air #radio-t::after { content: '▌'; margin-left: 1px; color: #ffcf7a; animation: rd-caret 0.5s steps(2) infinite; }
+@keyframes rd-caret { 50% { opacity: 0; } }
+#radio.urgent { background: repeating-linear-gradient(97deg, rgba(255, 220, 170, 0.035) 0 3px, rgba(0, 0, 0, 0.05) 3px 7px), linear-gradient(180deg, #7a2a1e, #561a12 55%, #3e120c); }
+#radio.urgent .rd-dial { background: repeating-linear-gradient(90deg, rgba(70, 10, 10, 0.55) 0 1px, transparent 1px 9px) 0 100% / 100% 6px no-repeat, linear-gradient(180deg, #ffb59a, #e8644e); }
 body.menu-open #radio, body.photo-mode #radio, body:not(.playing) #radio { visibility: hidden; }
-body.touch #radio { top: auto; bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 7.5rem); max-width: 60vw; font-size: 0.8rem; }
+body.touch #radio { top: auto; bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 7.5rem); max-width: 64vw; min-width: 0; font-size: 0.8rem; }
+body.touch #radio .rd-set { width: 52px; }
+body.touch #radio #radio-t { font-size: 0.78rem; }
+
+/* ---- a job you came upon: take it or leave it (right side, below the minimap) ---- */
+#ask {
+  position: fixed; right: max(1rem, env(safe-area-inset-right)); top: 50%; z-index: 16; width: min(340px, 80vw);
+  padding: 0.85rem 1.1rem 0.9rem; border-radius: 14px; color: #fbf1dc; font: 1rem/1.4 Georgia, serif;
+  background: linear-gradient(180deg, rgba(255, 236, 196, 0.08), rgba(255, 236, 196, 0) 40%), linear-gradient(180deg, rgba(38, 28, 20, 0.9), rgba(24, 17, 12, 0.9));
+  border: 1px solid rgba(214, 178, 106, 0.75);
+  box-shadow: 0 0 0 3px rgba(24, 17, 12, 0.55), 0 0 0 4px rgba(214, 178, 106, 0.35), 0 14px 34px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  opacity: 0; transform: translate(16px, -50%); transition: opacity 0.3s, transform 0.3s;
+}
+#ask.show { opacity: 1; transform: translate(0, -50%); }
+#ask.hidden { display: none; }
+#ask small { display: block; font-style: italic; opacity: 0.8; font-size: 0.85rem; }
+#ask b { display: block; font-size: 1.2rem; margin: 0.25rem 0 0.2rem; color: #ffe39a; }
+#ask p { margin: 0 0 0.7rem; font-size: 0.9rem; opacity: 0.9; }
+#ask .ask-row { display: flex; gap: 0.5rem; }
+#ask button { flex: 1; padding: 0.4rem 0.6rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.85); background: rgba(214, 178, 106, 0.25); color: #ffe39a; font: 600 0.95rem Georgia, serif; cursor: pointer; }
+#ask button:hover { background: rgba(214, 178, 106, 0.45); }
+#ask #ask-n { background: transparent; color: #e8dcc4; border-color: rgba(214, 178, 106, 0.45); }
+#ask kbd { display: inline-block; min-width: 1.3em; padding: 0 0.3em; margin-right: 0.25em; border-radius: 4px; border: 1px solid rgba(214, 178, 106, 0.7); font: 700 0.8rem/1.4 Georgia, serif; }
+body.touch #ask kbd { display: none; }
+body.menu-open #ask, body.photo-mode #ask, body:not(.playing) #ask { visibility: hidden; }
 
 /* ---- the gondola's rhythm bar ---- */
 #row-meter {
@@ -871,7 +935,6 @@ body:not(.touch) #radio { top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.9r
 .trials-list .trial-btn em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-size: 0.85rem; opacity: 0.85; white-space: nowrap; }
 .trials-list .trial-btn em.has { color: var(--accent); font-weight: 600; opacity: 1; }
 
-#radio .rd-ic svg.ic { color: var(--brass); width: 1.2rem; height: 1.2rem; }
 
 /* ---- medals (trophy cabinet, trophy pop-up) ---- */
 svg.medal { width: 52px; height: 62px; flex: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }

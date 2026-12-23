@@ -270,7 +270,8 @@ export { modelSeatedDriver };
 // a bragozzo: Chioggia's flat-bottomed fishing boat, moored with its two
 // painted lug sails brailed half up (the fishing town's harbour). sail: colour index
 const BRAGOZZO_SAILS = [['#d9862e', '#9b2a22'], ['#c9452e', '#e8c547'], ['#e0a43a', '#2f5d8c'], ['#b8402e', '#f1ede4']];
-export function modelBragozzo(b, sail = 0) {
+/** set: under way, its sails let right down and drawing (else brailed half up, as moored) */
+export function modelBragozzo(b, sail = 0, set = false) {
   const sec = hull(b, {
     L: 11, stations: 14,
     w: (t) => 1.55 * Math.sqrt(Math.max(0.04, 1 - ((t - 0.45) / 0.55) ** 2)),
@@ -287,7 +288,7 @@ export function modelBragozzo(b, sail = 0) {
   for (const [z, H, w] of [[-0.6, 8.5, 2.6], [3.2, 6, 1.8]]) {
     b.cyl(0, z, 0.6, H, 0.09, 0.07, 6, mast);
     // the sail: a quad with a painted band (a sun, a cross: here just a band)
-    const y0 = H * 0.42, y1 = H - 0.4;
+    const y0 = H * (set ? 0.16 : 0.42), y1 = H - 0.4;
     b.quad([0.05, y0, z - w * 0.4], [0.05, y0, z + w * 0.9], [0.05, y1, z + w * 0.7], [0.05, y1, z - w * 0.6], s0, [1, 0, 0]);
     b.quad([-0.05, y0, z - w * 0.4], [-0.05, y0, z + w * 0.9], [-0.05, y1, z + w * 0.7], [-0.05, y1, z - w * 0.6], s0, [-1, 0, 0]);
     const ym = (y0 + y1) / 2;
