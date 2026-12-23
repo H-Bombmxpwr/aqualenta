@@ -6,5 +6,11 @@ dist
 docs/_build
 tests/smoke/out/
 
-
+howto.md
 CLAUDE.md
+
+# AI harness (local only): CLAUDE.md, PLAN.md, Claude Code project config/hooks, gstack state
+PLAN.md
+.claude/
+.gstack/
+.gstack-worktrees/

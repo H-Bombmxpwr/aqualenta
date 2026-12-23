@@ -442,11 +442,13 @@ export class Traffic {
    * which boats (loopBoats) and how many (loopCount).
    */
   _loopBoats(player, reg) {
-    const n = this.boats.filter((b) => b.loop).length;
-    if (n >= (reg.K.loopCount || 2) || (this.loopT = (this.loopT ?? 0) - 1) > 0) return;
+    if ((this.loopT = (this.loopT ?? 0) - 1) > 0) return;
     this.loopT = 30; // (a frame count: try again in half a second)
     const pts = this._loopPts(reg);
     if (!pts) return;
+    // (only this loop's boats: one left over from another region's loop has an index into that loop's points)
+    const mine = this.boats.filter((b) => b.loop === pts);
+    if (mine.length >= (reg.K.loopCount || 2)) return;
     // spread out round the loop: each new one at least an even share of the loop's length (along it) from
     // every other, measured in metres (the points bunch up on the corners, so counting points let them queue
     // nose to tail)
@@ -454,7 +456,7 @@ export class Traffic {
     for (let i = 1; i <= pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i % pts.length]; cum.push(cum[i - 1] + Math.hypot(bx - ax, bz - az)); }
     const per = cum[pts.length], gap = per / ((reg.K.loopCount || 2) + 1);
     const along = (b) => { const [ax, az] = pts[b.loopI], [bx, bz] = pts[(b.loopI + 1) % pts.length]; return cum[b.loopI] + Math.min(Math.hypot(bx - ax, bz - az), Math.hypot(b.x - ax, b.z - az)); };
-    const taken = this.boats.filter((b) => b.loop).map(along);
+    const taken = mine.map(along);
     const order = pts.map((_, i) => i).sort(() => Math.random() - 0.5);
     for (const i of order) {
       const [x, z] = pts[i];
@@ -490,7 +492,7 @@ export class Traffic {
       if (pts.filter((p) => !p).length > pts.length / 4) pts = null;
       else pts = pts.filter((p) => p);
       // and every leg in clear water, or no loop at all
-      if (pts) for (let i = 0; i < pts.length && pts; i++) {
+      if (pts) for (let i = 0; pts && i < pts.length; i++) { // (pts goes null mid-loop when a leg crosses land)
         const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length], L = Math.hypot(bx - ax, bz - az);
         for (let t = 0; t <= L; t += 10) if (sdfWorld(ax + ((bx - ax) * t) / L, az + ((bz - az) * t) / L) < reg.K.loopClear * 0.5) { pts = null; break; }
       }

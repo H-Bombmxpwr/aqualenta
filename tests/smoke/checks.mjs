@@ -84,6 +84,59 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['the submarine dives, swaps under water, and stops at periscope depth in a canal', async (page) => {
+    const sub = () => page.ev(`(() => { const p = ${G}.player, s = ${G}.abilities.special; return { type: p.type, lift: +(p.lift || 0).toFixed(1), kn: p.forwardSpeed * 1.944, level: s && s.level, allowed: s && s.allowed, sub: !!p.submerged }; })()`);
+    const E = () => page.ev(`(${G}.action('ability'), 1)`);
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.setBoat('minisub'), 1)`);
+    await sleep(800);
+    let s = await sub();
+    ok(s.allowed === 2, `a lake should be deep enough to dive: ${j(s)}`);
+    await E();
+    await sleep(3000);
+    s = await sub();
+    ok(s.level === 1 && s.lift < -1.2 && s.lift > -2.5, `not at periscope depth: ${j(s)}`);
+    await E();
+    await sleep(12000);
+    s = await sub();
+    ok(s.level === 2 && s.lift < -8 && s.sub, `did not dive deep: ${j(s)}`);
+    await throttle(page, 1);
+    await sleep(3000);
+    s = await sub();
+    ok(s.kn > 6 && s.sub, `not driving under water: ${j(s)}`);
+    await throttle(page, 0);
+    await page.ev(`(${G}.action('cycleBoat'), 1)`);
+    await sleep(800);
+    s = await sub();
+    ok(s.type === 'tourist' && s.sub, `V under water should swap to the tourist sub, still under: ${j(s)}`);
+    await E(); await E(); // (back up: deep -> periscope -> surface)
+    await page.waitFor(async () => (await sub()).lift > -0.2, 30000, 'the sub to surface');
+    // a city canal (found from the world's own distance to land: 4-9 m from the quays both sides): periscope
+    // depth, and no deeper
+    await page.ev(`(${G}.setBoat('minisub'), 1)`);
+    const spot = await page.ev(`(async () => {
+      const { sdfWorld } = await import('/src/world/layout.js');
+      const p = ${G}.player;
+      for (let r = 20; r < 1500; r += 15)
+        for (let a = 0; a < 6.28; a += 0.2) {
+          const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, d = sdfWorld(x, z);
+          if (d > 4 && d < 9 && sdfWorld(x + 20, z) < 25 && sdfWorld(x, z + 20) < 25) { p.place(x, z, p.heading); return [x, z, d]; }
+        }
+      return null;
+    })()`);
+    ok(spot, 'no city canal within 1.5 km');
+    await sleep(800);
+    await E();
+    await sleep(3000);
+    await E(); // (asks for deep: a canal can't, so it goes back up instead)
+    s = await sub();
+    ok(s.allowed <= 1, `a canal let it dive deep: ${j(s)}`);
+    await sleep(6000);
+    s = await sub();
+    ok(s.lift > -3, `went deeper than periscope depth in a canal: ${j(s)}`);
+    await reset(page);
+  }],
+
   ['a flier crashes into a cruise ship', async (page) => {
     await teleport(page, 'port');
     await page.ev(`(${G}.setBoat('heli'), 1)`);

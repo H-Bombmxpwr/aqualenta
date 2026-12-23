@@ -111,6 +111,7 @@ export function handleApi(req, res) {
     if (size > MAX_BODY) return;
     let b;
     try { b = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(res, 400, { error: 'bad json' }); }
+    if (!b || typeof b !== 'object') return send(res, 400, { error: 'bad json' }); // (null is valid JSON)
     const time = Number(b.time);
     if (!EVENTS.has(b.event) || !(time >= 5 && time <= 3600)) return send(res, 400, { error: 'bad result' });
     const pid = String(b.pid || '').slice(0, 24);

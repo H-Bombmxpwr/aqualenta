@@ -62,7 +62,8 @@ const server = http.createServer((req, res) => {
     return res.end('ok');
   }
 
-  let rel = decodeURIComponent(url.pathname);
+  let rel;
+  try { rel = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end(); } // (a bad %-escape)
   if (rel.endsWith('/')) rel += 'index.html';
   const filePath = path.normalize(path.join(ROOT, rel));
   if (!filePath.startsWith(ROOT)) {

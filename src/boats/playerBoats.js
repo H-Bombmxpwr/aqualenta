@@ -14,6 +14,7 @@ import { modelFireboat } from './fireboat.js';
 import { modelDuckboat } from './duckboat.js';
 import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
 import { modelSeaHeli, SEAHELI_HULL } from './seaHeli.js';
+import { modelMiniSub, modelTouristSub } from './submarine.js';
 import { modelGarbageBarge } from './garbageBarge.js';
 import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelLiner, LINER, linerGlow } from './liner.js';
@@ -278,6 +279,29 @@ export const PLAYER_BOATS = {
     pitchHz: 0.8, rollHz: 0.7, damp: 0.45, trim: 0.15, bank: 0.1,
     engineSound: { pitch: 0.75, tone: 0.9, gain: 1.35, prop: 1 },
   },
+  // the submarines (submarine.js): E steps down surface -> periscope -> deep, as far as the seabed allows
+  minisub: {
+    noFigurehead: true,
+    name: 'Mini-sub',
+    blurb: 'a two-seat submarine: periscope depth in the canals, dives deep out in the lagoon (E)',
+    model: (b) => modelMiniSub(b),
+    // ~20 kn on the surface, ~14 kn under (an electric motor: quick off the mark)
+    thrust: 4, linDrag: 0.05, quadDrag: dragFor(10.3, 4, 0.05), spool: 0.8, latDrag: 2.2, turn: 1.1, response: 2.4,
+    hull: hullPts(4, 1.0), halfBeam: 1.0, length: 8, camDist: 14, camHeight: 4, build: 1.3,
+    pitchHz: 0.9, rollHz: 0.8, damp: 0.5, trim: 0.15, bank: 0.3,
+    engineSound: { pitch: 0.55, tone: 0.35, gain: 0.8 },
+  },
+  tourist: {
+    noFigurehead: true,
+    name: 'Tourist sub',
+    blurb: 'twenty metres of portholes: dives in the wide canals and the lagoon, slow and steady (E)',
+    model: (b) => modelTouristSub(b),
+    // ~12 kn, on the surface or under: built for the view, not the race
+    thrust: 1.4, linDrag: 0.04, quadDrag: dragFor(6.2, 1.4, 0.04), spool: 0.5, latDrag: 1.8, turn: 0.55, response: 1.2,
+    hull: hullPts(10, 1.8), halfBeam: 1.8, length: 20, camDist: 26, camHeight: 7, build: 1.3,
+    pitchHz: 0.5, rollHz: 0.45, damp: 0.6, trim: 0.05, bank: 0.12,
+    engineSound: { pitch: 0.4, tone: 0.3, gain: 1.0, rumble: 0.5 },
+  },
 };
 
 // from the barge (B again): the garbage barge and its crane. Not in BOAT_ORDER.
@@ -363,5 +387,6 @@ export const BOAT_GROUPS = [
   ['Classic', ['gondola', 'sailboat', 'duck']],
   ['Working boats', ['taxi', 'vaporetto', 'topo', 'market', 'rubbish', 'police', 'ambulance', 'fireboat']],
   ['Flying', ['seaplane', 'heli']],
+  ['Submarines', ['minisub', 'tourist']],
 ];
 export const BOAT_ORDER = BOAT_GROUPS.flatMap(([, ks]) => ks); // (V goes round them in the panel's order)

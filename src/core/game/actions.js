@@ -78,7 +78,7 @@ export const actionsMethods = {
         break;
       case 'ocean':
         // hidden: the four-funnelled ocean liner, out on a big lake; O again to go back
-        if (!this.started || this.player.lift > 2) break;
+        if (!this.started || this.player.lift > 2 || this.player.submerged) break;
         if (this.player.type === 'liner') this.setBoat(this.homeBoat);
         else if (this._bigShip('liner')) this.crashMusic.preload();
         break;
@@ -87,6 +87,13 @@ export const actionsMethods = {
         const S = this.abilities.special, flyer = this.player.type === 'seaplane' || this.player.type === 'heli';
         if (flyer && S && S.flying) {
           const next = this.player.type === 'seaplane' ? 'heli' : 'seaplane';
+          this.setBoat(next);
+          this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name} (E)`);
+          break;
+        }
+        if (this.player.submerged) {
+          const next = { minisub: 'tourist', tourist: 'minisub' }[this.player.type];
+          if (!next || !this.boatFits(next)) { this.ui.toast('Surface first: under water you can only swap between the subs'); break; }
           this.setBoat(next);
           this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name} (E)`);
           break;
@@ -125,6 +132,7 @@ export const actionsMethods = {
         break;
       case 'barge':
         if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
+        if (this.player.submerged) { this.ui.toast('Surface first'); break; }
         if (BIG_SHIPS.includes(this.player.type)) {
           // B cycles the big ships; V takes you back to your own boat
           // (the next one with room to move here: the cruise ship needs far more than the barges)
@@ -168,6 +176,7 @@ export const actionsMethods = {
         break;
       case 'fish': {
         if (this.fishing.active) { this.fishing.press(this.player); break; }
+        if (this.player.lift < -0.5) { this.ui.toast('🎣 Surface first to fish'); break; }
         const p = this.player;
         if (this.trials.active) break;
         if (this._onDryLand()) this.ui.toast('🎣 Not on dry land: fishing is from the water');

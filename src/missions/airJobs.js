@@ -432,12 +432,13 @@ export class AirJobs {
     const j = this.job;
     if (j) {
       this._removeWreck(j);
-      if (j.rope) { this.root.remove(j.rope); j.rope.geometry.dispose(); }
+      if (j.rope) { this.root.remove(j.rope); j.rope.geometry.dispose(); j.rope.material.dispose(); }
       if (j.rings) for (const r of j.rings) { this.root.remove(r.mesh); r.mesh.material.dispose(); }
       if (j.pad) {
         // (the hospital stays a little while after you've landed, rather than vanish from under you)
         const keep = { ...j };
-        setTimeout(() => this._removePad(keep), 8000);
+        keep.timer = setTimeout(() => { this.pads.delete(keep); this._removePad(keep); }, 8000);
+        (this.pads ||= new Set()).add(keep);
         j.pad = null;
       }
       if (j.ferry) this._removeLaunch(j.ferry);
@@ -728,8 +729,9 @@ export class AirJobs {
     this.always.remove(j.pad);
     j.pad.traverse((o) => { if (o.material) o.material.dispose(); if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
     j.pad = null;
-    for (const o of j.padObs || []) EXTRA_OBSTACLES.splice(EXTRA_OBSTACLES.indexOf(o), 1);
-    if (j.padLand) LANDING_PADS.splice(LANDING_PADS.indexOf(j.padLand), 1);
+    const drop = (arr, o) => { const i = arr.indexOf(o); if (i >= 0) arr.splice(i, 1); }; // (never splice(-1): someone else's)
+    for (const o of j.padObs || []) drop(EXTRA_OBSTACLES, o);
+    if (j.padLand) drop(LANDING_PADS, j.padLand);
     j.padObs = null; j.padLand = null;
   }
 
@@ -770,6 +772,9 @@ export class AirJobs {
 
   dispose() {
     this._clear();
+    // (a new world: the hospital goes now, not 8 s later at the old world's coordinates)
+    for (const keep of this.pads || []) { clearTimeout(keep.timer); this._removePad(keep); }
+    this.pads?.clear();
     for (const st of (this.stops || []).slice()) { st.life = 0; }
     this._animStops(0, { x: 0, z: 0 });
     for (const o of this.offers.slice()) this._drop(o);

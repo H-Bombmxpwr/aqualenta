@@ -35,8 +35,8 @@ export const boatsMethods = {
   /** a player-chosen switch (menu, V, R): only if there's room */
   switchBoat(type) {
     if (type === this.player.type) return true;
-    if (this.player.lift > 2) {
-      this.ui.toast('Land first');
+    if (this.player.lift > 2 || this.player.submerged) {
+      this.ui.toast(this.player.submerged ? 'Surface first' : 'Land first');
       this.ui.setSeg('m-boat', this.player.type);
       return false;
     }

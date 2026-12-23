@@ -17,7 +17,7 @@ const ALTA = 0.85; // over the fondamenta from here up
 export const AIR_DRAFT = {
   skiff: 1.0, dinghy: 1.1, runabout: 1.3, speedboat: 1.5, gondola: 1.6, taxi: 2.45, topo: 2.7,
   police: 2.95, ambulance: 2.95, vaporetto: 3.6, sailboat: 9, fanboat: 2.6,
-  hydrofoil: 1.9, fireboat: 5.4, duck: 3.2, seaplane: 3.7,
+  hydrofoil: 1.9, fireboat: 5.4, duck: 3.2, seaplane: 3.7, minisub: 1.9, tourist: 3.5,
 };
 // boats that draw enough water to scrape in a narrow rio at low tide
 const DEEP = { topo: 1, vaporetto: 1, police: 1, ambulance: 1, taxi: 1, fireboat: 1 };

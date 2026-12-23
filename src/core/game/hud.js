@@ -26,7 +26,7 @@ export const hudMethods = {
     if (this._dockT <= 0) { this._dockT = 1; this.deliveries.refreshDocks(this.world, this.player); }
     const delMsg = this.deliveries.update(dt, this.player, !this.trials.active, bumped);
     // stopped out on open water: a line over the side
-    this._fishT = this._openWater && !this._onDryLand() && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
+    this._fishT = this._openWater && !this._onDryLand() && !(this.player.lift < -0.5) && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
     this._canFish = this._fishT > 1.5;
     { // the top bar's live badges: a route set, a trial running, the quirk ready, today's daily still to do
       const q = QUIRKS[this.player.type], ap0 = this.abilities.prompt;

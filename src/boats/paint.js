@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { settings, saveSettings } from '../core/settings.js';
+import { N_LIONS } from '../missions/lions.js';
 
 // each boat's own colours that the paint shop may change
 const KEYS = {
@@ -30,6 +31,8 @@ const KEYS = {
   duck: { hull: ['#f2c230'], trim: ['#c8402e'] },
   seaplane: { hull: ['#efe6d0'], trim: ['#a8262b'] },
   heli: { hull: ['#d9541e'], trim: ['#1f2a3a'] },
+  minisub: { hull: ['#f2c230'], trim: ['#1f2a3a'] },
+  tourist: { hull: ['#efece4'], trim: ['#1d5fa8'] },
 };
 
 // Venetian colours: lacquers, pigments and metals
@@ -77,7 +80,7 @@ export function buildFigurehead(hullGeo, halfBeam, material, modelLion, kind = '
 }
 
 /** how many core lions unlock a paint or flag tagged `lock` (untagged: none) */
-export const LION_LOCKS = { lions3: 3, lions6: 6, lions9: 9, lions: 13 }; // (13: every core lion, missions/lions.js)
+export const LION_LOCKS = { lions3: 3, lions6: 6, lions9: 9, lions: N_LIONS }; // (every core lion, missions/lions.js)
 export const lionsNeeded = (lock) => LION_LOCKS[lock] || 0;
 
 export const FLAGS = [

@@ -545,6 +545,8 @@ export class Game {
     this.parking.reset();
     this.jobs.reset();
     this.fires.reset();
+    this.airJobs.dispose();
+    this.townJobs.cancel(null);
     this.player.setPassenger(false);
     if (this.player.spec.openWaterOnly) this.setBoat(this.homeBoat);
   }
@@ -1421,7 +1423,7 @@ export class Game {
     const [ox, oy] = this.input.takeOrbit();
     if ((ox || oy) && !this.photo.active) this.rig.orbit(ox, oy);
     // in the cockpit you are the driver: hide their body so it never blocks the view
-    this.player.driver.visible = !this.player.info?.hideDriver && (this.rig.mode !== 'cockpit' || !!this.player.info?.eyeBehind); // (the cruise ship: you stand behind the captain)
+    this.player.driver.visible = !this.player.info?.hideDriver && !this.player.submerged && (this.rig.mode !== 'cockpit' || !!this.player.info?.eyeBehind); // (the cruise ship: you stand behind the captain)
     this.player.root.updateMatrixWorld(true);
     // smoke from the cruise ship's and the liner's funnels: a plume when you
     // open the throttle and she's gathering way, a wisp at a steady speed
