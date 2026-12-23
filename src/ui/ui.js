@@ -492,7 +492,7 @@ export class UI {
 
   /** the Recent panel */
   renderNews() {
-    document.querySelector('#tb-news .news-dot')?.classList.add('hidden');
+    this._newsCount(0);
     const L = this.news || [];
     const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
     const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);

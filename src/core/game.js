@@ -424,6 +424,9 @@ export class Game {
       lionRumour: (x, z) => this.lions.rumour(x, z),
       follow: (lead) => this._followAction(lead),
     });
+    // a rare rumour on the radio when a gold lion washes up (lions.js _luckRumour)
+    this.lions.h.radio = this.radio;
+    this.lions.h.player = () => this.player;
     // each town's own work, at its own hours (the market, the glass, the nets)
     this.townJobs = new TownJobs(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs, radio: this.radio, world: this.world,
@@ -591,8 +594,9 @@ export class Game {
     this.goToSeed(randomSeed());
   }
 
+  /** a link to this world, and nothing else: the address and the seed (no ?autostart, ?time and the like) */
   copyLink() {
-    const url = location.href;
+    const url = `${location.origin}${location.pathname}#${seedToHex(getSeed())}`;
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject())
       .then(() => this.ui.toast('Link copied'))
       .catch(() => this.ui.toast(url));

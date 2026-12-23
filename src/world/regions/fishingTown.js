@@ -7,7 +7,7 @@
 // are a working waterfront: stacked fish crates, heaps of net, orange buoys,
 // lobster pots and bollards.
 import { hash } from '../../core/rng.js';
-import { CELL, col, shade, mix, shades, WOOD, WOOD_DARK, IRON, GLOW, canalFronts } from './kit.js';
+import { CELL, col, shade, mix, shades, WOOD, WOOD_DARK, IRON, GLOW, canalFronts, sailingRound } from './kit.js';
 
 const PASTEL = shades(['#e9c98f', '#e3a6a0', '#efdcb5', '#d9a55b', '#f0c9a0', '#c8d6c3', '#e6b8a2', '#f2e2c4', '#d98c5f', '#b9cbd9']);
 const BRAGOZZI = ['bragozzo', 'bragozzo2', 'bragozzo3'];
@@ -97,22 +97,8 @@ export default {
       }
     }
   },
-  /** a few bragozzi out under sail, round and round the town (traffic.js eases the loop out into clear water) */
-  trafficLoop(r) {
-    if (r._loop) return r._loop;
-    const pts = [], R = r.town + 120, n = 24;
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      // a rounded square, to follow the town's blocks
-      const c = Math.cos(a), sn = Math.sin(a), m = Math.pow(Math.pow(Math.abs(c), 4) + Math.pow(Math.abs(sn), 4), -0.25);
-      pts.push([r.cx + c * R * m, r.cz + sn * R * m]);
-    }
-    return (r._loop = pts);
-  },
-  loopBoats: ['sailBragozzo1', 'sailBragozzo2', 'sailBragozzo3'],
-  loopCount: 3,
-  loopClear: 14,
-  loopFar: 650, // (spawned and kept further off than most traffic, so they're seen from anywhere in the town)
+  // a few bragozzi out under sail, round and round the town (traffic.js eases the loop out into clear water)
+  ...sailingRound(),
   /** teleport: in the spine canal, at the town's edge, looking in */
   spots(r) {
     const line = r.l0 * CELL, c = r.axis === 0 ? r.cz : r.cx, out = [];

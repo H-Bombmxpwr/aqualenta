@@ -753,7 +753,7 @@ export class Lions {
     const o = Math.max(0, Math.min(1, (n - 0.15) / 0.5));
     this.haloMat.opacity = o * 0.75;
     this.goldHaloMat.opacity = o * 0.9;
-    this.luckHaloMat.opacity = o;
+    this.luckHaloMat.opacity = o * 0.4; // (gold lions glow softer than the others: they're found by luck, not seen from miles off)
   }
 
   update(dt, player) {
@@ -840,8 +840,8 @@ export class Lions {
       l.root.rotation.y += dt * 0.05; // (turning slowly as it drifts)
       // a glint every couple of seconds, seen from far off; it's there to be spotted
       const g = Math.max(0, Math.sin(this.t * 2.6 + l.phase)) ** 8;
-      l.glint.scale.setScalar(d < 420 ? 0.4 + g * 6 : 0.01);
-      l.glint.material.opacity = Math.min(1, g * 1.5);
+      l.glint.scale.setScalar(d < 420 ? 0.4 + g * 3.2 : 0.01);
+      l.glint.material.opacity = Math.min(0.75, g * 1.1);
       if (d < 260 && !l.told) { l.told = true; this.h.ui.toast('✨ Something gold is glinting out on the water, not far off…', 4500); }
       if (l.life > LUCK_LIFE && d > 150) { this.group.remove(l.root); this.luckList.splice(this.luckList.indexOf(l), 1); continue; } // drifted off
       if (d < 12 && py < 12) {
@@ -857,6 +857,26 @@ export class Lions {
         if (this.h.onChange) this.h.onChange();
       }
     }
+  }
+
+  /** now and then (one wash-up in five) the radio mentions it: only a rough direction, a wide stretch of
+   *  water to search, no marker. The direction is fuzzed by up to 40 degrees */
+  _luckRumour(x, z) {
+    const radio = this.h.radio;
+    if (!radio || Math.random() > 0.2) return;
+    const P = this.h.player && this.h.player();
+    if (!P) return;
+    const a = Math.atan2(x - P.x, z - P.z) + (Math.random() - 0.5) * 1.4;
+    const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+    // (as the big map draws it: +z is north, +x is west)
+    const deg = ((Math.atan2(-Math.sin(a), Math.cos(a)) * 180) / Math.PI + 360) % 360;
+    const dir = dirs[Math.round(deg / 45) % 8];
+    const lines = [
+      `A fisherman swears he saw something gold bobbing along a shore, somewhere off to the ${dir}. He wouldn’t say where.`,
+      `Rumour on the quays: a glint of gold washed up somewhere ${dir} of here. Could be anything. Could be a lion.`,
+      `Gulls making a fuss over something shiny along the shore, out to the ${dir}, they say. Worth a look, if you’ve the time.`,
+    ];
+    radio.say(lines[Math.floor(Math.random() * lines.length)]);
   }
 
   _spawnLuck(x, z) {
@@ -876,10 +896,11 @@ export class Lions {
     mesh.add(glint);
     const halo = new THREE.Sprite(this.luckHaloMat);
     halo.position.set(0, 2.4, 0);
-    halo.scale.setScalar(14);
+    halo.scale.setScalar(8);
     mesh.add(halo);
     this.group.add(root);
     this.luckList.push({ x, z, root, mesh, glint, halo, life: 0, phase: Math.random() * 6, told: false });
+    this._luckRumour(x, z);
   }
 
   /** cheat/test: wash a gold lion up right here, d m ahead */

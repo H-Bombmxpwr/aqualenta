@@ -239,3 +239,24 @@ export function ruinWall(b, a, bb, y, lo, hi, th, color, seed) {
 /** a small rng for a thing, from its region and index */
 export const rngFor = (reg, k) => rngFrom(hash(reg.I * 31 + k, reg.J, 9870) * 4294967296);
 export { mix, shade, col };
+
+/**
+ * A town's sailboats: a loop of water round it (a rounded square, `out` m past the town's edge), and which
+ * boats sail it. Spread into a region's definition; traffic.js (_loopBoats) eases the loop out into clear
+ * water, and spawns and keeps them further off than ordinary traffic so they're seen from all over the town.
+ */
+export function sailingRound(boats = ['sailBragozzo1', 'sailBragozzo2', 'sailBragozzo3'], count = 3, out = 120) {
+  return {
+    trafficLoop(r) {
+      if (r._loop) return r._loop;
+      const pts = [], R = r.town + out, n = 24;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+        const m = Math.pow(Math.pow(Math.abs(c), 4) + Math.pow(Math.abs(sn), 4), -0.25); // (rounded square)
+        pts.push([r.cx + c * R * m, r.cz + sn * R * m]);
+      }
+      return (r._loop = pts);
+    },
+    loopBoats: boats, loopCount: count, loopClear: 14, loopFar: 650,
+  };
+}

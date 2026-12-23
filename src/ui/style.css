@@ -1100,7 +1100,8 @@ input[type='checkbox']:focus-visible { outline: 2px solid #e9c46a; outline-offse
 .news-item.trophy { background: rgba(214, 178, 106, 0.16); border: 1px solid rgba(214, 178, 106, 0.45); }
 .news-item.radio .news-k svg.ic { color: #9fc8e0; }
 #tb-news { position: relative; }
-.news-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff7a4a; box-shadow: 0 0 4px rgba(255, 120, 70, 0.8); }
+.news-dot { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #c8443a; color: #fff6e6; font: 700 0.62rem/16px Georgia, serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.5px #f3d9a0, 0 0 6px rgba(200, 68, 58, 0.8); }
+#touch-sheet .ts-tile .news-dot:empty { min-width: 8px; height: 8px; padding: 0; }
 .news-dot.hidden { display: none; }
 
 /* messages and radio lines you can act on (a lion rumour: Follow) */
@@ -1419,3 +1420,36 @@ body.touch .cab-worlds .cw { padding: 0.45rem 0.8rem; }
 .pin-clear.hidden, #bigmap-pin-clear.hidden { display: none; }
 body:not(.playing) #pin-clear, body.no-minimap #pin-clear, body.menu-open #pin-clear, body.photo-mode #pin-clear, body.hud-off #pin-clear, body.map-open #pin-clear { display: none !important; }
 body.touch .pin-clear { right: calc(var(--t-r) + var(--t-map) + 8px); top: calc(var(--t-t) + 66px); bottom: auto; }
+
+
+/* ---- the top bar's buttons: engraved brass plates, a colour for each section, and live badges ---- */
+#topbar .tb-group[data-label="Voyage"] { --sec: #8fd0c6; --sec-dk: #1f4a46; }
+#topbar .tb-group[data-label="Helm"] { --sec: #e6c98e; --sec-dk: #5a4420; }
+#topbar .tb-group[data-label="Log"] { --sec: #eaa190; --sec-dk: #5a2a24; }
+#topbar .tb-group { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sec) 45%, transparent), 0 4px 14px rgba(0, 0, 0, 0.25); }
+#topbar .tb-group::after { color: var(--sec); }
+#topbar button {
+  color: var(--sec);
+  /* a raised plate: a soft dome of light, a bevelled rim, a shadow under it */
+  background: radial-gradient(circle at 50% 30%, rgba(255, 240, 210, 0.16), rgba(255, 240, 210, 0.03) 60%, rgba(0, 0, 0, 0.12));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px color-mix(in srgb, var(--sec) 30%, transparent), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+#topbar button svg.ic { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 -0.5px 0 rgba(255, 240, 210, 0.25)); }
+#topbar button:hover { color: #fff4dc; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--sec) 40%, transparent), color-mix(in srgb, var(--sec) 10%, transparent) 65%, rgba(0, 0, 0, 0.1)); }
+/* pressed in */
+#topbar button:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 1px color-mix(in srgb, var(--sec) 40%, transparent); }
+#topbar button.on { color: #fff6e6; background: radial-gradient(circle at 50% 35%, var(--sec), var(--sec-dk)); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 10px color-mix(in srgb, var(--sec) 55%, transparent); }
+#topbar button.on svg.ic { color: #fff6e6; }
+/* live badges: a pin on the autopilot when a route is set, a ticking dot on Trials while one runs, a dot on
+   the Daily until today's is done, the quirk dim when the boat has none and glowing when it's ready */
+#topbar button.pin::before, #topbar button.live::before, #topbar button.todo::before {
+  content: ''; position: absolute; top: 1px; right: 1px; width: 9px; height: 9px; border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(24, 17, 12, 0.9);
+}
+#topbar button.pin::before { content: '📍'; width: auto; height: auto; top: -5px; right: -4px; font-size: 12px; box-shadow: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)); }
+#topbar button.live::before { background: #ff5a3a; animation: tb-tick 1s steps(2) infinite; }
+#topbar button.todo::before { background: var(--sec); width: 7px; height: 7px; }
+@keyframes tb-tick { 50% { opacity: 0.25; } }
+#topbar button.dim { opacity: 0.4; }
+#topbar button.ready { animation: tb-ready 1.6s ease-in-out infinite; }
+@keyframes tb-ready { 50% { box-shadow: inset 0 0 0 1px var(--sec), 0 0 12px color-mix(in srgb, var(--sec) 70%, transparent); } }

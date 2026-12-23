@@ -1,0 +1,12 @@
+{
+  "name": "Acqua Lenta",
+  "short_name": "Acqua Lenta",
+  "description": "A slow, endless boat ride through a city on the water.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#d9b48e",
+  "theme_color": "#d9b48e",
+  "categories": ["games", "entertainment"],
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
