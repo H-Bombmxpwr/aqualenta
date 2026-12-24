@@ -34,6 +34,9 @@ export const boatsMethods = {
     // the yacht's song replaces whatever is playing, right away, and loops until you leave it
     if (type === 'yacht') { this.music.duck(0); this.score.duck(0); this.partyMusic.start(); this.partyMusic.setLevel(0.9); }
     else { this.partyMusic.stop(); this.music.duck(1); this.score.duck(1); }
+    // a menu holds the camera still: put it straight where it goes for the new boat (much bigger or smaller), so
+    // the view behind the menu is right, not left at the old boat's distance until the menu closes
+    if (this.ui.menuOpen && !this._shared) this.rig.snap(this.player);
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
     if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(type, this.lions.count);
