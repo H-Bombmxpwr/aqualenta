@@ -80,14 +80,21 @@ export const SEAPLANE_HULL = [
 
 // flying into something: a short ray ahead along the flight path, against the
 // world's own meshes (towers, palazzi, mountains: whatever's really there)
-const ray = new THREE.Raycaster(), FROM = new THREE.Vector3(), DIR = new THREE.Vector3();
+// (only meshes whose bounds come within `len` of the start: three's own sphere test takes the ray as endless, so
+// every cell mesh along its line, however far, would have its many triangles tested)
+const ray = new THREE.Raycaster(), FROM = new THREE.Vector3(), DIR = new THREE.Vector3(), BALL = new THREE.Sphere();
 export function hitAhead(world, x, y, z, dx, dy, dz, len, traffic = null) {
   FROM.set(x, y, z);
   DIR.set(dx, dy, dz).normalize();
   ray.set(FROM, DIR);
   ray.far = len;
   const near = [];
-  for (const c of world.cells.values()) for (const m of c.meshes) if (m.isMesh && m.material !== world.mats.glow && m.material !== world.mats.cloth) near.push(m);
+  for (const c of world.cells.values()) for (const m of c.meshes) {
+    if (!m.isMesh || m.material === world.mats.glow || m.material === world.mats.cloth) continue;
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    BALL.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld);
+    if (BALL.center.distanceTo(FROM) < BALL.radius + len) near.push(m);
+  }
   // and the big ships out on the water (the cruise ship, the freighter, the liner...): not part of the city
   if (traffic) for (const b of traffic.boats) {
     if (b.L < 25 || Math.hypot(b.x - x, b.z - z) > len + b.L) continue;

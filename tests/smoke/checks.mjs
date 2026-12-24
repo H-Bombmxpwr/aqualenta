@@ -243,7 +243,39 @@ export const CHECKS = [
     await reset(page);
   }],
 
-  ['the deep trench: blue on the surface, a sub dives past its limit three times as fast, wrecks below, under the station', async (page) => {
+  ['the fireboat’s cannons: the water stops at a house front in its way, and flies clear over open water', async (page) => {
+    await page.ev(`(${G}.switchBoat('fireboat'), 1)`); await sleep(800);
+    // a spot on the water with a wall 12-22 m dead ahead (want 'wall'), or 45 m of clear water ahead ('open')
+    const place = (want) => page.ev(`(async () => {
+      const { sdfWorld } = await import('/src/world/layout.js');
+      const p = ${G}.player, x0 = p.x, z0 = p.z;
+      for (let r = 0; r < 600; r += 20) for (let a = 0; a < 6.28; a += 0.4) {
+        const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
+        if (sdfWorld(x, z) < 6) continue;
+        for (let h = 0; h < 6.28; h += 0.2) {
+          let d = 0; for (; d < 45; d++) if (sdfWorld(x + Math.sin(h) * d, z + Math.cos(h) * d) < 0) break;
+          if ('${want}' === 'wall' ? d > 12 && d < 22 : d >= 45 && sdfWorld(x - Math.sin(h) * 30, z - Math.cos(h) * 30) > 8) { p.place(x, z, h); return d; }
+        }
+      }
+      return null;
+    })()`);
+    const bow = () => page.ev(`(() => { const g = ${G}, s = g.abilities.special, h = (s.jets[0].segs || []).find((q) => q); return h && { at: +Math.hypot(h.x - g.player.x, h.z - g.player.z).toFixed(1), t: +h.t.toFixed(2) }; })()`);
+    const d = await place('wall');
+    ok(d, 'no wall to aim at near the start');
+    await sleep(2000);
+    await page.ev(`(${G}.abilities.special.on || ${G}.abilities.special.trigger(), 1)`); await sleep(600);
+    const w = await bow();
+    // (the bow monitor sits 1.6 m forward of the middle: a hit about the wall's distance away, not past it)
+    ok(w && w.at > d - 3 && w.at < d + 5, `the bow jet went through the wall ${d} m ahead: ${j(w)}`);
+    ok(await place('open'), 'no open water to aim at near the start');
+    await sleep(2000);
+    const o = await bow();
+    ok(!o, `the bow jet stopped over open water: ${j(o)}`);
+    await page.ev(`(${G}.abilities.special.on && ${G}.abilities.special.trigger(), 1)`);
+    await reset(page);
+  }],
+
+  ['the deep trench: blue on the surface, a sub dives on past its usual limit, wrecks below, under the station', async (page) => {
     await teleport(page, 'deepTrench');
     const at = await page.ev(`(async () => { const { toGrid, toWorld } = await import('/src/world/layout.js'); const R = await import('/src/world/regions/index.js'); const p = ${G}.player, [gx, gz] = toGrid(p.x, p.z);
       const r = R.regionsNear(gx, gz).find((q) => q.kind === 'deepTrench'); return r && { st: toWorld(...r.station.g), deep: ${G}.water.uniforms.uDeep.value.some((v) => v.w > 0) }; })()`);
@@ -253,7 +285,7 @@ export const CHECKS = [
     await page.ev(`(${G}.action('ability'), 1)`); await sleep(1500);
     await page.ev(`(${G}.action('ability'), 1)`); await sleep(9000);
     const d = await page.ev(`(() => { const s = ${G}.abilities.special; return { depth: s.depth, max: s.cfg.maxDeep, light: s.instruments(${G}.player).light.text, wrecks: ${G}.underwater.depths.built.size }; })()`);
-    // (the mini-sub sinks at 1.3 m/s anywhere else: 9 s would take it to ~12 m, and never past its 22 m limit)
+    // (it sinks at 3.9 m/s, as anywhere: only in a trench does it carry on past its 22 m limit)
     ok(d.depth > d.max + 5 && /trench/i.test(d.light) && d.wrecks > 0, `not diving the trench: ${j(d)}`);
     // other subs down there (at least two, all deep), and a lion standing on the floor rather than afloat
     const o = await page.ev(`(() => { const g = ${G}; return { subs: g.deepSubs.list.filter((s) => s.trench).map((s) => [s.type, +s.depth.toFixed(1)]), lion: (g.lions.list.find((l) => l.deep) || {}).y }; })()`);

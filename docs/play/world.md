@@ -109,8 +109,8 @@ Deep trench
   ink-blue water with a paler turquoise ring over the rim, dark blue on the map too, and an old diving station
   rides over it: a tarred timber raft with a tiled deck house, a timber derrick swinging a bronze diving bell, a
   hand-cranked air pump, oil lamps and a red flag. It floats on one anchor chain that runs all the way down.
-  - **In a submarine:** inside the rim every sub dives on past its usual limit, three times as fast as anywhere
-    else, and slips under the station. Head out over the rim and the floor coming up lifts it back to its
+  - **In a submarine:** inside the rim every sub dives on past its usual limit, at its usual speed,
+    and slips under the station. Head out over the rim and the floor coming up lifts it back to its
     ordinary depth, the way the bottom near an island does.
   - **At the bottom:** the water turns clear and dark blue. Old wooden wrecks lie there (a long galley broken
     open to its ribs, a tubby cog with its castle and mast still up, a barge of amphorae), with algae glowing

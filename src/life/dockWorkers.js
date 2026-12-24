@@ -3,6 +3,8 @@
 // world points [x, y, z]; figures walk it back and forth with little pauses.
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
+import { TIDE } from '../environment/tide.js';
+import { SLAB_TOP } from '../world/layout.js';
 
 const SHIRTS = ['#3c5a7a', '#8a3b2e', '#e2d7bf', '#4f6b3a', '#c98a3a', '#2f2f36', '#7a4f7a'].map(col);
 const SKIN = ['#e9c4a3', '#d9a77f', '#b07a56', '#f0d2b8', '#8a5a3c'].map(col);
@@ -92,7 +94,10 @@ export class DockWorkers {
         while (i < w.L.length - 1 && w.L[i] < w.s) i++;
         const a = w.pts[i - 1], b = w.pts[i];
         const f = (w.s - w.L[i - 1]) / Math.max(1e-3, w.L[i] - w.L[i - 1]);
-        const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, z = a[2] + (b[2] - a[2]) * f;
+        // (a step below the quay is on the pontoon or a deck: both float, so ride the tide)
+        const lift = (q) => (q[1] < SLAB_TOP - 0.1 ? TIDE.h : 0);
+        const x = a[0] + (b[0] - a[0]) * f, z = a[2] + (b[2] - a[2]) * f;
+        const y = a[1] + lift(a) + (b[1] + lift(b) - a[1] - lift(a)) * f;
         const moving = w.wait <= 0;
         w.mesh.position.set(x, y + (moving ? Math.abs(Math.sin(this.t * 7 + i)) * 0.04 : 0), z);
         const hx = (b[0] - a[0]) * w.dir, hz = (b[2] - a[2]) * w.dir;

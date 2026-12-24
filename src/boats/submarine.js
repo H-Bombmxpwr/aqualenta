@@ -25,12 +25,12 @@ const DEEP_CLEAR = 2; // m kept under the keel down deep (cfg.clear for a sub th
 // under = thrust kept submerged (the mini-sub is quicker on the surface, the tourist sub barely notices)
 // sail = height of the tower's top above the surfaced waterline; rate = how fast it sinks (m/s)
 export const SUBS = {
-  minisub: { peri: 1.7, keel: 0.85, maxDeep: 22, under: 0.5, sail: 1.7, rate: 1.3 },
+  minisub: { peri: 1.7, keel: 0.85, maxDeep: 22, under: 0.5, sail: 1.7, rate: 3.9 },
   // (at periscope depth only the sail's cap, the mast and the periscope stay out)
-  tourist: { peri: 3.35, keel: 1.45, maxDeep: 30, under: 0.85, sail: 3.45, rate: 1.3 },
+  tourist: { peri: 3.35, keel: 1.45, maxDeep: 30, under: 0.85, sail: 3.45, rate: 3.9 },
   // the big one (a big ship: B cycles it on a lake): only the lakes are deep enough even for periscope depth
   // (clear: it keeps 6 m under its keel down deep; with only 2 it looked to be dragging along the bottom)
-  military: { peri: 11.2, keel: 6.5, maxDeep: 45, under: 0.95, sail: 11.7, periScale: 3, rate: 3.5, clear: 6 },
+  military: { peri: 11.2, keel: 6.5, maxDeep: 45, under: 0.95, sail: 11.7, periScale: 3, rate: 10.5, clear: 6 },
 };
 
 // how deep the big ships' hulls reach (m): a sub whose tower top is shallower than this hits them
@@ -294,7 +294,7 @@ export class Submarine {
     const water = Number.isFinite(this.water) ? this.water : 0;
     const under = Math.max(0, water - c.keel - this.depth);
     const why = this.why === 'the locks' ? 'surface only in the locks' : this.why === 'low tide' ? 'low tide' : 'too shallow';
-    const light = max === DEEP ? { on: 'go', text: this.trench ? 'Deep trench: dives three times as fast' : 'Deep water: can dive' }
+    const light = max === DEEP ? { on: 'go', text: this.trench ? 'Deep trench: dives past its usual limit' : 'Deep water: can dive' }
       : max === PERISCOPE ? { on: 'mid', text: this.level === PERISCOPE ? 'Periscope depth: no deeper here' : 'Periscope depth at most' }
         : { on: 'stop', text: `Can’t dive: ${why}` };
     const key = (k, touch) => (IS_TOUCH ? touch : k);
@@ -372,8 +372,8 @@ export class Submarine {
     }
     // ease towards the level's depth: slow down, quicker up, quickest when the bottom is rising
     const target = this._target(), was = this.depth;
-    // (three times as quick in a deep trench, so the long way down, and back up over the rim, doesn't drag)
-    const rate = (target > this.depth ? this.cfg.rate : this.water - this.cfg.keel - this.depth < 1.5 ? 4 : 2) * (this.trench ? 3 : 1);
+    // (the same rates everywhere, quick enough that a trench's long way down, and back up over its rim, doesn't drag)
+    const rate = target > this.depth ? this.cfg.rate : this.water - this.cfg.keel - this.depth < 1.5 ? 12 : 6;
     this.depth += Math.max(-rate * dt, Math.min(rate * dt, target - this.depth));
     const climb = (this.depth - was) / Math.max(1e-4, dt);
     p.lift = -this.depth;

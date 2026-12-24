@@ -128,6 +128,7 @@ export function buildCell(ci, cj, quality) {
     walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], lamps: [], cafes: [], parking: [], loaders: [], piers: [],
     navLights: [], // channel markers that light up after dark and in fog: { g, y, kind: 'red'|'green'|'amber' }
     cloth: new MeshBuilder(), // washing hung out to dry: sways in the wind (uv.y = how far below the line)
+    afloat: new MeshBuilder(), // what floats on the tide: the docks' pontoons (uv.y = 1 where held fast instead)
   };
   const rng = rngFrom(ci, cj, 9001);
   const grng = rngFrom(ci, cj, 9777); // greenery: its own stream, so adding a tree never moves anything else
@@ -555,12 +556,14 @@ function placePoles(out) {
 // workers carrying crates aboard. On grand canals it can instead be a covered
 // vaporetto stop with a vaporetto alongside and passengers walking on and off.
 const PONTOON = col('#7a5a3a'), PLANK = col('#9b7a52'), CRATE = col('#a07a48'), SHELTER = col('#e8c547');
+// The pontoon floats: it, its shelter and the gangway's foot are built into `afloat`, which rides up and down
+// with the tide (world.js), sliding on its fixed posts; the gangway's head stays hinged on the quay
 function loadingDock(out, rng, P, s, u, PL, dF, vap) {
-  const { plain } = out;
+  const { plain, afloat } = out;
   const W = vap ? 3.2 : 2.4;
   const boxS = (u0, u1, d0, d1, y0, y1, c, opts) => {
     const a = P(s, u0, d0), b = P(s, u1, d1);
-    plain.box(Math.min(a[0], b[0]), y0, Math.min(a[1], b[1]), Math.max(a[0], b[0]), y1, Math.max(a[1], b[1]), c, opts);
+    afloat.box(Math.min(a[0], b[0]), y0, Math.min(a[1], b[1]), Math.max(a[0], b[0]), y1, Math.max(a[1], b[1]), c, opts);
   };
   // pontoon + posts
   boxS(u, u + PL, -0.3, -0.3 - W, -0.3, 0.42, PONTOON, { top: PLANK });
@@ -574,7 +577,9 @@ function loadingDock(out, rng, P, s, u, PL, dF, vap) {
   // gangway down from the quay
   const ug = u + 1.5;
   const g0 = P(s, ug - 0.6, 0.3), g1 = P(s, ug + 0.6, 0.3), g2 = P(s, ug + 0.6, -0.9), g3 = P(s, ug - 0.6, -0.9);
-  plain.quad([g0[0], SLAB_TOP + 0.02, g0[1]], [g1[0], SLAB_TOP + 0.02, g1[1]], [g2[0], 0.45, g2[1]], [g3[0], 0.45, g3[1]], PLANK, [0, 1, 0]);
+  // (uv.y 1: the head, held on the quay; 0: the foot, riding with the pontoon)
+  afloat.quad([g0[0], SLAB_TOP + 0.02, g0[1]], [g1[0], SLAB_TOP + 0.02, g1[1]], [g2[0], 0.45, g2[1]], [g3[0], 0.45, g3[1]], PLANK, [0, 1, 0],
+    [[0, 1], [0, 1], [0, 0], [0, 0]]);
   // the boat alongside
   const beam = vap ? 4.1 : 2.1;
   const dBoat = -0.3 - W - 0.25 - beam / 2;
@@ -589,7 +594,7 @@ function loadingDock(out, rng, P, s, u, PL, dF, vap) {
     for (let k = 0; k < 4; k++) {
       const uu = u + 3 + ((PL - 6) * k) / 3;
       const [x, z] = P(s, uu, -0.15 - W);
-      plain.cyl(x, z, 0.42, 2.6, 0.06, 0.06, 5, col('#3a4a52'));
+      afloat.cyl(x, z, 0.42, 2.6, 0.06, 0.06, 5, col('#3a4a52'));
     }
     for (let k = 0; k < 4; k++) {
       const ub = u + 4 + rng() * (PL - 8);

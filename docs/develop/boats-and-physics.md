@@ -76,9 +76,9 @@ says how deep a sub may go there: `'surface'`,
 20 m of land) are surface only below a −0.2 m tide. Each sub checks the water here and a little ahead along its
 heading against its own keel and periscope depth (`SUBS` in `submarine.js`), steps between the levels on
 {kbd}`E`, and rises by itself when the room shrinks. The river-locks region is surface only. Each sub's
-`rate` is how fast it sinks (the military one 3.5 m/s). Where the water is deeper than any lake (`MAX`, 55 m:
-only a deep trench) `maxDeep` eases away over the next 12 m of depth so the sub follows the trench's floor, and
-both ways it moves three times as fast (`trench`); over the rim the floor coming up lifts it back, as any
+`rate` is how fast it sinks (the small ones 3.9 m/s, the military one 10.5 m/s, the same in any water). Where the water is deeper than any lake (`MAX`, 55 m:
+only a deep trench) `maxDeep` eases away over the next 12 m of depth so the sub follows the trench's floor (`trench`);
+over the rim the floor coming up lifts it back, as any
 rising bottom does. The periscope is up only at periscope depth, and the
 cockpit eye (`headLocal`) moves to its head there and back to the model's `eye` atop the sail otherwise. Deep
 down the sub sets `camUnder`, and the chase camera (`cameraRig.js`) keeps under the surface, closer in; following

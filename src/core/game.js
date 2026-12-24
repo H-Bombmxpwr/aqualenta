@@ -1102,6 +1102,7 @@ export class Game {
     if (tev && this.started) this.ui.toast(tev === 'alta' ? '🌊 Acqua alta! The water is over the fondamenta, and the low bridges are too low for tall boats' : 'The acqua alta is going down', 4000);
     if (this.ui.menuOpen) this.ui.setTideLabel(this.tide.label());
     this.world.fleet.setTide(TIDE.h);
+    this.world.setTide(TIDE.h);
     this.spray.points.position.y = TIDE.h;
     for (const w of this.wakes) w.mesh.position.y = TIDE.h;
     this.audio.setRain(W.lv.rain);

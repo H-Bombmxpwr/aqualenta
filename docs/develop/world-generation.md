@@ -84,7 +84,9 @@ The distance field is the world's single source of truth for "where is the water
 `buildCell(ci, cj, quality)` in `cell.js` makes one cell's geometry and gameplay data. It returns an `out`
 object that holds:
 - **Merged geometry** (`MeshBuilder`s): `facade` (textured house fronts), `plain` (vertex-coloured
-  everything), `glow` (unlit lamps and windows), `terrain` and `cloth` (washing that sways in the wind).
+  everything), `glow` (unlit lamps and windows), `terrain`, `cloth` (washing that sways in the wind) and `afloat`
+  (the loading docks' pontoons: lifted by the tide in the shader, `World.setTide`; uv.y 1 holds a vertex fast, as a
+  gangway's head on the quay).
 - **Gameplay lists:** obstacles `{g, r, a}`, lights, lamps, navigation lights, piers, parking berths, moored
   boats `{g, dir, type}`, walk paths, pigeon spots, loaders, landmarks.
 

@@ -5,6 +5,9 @@
 // missions/fires.js.
 import { hull } from './models.js';
 import { col } from '../world/meshbuilder.js';
+import { hitAhead } from './seaplane.js';
+import { TIDE } from '../environment/tide.js';
+import { sdfWorld } from '../world/layout.js';
 
 const L = 11;
 const REACH = 46; // m: how far the cannons throw
@@ -116,13 +119,26 @@ export class Fireboat {
     // a ballistic jet (the spray particles' drag is allowed for: see spray.js)
     const T = 0.6 + D / 38, drag = 0.6;
     const vh = (D * drag) / (1 - Math.exp(-drag * T)), vy = (ty - ny + 0.5 * 9.8 * T * T) / T;
+    // the water stops at the first thing in its way (a wall, a bridge, a big ship): it dies there and splashes
+    // back, and a fire behind a building isn't reached
+    const hit = this._blocked(j, [nx, ny, nz], ax * vh + p.vx, vy, az * vh + p.vz, T, drag, onFire ? f : null);
     j.acc += dt * (j.face ? 70 : 90);
     while (j.acc >= 1) {
       j.acc -= 1;
       const jt = 0.04;
       g.spray.spawn(nx, ny, nz,
         ax * vh * (1 + (Math.random() - 0.5) * jt) + p.vx, vy * (1 + (Math.random() - 0.5) * jt), az * vh * (1 + (Math.random() - 0.5) * jt) + p.vz,
-        T + 0.25, 0.45 + Math.random() * 0.4);
+        hit ? hit.t : T + 0.25, 0.45 + Math.random() * 0.4);
+    }
+    if (hit) {
+      j.splash = (j.splash || 0) + dt * 40;
+      for (; j.splash >= 1; j.splash -= 1) {
+        const s = 1 + Math.random() * 2.5;
+        g.spray.spawn(hit.x - hit.dx * 0.3, hit.y, hit.z - hit.dz * 0.3,
+          -hit.dx * s + (Math.random() - 0.5) * 3, Math.random() * 2.5, -hit.dz * s + (Math.random() - 0.5) * 3,
+          0.5 + Math.random() * 0.5, 0.35 + Math.random() * 0.4);
+      }
+      return false;
     }
     if (!onFire) {
       // soak whoever's where it comes down
@@ -135,6 +151,32 @@ export class Fireboat {
       }
     }
     return onFire;
+  }
+
+  // where (and when) a jet leaving `from` at (vx, vy, vz) first meets the world's meshes or a big ship: the arc
+  // in six short straight pieces, each a ray (seaplane.js). The city's meshes are big (no BVH), so each frame
+  // retests just one piece in turn (all six every 0.1 s), and a piece far out over open water with no big ship
+  // near isn't tested at all. Water reaching the fire (`fire`: anywhere on the patch of front its flames cover)
+  // isn't blocked by the wall it's burning on. null: the way is clear
+  _blocked(j, from, vx, vy, vz, T, drag, fire) {
+    const N = 6, segs = j.segs || (j.segs = new Array(N).fill(null)), g = this.g;
+    const at = (t) => {
+      const h = (1 - Math.exp(-drag * t)) / drag;
+      return [from[0] + vx * h, TIDE.h + from[1] + vy * t - 4.9 * t * t, from[2] + vz * h]; // (world y: the spray rides on the tide)
+    };
+    const k = j.next = ((j.next ?? -1) + 1) % N;
+    const a = at((T * k) / N), b = at((T * (k + 1)) / N);
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+    const mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2, room = len / 2 + 20; // (20: no bridge or quay that far out)
+    const open = Math.min(sdfWorld(a[0], a[2]), sdfWorld(mx, mz), sdfWorld(b[0], b[2])) > room
+      && !g.traffic.boats.some((s) => s.L >= 25 && Math.hypot(s.x - mx, s.z - mz) < room + s.L);
+    const h = !open && len > 1e-3 && hitAhead(g.world, a[0], a[1], a[2], dx, dy, dz, len, g.traffic);
+    // (the flames spread 3.5 m either way along the front and up to 8.5 m: see missions/fires.js)
+    const ox = h && fire ? h.point.x - fire.x : 0, oz = h && fire ? h.point.z - fire.z : 0;
+    const reachesFire = h && fire && Math.abs(ox * fire.tx + oz * fire.tz) < 5 && Math.abs(ox * fire.nx + oz * fire.nz) < 4 && h.point.y - TIDE.h < 11;
+    const hl = Math.hypot(dx, dz) || 1;
+    segs[k] = h && !reachesFire ? { t: (T * (k + h.distance / len)) / N, x: h.point.x, y: h.point.y - TIDE.h, z: h.point.z, dx: dx / hl, dz: dz / hl } : null;
+    return segs.find((s) => s) || null;
   }
 
   dispose() {

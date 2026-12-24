@@ -38,6 +38,7 @@ export class World {
       glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 1.8, 1.3) }),
       terrain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide }),
       cloth: this._clothMat(),
+      afloat: this._afloatMat(),
     };
     this.wind = 0.3; // 0 still .. 1 a gale (set by the game from the weather)
     this.center = [Infinity, Infinity];
@@ -155,6 +156,23 @@ export class World {
     return m;
   }
 
+  // the docks' pontoons ride on the tide (as the moored boats beside them do): lifted by the water level in the
+  // shader, so the cells' geometry stays built once. A vertex held fast (aHeld 1: a gangway's head) stays put
+  _afloatMat() {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    this.afloatU = { uTide: { value: 0 } };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, this.afloatU);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aHeld;\nuniform float uTide;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n          transformed.y += uTide * (1.0 - aHeld);');
+    };
+    return m;
+  }
+
+  /** the water level (m) the pontoons float at */
+  setTide(h) { this.afloatU.uTide.value = h; }
+
   _makeBeam(x, y, z, phase) {
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
@@ -243,7 +261,7 @@ export class World {
   _build(ci, cj, detail = this.quality) {
     const data = buildCell(ci, cj, detail);
     const meshes = [];
-    for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow], ['terrain', data.terrain], ['cloth', data.cloth]]) {
+    for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow], ['terrain', data.terrain], ['cloth', data.cloth], ['afloat', data.afloat]]) {
       if (!b || b.empty) continue;
       const geo = b.build();
       if (key === 'plain' || key === 'facade') groundFootings(geo); // (what stands in the water reaches the seabed)
@@ -252,6 +270,11 @@ export class World {
         for (let i = 0; i < n; i++) { ph[i] = uv[i * 2]; hang[i] = uv[i * 2 + 1]; }
         geo.setAttribute('aHang', new THREE.BufferAttribute(hang, 1));
         geo.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
+      }
+      if (key === 'afloat') {
+        const uv = geo.attributes.uv.array, n = uv.length / 2, held = new Float32Array(n);
+        for (let i = 0; i < n; i++) held[i] = uv[i * 2 + 1];
+        geo.setAttribute('aHeld', new THREE.BufferAttribute(held, 1));
       }
       const m = new THREE.Mesh(geo, this.mats[key]);
       m.castShadow = this.shadows && key !== 'glow';

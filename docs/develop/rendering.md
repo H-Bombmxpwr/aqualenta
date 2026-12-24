@@ -27,6 +27,7 @@ A cell builds into a few builders, one per material:
 | `glow` | Unlit: lamps, lit windows, beacons. Brightens at night. |
 | `terrain` | Islands and regions: ground, sand, marsh. |
 | `cloth` | Washing, awnings and flags. Sways in a vertex shader driven by the wind. |
+| `afloat` | The loading docks' pontoons and gangways. Rides up and down with the tide in a vertex shader. |
 
 Each becomes one `BufferGeometry` per cell, so a whole block of the city is a handful of draw calls.
 

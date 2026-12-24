@@ -56,7 +56,7 @@ earns three stars.
 ## Fires
 
 Take the fireboat and, now and then, a building somewhere in the city catches fire. A flame on the map shows
-where. Get within range, turn on the cannons with {kbd}`E` (the bow one covers what's ahead, the stern one what's behind) and keep the water on it until the smoke turns to
+where. Get within range, turn on the cannons with {kbd}`E` (the bow one covers what's ahead, the stern one what's behind), with a clear line to the fire (the water stops at the first wall in its way), and keep the water on it until the smoke turns to
 steam. The quicker you put it out, the more it pays. A fire left too long burns out and pays nothing.
 
 ## Salvage
