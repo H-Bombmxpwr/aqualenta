@@ -60,13 +60,12 @@ export const hudMethods = {
     const ap = this.abilities.prompt;
     if (ap) return this.ui.setPrompt(`${ap.key ? key('E') : ''}${ap.text}`, ap.key ? 'ability' : null);
     if (BIG_SHIPS.includes(this.player.type)) {
-      const next = BIG_SHIPS[(BIG_SHIPS.indexOf(this.player.type) + 1) % BIG_SHIPS.length];
-      return this.ui.setPrompt(`${key('B')}${PLAYER_BOATS[next].name} · ${key('V')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
+      return this.ui.setPrompt(`${key('B')}Big ships · ${key('V')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
     }
     if (this.player.spec.sail && this.player.throttle > 0.4 && this.player.sailEff < 0.3) {
       return this.ui.setPrompt('In irons: turn across the wind to fill the sails');
     }
-    if (this._inLake && !(this.player.lift > 2)) return this.ui.setPrompt(`${key('B')}Take the barge`, 'barge');
+    if (this._inLake && !(this.player.lift > 2)) return this.ui.setPrompt(`${key('B')}Big ships`, 'barge');
     this.ui.setPrompt(null);
   },
 

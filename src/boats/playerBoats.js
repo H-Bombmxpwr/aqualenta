@@ -281,7 +281,7 @@ export const PLAYER_BOATS = {
   },
   // the submarines (submarine.js): E steps down surface -> periscope -> deep, as far as the seabed allows
   minisub: {
-    figurehead: { at: [0, 1.0, 2.75], s: 0.45 }, // (on the bow deck, just aft of the glass bubble)
+    figurehead: { at: [0, 1.7, -0.3], s: 0.3 }, // (on top of the tower, behind the hatch: the curved bow gave it nothing to stand on)
     name: 'Mini-sub',
     blurb: 'a two-seat submarine: periscope depth in the canals, dives deep out in the lagoon (E)',
     model: (b) => modelMiniSub(b),
@@ -292,7 +292,7 @@ export const PLAYER_BOATS = {
     engineSound: { pitch: 0.55, tone: 0.35, gain: 0.8 },
   },
   tourist: {
-    figurehead: { at: [0, 2.15, 7.6], s: 0.65 }, // (up on the bow, ahead of the sail)
+    figurehead: { at: [0, 3.57, 4.0], s: 0.45 }, // (on the sail's cap, aft of the mast: still out at periscope depth)
     name: 'Tourist sub',
     blurb: 'twenty metres of portholes: dives in the wide canals and the lagoon, slow and steady (E)',
     model: (b) => modelTouristSub(b),
@@ -362,7 +362,7 @@ export const BIG_SHIPS = ['barge', 'garbage', 'cruise', 'military'];
 // from the cruise ship (B again): the military submarine. Not in BOAT_ORDER: a big ship for the lakes, and it dives
 PLAYER_BOATS.military = {
   lampMode: 'roof', // (the searchlight goes on the front of the sail)
-  figurehead: { at: [0, 3.85, 42], s: 1.6 }, // (on the casing, well forward)
+  figurehead: { at: [0, 11.7, 19.5], s: 1.3 }, // (on top of the sail, behind the masts)
   name: 'Military submarine',
   blurb: 'a 100 m submarine for the lakes: E dives it, and out in deep water it goes right down',
   model: (b) => modelMilitarySub(b),

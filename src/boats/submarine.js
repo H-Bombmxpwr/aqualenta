@@ -16,7 +16,7 @@ import { Bubbles } from './bubbles.js';
 const SURFACE = 0, PERISCOPE = 1, DEEP = 2;
 const LEVEL_NAMES = ['Surfaced', 'Periscope depth', 'Deep'];
 const CLEAR = 0.8; // m kept between the keel and the bottom at periscope depth
-const DEEP_CLEAR = 2; // m kept under the keel down deep
+const DEEP_CLEAR = 2; // m kept under the keel down deep (cfg.clear for a sub that wants more)
 
 // per sub: peri = depth (m) of the waterline at periscope depth (just the tower's top and the periscope
 // stay out); keel = how far the hull reaches below its surfaced waterline; maxDeep = the deepest it dives;
@@ -27,7 +27,8 @@ export const SUBS = {
   // (at periscope depth only the sail's cap, the mast and the periscope stay out)
   tourist: { peri: 3.35, keel: 1.45, maxDeep: 30, under: 0.85, sail: 3.45, rate: 1.3 },
   // the big one (a big ship: B cycles it on a lake): only the lakes are deep enough even for periscope depth
-  military: { peri: 11.2, keel: 6.5, maxDeep: 45, under: 0.95, sail: 11.7, periScale: 3, rate: 3.5 },
+  // (clear: it keeps 6 m under its keel down deep; with only 2 it looked to be dragging along the bottom)
+  military: { peri: 11.2, keel: 6.5, maxDeep: 45, under: 0.95, sail: 11.7, periScale: 3, rate: 3.5, clear: 6 },
 };
 
 // how deep the big ships' hulls reach (m): a sub whose tower top is shallower than this hits them
@@ -106,20 +107,21 @@ export function modelTouristSub(b, pal = null) {
     }
   // the walkway on top, with stanchions and a rail each side, and the boarding hatch aft
   const top = yc + R;
-  b.box(-0.9, top - 0.1, -6.2, 0.9, top + 0.08, 6.6, deck, { top: shade(deck, 1.08) });
+  // (only as far aft as the hull stays full: past that it tapers away and the deck hung out over nothing)
+  b.box(-0.9, top - 0.1, -3.8, 0.9, top + 0.08, 6.6, deck, { top: shade(deck, 1.08) });
   for (const sg of [-1, 1]) {
-    for (let z = -6; z <= 3.5; z += 1.9) b.rod([sg * 0.85, top + 0.08, z], [sg * 0.85, top + 0.85, z], 0.025, steel);
-    b.rod([sg * 0.85, top + 0.85, -6], [sg * 0.85, top + 0.85, 3.5], 0.03, steel);
+    for (let z = -3.6; z <= 3.5; z += 1.775) b.rod([sg * 0.85, top + 0.08, z], [sg * 0.85, top + 0.85, z], 0.025, steel);
+    b.rod([sg * 0.85, top + 0.85, -3.6], [sg * 0.85, top + 0.85, 3.5], 0.03, steel);
   }
-  b.cyl(0, -4.6, top + 0.08, top + 0.3, 0.45, 0.45, 10, steel); // the hatch the riders climb down
-  b.box(-0.08, top + 0.3, -5.1, 0.08, top + 0.4, -4.1, dark); // its handle
+  b.cyl(0, -2.6, top + 0.08, top + 0.3, 0.45, 0.45, 10, steel); // the hatch the riders climb down
+  b.box(-0.08, top + 0.3, -3.1, 0.08, top + 0.4, -2.1, dark); // its handle
   // the sail: the skipper's windows wrap round its front, a trim cap on top, a mast with the nav light
   b.box(-0.7, top, 3.6, 0.7, top + 1.3, 6.2, body, { top: shade(body, 1.1) });
   b.box(-0.74, top + 0.7, 5.3, 0.74, top + 1.08, 6.0, glass); // side windows (proud of the sides)
   b.box(-0.6, top + 0.7, 6.2, 0.6, top + 1.08, 6.26, glass); // the windscreen (proud of the front)
   b.box(-0.76, top + 1.3, 3.55, 0.76, top + 1.42, 6.28, trim);
-  b.rod([0, top + 1.42, 4.2], [0, top + 2.3, 4.2], 0.04, steel);
-  b.box(-0.08, top + 2.3, 4.12, 0.08, top + 2.42, 4.28, col('#f2f0ea'));
+  b.rod([0, top + 1.42, 5.4], [0, top + 2.3, 5.4], 0.04, steel); // (forward of the lion on the cap)
+  b.box(-0.08, top + 2.3, 5.32, 0.08, top + 2.42, 5.48, col('#f2f0ea'));
   // a lamp on each bow plane and the planes themselves
   b.box(-R - 0.9, yc - 0.05, 6.4, R + 0.9, yc + 0.05, 7.2, trim);
   stern(b, -9.6, 0.9, yc, body, dark);
@@ -137,7 +139,8 @@ export function modelMilitarySub(b) {
   const hull = col('#2b2f35'), deck = col('#24272c'), dark = col('#16181b'), steel = col('#5c6168'), white = col('#d9d6cc');
   const yc = -1.5, R = 5.2, top = yc + R;
   lathe(b, [[-50, 0.6], [-44, 2.6], [-34, 4.6], [-20, R], [30, R], [40, 4.6], [46, 3.2], [49, 1.6], [50, 0.6]], yc, hull, 14);
-  b.box(-1.6, top - 0.3, -40, 1.6, top + 0.15, 40, deck, { top: shade(deck, 1.08) }); // the flat casing along the top
+  // the flat casing along the top, only where the hull is near full height (it used to run on out over the taper)
+  b.box(-1.6, top - 0.45, -26, 1.6, top + 0.15, 33, deck, { top: shade(deck, 1.08) });
   b.box(-2.4, top - 0.3, -24, 2.4, top + 1.2, -6, deck, { top: shade(deck, 1.1) }); // the hump of hatches
   for (let z = -22; z <= -8; z += 2.8) for (const sg of [-1, 1]) b.cyl(sg * 1.2, z, top + 1.2, top + 1.3, 0.75, 0.75, 8, steel);
   // the sail: tall and narrow, rounded at the front, planes across it, masts on top
@@ -230,12 +233,13 @@ export class Submarine {
     const c = this.cfg, fx = Math.sin(p.heading), fz = Math.cos(p.heading);
     const L = (p.spec.length || 8) / 2;
     let allowed = DEEP, water = Infinity, why = '';
-    for (const d of [0, L + 4, L + 4 + Math.max(0, p.forwardSpeed) * 3]) {
+    // (the stern too: a 100 m hull reaches a long way back up a slope it has just come down)
+    for (const d of [-L, 0, L + 4, L + 4 + Math.max(0, p.forwardSpeed) * 3]) {
       const x = p.x + fx * d, z = p.z + fz * d, sdf = sdfWorld(x, z), bed = seabedDepth(x, z);
       const lim = limitFor(sdf, TIDE.h, bed);
       const w = bed + TIDE.h;
       water = Math.min(water, w);
-      let a = lim === 'deep' && w - c.keel - DEEP_CLEAR >= c.peri + 3 ? DEEP : lim !== 'surface' && w >= c.peri + c.keel + CLEAR ? PERISCOPE : SURFACE;
+      let a = lim === 'deep' && w - c.keel - (c.clear || DEEP_CLEAR) >= c.peri + 3 ? DEEP : lim !== 'surface' && w >= c.peri + c.keel + CLEAR ? PERISCOPE : SURFACE;
       if (a < allowed) { allowed = a; why = sdf < 20 && TIDE.h < -0.2 ? 'low tide' : a === SURFACE ? 'too shallow' : 'not deep enough'; }
     }
     if (this.inLocks) { allowed = SURFACE; why = 'the locks'; }
@@ -250,7 +254,7 @@ export class Submarine {
     const c = this.cfg;
     if (this.level === SURFACE) return 0;
     if (this.level === PERISCOPE) return c.peri;
-    return Math.max(c.peri, Math.min(c.maxDeep, this.water - c.keel - DEEP_CLEAR));
+    return Math.max(c.peri, Math.min(c.maxDeep, this.water - c.keel - (c.clear || DEEP_CLEAR)));
   }
 
   trigger(p) {

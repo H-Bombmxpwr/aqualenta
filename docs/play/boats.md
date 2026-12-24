@@ -70,7 +70,7 @@ through them in that order.
 | **Garbage barge** | 100 m, as big as the barge, with a grab crane on deck. Open water only. | *Crane:* slow to a crawl near floating junk and {kbd}`E` swings the crane over to grab it and drop it in the hold. Each piece pays by weight. |
 
 | **Cruise ship** | 190 m, navy and white, eight decks of cabins with balconies, a foredeck with a helicopter on its pad and the anchor windlasses, and a lido deck on the roof: two pools, hot tubs, twin water slides, a bar and a sports court. You con it from the captain's post out on the starboard bridge wing: the cockpit view looks over the captain's right shoulder at the console and out through the windows. Its funnel smokes as you get under way, and its cabins light up after dark. Open water only; about 22 kn. | *Helicopter:* {kbd}`E` and it lifts off the foredeck, flies a lap round the ship and lands again (about 50 s). {kbd}`E` while it's up sounds the horn, and everything ahead gets out of the way. |
-| **Military submarine** | 100 m, a long dark hull riding low, a tall sail with its planes and a hump of hatches aft. Lakes only; about 25 kn, hardly less dived. | *Dive:* as the small subs, but only the lakes are deep enough even for periscope depth, and in the deepest water it goes right down (to about 45 m), under the cruise ship's keel; it dives fast. Under water, {kbd}`V` takes you back to a small sub, still dived; the other big ships need you to surface first. |
+| **Military submarine** | 100 m, a long dark hull riding low, a tall sail with its planes and a hump of hatches aft. Lakes only; about 25 kn, hardly less dived. | *Dive:* as the small subs, but only the lakes are deep enough even for periscope depth, and in the deepest water it goes right down (to about 45 m, keeping a good 6 m clear of the bottom along its whole length), under the cruise ship's keel; it dives fast. Under water, {kbd}`V` takes you back to a small sub, still dived; the other big ships need you to surface first. |
 
 Out on the biggest lakes you may also meet the cruise ship, the barge or the garbage barge going about
 their business as traffic, but only one big ship at a time (the port's own working barges aside).
@@ -158,5 +158,5 @@ In the *Boats* panel each boat can be repainted:
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
 lion standard flag at 9, and gold leaf, the winged lion flag and a bronze lion figurehead at all fourteen.
 The silver lion figurehead comes with 10 worlds' silver lions, and the gold one with 5 gold lions. Pick Off, Bronze, Silver or Gold in the Boats panel.
-The figurehead goes on the bow of every boat but the seaplane (on the subs it stands on the bow deck); switch it on or off in the Boats panel
+The figurehead goes on the bow of every boat but the seaplane (on the subs it stands on top of the tower, so it stays out at periscope depth); switch it on or off in the Boats panel
 (see {doc}`activities`).
