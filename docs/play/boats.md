@@ -169,13 +169,16 @@ The gondola keeps its gondolier.
 <figure class="shot narrow"><img src="../_static/shots/panel-boats.webp" alt="The Boats panel: pick a boat, read its quirk, paint it" loading="lazy" /><figcaption>The Boats panel: pick a boat, read its quirk, paint it</figcaption></figure>
 
 While the *Boats* panel is open, a model of your boat (or flier) stands beside it, in its paint, flag, name, skipper and
-figurehead, and changes the moment you do. It starts three-quarter on, bow toward you; the slider under it turns it
-round. On a phone or a narrow window it sits at the top of the panel and stays in view as you scroll.
+figurehead, and changes the moment you do. It starts three-quarter on, bow toward you; drag it to turn it round. On a
+phone or a narrow window it sits at the top of the panel and stays in view as you scroll; swipe it sideways or use the
+slider under it.
 
-In the *Boats* panel each boat can be repainted:
+In the *Boats* panel each boat can be repainted, and keeps its own paint:
 - **Colours:** hull, trim and upholstery.
 - **Flag:** the Old Republic, the tricolore, a regatta flag or a pennant at the stern.
-- **Name:** painted across the transom.
+- **Lettering:** the colour of the name (gilt to start with).
+- **Name:** one for all your boats, painted across the transom, or along both sides where there's no flat stern to
+  carry it (the gondola and the submarines).
 
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
 lion standard flag at 9, and gold leaf, the winged lion flag and a bronze lion figurehead at all fifteen.

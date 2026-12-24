@@ -30,11 +30,13 @@ export const lionsMethods = {
     const fig = this._figureheadEarned();
     if (fig) lost.push(fig);
     // a flag or paint locked behind more lions than you have now
-    const fl = FLAGS.find((x) => x[0] === (settings.flag || ''));
-    if (fl && lionsNeeded(fl[2]) > n) { settings.flag = ''; lost.push(`the ${fl[1].toLowerCase()} flag`); }
+    // (each boat's own: its colours and its flag)
     for (const p of Object.values(settings.paint || {})) for (const part of Object.keys(p)) {
-      const sw = (PAINTS[part] || []).find((x) => x[0] === p[part]);
-      if (sw && lionsNeeded(sw[2]) > n) { p[part] = ''; if (!lost.includes(sw[1].toLowerCase())) lost.push(sw[1].toLowerCase()); }
+      const sw = (part === 'flag' ? FLAGS : PAINTS[part] || []).find((x) => x[0] === p[part]);
+      if (!sw || lionsNeeded(sw[2]) <= n) continue;
+      p[part] = '';
+      const what = part === 'flag' ? `the ${sw[1].toLowerCase()} flag` : sw[1].toLowerCase();
+      if (!lost.includes(what)) lost.push(what);
     }
     saveSettings();
     const tro = this.achievements.revokeLions();

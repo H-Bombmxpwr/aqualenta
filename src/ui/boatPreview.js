@@ -1,7 +1,7 @@
 // The Boats menu's model: your boat (or flier) on a turntable to the right of the panel, in its current paint, flag,
-// name, skipper and figurehead, rebuilt the moment any of them changes, with a slider to turn it round.
+// name, skipper and figurehead, rebuilt the moment any of them changes. Drag it (or swipe it) to turn it round; on a
+// phone or a narrow window there's a slider under it too.
 // Its own small renderer and scene on a canvas over the menu: the game's canvas sits under the menu's blur.
-// The slider under the model spins it.
 import * as THREE from 'three';
 import { settings } from '../core/settings.js';
 import { PlayerBoat } from '../boats/player.js';
@@ -25,6 +25,18 @@ export class BoatPreview {
     this.open = false;
     this.slider.value = START;
     this.slider.addEventListener('input', () => this._draw());
+    // drag across it to turn it: half a degree a pixel, the way the drag goes (the slider follows, wrapping round)
+    let from = null;
+    this.wrap.addEventListener('pointerdown', (e) => { from = e.clientX; this.wrap.setPointerCapture(e.pointerId); this.wrap.classList.add('turning'); });
+    this.wrap.addEventListener('pointermove', (e) => {
+      if (from == null) return;
+      this.slider.value = (((Number(this.slider.value) + (e.clientX - from) * 0.5) % 360) + 360) % 360;
+      from = e.clientX;
+      this._draw();
+    });
+    const end = () => { from = null; this.wrap.classList.remove('turning'); };
+    this.wrap.addEventListener('pointerup', end);
+    this.wrap.addEventListener('pointercancel', end);
   }
 
   _init() {
@@ -44,7 +56,7 @@ export class BoatPreview {
 
   /** what the model depends on: when this changes, it's built again */
   _look(type) {
-    return JSON.stringify([type, settings.paint && settings.paint[type], settings.flag, settings.boatName, settings.skipper, settings.figurehead]);
+    return JSON.stringify([type, settings.paint && settings.paint[type], settings.boatName, settings.skipper, settings.figurehead]);
   }
 
   show(type) {

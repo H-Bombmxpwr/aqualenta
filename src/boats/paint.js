@@ -2,9 +2,8 @@
 // at the stern and a name painted across the transom. Colours are swapped as the
 // boat is built (MeshBuilder.remap: the model's own colour -> yours), so every
 // model works without knowing about it; the flag and the name plate are their
-// own small meshes on the boat. Saved in settings (settings.paint per boat,
-// settings.boatName and settings.flag for all of them), and seen in photos like
-// the rest of the boat.
+// own small meshes on the boat. Saved in settings (settings.paint per boat, its flag
+// too; settings.boatName for all of them), and seen in photos like the rest of the boat.
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { settings, saveSettings } from '../core/settings.js';
@@ -48,7 +47,12 @@ export const PAINTS = {
   uph: [
     ['', 'Original'], ['#8e1f24', 'Red velvet'], ['#e9e2d0', 'Cream leather'], ['#1f2f5c', 'Navy'], ['#2f5a3a', 'Bottle green'], ['#c9a24a', 'Gold damask'], ['#5a2f5a', 'Royal purple'],
   ],
+  // the name's lettering (each boat its own, as the rest)
+  name: [
+    ['', 'Gilt'], ['#f4efe4', 'White'], ['#141416', 'Black'], ['#b8312f', 'Red'], ['#1f2f5c', 'Navy'], ['#2f6a45', 'Green'], ['#c9ccd2', 'Silver'], ['#36a9bd', 'Teal'],
+  ],
 };
+const GILT = '#e6c35c';
 // ---- the figurehead: a winged lion on the stem, bronze (all fifteen bronze lions), silver (25 worlds' silver
 // lions) or gold (5 gold lions); Boats panel ----
 const figGeos = {};
@@ -92,6 +96,16 @@ export function paintFor(type) {
   return (settings.paint && settings.paint[type]) || {};
 }
 
+/** older saves kept one flag for every boat (settings.flag): give each boat that flag as its own, once */
+export function migrateFlag() {
+  if (!settings.flag) return;
+  settings.paint = settings.paint || {};
+  for (const type of Object.keys(KEYS)) if (!('flag' in paintFor(type))) settings.paint[type] = { ...paintFor(type), flag: settings.flag };
+  delete settings.flag;
+  saveSettings();
+}
+
+/** part: 'hull', 'trim', 'uph' (a colour) or 'flag' (a FLAGS kind); '' for the boat's own */
 export function setPaint(type, part, value) {
   settings.paint = settings.paint || {};
   settings.paint[type] = { ...paintFor(type), [part]: value };
@@ -162,15 +176,17 @@ export function lionGlyph(g, x, y, s) {
 }
 
 // ---- the name across the transom ----
-function plateTexture(name) {
+function plateTexture(name, colour = GILT) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 96;
   const g = c.getContext('2d');
   g.font = 'italic 600 58px "Iowan Old Style", Palatino, Georgia, serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 6; g.strokeStyle = 'rgba(20, 14, 8, 0.8)';
+  // outlined in whatever reads against it: dark lettering gets a pale edge, pale lettering a dark one
+  const v = parseInt(colour.slice(1), 16), lum = 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255);
+  g.lineWidth = 6; g.strokeStyle = lum < 90 ? 'rgba(245, 238, 224, 0.75)' : 'rgba(20, 14, 8, 0.8)';
   g.strokeText(name, 256, 50);
-  g.fillStyle = '#e6c35c';
+  g.fillStyle = colour;
   g.fillText(name, 256, 50);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -187,16 +203,35 @@ export function buildDecor(type, info, halfBeam, hullGeo) {
   if (!paintable(type)) return null;
   const grp = new THREE.Group();
   const name = (settings.boatName || '').trim();
+  const lettering = paintFor(type).name || GILT;
+  // a name plate facing yaw (0 aft; ±π/2 the sides, as a plane wears its registration)
+  const plate = (px, py, pz, pw, yaw) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * 0.19), new THREE.MeshBasicMaterial({ map: plateTexture(name, lettering), transparent: true, depthWrite: false, toneMapped: false }));
+    m.position.set(px, py, pz);
+    m.rotation.y = Math.PI + yaw;
+    m.renderOrder = 2;
+    grp.add(m);
+  };
   if (name && info.plates) {
-    // name plates placed by the model itself: [x, y, z, width, yaw] (yaw 0 faces
-    // aft; ±π/2 the sides, as a plane wears its registration)
-    for (const [px, py, pz, pw, yaw = 0] of info.plates) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * 0.19), new THREE.MeshBasicMaterial({ map: plateTexture(name), transparent: true, depthWrite: false, toneMapped: false }));
-      m.position.set(px, py, pz);
-      m.rotation.y = Math.PI + yaw;
-      m.renderOrder = 2;
-      grp.add(m);
+    // name plates placed by the model itself: [x, y, z, width, yaw]
+    for (const [px, py, pz, pw, yaw = 0] of info.plates) plate(px, py, pz, pw, yaw);
+  } else if (name && info.sidePlate && hullGeo) {
+    // on both sides, where the stern has nowhere flat to wear it (a sub's rounded tail, the gondola's
+    // upswept one): sidePlate [z, y, width], set just off the hull's side as built. Found by rays at the hull from
+    // either side, across the plate's corners and middle, the outermost hit (the faces of a round low-poly hull
+    // stand proud of its corners' heights; and the gondola leans, so each side is its own)
+    const [pz, py, pw] = info.sidePlate, ph = pw * 0.19;
+    const probe = new THREE.Mesh(hullGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster();
+    for (const side of [1, -1]) {
+      let x = 0;
+      for (const dz of [-0.45, 0, 0.45]) for (const dy of [-0.5, 0, 0.5]) {
+        ray.set(new THREE.Vector3(side * 50, py + dy * ph, pz + dz * pw), new THREE.Vector3(-side, 0, 0));
+        const hit = ray.intersectObject(probe)[0];
+        if (hit) x = side > 0 ? Math.max(x, hit.point.x) : Math.min(x, hit.point.x);
+      }
+      plate(x + side * 0.02, py, pz, pw, side > 0 ? -Math.PI / 2 : Math.PI / 2);
     }
+    probe.material.dispose();
   } else if (name) {
     let [px, py, pz, pw] = info.plate || [0, Math.max(0.15, (info.gunwale ?? 0.6) - 0.28), (info.sternZ ?? -2) - 0.03, Math.min(1.6, halfBeam * 1.5)];
     // just aft of the transom as built, at the plate's height (a model's sternZ is approximate)
@@ -207,15 +242,11 @@ export function buildDecor(type, info, halfBeam, hullGeo) {
         const y = a.getY(i);
         if (Math.abs(a.getX(i) - px) < pw * 0.6 && y > py - 1 && y < py + 0.3) zMin = Math.min(zMin, a.getZ(i));
       }
-      if (zMin < 0 && Math.abs(zMin - pz) < 0.15) pz = zMin - 0.025; // a pointed stern (gondola) keeps its own spot
+      if (zMin < 0 && Math.abs(zMin - pz) < 0.15) pz = zMin - 0.025; // (only a small correction: far off, keep the model's)
     }
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * 0.19), new THREE.MeshBasicMaterial({ map: plateTexture(name), transparent: true, depthWrite: false, toneMapped: false }));
-    m.position.set(px, py, pz);
-    m.rotation.y = Math.PI; // facing aft
-    m.renderOrder = 2;
-    grp.add(m);
+    plate(px, py, pz, pw, 0);
   }
-  const kind = settings.flag || '';
+  const kind = paintFor(type).flag || '';
   let cloth = null;
   if (kind) {
     const at = (info.flag || [halfBeam * 0.7, (info.gunwale ?? 0.6), (info.sternZ ?? -2) + 0.25]).slice();

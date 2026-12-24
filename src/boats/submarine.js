@@ -85,6 +85,7 @@ export function modelMiniSub(b, pal = null) {
   b.box(-0.7, yc + 0.5, 2.6, 0.7, yc + 0.6, 3.0, trim); // bow planes
   return {
     sternZ: -4, gunwale: yc + R, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
+    sidePlate: [-1.7, yc + 0.42, 1.8], // (the name on its flanks: the tail is a rounded cone)
     driver: [0, yc + 1.55, 0.2], passenger: [0, yc + 0.2, 3.1], eye: [0, yc + 2.7, 0.6], deckY: yc + 1.55, // (eye: the crow's nest, a metre over the tower)
     periscope: [0, yc + 1.55, 0.7], searchlight: [0, yc + 1.6, 1.0], // (the Q lamp: on the tower's front edge)
     prop: [0, yc, -4.2], propR: 0.42,
@@ -129,6 +130,7 @@ export function modelTouristSub(b, pal = null) {
   stern(b, -9.6, 0.9, yc, body, dark);
   return {
     sternZ: -10, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
+    sidePlate: [-1.75, yc + 0.34, 2.8], // (the name on the blue stripe, between the portholes and the rail)
     driver: [0, top + 1.3, 4.6], passenger: [0.5, top + 0.08, 0], eye: [0, top + 1.65, 7.15], deckY: top + 0.08, // (eye: a metre out in front of the sail's cap, the viewing dome in sight below, as the mini-sub's bow is)
     periscope: [0, top + 1.42, 4.9], searchlight: [0, top + 1.45, 5.9], // (the Q lamp: on the sail's cap, forward)
     prop: [0, yc, -10.2], propR: 0.75,

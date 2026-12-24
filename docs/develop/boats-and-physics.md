@@ -135,7 +135,10 @@ stops the hull's pitch and roll springs; a spec's `calm` (the duck boat's 0.4) s
 The big ships (`BIG_SHIPS` in `playerBoats.js`: barge, garbage barge, cruise ship, military submarine) are
 `openWaterOnly`; {kbd}`B` opens a picker card (`ui.openShipPick`; the Boats panel lists them too, for touch), and
 `switchBoat` puts the chosen one where `roomFor` finds room and {kbd}`V` returns to `homeBoat`. A model can place its own name plates (`plates`, with a yaw)
-or plate (`plate`) and flag (`flag`); see `paint.js`.
+or plate (`plate`) and flag (`flag`), or ask for the name along both sides (`sidePlate: [z, y, width]`, set against
+the hull as built by rays from either side: for a stern with nowhere flat, the gondola's and the subs'); see `paint.js`.
+Each boat's paint (`settings.paint[type]`) holds its colours, its flag and its lettering colour (`name`); older saves'
+single `settings.flag` is copied to every boat once (`migrateFlag`).
 
 ## Collisions
 

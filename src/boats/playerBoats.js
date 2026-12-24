@@ -81,6 +81,7 @@ export const PLAYER_BOATS = {
       modelGondola(b);
       return {
         sternZ: -5.2, gunwale: 0.4, noOutboard: true, gondolier: true,
+        sidePlate: [-1.4, 0.25, 2.0], // (the name on its sides, under the gunwale: the stern sweeps up to a point)
         driver: [0, 0.56, -4.2], passenger: [0, 0.15, -0.75], eye: [0, 2.25, -3.9],
       };
     },

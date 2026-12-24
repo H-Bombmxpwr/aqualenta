@@ -46,7 +46,7 @@ export const CHECKS = [
     await reset(page);
   }],
 
-  ['the Boats menu shows your boat beside it, repainted as you paint, turned by its slider', async (page) => {
+  ['the Boats menu shows your boat beside it, repainted as you paint (flag and lettering each boat\u2019s own), turned by dragging', async (page) => {
     const look = () => page.ev(`(() => { const P = ${G}.boatPreview, el = document.getElementById('boat-preview');
       return JSON.stringify({ open: P.open, seen: !el.classList.contains('hidden'), type: P.boat && P.boat.type, id: P.boat && P.boat.root.id, yaw: P.boat && +P.boat.root.rotation.y.toFixed(2), canvas: !!el.querySelector('canvas') }); })()`).then(JSON.parse);
     await page.ev(`(${G}.switchBoat('runabout'), ${G}.ui.openMenu('boats-menu'), 1)`); await sleep(400);
@@ -55,9 +55,21 @@ export const CHECKS = [
     await page.ev(`(document.querySelector('#paint-shop [data-part=hull] button:nth-child(4)').click(), 1)`); await sleep(300);
     const b = await look();
     ok(b.id !== a.id, 'repainting didn\u2019t rebuild the model');
-    await page.ev(`(() => { const s = document.getElementById('bp-turn'); s.value = 90; s.dispatchEvent(new Event('input')); return 1; })()`);
+    // a drag 90 px to the right turns it 45 degrees
+    const box = JSON.parse(await page.ev(`JSON.stringify(document.querySelector('#boat-preview .bp-view').getBoundingClientRect())`));
+    const [mx, my] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: mx, y: my, button: 'left', clickCount: 1 });
+    for (let i = 1; i <= 6; i++) await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mx + i * 15, y: my, button: 'left', buttons: 1 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: mx + 90, y: my, button: 'left', clickCount: 1 });
     const c = await look();
-    ok(Math.abs(c.yaw - Math.PI / 2) < 0.02, `the slider didn't turn it: ${j(c)}`);
+    ok(Math.min(Math.abs(c.yaw), Math.abs(c.yaw - 2 * Math.PI)) < 0.1, `a drag didn't turn it about 45 degrees on from 315: ${j(c)}`);
+    // the flag and the lettering are the runabout's own: the dinghy keeps its own
+    const fl = JSON.parse(await page.ev(`(async () => { const { paintFor } = await import('/src/boats/paint.js');
+      const f = [...document.querySelectorAll('#paint-flag button')].find((b) => b.dataset.v && !b.disabled);
+      f.click(); document.querySelector('#paint-shop [data-part=name] button:nth-child(4)').click();
+      const run = { ...paintFor('runabout') }, din = { ...paintFor('dinghy') };
+      return JSON.stringify({ want: f.dataset.v, run, din }); })()`));
+    ok(fl.run.flag === fl.want && fl.run.name && fl.din.flag !== fl.want && !fl.din.name, `the flag or lettering isn't the boat's own: ${j(fl)}`);
     await page.ev(`(${G}.ui.closeMenu(), 1)`); await sleep(200);
     ok(!(await look()).seen, 'the model stayed after the menu closed');
   }],

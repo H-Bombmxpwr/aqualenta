@@ -71,7 +71,7 @@ import { Guide } from '../navigation/guide.js';
 import { AirTraffic } from '../life/airTraffic.js';
 import { HeliEscorts } from '../life/heliEscorts.js';
 import { Achievements } from '../missions/achievements.js';
-import { setPaint } from '../boats/paint.js';
+import { setPaint, migrateFlag } from '../boats/paint.js';
 import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
 import { Rowing } from '../boats/rowing.js';
 import { Tutorial } from '../ui/tutorial.js';
@@ -96,6 +96,7 @@ const STEP = 1 / 60;
 
 export class Game {
   constructor(container) {
+    migrateFlag(); // (before any boat is built: one flag for all of them in older saves, now each boat's own)
     const p = preset();
     this.renderer = new THREE.WebGLRenderer({ antialias: qualityLevel() > 0, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(p.pixelRatio);
@@ -223,7 +224,7 @@ export class Game {
       onTutorial: () => this.tutorial.start(),
       // the paint shop
       onPaint: (part, v) => { setPaint(this.player.type, part, v); this._repaint(); },
-      onFlag: (v) => { settings.flag = v; saveSettings(); this._repaint(); },
+      onFlag: (v) => { setPaint(this.player.type, 'flag', v); this._repaint(); }, // (each boat its own, as its paint)
       silverLions: () => this.lions.goldCount,
       goldLions: () => this.lions.luckCount,
       onFigurehead: (on) => { settings.figurehead = on; saveSettings(); this._repaint(); this.ui.renderPaint(this.player.type, this.lions.count); },

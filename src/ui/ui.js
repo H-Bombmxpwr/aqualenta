@@ -691,7 +691,7 @@ export class UI {
     const shop = $('paint-shop');
     const ok = paintable(type);
     shop.classList.toggle('off', !ok);
-    $('paint-note').textContent = ok ? 'Colours are kept for each boat; the flag and the name go on all of them.' : 'This one can’t be repainted.';
+    $('paint-note').textContent = ok ? 'Colours, the flag and the lettering are kept for each boat; the name goes on all of them.' : 'This one can’t be repainted.';
     const p = paintFor(type);
     shop.querySelectorAll('.swatches').forEach((el) => {
       const part = el.dataset.part;
@@ -705,7 +705,7 @@ export class UI {
       const lock = FLAGS.find(([v]) => v === b.dataset.v)[2];
       b.disabled = lions < lionsNeeded(lock);
       b.title = b.disabled ? `Collect ${lionsNeeded(lock)} lions` : '';
-      b.classList.toggle('on', (settings.flag || '') === b.dataset.v);
+      b.classList.toggle('on', (p.flag || '') === b.dataset.v);
     });
     $('paint-name').value = settings.boatName || '';
     // the figurehead: bronze (all fifteen bronze lions; `true` in older saves), silver (25 worlds' silver
