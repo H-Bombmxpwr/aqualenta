@@ -125,8 +125,9 @@ a runabout hitting a moored gondola moves it, and a barge hitting anything moves
 the same way: clip a quay with the bow and the boat swings round about its middle, hit it square and you
 stop, graze it and you scrape along, keeping most of your speed. A hard, fast hit knocks the boat silly for
 a second: the helm loses its grip, the hull spins and skids on, rolls hard and, on a big one, hops clear of
-the water. Gentle bumps stay gentle, and a hit straight after another hardly bounces at all, so you can't be
-batted back and forth between the walls of a narrow canal. See
+the water. Gentle bumps stay gentle. Hits close together (within a couple of seconds) are damped: they hardly
+bounce, swing the boat round far less, give you the helm back, and boost's extra push fades until you're
+clear, so you can't be batted back and forth between the walls of a narrow canal. See
 {doc}`../develop/boats-and-physics` for the details.
 
 Storms make the water choppy: the bow kicks up off the waves, small boats lose a little speed, and spray flies.

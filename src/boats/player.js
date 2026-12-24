@@ -398,7 +398,8 @@ export class PlayerBoat {
       if (this.boostIdle > BOOST_DELAY) this.boost = Math.min(1, this.boost + BOOST_RECHARGE * dt);
     }
     const md = this.mods;
-    const bt = (this.boosting ? BOOST_THRUST * md.boost : 1) * md.thrust;
+    // boost's extra push fades while you keep hitting walls, so it can't fire you from one side of a narrow canal to the other
+    const bt = (this.boosting ? 1 + (BOOST_THRUST * md.boost - 1) / (1 + 2 * this.hitHeat) : 1) * md.thrust;
     const bd = (this.boosting ? BOOST_DRAG : 1) * md.drag;
 
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
@@ -455,10 +456,11 @@ export class PlayerBoat {
     this.revBlend = (this.revBlend ?? 1) + ((backing ? -1 : 1) - (this.revBlend ?? 1)) * Math.min(1, dt * 4);
     const dir = this.revBlend;
     const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn * md.turn;
-    this.hitHeat = Math.max(0, this.hitHeat - dt * 1.1);
+    this.hitHeat = Math.max(0, this.hitHeat - dt * 0.45); // (fades over ~2 s: long enough that a boosted boat crossing a canal is still "back to back")
     // knocked silly: the helm barely holds the spin, which the water slows down by itself
     const tum = this.tumble;
-    this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response * md.response * (1 - 0.92 * tum));
+    // ...but not while you keep hitting things: then the helm comes back, so you can steer out of a narrow canal's ping-pong
+    this.yawRate += (targetYaw - this.yawRate) * Math.min(1, dt * sp.response * md.response * (1 - (0.92 * tum) / (1 + 2 * this.hitHeat)));
     if (tum > 0) {
       this.yawRate -= this.yawRate * Math.min(1, dt * 0.7);
       this.tumble = Math.max(0, tum - dt * 0.75);
@@ -630,7 +632,7 @@ export class PlayerBoat {
     }
     if (this._kHit) {
       this._knock(...this._kHit);
-      if (this._kHit[2] > 1) this.hitHeat = Math.min(2, this.hitHeat + 0.8);
+      if (this._kHit[2] > 1) this.hitHeat = Math.min(2, this.hitHeat + 0.4 + 0.12 * this._kHit[2]); // (a hard hit counts for more)
     }
     this.yawRate = Math.max(-3.2, Math.min(3.2, this.yawRate));
   }
@@ -654,9 +656,11 @@ export class PlayerBoat {
     const e = hit < 0.5 ? 0 : Math.min(0.8, e0 + 0.15 * Math.max(0, Math.min(1, (hit - 4) / 8))) / (1 + 2.5 * this.hitHeat);
     const cn = cz * nx - cx * nz;
     const j = ((1 + e) * hit) / (1 / m + (cn * cn) / I);
+    // a hit soon after another swings the boat round far less: that swing is what aims it at the far wall
+    const spinK = 1 / (1 + 1.5 * this.hitHeat);
     this.vx += (j * nx) / m;
     this.vz += (j * nz) / m;
-    this.yawRate += (cn * j) / I;
+    this.yawRate += ((cn * j) / I) * spinK;
     // friction along the wall: a scrape slows the contact point, never reverses it
     let tx = pvx + hit * nx, tz = pvz + hit * nz;
     const tl = Math.hypot(tx, tz);
@@ -666,7 +670,7 @@ export class PlayerBoat {
       const jt = Math.min(0.22 * j, tl / (1 / m + (ct * ct) / I));
       this.vx -= (jt * tx) / m;
       this.vz -= (jt * tz) / m;
-      this.yawRate -= (ct * jt) / I;
+      this.yawRate -= ((ct * jt) / I) * spinK;
     }
     // what a hard hit costs on top (the runabout's quirk), scaled down for little knocks
     const keep = this.mods.keep ?? sp.bumpKeep ?? 0.94, lose = Math.pow(keep, Math.min(1, hit / 3));

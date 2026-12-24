@@ -73,6 +73,30 @@ export const ANY = [
   'The cruise ship is in. The cafés would like everyone to know they have chairs.',
   'Hats off to the dock workers at {place}: forty crates loaded before breakfast.',
   'A reminder: the bridges are lower at high tide. Your head is not adjustable.',
+  'Message bottles spotted drifting near {place}. Somebody out there has a lot to say.',
+  'A listener asks if the lions really move at night. We asked a lion. No comment.',
+  'Boat names we love, number fifteen: “Knot Today”.',
+  'Boat names we love, number sixteen: “Fishful Thinking”.',
+  'The harbour office reminds you that mooring is free, and so is a smile.',
+  'Lost: one hat, straw, very wide. It blew away near {place} and is probably halfway to sea.',
+  'A water taxi skipper writes in: “Tip your driver. We remember faces.”',
+  'Our weather presenter is stuck behind a bridge. Today’s forecast: probably weather.',
+  'Traffic alert: a flock of ducks has right of way near {place}. They know it, too.',
+  'Station trivia: there are more boats in this city than bicycles. Which makes sense.',
+  'Reminder: if your engine sounds like a goat, it’s time for a service. Or it is a goat.',
+  'A pair of swans have taken up residence at {place}. Please be respectful, they bite.',
+  'The fish market reports a record catch. The fish report a bad day.',
+  'Shout out to everyone sailing together today. Wave at each other. Go on.',
+  'News from the boatyard: one new hull, two new oars, and a very proud carpenter.',
+  'It’s {time}. Perfect time to take the long way round.',
+  'A listener has sent in a painting of the lagoon. It’s mostly blue, and it’s lovely.',
+  'The pigeons at {place} have been asked to stop stealing chips. Negotiations continue.',
+  'Musical request from the night ferry crew: anything with an accordion.',
+  'Harbour notice: please don’t race the ferries. They always win, and they always tell us.',
+  'The rowing club’s motto this year: “Left, right, left, oops.”',
+  'Somebody has knitted a scarf for the lion at {place}. It suits him.',
+  'The tide is doing that thing again where it goes out and then comes back. Science.',
+  'We interrupt this programme to say: you’re doing great. Back to the programme.',
 ];
 
 export const MORNING = [
@@ -88,6 +112,10 @@ export const MORNING = [
   'Morning, everyone. If you’re hearing this on the water, you’re doing it right.',
   'The flower sellers at {place} have new roses in. The colour, we’re told, is “sunrise”.',
   'A crisp morning. Perfect for rowing, they say. People who row say that.',
+  'Morning report: dew on the gondolas, steam on the coffee, and nobody in a hurry yet.',
+  'The early swimmers are out near {place}. Brave, or possibly confused.',
+  'It’s {time}. The delivery boats are loading up, so the side canals are busy.',
+  'Good morning to the herons, who have been up since before any of us.',
 ];
 
 export const AFTERNOON = [
@@ -101,6 +129,10 @@ export const AFTERNOON = [
   'A lazy afternoon. The best kind for a slow drift down a long canal.',
   'School’s out: expect small boats with big ambitions near {place}.',
   'The light’s turning golden out west. Photographers, this is your hour.',
+  'Afternoon slump at the station. Someone please bring biscuits.',
+  'It’s {time}. The ice-cream boats are doing their rounds near {place}.',
+  'Busy afternoon on the water. Patience, skippers: everyone’s going somewhere.',
+  'The sun is hot, the stone is warm, and the cats have found the shade.',
 ];
 
 export const EVENING = [
@@ -114,6 +146,10 @@ export const EVENING = [
   'Music from the terraces near {place}. Tonight’s request: something slow.',
   'Sidelights on, please, as the light goes. Red to the left, green to the right.',
   'Evening forecast: calm water, warm air and a good chance of romance.',
+  'It’s {time}. The gulls are going home, the bats are coming out.',
+  'Evening tip: the water at {place} turns pink at sunset. Go and see.',
+  'Dinner traffic near the restaurant quays. Smells wonderful, moves slowly.',
+  'The first stars are out over the lagoon. Make a wish, then mind the posts.',
 ];
 
 export const NIGHT = [
@@ -129,4 +165,8 @@ export const NIGHT = [
   'A message for night skippers: the lagoon is wide and dark. Trust your compass.',
   'Late shift at the station. The coffee is strong and the jokes are weak.',
   'The night fishing boats are out with their lamps. Give them a wide berth.',
+  'It’s {time}. If you can’t sleep, the canals are a fine place to think.',
+  'A night ferry reports the moon reflected so clearly near {place} they nearly steered into it.',
+  'Late-night tip: the bakery at {place} sometimes leaves the window open. Follow your nose.',
+  'Quiet hours now. Engines low, and say goodnight to the lions on your way.',
 ];

@@ -26,8 +26,22 @@ const NEAR_CELLS = 3; // activity range around the player (cells)
 const MESSAGES = [
   'Meet me under the clock at dusk.', 'The best cicchetti are behind the fish market.', 'I left my heart on the third bridge.',
   'If found, the cat\'s name is Doge.', 'Row slowly. The city waits.', 'Grandma\'s risotto: more butter.',
-  'Count the bells. There are always one more.', 'Tell Paolo I\'m sorry about the gondola.', 'Wish you were here.',
+  'Count the bells. There is always one more.', 'Tell Paolo I\'m sorry about the gondola.', 'Wish you were here.',
   'The lagoon keeps every secret.', 'Turn left at the laundry.', 'High water on Thursday. Bring boots.',
+  'Whoever finds this: you owe me a coffee.', 'I was here first. — a seagull, probably', 'Day 3 on the island. The goat is winning.',
+  'Do not trust the heron. It knows what it did.', 'Please return to sender. Sender is also lost.', 'The treasure is friendship. Also, under the second pier.',
+  'Sorry for the handwriting. I was rowing.', 'Roses are red, canals are green, this is the worst poem you have ever seen.', 'If you can read this, the cork worked.',
+  'Note to self: never race the vaporetto.', 'Ask the baker for the "special" bread. Wink twice.', 'I threw this in at sunset. Did you find it at sunrise?',
+  'Help! I am trapped in a bottle factory. — Just kidding. Hello!', 'The fish here are smarter than they look.', 'Tomorrow I will learn to swim. Probably.',
+  'Love letter, wrong bottle. Please ignore.', 'Shopping list: bread, lemons, a bigger boat.', 'You found it! Now throw it back for the next one.',
+  'The moon was so bright last night I read this by it.', 'Dear future: are the gulls still in charge?', 'This bottle has travelled further than I ever will.',
+  'Gondolier wanted. Must sing. Must not sing too much.', 'The third lamp post on the long quay hums a tune at night.', 'I hid a coin under the loose step. Leave one too.',
+  'Message for Marco: the answer is yes. Ask again properly.', 'Whatever you are looking for, it is round the next corner.', 'Captain\'s log, day 12: still no captain.',
+  'Do not drink the canal water. Trust me on this one.', 'The best sunsets are from the old breakwater.', 'Smile at the next boat you pass. It works.',
+  'I named my oar Giorgio. Giorgio is gone. Have you seen Giorgio?', 'P.S. — there was never a first page.', 'Every bridge here has a name. Most of them are rude.',
+  'Wrote this at the top of the bell tower. My legs hate me.', 'There is a lion that winks. Find it.', 'If you find this on a Tuesday, it is good luck.',
+  'The ice-cream boat comes by at four. Be ready.', 'Who keeps tying knots in my mooring rope?', 'This is not a map. Or is it?',
+  'Remember to look up once in a while.',
 ];
 
 function load() {

@@ -152,6 +152,11 @@ Your own boat against walls
   Past about 5 m/s it also sets `tumble` (0..1, gone in about 1.3 s). While `tumble` is set, the helm's hold
   on the yaw rate and the sideways drag both drop, the attitude springs loosen and, on a big hit, the boat
   hops. Yaw rate is capped at 3.2 rad/s. Boat-on-boat knocks (`onImpact`) use the same `_knock`.
+  Back-to-back hits: each hit over 1 m/s adds `0.4 + 0.12 × hit` to `hitHeat` (capped at 2, fading
+  0.45 a second, so about 2 s). The heat divides the restitution (`1 + 2.5h`), the spin a wall impulse
+  gives (`1 + 1.5h`), tumble's grip on the helm and the skid (`1 + 2h`), and boost's extra thrust
+  (`1 + 2h`). Without that, a boosted boat clipping one wall of a narrow canal is spun and driven across
+  into the other faster than a shorter memory forgets the first hit, and ping-pongs.
 
 Boats
 : `capsuleGap` finds the closest points of two capsules. Overlapping boats exchange **momentum** through an
