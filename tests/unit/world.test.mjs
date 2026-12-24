@@ -53,6 +53,20 @@ test('regions: two towns never share a block, and a pair has water between them'
   }
 });
 
+test('regions: the same kind never turns up in two blocks side by side (or corner to corner)', () => {
+  for (const s of SEEDS) {
+    reset(s);
+    const kinds = (I, J) => regionAt(I, J).map((r) => r.kind);
+    for (let I = -40; I < 40; I++) for (let J = -40; J < 40; J++) {
+      const here = kinds(I, J);
+      for (const [di, dj] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+        const twice = kinds(I + di, J + dj).filter((k) => here.includes(k));
+        assert.equal(twice.length, 0, `${twice} at ${I},${J} and ${I + di},${J + dj}`);
+      }
+    }
+  }
+});
+
 test('shades: about fifteen close variants of each colour', () => {
   const out = shades(['#c8603f', '#e3c79f']);
   assert.equal(out.length, 30);

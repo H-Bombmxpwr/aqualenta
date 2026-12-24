@@ -91,23 +91,55 @@ function makeRegion(kind, id, I, J, cx, cz, salt) {
   return reg;
 }
 
+// What kinds block (I, J) holds, decided before anything is built, so that no kind turns up twice in a block
+// and the eight around it. Two passes, each settled by rank (hash 9806): a block steers clear of the neighbours
+// that rank above it, and they of theirs; the ranks only climb, so the chain always ends.
+//  1. its main kind: one no higher neighbour has as its main kind (twelve kinds, eight neighbours: always one);
+//  2. its partner, if it has one: no neighbour's main kind, and no higher neighbour's partner. If its pick is
+//     taken, it stands alone.
+const rankOf = (I, J) => hash(I, J, 9806);
+const around = (I, J, fn) => {
+  for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) if (di || dj) fn(I + di, J + dj);
+};
+function mainKind(I, J) {
+  return cached(`K${I},${J}`, () => {
+    if (hash(I, J, 9800) > 0.95) return null;
+    const rank = rankOf(I, J), taken = new Set();
+    around(I, J, (i, j) => { if (rankOf(i, j) > rank) taken.add(mainKind(i, j)); });
+    // (the kinds in this block's own seeded order: each as likely as any other to come first)
+    const order = ORDER.map((k, i) => [hash(I, J, 9820 + i), k]).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+    return order.find((k) => !taken.has(k));
+  });
+}
+function partner(I, J) {
+  return cached(`Q${I},${J}`, () => {
+    const kind = mainKind(I, J);
+    if (!kind || hash(I, J, 9802) >= P_PAIR) return null;
+    const list = PAIRS[kind];
+    let kind2 = list[Math.floor(hash(I, J, 9803) * list.length) % list.length];
+    if (kind2 === 'town') {
+      // (weighted: the bigger towns fail to fit a little more often, so they're picked a little more)
+      const t = hash(I, J, 9805);
+      kind2 = t < TOWN_W[0] ? TOWNS[0] : t < TOWN_W[0] + TOWN_W[1] ? TOWNS[1] : TOWNS[2];
+    }
+    const rank = rankOf(I, J);
+    let free = true;
+    around(I, J, (i, j) => { if (mainKind(i, j) === kind2 || (rankOf(i, j) > rank && partner(i, j) === kind2)) free = false; });
+    return free ? kind2 : null;
+  });
+}
+
 /** the regions of coarse block (I, J): none, one, or a pair */
 export function regionAt(I, J) {
   return cached(`R${I},${J}`, () => {
-    if (hash(I, J, 9800) > 0.95) return [];
-    const kind = ORDER[Math.floor(hash(I, J, 9801) * ORDER.length) % ORDER.length];
+    const kind = mainKind(I, J);
+    if (!kind) return [];
+    const kind2 = partner(I, J);
     const h = (k) => hash(I, J, 9810 + k);
     const size = KINDS[kind].size(h);
     // a partner? (seeded apart from the first: its own I, J for its hashes)
     const I2 = I * 2 + 100001, J2 = J * 2 + 100003;
-    if (hash(I, J, 9802) < P_PAIR) {
-      const list = PAIRS[kind];
-      let kind2 = list[Math.floor(hash(I, J, 9803) * list.length) % list.length];
-      if (kind2 === 'town') {
-        // (weighted: the bigger towns fail to fit a little more often, so they're picked a little more)
-        const t = hash(I, J, 9805);
-        kind2 = t < TOWN_W[0] ? TOWNS[0] : t < TOWN_W[0] + TOWN_W[1] ? TOWNS[1] : TOWNS[2];
-      }
+    if (kind2) {
       const size2 = KINDS[kind2].size((k) => hash(I2, J2, 9850 + k));
       // shared water between them, with room for a town's ragged edge (it reaches out ~12% past its radius)
       const sep = core(kind, size) * (size.town ? 1.15 : 1) + core(kind2, size2) * (size2.town ? 1.15 : 1) + 260;

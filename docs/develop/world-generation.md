@@ -144,6 +144,9 @@ seed decides:
 - **Whether it holds a region** (about 95% do) and which kind.
 - **Whether it holds a pair** (half of those): a kind and a suitable partner, side by side in shared water.
   The partners come from a table (`PAIRS`). If the pair doesn't fit in the block, it's a single.
+- **No kind twice side by side:** a kind never turns up in two neighbouring blocks, corners included. Each
+  block has a seeded rank and steers clear of the kinds of the neighbours ranked above it (`mainKind`, then
+  `partner`, whose pick is dropped if a neighbour has it). So two river-locks or two marshes are never next door.
 - **Where in the block**, with enough margin that regions from neighbouring blocks never overlap. Regions also
   keep away from the start and from giant islands.
 
