@@ -387,10 +387,26 @@ export const CHECKS = [
       await sleep(300);
       say({ t: 'sky', sky: { clock: 4.5, cycle: false, dm: 30, wx: 'fog', tide: 'auto' } });
       say({ t: 'look', look: { type: 'gondola', paint: {}, fig: false } });
-      // the game joins
-      await page.ev(`(${G}.mp.open(), 1)`);
+      // the game joins: not without a name (the Worlds panel asks for one), then with one
+      await page.ev(`(${G}.mp.setNick(''), ${G}.mp.open(), 1)`);
+      await sleep(300);
+      ok(!(await page.ev(`${G}.mp.want`)) && (await page.ev(`!document.getElementById('wd-name-note').classList.contains('hidden')`)), 'joined a world with no name');
+      await page.ev(`(${G}.ui.closeMenu(), localStorage.removeItem('acqua-lenta-chat-hinted'), ${G}.mp.setNick('Tester'), ${G}.mp.open(), 1)`);
       await page.waitFor(() => page.ev(`${G}.mp.on`), 15000, 'the game to join the world');
       ok(!(await page.ev(`${G}.mp.isHost`)), 'the game opened the world, though the bot was there first');
+      // someone to talk to: the first time, a hint says how to chat, until the chat is opened
+      const hint = await page.ev(`(() => { const h = document.querySelector('#chat .ch-hint'); return h.classList.contains('hidden') ? '' : h.textContent; })()`);
+      ok(/Enter to chat/.test(hint), `no "Enter to chat" hint the first time there's someone to chat with: ${j(hint)}`);
+      await page.ev(`(${G}.chat.open(), ${G}.chat.close(), 1)`);
+      ok(await page.ev(`document.querySelector('#chat .ch-hint').classList.contains('hidden') && !!localStorage.getItem('acqua-lenta-chat-hinted')`), 'the chat hint stayed after the chat was opened');
+      // a new name goes out when it's finished, not letter by letter as it's typed
+      await page.ev(`(() => { const i = document.getElementById('wd-nick'); i.value = 'Tes'; i.dispatchEvent(new Event('input')); i.value = 'Tessa'; i.dispatchEvent(new Event('input')); })()`);
+      await sleep(400);
+      ok(!got.some((m) => m.t === 'nick'), 'a half-typed name was sent');
+      await page.ev(`document.getElementById('wd-nick').dispatchEvent(new Event('change'))`);
+      await sleep(400);
+      const nicks = got.filter((m) => m.t === 'nick').map((m) => m.nick);
+      ok(nicks.length === 1 && nicks[0] === 'Tessa', `the finished name wasn't sent once: ${j(nicks)}`);
       // the bot sails right alongside, then on top of you
       const p0 = JSON.parse(await page.ev(`JSON.stringify({ x: ${G}.player.x, z: ${G}.player.z, h: ${G}.player.heading })`));
       const side = [Math.cos(p0.h), -Math.sin(p0.h)];

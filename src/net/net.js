@@ -1,8 +1,8 @@
 // Multiplayer, the game's side: off until you open your world or join someone's (Worlds panel), then one
 // WebSocket to the server's relay (mp.js) for this world's seed. It sends your boat about ten times a second
 // and what it looks like when that changes; draws everyone else (remoteBoats.js); keeps the sky in step with
-// the world's opener (their clock, weather and tide); nudges your boat off theirs when you touch (each player's
-// own screen moves only their own boat, so nobody can be shoved far); and carries the chat (chat.js).
+// the world's opener (their clock, weather and tide); knocks boats apart when they touch, by their masses, as any
+// other boats; and carries the chat (chat.js).
 // If the server can't be reached, the game simply goes on alone.
 import { RemoteBoat, TAG_LAYER } from './remoteBoats.js';
 import { cleanNick } from './filter.js';
@@ -10,13 +10,13 @@ import { settings, saveSettings, IS_TOUCH } from '../core/settings.js';
 import { paintFor } from '../boats/paint.js';
 import { getSeed, seedToHex } from '../core/rng.js';
 import { whereAmI } from '../world/whereAmI.js';
+import { collidePair } from '../physics/collide.js';
 
 const SEND_HZ = 10;
 const LOOK_EVERY = 1; // s between checks for a changed boat or paint
 const SKY_EVERY = 3; // s between the opener's sky updates
 const WHERE_EVERY = 8; // s between "where I am" for the lobby
 const RETRIES = 5; // reconnects after a drop, backing off, before giving up
-const PUSH_MAX = 2.5; // m/s: the most a bump pushes your boat away (no ramming anyone off across the lagoon)
 
 export class Multiplayer {
   constructor(game) {
@@ -35,6 +35,7 @@ export class Multiplayer {
     this.lookKey = '';
     this.listeners = new Set(); // the Worlds panel and the chat, told when anything changes
     this.onChat = null;
+    this.onNeedName = null;
     game.camera.layers.enable(TAG_LAYER);
   }
 
@@ -46,9 +47,17 @@ export class Multiplayer {
   /** tell the panel and the chat something changed */
   _changed() { for (const f of this.listeners) f(this); }
 
-  /** open your world (or join the one you're in): what the Worlds panel's button does */
+  /** a name others can see: set, and kept whole by the filter (a rude or empty one isn't allowed in) */
+  get nameOk() {
+    const raw = String(settings.nick || '').trim();
+    return !!raw && cleanNick(raw) === raw;
+  }
+
+  /** open your world (or join the one you're in): what the Worlds panel's button does. Without a name it
+   * opens the panel at the name box instead (onNeedName) */
   open() {
     if (this.ws) return;
+    if (!this.nameOk) { if (this.onNeedName) this.onNeedName(); return; }
     this.want = true;
     this.tries = 0;
     this._markUrl(true);
@@ -63,10 +72,13 @@ export class Multiplayer {
     this.g.ui.toast('You left the world: playing alone again');
   }
 
+  /** a finished name (Enter, or leaving the box): only then do the others see it */
   setNick(nick) {
-    settings.nick = String(nick || '').slice(0, 16);
+    const n = String(nick || '').trim().slice(0, 16);
+    if (n === settings.nick) return;
+    settings.nick = n;
     saveSettings();
-    if (this.on) this._send({ t: 'nick', nick: this.nick });
+    if (this.on && this.nameOk) this._send({ t: 'nick', nick: this.nick });
   }
 
   chat(text) {
@@ -247,30 +259,17 @@ export class Multiplayer {
     for (const r of this.others.values()) r.update(dt, now, night, cam);
   }
 
-  /** after your boat's physics step: if it overlaps another player's, ease it off and take the edge off its speed */
+  /** after your boat's physics step: another player's boat is a body like any traffic boat (physics/collide.js),
+   * at its own mass and moving as it was: the knock exchanges momentum both ways, so a dinghy glances off a barge
+   * and a barge shoves a dinghy aside. Your boat takes its share here; theirs takes its share on their screen, and
+   * meanwhile it slides off on yours by what this hit gave it (RemoteBoat.nudge), until their positions catch up. */
   step(dt, p) {
-    if (!this.on || !this.others.size || p.lift > 2) return;
-    const mine = circles(p.x, p.z, p.heading, p.spec.length || 6, p.spec.halfBeam || 1);
+    if (!this.on || !this.others.size || p.lift > 2 || p.air > 0.6) return;
     for (const r of this.others.values()) {
       if (!r.snaps.length || Math.abs((r.lift || 0) - (p.lift || 0)) > 2.5 || r.lift > 2) continue;
-      const L = r.boat.spec.length || 6;
-      if (Math.hypot(r.x - p.x, r.z - p.z) > (L + (p.spec.length || 6)) / 2 + 4) continue;
-      const theirs = circles(r.x, r.z, r.heading, L, r.boat.spec.halfBeam || 1);
-      let pen = 0, nx = 0, nz = 0;
-      for (const a of mine) for (const b of theirs) {
-        const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 0.001, o = a.r + b.r - d;
-        if (o > pen) { pen = o; nx = dx / d; nz = dz / d; }
-      }
-      if (pen <= 0) continue;
-      // out of the overlap, half at a time (the other player's screen moves their boat the other half)
-      p.x += nx * pen * 0.5; p.z += nz * pen * 0.5;
-      // closing speed along the contact: stop it, plus a gentle push apart, capped
-      const vn = (p.vx - r.vx) * nx + (p.vz - r.vz) * nz;
-      if (vn < 0) {
-        const push = Math.min(PUSH_MAX, -vn * 1.3);
-        p.vx += nx * push; p.vz += nz * push;
-        p.bump = Math.max(p.bump || 0, Math.min(1, -vn / 10));
-      }
+      const B = r.boat, bx = B.x, bz = B.z, bvx = B.vx, bvz = B.vz;
+      if (!collidePair(p, B)) continue;
+      r.nudge(B.x - bx, B.z - bz, B.vx - bvx, B.vz - bvz);
     }
   }
 
@@ -281,12 +280,4 @@ export class Multiplayer {
     for (const r of this.others.values()) if (r.snaps.length) out.push({ x: r.x, z: r.z, kind: 'player', label: r.nick, heading: r.heading });
     return out;
   }
-}
-
-/** a boat as a row of circles down its length (for the bumps), each overlapping the next by half: spaced any
- * wider, a boat crossing it slips between them and stops counting as touching */
-function circles(x, z, h, L, hb) {
-  const fx = Math.sin(h), fz = Math.cos(h), n = Math.max(2, Math.ceil(Math.max(0, L - hb * 2) / hb) + 1), out = [];
-  for (let k = 0; k < n; k++) { const t = (k / (n - 1) - 0.5) * Math.max(0, L - hb * 2); out.push({ x: x + fx * t, z: z + fz * t, r: hb }); }
-  return out;
 }

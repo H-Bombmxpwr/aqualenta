@@ -1,7 +1,7 @@
 // The guided first voyage. On a first visit it's offered in a practice world (a fixed seed with the city,
-// open water, a grand canal and a town all close by): thirteen short steps through driving, a taxi fare, a
+// open water, a grand canal and a town all close by): fourteen short steps through driving, a taxi fare, a
 // postcard, fishing, switching boats and their quirks, the big map with a pin and the autopilot, a lion clue,
-// flying, an air job and a town's job board. Each step has a card (top left), an arrow to the thing to go
+// flying, an air job, a town's job board and, last, the Worlds panel for sailing with friends. Each step has a card (top left), an arrow to the thing to go
 // to, a glow on the controls it's about, and can be skipped; some have a "take me there".
 // Money and trophies earned on the voyage come with you (the purse is shared by every world); lions found there don't count (your collection
 // starts in your own world). When it ends, or is skipped, you sail on in your own first world. Switching
@@ -144,6 +144,13 @@ const STEPS = [
     go: { label: '✦ Take me to the town', run: (g) => { if (g.airJobs.job) g.airJobs.cancel(); g.setBoat('runabout'); g.teleport('paintedVillage'); } },
     done: (g) => !!g.townJobs.board && !flying(g) && Math.hypot(g.townJobs.board.x - g.player.x, g.townJobs.board.z - g.player.z) < 25,
   },
+  {
+    // (only a look at the panel: opening a world from the practice one would share the wrong world)
+    title: 'Sail together',
+    text: `Friends on the same seed sail the same world. The <b>two sails</b> in the toolbar open Worlds: choose a name, then open your world for others to join, or join one that’s open. You see each other’s boats, bump when you meet, and chat${IS_TOUCH ? ' with the 💬 button' : ` with ${k('Enter')}`}. Open the panel to have a look.`,
+    glow: ['#tb-worlds'],
+    done: (g) => !document.getElementById('worlds-menu').classList.contains('hidden') || g.mp.want,
+  },
 ];
 
 export class Tutorial {
@@ -197,7 +204,7 @@ export class Tutorial {
   offer() {
     this.active = true;
     this.i = -1;
-    this._card('Welcome aboard!', `A guided first voyage? ${STEPS.length} short steps in a practice world: driving, a fare, a postcard, fishing, the boats, the map, a lion, flying and work in the towns. Skip any step; when it's done you sail on in your own world.`,
+    this._card('Welcome aboard!', `A guided first voyage? ${STEPS.length} short steps in a practice world: driving, a fare, a postcard, fishing, the boats, the map, a lion, flying, work in the towns and sailing with friends. Skip any step; when it's done you sail on in your own world.`,
       '<button data-t="start" class="primary">Start the voyage</button><button data-t="no">Skip to my world</button>');
   }
 

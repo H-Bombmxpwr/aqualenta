@@ -11,7 +11,7 @@ src/net/net.js        the game's side: connect, send your boat, draw the others,
 src/net/remoteBoats.js  another player's boat: a PlayerBoat in their look, slid between packets, a name tag
 src/net/chat.js       the chat box
 src/net/lobby.js      the Worlds panel
-src/net/filter.js     cleanChat / cleanNick, used by the server (the one that counts) and the game
+src/net/filter.js     cleanChat / cleanNick on the `obscenity` library's English list, used by the server (the one that counts) and the game
 ```
 
 The game makes one `Multiplayer` (`game.mp`). It's off until `mp.open()` (the panel's button, or `?mp` in the
@@ -28,7 +28,7 @@ JSON over one socket, `ws(s)://<host>/mp?seed=<hex>&nick=<name>`.
 | `look` `{ look: { type, paint, fig, skipper } }` | when your boat or paint changes | cleaned, kept, relayed |
 | `sky` `{ sky: { clock, cycle, dm, wx, tide } }` | every 3 s, from the opener only | kept for joiners, relayed |
 | `chat` `{ text }` | a line | filtered, one per 2 s, sent to everyone (sender too) |
-| `where`, `nick`, `kick` | for the lobby; a new name; the opener removing someone | |
+| `where`, `nick`, `kick` | for the lobby; a new name; the opener removing someone | a name at most every 5 s |
 
 The server sends `welcome` (your id, the opener, the room's sky, who's there), `join`, `leave`, `host` (the
 opener left: the next to have joined takes over), the relayed `s` / `look` / `sky` / `chat` / `nick`, and
@@ -41,9 +41,11 @@ opener left: the next to have joined takes over), the relayed `s` / `look` / `sk
   packets either side, and run on along the last heading for up to half a second when one is late. Name tags
   are sprites on their own layer (`TAG_LAYER`), which the water's mirror camera has switched off, so names
   don't show upside down in the canal.
-- **Bumps** (`Multiplayer.step`, right after your boat's physics step): both boats as rows of overlapping
-  circles; on contact your boat moves out of half the overlap and loses its closing speed plus a push of at most
-  2.5 m/s. The other player's screen does the same to theirs.
+- **Bumps** (`Multiplayer.step`, right after your boat's physics step): the other boat is a body like any
+  traffic boat, with its own mass and the velocity and spin it's moving at on your screen (eased from its
+  drawn positions), so `collidePair` in `physics/collide.js` swaps momentum between the two. Your boat keeps
+  what it was given. Theirs drifts off by its share (`RemoteBoat.nudge`), which fades over about half a second
+  while their own packets catch up: their screen ran the same collision on their boat.
 - **The sky:** a joiner takes the opener's weather and tide as fixed modes (not saved) and their clock through
   `skyClock()` in `_timeOfDay`, run on from when it arrived if the opener's day is cycling. Leaving puts your
   own settings back.

@@ -9,9 +9,10 @@ nothing to install. On the title screen press **Start** (or any key). Your boat 
 middle of the city, close to the world's **0, 0**: every voyage starts there.
 
 On the first visit you're offered a **guided first voyage** in a practice world (always the same one, with
-the city, open water, a grand canal and a town close by). It has thirteen short steps: driving, a taxi fare, a
+the city, open water, a grand canal and a town close by). It has fourteen short steps: driving, a taxi fare, a
 postcard, fishing, switching boats ({kbd}`V`) and a boat's trick ({kbd}`E`), the big map with a pin and
-the autopilot, a lion clue, flying, an air job and a town's job board. An arrow points to each target, and some
+the autopilot, a lion clue, flying, an air job, a town's job board and the Worlds panel for
+[sailing with friends](multiplayer.md). An arrow points to each target, and some
 steps have a *take me there* button. Any step can be skipped.
 
 Money and trophies you earn on the voyage come with you; lions found there don't count, as your collection

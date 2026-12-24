@@ -16,7 +16,7 @@ stylesheet.</p>
 | `src/ui/photoMode.js` | Photo mode. |
 | `src/ui/album.js` | The postcard album, kept in `localStorage` as small JPEGs (up to 60). |
 | `src/ui/hints.js` | First-run hints: one untried shortcut at a time in the prompt pill. |
-| `src/ui/tutorial.js` | The guided first voyage: thirteen steps in a fixed practice world (`TOUR_SEED`), each with a card, an arrow to the target and a glow on the controls. Switching worlds reloads the page, so the voyage's step, the home seed and the purse at the start are kept in `localStorage` (`acqua-lenta-tour`); `boot()` picks it up after each load. `Lions` asks `practice()` and keeps a practice find for that visit only. |
+| `src/ui/tutorial.js` | The guided first voyage: fourteen steps in a fixed practice world (`TOUR_SEED`), each with a card, an arrow to the target and a glow on the controls. Switching worlds reloads the page, so the voyage's step, the home seed and the purse at the start are kept in `localStorage` (`acqua-lenta-tour`); `boot()` picks it up after each load. `Lions` asks `practice()` and keeps a practice find for that visit only. |
 | `src/input/input.js` | Keyboard, gamepad, touch (nipplejs) and the key bindings (`BINDINGS`). |
 
 ## The top bar

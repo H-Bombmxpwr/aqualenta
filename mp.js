@@ -17,6 +17,7 @@ const ROOMS_MAX = 300; // worlds open at once on this server
 const MSG_MAX = 2048; // bytes in one message
 const RATE = 30; // messages a second a client may send (it sends ~12): past this they're dropped
 const CHAT_GAP = 2000; // ms between one player's chat lines
+const NICK_GAP = 5000; // ms between one player's name changes
 const PING = 25000; // ms between heartbeats: a socket that misses one is closed
 const PER_IP = 4; // sockets from one address at once (a family on one router, not one script filling the worlds)
 let perIpMax = PER_IP;
@@ -89,6 +90,8 @@ function onMessage(room, p, raw) {
       break;
     }
     case 'nick':
+      if (now - p.nickT < NICK_GAP) return; // (a finished name now and then, not a stream of them)
+      p.nickT = now;
       p.nick = cleanNick(m.nick);
       broadcast(room, { t: 'nick', id: p.id, nick: p.nick });
       break;
@@ -178,7 +181,7 @@ function join(ws, req, url) {
   }
   if (room.banned.has(ip)) return no('removed');
   if (room.players.size >= ROOM_MAX) return no('full');
-  const p = { id: nextId++, ws, ip, nick: cleanNick(url.searchParams.get('nick')), look: null, where: '', rateT: 0, rateN: 0, chatT: 0 };
+  const p = { id: nextId++, ws, ip, nick: cleanNick(url.searchParams.get('nick')), look: null, where: '', rateT: 0, rateN: 0, chatT: 0, nickT: 0 };
   room.players.set(p.id, p);
   if (room.host == null) room.host = p.id;
   send(p, { t: 'welcome', id: p.id, host: room.host, sky: room.sky, max: ROOM_MAX, players: [...room.players.values()].filter((q) => q !== p).map(pub) });

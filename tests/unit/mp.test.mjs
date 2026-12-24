@@ -8,10 +8,12 @@ import { WebSocket } from 'ws';
 import { cleanChat, cleanNick } from '../../src/net/filter.js';
 import { attachMp, handleWorlds, resetRooms, ROOM_MAX } from '../../mp.js';
 
-test('chat and names: swearing starred, links dropped, innocent words left alone', () => {
+test('chat and names: swearing starred (through disguises), links dropped, innocent words left alone', () => {
   assert.equal(cleanChat('what the fuck'), 'what the ★★★★');
-  assert.equal(cleanChat('f u c k this'), '★★★★ this');
+  assert.equal(cleanChat('f u c k this'), '★ ★ ★ ★ this');
   assert.equal(cleanChat('sh1t happens'), '★★★★ happens');
+  for (const s of ['f.u.c.k', 'f*ck', '$hit', 'shιt', 'рussy', 'dumbass', 'kys', 'n1gger', 'fuuuuck', 'motherfucker']) assert.ok(cleanChat(s).includes('★'), `let through: ${s}`);
+  for (const s of ['push it', 'nice canals', 'into the cockpit', 'the therapist', 'cumulus clouds', 'a class assassin', 'shiitake']) assert.ok(!cleanChat(s).includes('★'), `starred: ${s}`);
   assert.equal(cleanChat('see www.example.com now'), 'see [link] now');
   assert.equal(cleanChat('go to https://x.io/a'), 'go to [link]');
   assert.equal(cleanChat('a cocktail in Scunthorpe, spicy grapes, Dickens'), 'a cocktail in Scunthorpe, spicy grapes, Dickens');

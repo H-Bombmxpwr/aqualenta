@@ -5,7 +5,8 @@
 ## What runs in production
 
 `npm run build` makes a static bundle in `dist/`. `server.js` serves it, and relays multiplayer.
-- **One dependency:** Node's built-in `http`, `fs`, `zlib`, and the small `ws` package for multiplayer.
+- **Two dependencies:** Node's built-in `http`, `fs` and `zlib`, plus two small packages for multiplayer: `ws`
+  for the sockets and `obscenity` for the chat filter.
 - **Compression:** each file is gzip-compressed once and kept in memory, so idle CPU is near zero.
 - **Caching:** hashed assets under `/assets/` are cached for a year (`immutable`), music for a day, and
   `index.html` is always revalidated.

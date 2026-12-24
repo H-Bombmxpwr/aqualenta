@@ -191,7 +191,7 @@
     </div>
     <!-- a job you came upon: take it or leave it -->
     <!-- multiplayer chat: a few fading lines, and a box Enter opens (src/net/chat.js) -->
-    <div id="chat" class="hidden"><div class="ch-log" aria-live="polite"></div><input type="text" placeholder="Say something… (Enter to send, Esc to close)" autocomplete="off" spellcheck="false" enterkeyhint="send"></div>
+    <div id="chat" class="hidden"><div class="ch-log" aria-live="polite"></div><div class="ch-hint hidden"></div><input type="text" placeholder="Say something… (Enter to send, Esc to close)" autocomplete="off" spellcheck="false" enterkeyhint="send"></div>
     <div id="ask" class="hidden"><small id="ask-did"></small><b id="ask-t"></b><p id="ask-d"></p><div class="ask-row"><button id="ask-y"><kbd id="ask-ky">Y</kbd> Take it</button><button id="ask-n"><kbd id="ask-kn">X</kbd> Not now</button></div></div>
     <!-- B: the big ships, one card to choose from (greyed where there's no room to move) -->
     <div id="ship-pick" class="hidden"><small>Big ships · open water</small><div class="sp-row"></div><p class="desktop-only"><kbd>1</kbd>–<kbd>4</kbd> or click · <kbd>B</kbd> or <kbd>Esc</kbd> to close</p></div>
@@ -488,14 +488,15 @@
         <h2>Worlds</h2>
         <div class="row hint center" id="wd-status"></div>
         <div class="row center wd-me">
-          <label>Your name <input id="wd-nick" class="field" maxlength="16" placeholder="Sailor" autocomplete="off" spellcheck="false"></label>
+          <label>Your name <input id="wd-nick" class="field" maxlength="16" placeholder="Choose one" autocomplete="off" spellcheck="false"></label>
           <button id="wd-open" class="primary">Open my world</button>
           <button id="wd-link">🔗 Copy invite link</button>
         </div>
+        <div class="row center wd-note hidden" id="wd-name-note"></div>
         <div id="wd-here-box" class="hidden"><h3>Here with you</h3><div class="wd-list" id="wd-here"></div></div>
         <h3>Open worlds <button id="wd-refresh" class="wd-small">Refresh</button></h3>
         <div class="wd-list" id="wd-list"></div>
-        <div class="row hint"><span>Everyone on the same seed sails the same world. You see each other's boats, bump gently when you meet, and chat<span class="desktop-only"> (<kbd>Enter</kbd>)</span>. The sky, weather and tide follow whoever opened the world. Lions, jobs and money stay your own. Only the world's opener can remove someone; anyone can mute.</span></div>
+        <div class="row hint"><span>Everyone on the same seed sails the same world. You see each other's boats, knock into each other as boats do, and chat<span class="desktop-only"> (<kbd>Enter</kbd>)</span>. The sky, weather and tide follow whoever opened the world. Lions, jobs and money stay your own. Only the world's opener can remove someone; anyone can mute.</span></div>
         <div class="row center"><button class="primary close-panel">Close</button></div>
       </div>
     </div>

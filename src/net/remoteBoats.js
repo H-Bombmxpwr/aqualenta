@@ -54,7 +54,8 @@ export class RemoteBoat {
     this.snaps = []; // [{ t, x, z, h, lift, speed, throttle, flags }]
     this.boat = null;
     this.tag = null;
-    this.x = 0; this.z = 0; this.heading = 0; this.lift = 0; this.speed = 0; this.vx = 0; this.vz = 0;
+    this.x = 0; this.z = 0; this.heading = 0; this.lift = 0; this.speed = 0; this.vx = 0; this.vz = 0; this.yawRate = 0;
+    this.off = { x: 0, z: 0, vx: 0, vz: 0 }; // a knock you gave it, shown until their own positions show it
     this.setLook(info.look || { type: 'dinghy' });
     this.setNick(info.nick);
   }
@@ -92,6 +93,12 @@ export class RemoteBoat {
     if (!this.boat.root.visible) { this.boat.root.visible = true; Object.assign(this, { x, z, heading: h, lift }); }
   }
 
+  /** a collision on your screen moved it by (dx, dz) and changed its speed by (dvx, dvz) */
+  nudge(dx, dz, dvx, dvz) {
+    const o = this.off;
+    o.x += dx; o.z += dz; o.vx += dvx; o.vz += dvz;
+  }
+
   /** where it is now: between the two packets either side of (now - DELAY), or carried on past the last */
   update(dt, now, night, camPos) {
     const S = this.snaps;
@@ -108,10 +115,25 @@ export class RemoteBoat {
       const k = b.t > a.t ? Math.max(0, Math.min(1, (rt - a.t) / (b.t - a.t))) : 1;
       x = a.x + (b.x - a.x) * k; z = a.z + (b.z - a.z) * k; h = a.h + wrap(b.h - a.h) * k; lift = a.lift + (b.lift - a.lift) * k;
     }
-    if (dt > 0) { this.vx = (x - this.x) / dt; this.vz = (z - this.z) / dt; }
+    // the knock: it drifts off with what it was given, which fades as their own updates arrive carrying it
+    const o = this.off;
+    if (dt > 0) {
+      o.x += o.vx * dt; o.z += o.vz * dt;
+      const fade = Math.exp(-dt * 2.5);
+      o.vx *= fade; o.vz *= fade; o.x *= fade; o.z *= fade;
+    }
+    x += o.x; z += o.z;
+    if (Math.hypot(x - this.x, z - this.z) > 30) { this.vx = this.vz = this.yawRate = 0; } // (a teleport, not a speed)
+    else if (dt > 0) {
+      // its velocity and spin, eased (frame-to-frame differences jitter), for the collisions
+      const k = Math.min(1, dt * 12);
+      this.vx += ((x - this.x) / dt - this.vx) * k; this.vz += ((z - this.z) / dt - this.vz) * k;
+      this.yawRate += (wrap(h - this.heading) / dt - this.yawRate) * k;
+    }
     Object.assign(this, { x, z, heading: h, lift, speed: b.speed });
     const B = this.boat;
     B.x = x; B.z = z; B.heading = h; B.lift = lift;
+    B.vx = this.vx; B.vz = this.vz; B.yawRate = this.yawRate; // (as a body to collide with: physics/collide.js)
     B.rx = undefined; // (no physics blend: this is the pose)
     B.throttle = b.throttle; B.rpm = Math.abs(b.throttle); B.time += dt;
     // a little pitch and roll from speed and the swell, as your own boat has

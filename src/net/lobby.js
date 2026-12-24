@@ -14,10 +14,14 @@ export class Lobby {
     this.g = game;
     this.mp = mp;
     this.worlds = [];
-    $('wd-open').addEventListener('click', () => (mp.want ? mp.leave() : mp.open()));
+    $('wd-open').addEventListener('click', () => (mp.want ? mp.leave() : this.commitName() && mp.open()));
     $('wd-nick').value = settings.nick || '';
-    $('wd-nick').addEventListener('input', () => { mp.setNick($('wd-nick').value); const d = $('dl-nick'); if (d) d.value = settings.nick; });
-    $('wd-nick').addEventListener('keydown', (e) => e.stopPropagation());
+    // the name goes out when it's finished (Enter, or leaving the box), not letter by letter as it's typed
+    $('wd-nick').addEventListener('change', () => this.commitName());
+    $('wd-nick').addEventListener('input', () => $('wd-name-note').classList.add('hidden'));
+    $('wd-nick').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('wd-nick').blur(); });
+    // no name yet: the panel opens at the name box
+    mp.onNeedName = () => { this.g.ui.openMenu('worlds-menu'); this.needName(); };
     $('wd-link').addEventListener('click', () => this.copyLink());
     $('wd-refresh').addEventListener('click', () => this.refresh());
     // who's here: mute and remove
@@ -37,8 +41,26 @@ export class Lobby {
     this.render();
   }
 
+  /** take what's in the name box; false (and a note by it) if it can't be used */
+  commitName() {
+    this.mp.setNick($('wd-nick').value);
+    const d = $('dl-nick');
+    if (d) d.value = settings.nick;
+    if (this.mp.nameOk) { $('wd-name-note').classList.add('hidden'); return true; }
+    this.needName();
+    return false;
+  }
+
+  needName() {
+    const raw = String(settings.nick || '').trim();
+    $('wd-name-note').textContent = raw ? 'Pick another name: letters, numbers, spaces and _ . \' - only, and nothing rude' : 'Choose a name first: it floats over your boat for the others to see';
+    $('wd-name-note').classList.remove('hidden');
+    setTimeout(() => $('wd-nick').focus(), 50);
+  }
+
   /** the panel opened: fetch the open worlds */
   async refresh() {
+    if (document.activeElement !== $('wd-nick')) $('wd-nick').value = settings.nick || ''; // (it may have been set elsewhere: the daily panel)
     $('wd-list').innerHTML = '<div class="hint">Looking…</div>';
     try {
       const r = await fetch('/api/worlds', { cache: 'no-store' });
@@ -48,6 +70,7 @@ export class Lobby {
   }
 
   join(hex) {
+    if (!this.commitName()) return; // (a name first: you arrive in someone else's world as somebody)
     if (hex === this.mp.seedHex) { if (!this.mp.want) this.mp.open(); return; }
     const seed = seedFromHash('#' + hex);
     if (seed == null) return;

@@ -10,6 +10,7 @@
  *   postcards: a leather photo album with cream pages and photo corners, a lined catch log
  *   time and weather: a walnut barometer clock, an enamel dial, brass knobs
  *   trial result: a rosette and an engraved plaque
+ *   worlds: the harbour signal station, sailcloth, a hoist of code flags, a rope edge, a ruled harbour log
  */
 
 .menu-panel .panel, #trial-result .panel { position: relative; backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -318,3 +319,41 @@
 #trial-result .primary { background: linear-gradient(180deg, #ffd27a, #e8a94e); color: #1a1206; }
 
 @media (prefers-reduced-motion: reduce) { #teleport-menu .tp-card { transform: none !important; } }
+
+/* ---------------------------------------------------------------- worlds: the harbour signal station */
+#worlds-menu .panel {
+  color: #f3ecdc; padding-top: 3rem;
+  border: 7px solid transparent; border-radius: 12px;
+  border-image: repeating-linear-gradient(45deg, #d8c08a 0 4px, #a8864a 4px 7px, #e8d4a2 7px 10px) 7; /* rope */
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px), /* sailcloth weave */
+    radial-gradient(ellipse at 50% 0, rgba(255, 236, 196, 0.1), transparent 60%),
+    linear-gradient(180deg, #23475a, #16303f);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 40px rgba(0, 0, 0, 0.35);
+}
+#worlds-menu .panel::before {
+  /* a hoist of code flags along a halyard */
+  content: ''; position: absolute; top: 0.8rem; left: 1.5rem; right: 1.5rem; height: 22px;
+  background:
+    linear-gradient(#d8c8a0, #d8c8a0) 0 2px / 100% 1.5px no-repeat,
+    repeating-linear-gradient(90deg,
+      #c8322c 0 18px, transparent 18px 28px, #f2e6c8 28px 46px, transparent 46px 56px,
+      #1d4fa0 56px 74px, transparent 74px 84px, #f2c230 84px 102px, transparent 102px 112px) 0 4px / 100% 16px no-repeat;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+}
+#worlds-menu h2 { font-style: normal; text-transform: uppercase; letter-spacing: 0.24em; font-size: 1.4rem; color: #f6dfa6; text-shadow: 0 2px 0 #0c1c26; }
+#worlds-menu h3 { font: 700 0.8rem Georgia, serif; text-transform: uppercase; letter-spacing: 0.18em; color: #e6c98e; border-bottom: 1px solid rgba(230, 201, 142, 0.35); padding-bottom: 0.25rem; }
+#worlds-menu .wd-me .field { background: #f2e9d4; color: #2a1d10; border: 1px solid #8a6a3a; border-radius: 4px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35); font-family: Georgia, serif; }
+#worlds-menu .wd-me .field::placeholder { color: #8a7656; font-style: italic; }
+/* the lists: lines of a ruled harbour log, cream paper with a red margin */
+#worlds-menu .wd-list { padding: 0.25rem; border-radius: 4px; background: linear-gradient(90deg, transparent 2.1rem, rgba(190, 60, 50, 0.55) 2.1rem 2.2rem, transparent 2.2rem), #efe5cc; box-shadow: inset 0 0 0 1px #b89c66, inset 0 2px 10px rgba(80, 50, 20, 0.25); gap: 0; }
+#worlds-menu .wd-list:empty { display: none; }
+#worlds-menu .wd-row { background: none; border-radius: 0; color: #2a1d10; padding: 0.4rem 0.6rem 0.4rem 2.6rem; border-bottom: 1px solid rgba(70, 110, 150, 0.3); font-family: Georgia, serif; }
+#worlds-menu .wd-row:last-child { border-bottom: none; }
+#worlds-menu .wd-row small { opacity: 0.8; font-style: italic; }
+#worlds-menu .wd-row button { background: linear-gradient(180deg, #2f5a6e, #1e3e4e); color: #f6ecd6; border: 1px solid #10242e; border-radius: 4px; }
+#worlds-menu .wd-list > .hint { color: #5a4630; font-style: italic; padding: 0.4rem 0.6rem 0.4rem 2.6rem; text-align: left; }
+#worlds-menu .wd-list + .row.hint { margin-top: 0.9rem; }
+#worlds-menu .primary { background: linear-gradient(180deg, #f6dfa6, #c9a45a); color: #2a1a06; }
+#worlds-menu .wd-note { color: #ffcf8a; }

@@ -1159,7 +1159,7 @@ export class Game {
     if (p.unlimitedBoost) p.boost = 1;
     if (this.voyage.active) { ctrl.throttle = 0; ctrl.steer = 0; ctrl.boost = false; }
     p.step(STEP, this.abilities.preStep(STEP, p, ctrl));
-    this.mp.step(STEP, p); // (another player's boat: a gentle bump)
+    this.mp.step(STEP, p); // (another player's boat: knocked like any other)
     // the tide: too high to get under some bridges, too low for deep hulls in the narrow rii
     if (this.tide.bridges(p)) this._tideMsgT = 2.5;
     this._hwT = (this._hwT || 0) - STEP;
