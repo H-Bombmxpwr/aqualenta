@@ -29,7 +29,7 @@ function beamTexture() {
 // 'bow' boats take the spot furthest forward; 'roof' boats (a wheelhouse or a bridge) the highest. When the beam
 // would clip the boat, a taller post lifts the lamp clear; any gap under its feet is filled by the post as well
 const _rc = new THREE.Raycaster();
-const _m = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _n3 = new THREE.Matrix3();
+const _m = new THREE.Matrix4(), _mi = new THREE.Matrix4();
 const _o = new THREE.Vector3(), _dv = new THREE.Vector3();
 
 function placeLamp(tilt, fixture, size, mode, helmZ = null, strict = true, eyeY = null) {

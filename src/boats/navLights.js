@@ -48,7 +48,7 @@ export function navLights(parent, spots) {
       // the navigation lights (and the strobe) come on at dusk; by day only the beacon blinks, without a glow
       const dusk = Math.max(0, Math.min(1, (night - 0.08) / 0.3));
       for (const L of lights) {
-        let on = 1;
+        let on;
         if (L.kind === 'beacon') on = (t + L.phase) % 1.1 < 0.18 ? 1 : 0;
         else if (L.kind === 'strobe') { const f = (t + L.phase) % 1.6; on = (f < 0.06 || (f > 0.16 && f < 0.22) ? 1 : 0) * dusk; }
         else on = dusk;

@@ -6,7 +6,7 @@
 // Grid space is mapped to world space by a smooth warp, so canals curve and
 // nothing looks like a grid.
 
-import { hash, fbm, vnoise } from '../core/rng.js';
+import { hash, vnoise } from '../core/rng.js';
 import { islandSdf, resetIslands, lagoonOpen, giantShoreDist } from './islandLayout.js';
 import { regionOpen, regionSdf, regionEdge, regionNoForce, regionMajor, regionBlocksEdge, inRegionLagoon, resetRegions } from './regions/index.js';
 import { resetChannels } from './channels.js';

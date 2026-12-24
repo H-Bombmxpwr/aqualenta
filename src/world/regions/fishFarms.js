@@ -3,8 +3,8 @@
 // between the blocks that a boat can thread. Plank walkways on the dikes,
 // wooden sluice frames, thatched huts at the corners, and square lift nets
 // (bilance) hung out over the channels on their poles.
-import { hash, vnoise } from '../../core/rng.js';
-import { frame, boxSdf, clamp, buildPlanned, rngFor, casone, pile, col, shade, mix, WOOD, WOOD_DARK, GLOW, GRASS, MUD } from './kit.js';
+import { hash } from '../../core/rng.js';
+import { frame, boxSdf, buildPlanned, rngFor, casone, pile, col, WOOD, WOOD_DARK, GLOW } from './kit.js';
 
 const PU = 105, PV = 85; // a pond (m)
 const CH = 38; // channels between the blocks of four

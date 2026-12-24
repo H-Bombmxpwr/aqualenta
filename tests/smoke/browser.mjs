@@ -109,3 +109,37 @@ async function connect(url) {
     waitFor: (fn, ms, what) => waitFor(fn, ms, what),
   };
 }
+
+// ---- helpers shared by the smoke checks and the shots script ----
+
+/** load the fixed world by day and clear the welcome offers and the tour out of the way */
+export async function boot(page, base, seed = '715b8c74') {
+  await page.goto(`${base}/?autostart&time=day#${seed}`);
+  await page.waitFor(() => page.ev('!!(window.__game && window.__game.started)'), 60000, 'the game to start');
+  await sleep(3000);
+  await page.ev(`(document.querySelectorAll('button').forEach((b) => { if (['No thanks', 'Skip to my world'].includes(b.textContent.trim())) b.click(); }), window.__game.tutorial && window.__game.tutorial.stop && window.__game.tutorial.stop(), 1)`);
+}
+
+/** move the player out to water at least minSdf m from any land (open water reads at most 60), within 2.5 km */
+export function toOpenWater(page, minSdf = 50, heading = null) {
+  return page.ev(`(async () => {
+    const { sdfWorld } = await import('/src/world/layout.js');
+    const p = window.__game.player;
+    for (let r = 0; r < 2500; r += 25)
+      for (let a = 0; a < 6.28; a += 0.25) {
+        const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+        if (sdfWorld(x, z) > ${minSdf}) { p.place(x, z, ${heading ?? 'p.heading'}); return true; }
+      }
+    return false;
+  })()`);
+}
+
+/** hold the camera at a point in the boat's own frame (x right, y up, z forward; metres), looking at another;
+ * aim(page, null) hands it back to the game's camera */
+export function aim(page, from, at = [0, 0, 0]) {
+  if (!from) return page.ev('(delete window.__game.rig.update, 1)');
+  return page.ev(`(() => { const g = window.__game, f = ${JSON.stringify(from)}, t = ${JSON.stringify(at)};
+    const w = (v) => { const p = g.player, s = Math.sin(p.heading), c = Math.cos(p.heading); return [p.x + v[0] * c + v[2] * s, (p.lift || 0) + v[1], p.z - v[0] * s + v[2] * c]; }; // (right = (cos h, -sin h), as cameraRig)
+    g.rig.update = function () { const a = w(f), b = w(t); this.camera.position.set(...a); this.camera.lookAt(...b); };
+    return 1; })()`);
+}

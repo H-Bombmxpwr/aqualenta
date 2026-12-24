@@ -6,7 +6,7 @@
 // every third pair, and a lit three-pile dolphin where channels meet.
 // Pure functions of the seed: every cell agrees on where the lines run.
 import { hash, rngFrom } from '../core/rng.js';
-import { S, cellOpen, toGrid } from './layout.js';
+import { S, cellOpen } from './layout.js';
 import { islandSdf } from './islandLayout.js';
 import { inRegionLagoon } from './regions/index.js';
 import { col, shade } from './meshbuilder.js';

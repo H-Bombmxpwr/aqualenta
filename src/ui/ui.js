@@ -47,7 +47,7 @@ export function fmtTime(t) {
 
 /** a world coordinate, in metres from 0, 0 (where every voyage starts) */
 /** no emoji in the notifications: strip pictographs (and their joiners and variation marks) from a message */
-export const plain = (t) => String(t ?? '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]+\s*/gu, '').replace(/\s{2,}/g, ' ').trim();
+export const plain = (t) => String(t ?? '').replace(/(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]|\u{FE0F}|\u{200D}|\u{20E3})+\s*/gu, '').replace(/\s{2,}/g, ' ').trim();
 
 export const fmtXY = (x, z) => `${Math.round(x).toLocaleString()}, ${Math.round(z).toLocaleString()}`;
 

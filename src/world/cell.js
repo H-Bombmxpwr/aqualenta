@@ -4,7 +4,7 @@
 // moored boats and static obstacles for collisions.
 import { hash, rngFrom } from '../core/rng.js';
 import {
-  S, SLAB_TOP, slab, cellOpen, edgeOn, edgeHW, edgeMajor, edgeAdjCells, toWorld, lighthouseCell, sdfGrid } from './layout.js';
+  S, SLAB_TOP, slab, cellOpen, edgeOn, edgeHW, edgeMajor, edgeAdjCells, lighthouseCell, sdfGrid } from './layout.js';
 import { MeshBuilder, col, shade, mix, shades } from './meshbuilder.js';
 import { rowV } from './textures.js';
 import * as LM from './landmarks.js';
@@ -12,7 +12,7 @@ import * as CD from './cityDetail.js';
 import { flatRoof, merlons, balustradeRoof, pyramidRoof } from './roofs.js';
 import { facadeRelief } from './facadeDetail.js';
 import { taxiStands, fruitStands } from '../missions/places.js';
-import { buildIslands, islandSdf } from './islands.js';
+import { buildIslands } from './islands.js';
 import { buildGiants } from './giantIslands.js';
 import { buildRegions, regionStyle, inRegionLagoon } from './regions/index.js';
 import { buildChannelMarkers } from './channels.js';
@@ -575,7 +575,7 @@ function loadingDock(out, rng, P, s, u, PL, dF, vap) {
   const g0 = P(s, ug - 0.6, 0.3), g1 = P(s, ug + 0.6, 0.3), g2 = P(s, ug + 0.6, -0.9), g3 = P(s, ug - 0.6, -0.9);
   plain.quad([g0[0], SLAB_TOP + 0.02, g0[1]], [g1[0], SLAB_TOP + 0.02, g1[1]], [g2[0], 0.45, g2[1]], [g3[0], 0.45, g3[1]], PLANK, [0, 1, 0]);
   // the boat alongside
-  const beam = vap ? 4.1 : 2.1, BL = vap ? 22 : 8;
+  const beam = vap ? 4.1 : 2.1;
   const dBoat = -0.3 - W - 0.25 - beam / 2;
   const uc = u + PL / 2 + (vap ? 0 : 1);
   const bA = P(s, uc - 1, dBoat), bB = P(s, uc + 1, dBoat);
@@ -713,7 +713,7 @@ function building(out, _rng, c, nf, o) {
   // come closer would re-roll its houses in front of you.
   const k0 = Math.round(c[0][0] * 8), k1 = Math.round(c[0][1] * 8), k2 = Math.round(c[2][0] * 8), k3 = Math.round(c[2][1] * 8);
   const rng = rngFrom(k0, k1, k2, k3), drng = rngFrom(k0 + 1, k1, k2, k3 ^ 0x5bd1), irng = rngFrom(k0 + 3, k1, k2, k3 ^ 0x1e1e);
-  const { facade, plain, glow } = out;
+  const { facade, plain } = out;
   const tint = o.color;
   const base = o.base;
   const top = SLAB_TOP + GROUND_H + (o.floors - 1) * FLOOR_H;

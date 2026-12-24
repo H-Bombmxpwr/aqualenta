@@ -178,7 +178,7 @@ export class TownJobs {
     // nothing is handed over, loaded or hauled from the air: down on the water (or ground) first
     const up = this._flying || (player.lift || 0) > 1;
     const near = (r) => !up && d < r;
-    let sub = '';
+    let sub;
     if (j.kind === 'glass') {
       // a fresh knock (the hull's hit heat jumps): a piece breaks
       const heat = player.hitHeat || 0;

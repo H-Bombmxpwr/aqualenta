@@ -8,8 +8,8 @@
 // shuts it behind you, fills the chamber and opens the far gate; a swing
 // bridge turns aside as you come. While shut they block the river: their
 // state (MOVING) feeds this region's distance field.
-import { hash, rngFrom, vnoise } from '../../core/rng.js';
-import { terrainCell, buildPlanned, rngFor, quaySlab, poplar, clamp, smooth, wobble, boxSdf,
+import { hash, vnoise } from '../../core/rng.js';
+import { terrainCell, buildPlanned, rngFor, quaySlab, poplar, smooth, wobble, boxSdf,
   col, shade, mix, GRASS, GRASS2, SAND, SAND_WET, STONE, GLOW } from './kit.js';
 
 export const MOVING = new Map(); // gate / bridge id -> how open (0 shut .. 1 open)

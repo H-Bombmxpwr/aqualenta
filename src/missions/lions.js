@@ -31,7 +31,6 @@ import { glowTexture } from '../environment/nightLights.js';
 import { TIDE } from '../environment/tide.js';
 
 
-const FIND_R = 16;
 const STORE = 'acqua-lenta-lions-v3', OLD_STORES = ['acqua-lenta-lions-v2', 'acqua-lenta-lions-v1'];
 const NRM = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 

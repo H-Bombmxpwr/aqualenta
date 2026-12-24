@@ -4,7 +4,7 @@
 // brick chimney, and cargo steamers tied up. From the quay a long arched causeway bridge runs
 // far out across the water to a terminal island; boats pass under its arches.
 import { hash, rngFrom } from '../../core/rng.js';
-import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, mix, IRON, GLOW, STONE } from './kit.js';
+import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, IRON, GLOW } from './kit.js';
 
 // an old working harbour rather than a modern terminal: worn stone quays, brick warehouses with tiled roofs,
 // riveted lattice cranes in oxide red and bottle green, cargo in weathered wooden boxes and sacks under canvas,

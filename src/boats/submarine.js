@@ -83,7 +83,7 @@ export function modelMiniSub(b, pal = null) {
   b.box(-0.7, yc + 0.5, 2.6, 0.7, yc + 0.6, 3.0, trim); // bow planes
   return {
     sternZ: -4, gunwale: yc + R, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
-    driver: [0, yc + 1.55, 0.2], passenger: [0, yc + 0.2, 3.1], eye: [0, yc + 1.9, 0.6], deckY: yc + 1.55,
+    driver: [0, yc + 1.55, 0.2], passenger: [0, yc + 0.2, 3.1], eye: [0, yc + 2.7, 0.6], deckY: yc + 1.55, // (eye: the crow's nest, a metre over the tower)
     periscope: [0, yc + 1.55, 0.7], searchlight: [0, yc + 1.6, 1.0], // (the Q lamp: on the tower's front edge)
     prop: [0, yc, -4.2], propR: 0.42,
   };

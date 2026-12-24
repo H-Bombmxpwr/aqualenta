@@ -1,7 +1,7 @@
 // Choosing a boat: setting it up, the V rotation, whether it fits here, and the big ships.
 // Methods of Game (core/game.js), mixed into its prototype.
 import { settings, saveSettings } from '../settings.js';
-import { sdfWorld, S } from '../../world/layout.js';
+import { sdfWorld } from '../../world/layout.js';
 import { wakeFor } from '../../boats/player.js';
 import { PLAYER_BOATS, BIG_SHIPS } from '../../boats/playerBoats.js';
 import { QUIRKS } from '../../boats/abilities.js';

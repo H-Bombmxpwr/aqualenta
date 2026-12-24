@@ -16,6 +16,15 @@ const shutdown = (code) => { if (session) session.close(); process.exit(code); }
 process.on('SIGINT', () => shutdown(130));
 process.on('SIGTERM', () => shutdown(143));
 
+// what a check may leave open over the game (and how to shut it): the next check would run blind under it
+// (an Esc that opened the menu as well as closing a card once failed three unrelated checks after it)
+const LEFT_OPEN = `(() => { const g = window.__game, open = [];
+  if (g.ui.menuOpen) { open.push('the menu'); g.ui.closeMenu(); }
+  if (g.ui.shipPickOpen) { open.push('the big-ship card'); g.ui.closeShipPick(); }
+  if (g.bigMap) { open.push('the big map'); g._toggleMap(false); }
+  if (g.photo && g.photo.active) { open.push('photo mode'); g.photo.exit(); }
+  return open.join(', '); })()`;
+
 const t0 = Date.now();
 let failed = 0;
 try {
@@ -34,6 +43,8 @@ try {
       await fn(page);
       const errs = page.errors.slice(before);
       if (errs.length) throw new Error(`errors in the page:\n    ${errs.join('\n    ')}`);
+      const left = await page.ev(LEFT_OPEN);
+      if (left) throw new Error(`left ${left} open (closed again for the next check)`);
       console.log(`  ✔ ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`);
     } catch (e) {
       failed++;
@@ -44,6 +55,8 @@ try {
         writeFileSync(file, await page.screenshot());
         console.log(`    screenshot: ${file}`);
       } catch { /* no picture */ }
+      // whatever it failed with, the next check starts with nothing open
+      try { await page.ev(LEFT_OPEN); } catch { /* the page is gone: the next check reports it */ }
     }
   }
 } catch (e) {

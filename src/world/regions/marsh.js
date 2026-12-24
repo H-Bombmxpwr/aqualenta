@@ -3,8 +3,8 @@
 // marked by lines of posts with lamps. Reeds, purple sea lavender, the odd
 // fisherman's thatched hut. At low tide the mud edges show; the flats fade
 // into open lagoon at the edge of the region.
-import { hash, rngFrom, vnoise } from '../../core/rng.js';
-import { CELL, fieldSdf, segDist, smooth, terrainCell, reeds, casone, pile, buildPlanned, rngFor,
+import { rngFrom, vnoise } from '../../core/rng.js';
+import { CELL, fieldSdf, smooth, terrainCell, reeds, casone, pile, buildPlanned, rngFor,
   mix, shade, col, MUD, MUD_WET, GRASS, GRASS2, GLOW } from './kit.js';
 
 const LAVENDER = col('#8a6aa0'), SAMPHIRE = col('#9a5a48'), SALTGRASS = col('#7f8a4a');

@@ -7,7 +7,7 @@
 // Frame: u runs along the bridge, v across it. The quarters' quays are at
 // u = ±L; the bridge comes down onto the paving at u = ±E.
 import { hash } from '../../core/rng.js';
-import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, mix, IRON, GLOW, STONE, GRASS } from './kit.js';
+import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, mix, IRON, GLOW, GRASS } from './kit.js';
 
 const ISTRIA = col('#e9e1cf'), PAVING = col('#a89a84'), GRAVEL = col('#d6c7a6'), BRICK = col('#b0664a');
 const TILES = col('#9a4f36'), HEDGE = col('#4f6a36'), WATERC = col('#5f8ea0'), BRONZE = col('#6f6a4e');
@@ -162,7 +162,7 @@ function church(b, out, place) {
   for (const x of [-9, -3.2, 3.2, 9]) b.box(x - 0.8, 1.2, 6, x + 0.8, 14.5, 6.9, ISTRIA, { noTop: true }); // pilasters
   b.box(-12, 14.5, 5.6, 12, 16, 7.2, ISTRIA);
   b.tri([-12, 16, 7], [12, 16, 7], [0, 22, 7], ISTRIA, [0, 0, 1]); // the pediment
-  for (const sz of [-1, 1]) b.quad([-12.4, 16, 7.2], [12.4, 16, 7.2], [12.4, 16, -20], [-12.4, 16, -20], TILES, [0, 1, 0]);
+  b.quad([-12.4, 16, 7.2], [12.4, 16, 7.2], [12.4, 16, -20], [-12.4, 16, -20], TILES, [0, 1, 0]);
   b.quad([-12.4, 16, 7.2], [0, 22.2, 7.2], [0, 22.2, -20], [-12.4, 16, -20], TILES, [-1, 2, 0]);
   b.quad([0, 22.2, 7.2], [12.4, 16, 7.2], [12.4, 16, -20], [0, 22.2, -20], shade(TILES, 0.9), [1, 2, 0]);
   b.box(-1.8, 1.2, 6.9, 1.8, 6.5, 7, col('#4a3a2c'), { noTop: true });

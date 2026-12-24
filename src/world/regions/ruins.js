@@ -3,7 +3,7 @@
 // cloister with a broken bell tower, an octagonal fort (an ottagono) with
 // embrasures, a long quarantine hospital (a lazzaretto) with its roof fallen
 // in, a lone chapel. Rotten piles where the landing stages were.
-import { hash, rngFrom, vnoise } from '../../core/rng.js';
+import { hash, vnoise } from '../../core/rng.js';
 import { islandHeight, shoreRadius } from '../islandLayout.js';
 import { terrainCell, buildPlanned, rngFor, ruinWall, pile, col, shade, mix, SAND, SAND_WET, GRASS } from './kit.js';
 import { cypress, umbrellaPine, olive } from '../islands.js';

@@ -12,7 +12,6 @@ import { sdfWorld, toGrid } from '../world/layout.js';
 import { regionAtPoint } from '../world/regions/index.js';
 import { nearestLandmark, nearestLighthouse, nearestRegion, nearestBigIsland } from '../world/finder.js';
 import { KINDS as REGION_KINDS } from '../world/regions/index.js';
-import { surfaceAt } from '../boats/seaHeli.js';
 import { getSeed, seedToHex } from '../core/rng.js';
 import { TIDE } from '../environment/tide.js';
 import { glowTexture } from '../environment/nightLights.js';
@@ -145,7 +144,7 @@ export class AirJobs {
     const kinds = ['cathedral', 'lighthouse', 'island', ...Object.keys(REGION_KINDS)].sort(() => Math.random() - 0.5).slice(0, 4);
     let best = null;
     for (const k of kinds) {
-      let s = null;
+      let s;
       if (k === 'cathedral') { s = nearestLandmark('cathedral', x, z, minDist, avoid); if (s) s.name = 'the cathedral'; }
       else if (k === 'lighthouse') { s = nearestLighthouse(x, z, minDist, avoid); if (s) s.name = 'the lighthouse'; }
       else if (k === 'island') { s = nearestBigIsland(x, z, minDist, avoid); if (s) s.name = 'the great island'; }

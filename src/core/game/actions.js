@@ -2,13 +2,9 @@
 // Methods of Game (core/game.js), mixed into its prototype.
 import * as THREE from 'three';
 import { settings, saveSettings, CAMERA_MODES } from '../settings.js';
-import { S } from '../../world/layout.js';
 import { wind, windNow, turnWind, changeWind } from '../../environment/wind.js';
-import { Autopilot } from '../../navigation/autopilot.js';
 import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../../boats/playerBoats.js';
 import { QUIRKS } from '../../boats/abilities.js';
-import { Fishing } from '../../missions/fishing.js';
-import { Searchlight } from '../../boats/searchlight.js';
 import { SUBS } from '../../boats/submarine.js';
 import { seabedDepth } from '../../world/below/seabed.js';
 import { TIDE } from '../../environment/tide.js';

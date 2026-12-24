@@ -24,7 +24,6 @@ import { windRel } from '../environment/wind.js';
 import { regionAtPoint } from '../world/regions/index.js';
 const BIG = ['barge', 'garbage', 'cruise'];
 
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const isWide = (axis, i, j) => edgeMajor(axis, i, j) || edgeHW(axis, i, j) >= 7;
 
 // open-water edge with room for a 104 m barge: every cell around both ends is

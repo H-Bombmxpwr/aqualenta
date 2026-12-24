@@ -266,7 +266,6 @@ export class Abilities {
   // ---- before each physics step: handling mods and assisted steering ----
   preStep(dt, p, ctrl) {
     const m = { thrust: 1, boost: 1, drag: 1, latDrag: 1, turn: 1, response: 1 };
-    const boostEdge = ctrl.boost && !this.prevBoost;
     this.prevBoost = !!ctrl.boost;
     this.snapCool -= dt;
     switch (p.type) {

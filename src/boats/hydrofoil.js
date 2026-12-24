@@ -3,7 +3,7 @@
 // foils lift the hull clear, the drag all but vanishes and it flies along a
 // metre up, at up to ~115 kn. A wake taken across the foils (or a knock) drops it back down.
 import { hull } from './models.js';
-import { col, shade } from '../world/meshbuilder.js';
+import { col } from '../world/meshbuilder.js';
 
 const L = 8.4;
 // m/s: up on the foils above the first (40 kn: past what it makes on W alone, so it takes the boost,

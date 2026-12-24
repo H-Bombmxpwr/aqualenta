@@ -1,7 +1,6 @@
 // The prompt line over the helm and the tide panel.
 // Methods of Game (core/game.js), mixed into its prototype.
 import { settings } from '../settings.js';
-import { wind } from '../../environment/wind.js';
 import { PLAYER_BOATS, BIG_SHIPS } from '../../boats/playerBoats.js';
 import { QUIRKS } from '../../boats/abilities.js';
 import { IS_TOUCH } from '../settings.js';

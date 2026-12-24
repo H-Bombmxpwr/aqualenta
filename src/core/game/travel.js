@@ -1,6 +1,6 @@
 // Teleports, and the region names on the way in.
 // Methods of Game (core/game.js), mixed into its prototype.
-import { sdfWorld, toGrid, S } from '../../world/layout.js';
+import { sdfWorld, toGrid } from '../../world/layout.js';
 import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal, nearestRegion } from '../../world/finder.js';
 import { KINDS as REGION_KINDS, regionAtPoint } from '../../world/regions/index.js';
 

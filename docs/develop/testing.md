@@ -6,16 +6,18 @@ the game in a headless browser. Run both before committing.</p>
 ## The tests
 
 ```bash
+npm run lint      # eslint's recommended rules (eslint.config.js): a name declared twice, used but never defined…
 npm test          # unit tests (Node's own runner, a second or so)
 npm run smoke     # smoke test in headless Chrome (about five minutes)
 npm run smoke -- seaplane   # only the checks whose names contain "seaplane"
-npm run check     # unit tests, a production build, then the smoke test
+npm run check     # lint, unit tests, a production build, then the smoke test
+npm run shots -- minisub tourist   # pictures of boats from set angles, to look over after a model change
 ```
 
 - **Unit tests** (`tests/unit/*.test.mjs`) import the world modules straight into Node: the same seed makes
   the same world, every voyage starts on the water, the three towns are equally common, two towns never share
   a block, the seabed's depths and dive limits, natural shores shelving up, footings reaching the bed (and
-  floating hulls left alone), the touch wording, and so on. Anything that needs no browser can be tested here.
+  floating hulls left alone), the touch wording, every hand-placed lion standing on its boat and each sub's cockpit eye in open air, and so on. Anything that needs no browser can be tested here.
 - **The smoke test** (`tests/smoke/`) starts the Vite dev server and a muted headless Chrome on spare ports,
   loads one fixed world and runs each check in `checks.mjs` through `window.__game`: every boat, every
   teleport, the seaplane and helicopter flights, the submarines (diving, the canal limit, passing under a taxi but
@@ -24,9 +26,21 @@ npm run check     # unit tests, a production build, then the smoke test
   market, shut and then open) and the guided voyage (last, as it reloads the page into the practice world and
   back). Any uncaught
   error or `console.error`, while the game starts or during a check, fails it. A failed check saves a
-  screenshot to `tests/smoke/out/`. Both servers are always shut down, on success, failure or Ctrl-C.
+  screenshot to `tests/smoke/out/`. A check that leaves the menu, the big map, the big-ship card or photo mode
+  open fails too, and the runner shuts it so the next check starts clean. Both servers are always shut down, on success, failure or Ctrl-C.
 - **Chrome:** it uses `$CHROME` if set, otherwise Google Chrome or Chromium where they usually live, or a
   Playwright download. It needs Node 22 or later (for its built-in `WebSocket`).
+
+- **Shots** (`npm run shots -- <boat> …`): out on open water by day, each boat from behind, the side, close on
+  the stern and from above, plus its C view (a sub's also at periscope depth and deep, and its chase camera
+  down there), into `tests/smoke/out/shots/`. Look them over after changing a model: the unit tests catch a
+  floating lion, not a deck hanging off the hull.
+- **CI** (`.github/workflows/ci.yml`) runs the lint, the unit tests and the build on every push and pull
+  request to `main`; the smoke test stays local.
+
+`tests/smoke/browser.mjs` also has the helpers the checks and the shots share: `boot(page, base)` loads the
+fixed world with the offers cleared, `toOpenWater(page, minSdf)` moves you out onto open water, and
+`aim(page, from, at)` holds the camera at a point in the boat's own frame (`aim(page, null)` lets go).
 
 To add a check, append `['what it checks', async (page) => { ... }]` to `CHECKS` in
 `tests/smoke/checks.mjs`; `page.ev(expression)` runs code in the game and returns the result.

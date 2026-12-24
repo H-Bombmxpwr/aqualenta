@@ -3,7 +3,6 @@
 import { S, toGrid, toWorld, edgeOn, edgeMajor, cellOpen, edgeHW, sdfWorld, lighthouseCell } from './layout.js';
 import { bridgeOnEdge, grandPiazzaAt, campoSide, squeroSide, coveredBridgeOn } from './cell.js';
 import { slab } from './layout.js';
-import { hash } from '../core/rng.js';
 import { hugeIslandAt, shoreRadius, G2 } from './islandLayout.js';
 import { regionSpots, KINDS } from './regions/index.js';
 

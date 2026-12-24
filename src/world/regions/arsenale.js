@@ -4,7 +4,6 @@
 // slipways in their ribs, a dry dock, a tall crane, and a big ship fitting out
 // at the quay. Down the middle of the basin, lengthwise, lies one giant old
 // ship of the line: three gun decks, masts taller than the gate towers.
-import { hash, rngFrom } from '../../core/rng.js';
 import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, WOOD, WOOD_DARK, IRON, GLOW, STONE, BRICK } from './kit.js';
 
 const TESA = col('#a8553c'), TESA_ROOF = col('#8f4631'), HULL = col('#6b4a30'), RIB = col('#7a5a3a');
