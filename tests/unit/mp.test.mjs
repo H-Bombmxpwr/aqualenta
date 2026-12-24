@@ -159,3 +159,38 @@ test('a world holds ROOM_MAX players; a bad seed is turned away', async () => {
   assert.ok(first.some((m) => m && m.t === 'no' && m.why === 'busy'), 'one address held more sockets than allowed');
   await Promise.all([...cs, extra, bad, ...flood].map((c) => c.close()));
 });
+
+test('a shared race: invites reach only the players named, the course and results go through, bad ones are dropped', async () => {
+  resetRooms();
+  const a = client('ffff', 'Ana'), wa = await a.next('welcome');
+  const b = client('ffff', 'Bo'), wb = await b.next('welcome');
+  const c = client('ffff', 'Cy'); await c.next('welcome');
+  // Ana asks Bo only (Cy is too far off)
+  a.send({ t: 'race', op: 'invite', to: [wb.id], rid: 7, type: 'sprint', boat: 'runabout', under: true });
+  const inv = await b.next('race');
+  assert.deepEqual([inv.op, inv.from, inv.rid, inv.type, inv.boat, inv.under], ['invite', wa.id, 7, 'sprint', 'runabout', true]);
+  assert.ok(await c.none('race'), 'an invite reached someone it didn’t name');
+  // Bo joins; Ana sends the course and his place on the line
+  b.send({ t: 'race', op: 'join', to: [wa.id], rid: 7 });
+  assert.equal((await a.next('race')).op, 'join');
+  const course = { s: [10, 20, 0.5], g: [[30, 40, 0.6, 0.8, 9, 85], [60, 80, 0.6, 0.8, 9, 170]] };
+  a.send({ t: 'race', op: 'go', to: [wb.id], rid: 7, type: 'sprint', boat: 'runabout', course, racers: [wa.id, wb.id], slots: [[wb.id, 8, 15, 0.5]] });
+  const go = await b.next('race');
+  assert.deepEqual(go.course, course);
+  assert.deepEqual(go.slots, [[wb.id, 8, 15, 0.5]]);
+  // gates and times both ways; a time that isn't one is dropped
+  b.send({ t: 'race', op: 'gate', to: [wa.id], rid: 7, i: 0 });
+  assert.equal((await a.next('race')).i, 0);
+  b.send({ t: 'race', op: 'res', to: [wa.id], rid: 7, time: 'fast' });
+  assert.ok(await a.none('race'), 'a bad time went through');
+  b.send({ t: 'race', op: 'res', to: [wa.id], rid: 7, time: 42.5 });
+  assert.equal((await a.next('race')).time, 42.5);
+  b.send({ t: 'race', op: 'res', to: [wa.id], rid: 7, time: null });
+  assert.equal((await a.next('race')).time, null, 'out of the race (null) should go through');
+  // a trial kind that can't be shared, an unknown step, a course with junk in it: dropped
+  a.send({ t: 'race', op: 'invite', to: [wb.id], rid: 8, type: 'timeattack', boat: 'runabout' });
+  a.send({ t: 'race', op: 'boom', to: [wb.id], rid: 8 });
+  a.send({ t: 'race', op: 'go', to: [wb.id], rid: 8, type: 'sprint', boat: 'runabout', course: { s: [1, 2, 3], g: [['x']] }, racers: [wa.id], slots: [] });
+  assert.ok(await b.none('race'), 'a bad race message went through');
+  await Promise.all([a.close(), b.close(), c.close()]);
+});

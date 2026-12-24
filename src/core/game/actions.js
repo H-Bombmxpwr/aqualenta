@@ -24,6 +24,7 @@ export const actionsMethods = {
       if (a === 'cycleBoat') this.voyage.finish();
       if (!['menu', 'pause', 'fullscreen', 'mute', 'cycleBoat'].includes(a)) return;
     }
+    if (['cycleBoat', 'favBoat', 'barge', 'party', 'ocean'].includes(a) && this.boatLocked()) return;
     switch (a) {
       case 'accept':
       case 'decline':
@@ -42,6 +43,7 @@ export const actionsMethods = {
         break;
       }
       case 'trial':
+        if (this.race.cancel()) break; // (asking the others to race: call it off)
         if (this.trials.active) this.trials.cancel('Trial cancelled');
         else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
         else if (this.jobs.cargoRun) this.jobs.cancelCargo('Cargo run cancelled');

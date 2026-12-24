@@ -59,6 +59,33 @@ function cleanSky(s) {
 }
 const cleanWhere = (w) => String(w ?? '').replace(/[^\p{L}\p{N} ,'·-]/gu, '').slice(0, 32);
 
+// a shared race (src/net/race.js): the starter invites the players near them, those who join are sent the course
+// and their places on the start line, and each racer tells the others their gates and their time. The server runs
+// none of it: it checks each message's fields and passes it only to the players it names (`to`)
+const RACES = new Set(['sprint', 'tour', 'regatta']);
+const num = (v, lim) => Number.isFinite(v) && Math.abs(v) <= lim;
+const ids = (a, n) => (Array.isArray(a) && a.length <= n && a.every((v) => Number.isInteger(v) && v > 0) ? a : null);
+function cleanRace(m) {
+  const to = ids(m.to, ROOM_MAX - 1);
+  if (!to || !Number.isInteger(m.rid) || m.rid < 0 || m.rid > 1e9) return null;
+  const base = { op: m.op, rid: m.rid };
+  switch (m.op) {
+    case 'invite':
+      return RACES.has(m.type) && TYPE.test(m.boat) ? { to, msg: { ...base, type: m.type, boat: m.boat, under: !!m.under } } : null;
+    case 'join': return { to, msg: base };
+    case 'go': {
+      const c = m.course, slots = m.slots, racers = ids(m.racers, ROOM_MAX);
+      if (!RACES.has(m.type) || !TYPE.test(m.boat) || !racers || !c || !Array.isArray(c.s) || c.s.length !== 3 || !c.s.every((v) => num(v, 1e6))) return null;
+      if (!Array.isArray(c.g) || !c.g.length || c.g.length > 40 || !c.g.every((g) => Array.isArray(g) && g.length === 6 && g.every((v) => num(v, 1e6)))) return null;
+      if (!Array.isArray(slots) || slots.length > ROOM_MAX || !slots.every((q) => Array.isArray(q) && q.length === 4 && Number.isInteger(q[0]) && q.slice(1).every((v) => num(v, 1e6)))) return null;
+      return { to, msg: { ...base, type: m.type, boat: m.boat, under: !!m.under, course: { s: c.s, g: c.g }, slots, racers } };
+    }
+    case 'gate': return Number.isInteger(m.i) && m.i >= 0 && m.i < 100 ? { to, msg: { ...base, i: m.i } } : null;
+    case 'res': return m.time === null || (num(m.time, 3600) && m.time > 0) ? { to, msg: { ...base, time: m.time } } : null;
+  }
+  return null;
+}
+
 function leave(room, p) {
   if (!room.players.delete(p.id)) return;
   if (!room.players.size) { rooms.delete(room.seed); return; }
@@ -115,6 +142,13 @@ function onMessage(room, p, raw) {
       if (!text) return;
       p.chatT = now;
       broadcast(room, { t: 'chat', id: p.id, nick: p.nick, text }); // (to the sender too: what everyone saw)
+      break;
+    }
+    case 'race': {
+      const r = cleanRace(m);
+      if (!r) return;
+      const s = JSON.stringify({ t: 'race', from: p.id, ...r.msg });
+      for (const id of new Set(r.to)) { const q = room.players.get(id); if (q && q !== p) send(q, s); }
       break;
     }
     case 'kick': {

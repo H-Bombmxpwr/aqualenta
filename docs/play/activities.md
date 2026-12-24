@@ -16,7 +16,17 @@ them in order. In the city, the minimap draws the way to the next gate along the
 | **Time Attack** | No finish: each gate adds time. Keep going as long as you can. |
 | **Regatta** | 900 m against three rival crews. |
 
-Your best time on each course is kept.
+**Under water:** start a trial in a submarine dived deep (in a lake, the lagoon or a deep trench) and it's an
+*underwater* trial. The course winds through open deep water (inside the trench, if you started in one) and the
+gates are frames down at the depth you hold there, on the trench's floor in a trench. A gate only counts if
+you go through it dived: on the surface you just pass over it, and a message says to dive. An underwater
+Regatta is against the other kinds of submarine (the military one only where the whole course is deep enough
+for it), all dived. Underwater courses keep their own best times, and their medals go by your sub's own top
+speed dived. At periscope depth or on the surface it's an ordinary trial.
+
+Your best time on each course is kept. A trial is run in one boat: from the countdown to the finish you can't
+change boats (the Boats panel, {kbd}`V`, {kbd}`R` and {kbd}`B` say so). In a shared world, a Sprint, Grand Tour or
+Regatta asks the players near you to race it with you: see [racing together](multiplayer.md#racing-together).
 
 ### Ghosts
 

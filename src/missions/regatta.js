@@ -1,4 +1,4 @@
-// The regatta: a gate race against three rival crews in boats like yours.
+// The regatta: a gate race against three rival crews in boats like yours (under water: subs of the other kinds).
 // Each rival is a full player-type boat (same hull, same physics) driven along
 // the course's centreline in its own lane: looking ahead along the path,
 // easing off for bends, backing out if it gets stuck. Their skill is a little
@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { sdfWorld } from '../world/layout.js';
+import { PLAYER_BOATS } from '../boats/playerBoats.js';
+import { deepFor } from '../boats/deepSubs.js';
 
 const NAMES = ['Rossi', 'Verde', 'Viola']; // the rival crews
 const COLORS = [0xd8342c, 0x2e9b45, 0x8e3bbf]; // ...and the pennants they fly
@@ -35,31 +37,48 @@ export class Regatta {
     return this.rivals.length > 0;
   }
 
-  /** line up n rivals around the player's start; path: [{x, z, s}] along the course */
-  start(type, path, startPos, finishS, player) {
+  /** the rival subs for an underwater regatta in a `type`: the other kinds, the military one only where the whole
+   * course is deep enough for it, filled up to three with mini-subs and tourist subs */
+  static subRivals(type, path) {
+    const fits = (t) => path.every((q, i) => i % 4 || deepFor(t, q.x, q.z) > 0);
+    const out = ['minisub', 'tourist', 'military'].filter((t) => t !== type && fits(t));
+    for (let k = 0; out.length < 3; k++) out.push(k % 2 ? 'tourist' : 'minisub');
+    return out;
+  }
+
+  /** line up n rivals around the player's start; path: [{x, z, s}] along the course.
+   *  under: { type, v } for an underwater regatta: rival subs racing dived, at about your sub's pace */
+  start(type, path, startPos, finishS, player, under = null) {
     this.clear();
     this.path = path;
     this.finishS = finishS;
     this.finished = [];
+    this.refV = under ? under.v : Infinity;
+    const types = under ? Regatta.subRivals(type, path) : [type, type, type];
     const h = startPos.h, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
-    const L = player.spec.length, B = player.beam;
+    // (spaced for the biggest boat on the grid)
+    const L = Math.max(player.spec.length, ...types.map((t) => PLAYER_BOATS[t].length || 0));
+    const B = Math.max(player.beam, ...types.map((t) => (PLAYER_BOATS[t].halfBeam || 0) * 2));
     // a staggered grid: beside the player if there's room, then behind
     const slots = [[1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1], [0, -2], [1, -2], [-1, -2], [0, -3]];
     let k = 0;
     for (const [side, row] of slots) {
       if (this.rivals.length >= 3) break;
+      const t = types[k];
       const x = startPos.x + rx * side * (B + 1.4) + fx * row * (L + 3);
       const z = startPos.z + rz * side * (B + 1.4) + fz * row * (L + 3);
-      if (sdfWorld(x, z) < B * 0.5 + 0.6) continue;
+      if (under ? !deepFor(t, x, z) : sdfWorld(x, z) < B * 0.5 + 0.6) continue;
       if (Math.hypot(x - startPos.x, z - startPos.z) < B) continue;
-      const b = new PlayerBoat(this.scene, this.material, type);
+      const b = new PlayerBoat(this.scene, this.material, t);
       b.isPlayer = false;
-      b.root.add(pennant(COLORS[k], player.spec.length));
+      b.root.add(pennant(COLORS[k], PLAYER_BOATS[t].length || player.spec.length));
       b.place(x, z, h);
+      const depth = under ? deepFor(t, x, z) : 0;
+      if (under) { b.lift = -depth; b.submerged = true; }
       b.updateVisual(0);
       const lane = side * Math.min(1.6, B * 0.6);
       this.rivals.push({
-        b, lane, grid: { x, z }, name: NAMES[k],
+        b, lane, grid: { x, z }, name: NAMES[k], sub: under ? t : null, depth,
         skill: 0.86 + 0.1 * Math.random(), s: 0, i: 0, stuck: 0, back: 0, done: false,
       });
       k++;
@@ -124,7 +143,7 @@ export class Regatta {
       // the bend ahead sets the pace
       const p1 = this._at(r.s + 6, r.i), p2 = this._at(r.s + 6 + Math.max(18, v * 2), r.i);
       const bend = Math.acos(Math.max(-1, Math.min(1, p1.dx * p2.dx + p1.dz * p2.dz)));
-      const vT = (b.vTop || 10) * (r.skill + push) * Math.max(0.35, 1 - bend * 0.6) * (Math.abs(err) > 0.7 ? 0.5 : 1);
+      const vT = Math.min(b.vTop || 10, this.refV) * (r.skill + push) * Math.max(0.35, 1 - bend * 0.6) * (Math.abs(err) > 0.7 ? 0.5 : 1);
       let throttle = vT > v + 0.3 ? 1 : v > vT + 1 ? -0.5 : 0.35;
       let steer = Math.max(-1, Math.min(1, -err * 2.4));
       // wedged: back out with the wheel the other way, then carry on
@@ -132,6 +151,15 @@ export class Regatta {
       if (r.stuck > 2) { r.back = 1.3; r.stuck = 0; }
       if (r.back > 0) { r.back -= dt; throttle = -0.8; steer = -steer; }
       b.step(dt, { throttle, steer, boost: false });
+    }
+    // rival subs hold the depth a dived sub of their kind holds here (as the deep subs do: boats/deepSubs.js)
+    for (const r of this.rivals) {
+      if (!r.sub) continue;
+      const want = deepFor(r.sub, r.b.x, r.b.z) || r.depth;
+      r.depth += Math.max(-3 * dt, Math.min(3 * dt, want - r.depth));
+      r.b.lift = -r.depth;
+      r.b.submerged = true;
+      r.b.fixedAttitude = true; // (under water: level, no waves to rock it)
     }
   }
 

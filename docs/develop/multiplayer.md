@@ -9,6 +9,7 @@ in memory on the one server, relayed over a WebSocket.</p>
 mp.js                 the relay (server.js and the Vite dev server attach it): rooms per seed, GET /api/worlds
 src/net/net.js        the game's side: connect, send your boat, draw the others, the sky, the bumps
 src/net/remoteBoats.js  another player's boat: a PlayerBoat in their look, slid between packets, a name tag
+src/net/race.js       a shared race: invites, the line-up, places and the results board, on top of missions/trials.js
 src/net/chat.js       the chat box
 src/net/lobby.js      the Worlds panel
 src/net/filter.js     cleanChat / cleanNick on the `obscenity` library's English list, used by the server (the one that counts) and the game
@@ -29,6 +30,7 @@ JSON over one socket, `ws(s)://<host>/mp?seed=<hex>&nick=<name>`.
 | `sky` `{ sky: { clock, cycle, dm, wx, tide } }` | every 3 s, from the opener only | kept for joiners, relayed |
 | `chat` `{ text }` | a line | filtered, one per 2 s, sent to everyone (sender too) |
 | `where`, `nick`, `kick` | for the lobby; a new name; the opener removing someone | a name at most every 5 s |
+| `race` `{ op, to: [ids], rid, … }` | a shared race (below): `invite` (type, boat), `join`, `go` (course, slots, racers), `gate` (i), `res` (time, or null: out) | each `op`'s fields checked (`cleanRace`), passed only to the ids in `to` |
 
 The server sends `welcome` (your id, the opener, the room's sky, who's there), `join`, `leave`, `host` (the
 opener left: the next to have joined takes over), the relayed `s` / `look` / `sky` / `chat` / `nick`, and
@@ -53,6 +55,18 @@ opener left: the next to have joined takes over), the relayed `s` / `look` / `sk
 - **No pause:** `game._shared` (`mp.on`) turns off the single-player stops: `paused` (menus, photo mode) and the
   camera hold in `frame()`, and `_onTabHidden` (which otherwise stops your boat and the sound) only catches the
   clock up on coming back.
+- **Shared races** (`SharedRace`, `game.race`): `game.startTrial` in a shared world calls `race.invite(type)` for a
+  Sprint, Tour or Regatta, which asks the players within 300 m it can see (`invite`, named by id). An invite shows
+  as the `ui.ask` card; *Take it* sends `join`. After 10 s the starter runs `startTrial(…, solo)` (the course is
+  made as usual), works out places behind it on the start (`_lineUp`: beside the starter first, then rows of two
+  or one, each checked against `sdfWorld` for the starter's boat) and sends `go` with the course (gates rounded,
+  well under the 2 KB cap) to those who joined. Each joiner keeps its boat (`home`), takes the starter's
+  (`setBoat`), runs the same course (`startTrial(type, …, course, true)`) and moves `trials.startPos` to its own
+  slot. Each game runs its own race: it sends `gate` and `res`, and works out `trials.place` from the others'
+  gates and positions (`trials.shared` shows it for any kind; `race.humans` keeps the Regatta's computer crews
+  away). The first `res` starts a 60 s cutoff; your finish or quitting (the trial no longer active) ends your
+  race: your boat back, and `ui.raceBoard` in the result card. A player leaving counts as out. `boatLocked()`
+  (`game/boats.js`) refuses boat changes during any trial, and while waiting for a race's start.
 - **Map:** `mp.markers()` adds `kind: 'player'` markers to `_markers()`, drawn by the minimap.
 
 ## Limits
@@ -63,6 +77,9 @@ opener left: the next to have joined takes over), the relayed `s` / `look` / `sk
 ## Tests
 
 `tests/unit/mp.test.mjs` runs the relay on a spare port with real sockets (two players, separate worlds, chat,
-the sky and its hand-over, removing someone, full worlds, the per-address cap) and the filter. The smoke check
+the sky and its hand-over, removing someone, full worlds, the per-address cap, a shared race's messages reaching only
+the players named) and the filter. The smoke check
 `multiplayer: …` joins a world a scripted WebSocket player opened, and checks its sky, its boat alongside, the
-map marker, a bump, chat both ways and leaving.
+map marker, a bump, chat both ways and leaving. `multiplayer races: …` has the scripted player invite the game
+(asked, lined up in its boat, locked in it, out with the board up and its own boat back), then be invited to a
+Regatta the game starts (sent the course and its place; no computer crews).

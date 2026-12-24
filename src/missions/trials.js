@@ -8,6 +8,8 @@ import { GateSet } from './gates.js';
 import { getSeed, seedToHex } from '../core/rng.js';
 import { sdfWorld, toGrid } from '../world/layout.js';
 import { nearGiant } from '../world/islandLayout.js';
+import { DeepPlanner, deepEnough } from './deepCourse.js';
+import { deepFor } from '../boats/deepSubs.js';
 
 export const TRIALS = {
   sprint: { name: 'Sprint', length: 600, gateEvery: 85 },
@@ -39,7 +41,8 @@ export class Trials {
     this.onRaceEnd = hooks.onRaceEnd || (() => {});
     this.onFinish = hooks.onFinish || (() => {}); // (time) a Sprint, Tour or Regatta completed
     this.onGate = hooks.onGate || (() => {}); // (index passed, time)
-    this.place = 1; // regatta: your place, kept up to date by the game
+    this.place = 1; // regatta: your place, kept up to date by the game (or by a shared race, src/net/race.js)
+    this.shared = false; // a race with other players: your place shows whatever the kind
     this.state = 'idle';
     this.bests = loadBests();
   }
@@ -49,20 +52,26 @@ export class Trials {
   }
 
   _bestKey(type) {
-    return `${seedToHex(getSeed())}:${type}`;
+    return `${seedToHex(getSeed())}:${type}${this.under ? ':under' : ''}`;
   }
 
-  /** course: replay a recorded course ({ gates, start, path }) instead of making a new one;
-   *  random: a seeded generator, for a course that comes out the same every time (the daily) */
-  start(type, player, course = null, random = null) {
+  /** course: replay a recorded course ({ gates, start, path, under }) instead of making a new one;
+   *  random: a seeded generator, for a course that comes out the same every time (the daily);
+   *  under: { type, v } for a sub dived deep (its type, its top speed dived): an underwater course */
+  start(type, player, course = null, random = null, under = null) {
     this.cancel(null);
     const def = TRIALS[type];
     this.type = type;
     this.def = def;
+    // underwater: through open deep water, the gates down at the depth a dived sub holds (a replayed course says so)
+    this.under = course ? (course.under && under ? under : null) : under;
     if (course && def.length !== Infinity) return this._startCourse(player, course);
     // by a giant island the route runs up one of its rivers; otherwise through the canals
     const [pgx, pgz] = toGrid(player.x, player.z);
-    this.planner = nearGiant(pgx, pgz, 900) ? RiverPlanner.near(player.x, player.z, 6000) : null;
+    if (this.under) {
+      this.planner = new DeepPlanner(this.under.type, player.x, player.z, player.heading, random || Math.random);
+      if (!this.planner.ok) return false;
+    } else this.planner = nearGiant(pgx, pgz, 900) ? RiverPlanner.near(player.x, player.z, 6000) : null;
     if (!this.planner) {
       this.planner = new PathFollower({ lane: () => 0, straightBias: 1.3, ...(random ? { random } : {}) });
       if (!this.planner.startNear(player.x, player.z, player.heading)) return false;
@@ -81,11 +90,12 @@ export class Trials {
     this.gates.build(this.route);
     // line up just in front of the first gate, facing it
     const g0 = this.route[0];
-    let back = 18;
+    let back = this.under ? 24 : 18;
     while (back > 5) {
       const x = g0.x - g0.dx * back, z = g0.z - g0.dz * back;
       let clear = true;
-      for (let k = -1; k <= 1; k++) if (sdfWorld(x + g0.dz * k * player.beam * 0.6, z - g0.dx * k * player.beam * 0.6) < player.beam * 0.6 + 0.4) clear = false;
+      if (this.under) clear = deepEnough(this.under.type, x, z, this.planner.trench);
+      else for (let k = -1; k <= 1; k++) if (sdfWorld(x + g0.dz * k * player.beam * 0.6, z - g0.dx * k * player.beam * 0.6) < player.beam * 0.6 + 0.4) clear = false;
       if (clear) break;
       back -= 3;
     }
@@ -95,7 +105,7 @@ export class Trials {
 
   _startCourse(player, c) {
     this.planner = null;
-    this.route = c.gates.map((g) => ({ ...g }));
+    this.route = c.gates.map((g) => this._depth({ ...g }));
     this.route[this.route.length - 1].finish = true;
     this.path = c.path ? c.path.map((q) => ({ ...q })) : [{ x: c.start.x, z: c.start.z, s: 0 }];
     this.gates.build(this.route);
@@ -109,7 +119,7 @@ export class Trials {
     this.course = def.length === Infinity ? null : {
       type: this.type, start: { ...this.startPos },
       gates: this.route.map(({ x, z, dx, dz, w, dist, finish }) => ({ x, z, dx, dz, w, dist, finish })),
-      path: def.race ? this.path : null,
+      path: def.race ? this.path : null, under: !!this.under,
     };
     player.place(this.startPos.x, this.startPos.z, this.startPos.h);
     this.onTeleport();
@@ -120,7 +130,8 @@ export class Trials {
     this.countdown = 3.2;
     this.lastBeep = 4;
     this.state = 'countdown';
-    this.ui.trialShow(def.name);
+    this.ui.trialShow(this.under ? `Underwater ${def.name}` : def.name);
+    this.diveNag = 0;
     if (def.race) {
       // run the path on a little past the finish so rivals aim through it (a replayed course has it already)
       const c = { ...this.cursor };
@@ -134,6 +145,14 @@ export class Trials {
       this.onRace(this);
     }
     return true;
+  }
+
+  // a gate's height: on the water, or (underwater) down at the depth the sub holds there, and as tall as the sub
+  _depth(g) {
+    const u = this.under;
+    g.y = u ? -(deepFor(u.type, g.x, g.z) || 6) : 0;
+    if (u) g.sub = u.type;
+    return g;
   }
 
   _nextGate() {
@@ -152,10 +171,10 @@ export class Trials {
         const l = Math.hypot(dx, dz) || 1;
         dx /= l; dz /= l;
         c.since = 0;
-        return { x: w.x, z: w.z, dx, dz, w: Math.max(5, Math.min(16, w.hw * 2 - 1.2)), dist: c.acc };
+        return this._depth({ x: w.x, z: w.z, dx, dz, w: Math.max(5, Math.min(16, w.hw * 2 - 1.2)), dist: c.acc });
       }
     }
-    return { x: c.x, z: c.z, dx: 0, dz: 1, w: 8, dist: c.acc };
+    return this._depth({ x: c.x, z: c.z, dx: 0, dz: 1, w: 8, dist: c.acc });
   }
 
   cancel(reason) {
@@ -205,7 +224,12 @@ export class Trials {
     const crossed = this.prevSide !== null && this.prevSide < 0 && side >= 0 && lat < g.w / 2 + 1.5;
     this.prevSide = side;
     const dist = Math.hypot(rx, rz);
-    if (this.state === 'running' && (crossed || dist < Math.max(2.5, g.w * 0.3))) this._passGate(player);
+    // (an underwater gate counts only for a sub dived to it, give or take 8 m: up on the surface it's swum over)
+    const atDepth = !this.under || (player.submerged && Math.abs((player.lift || 0) - g.y) < 8);
+    if (this.state === 'running' && (crossed || dist < Math.max(2.5, g.w * 0.3)) && !atDepth) {
+      this.diveNag -= dt;
+      if (this.diveNag <= 0) { this.diveNag = 3; this.ui.toast('⬇ Dive deep (E): the gates are under water', 2200); }
+    } else if (this.state === 'running' && (crossed || dist < Math.max(2.5, g.w * 0.3))) this._passGate(player);
     else if (dist > 320) this.cancel('Trial abandoned: off course');
 
     const next = this.gates.gates[this.active_i];
@@ -219,7 +243,7 @@ export class Trials {
         bearing, dist: Math.hypot(next.x - player.x, next.z - player.z),
         best: this.bests[this._bestKey(this.type)],
         timeAttack: !!this.def.startTime,
-        place: this.def.race ? this.place : null,
+        place: this.def.race || this.shared ? this.place : null,
       });
     }
   }
@@ -249,7 +273,9 @@ export class Trials {
     if (this.def.race) return this._finishRace();
     const len = this.route[this.route.length - 1].dist;
     const avg = len / this.time;
-    const medal = (MEDALS.find(([, v]) => avg >= v) || [null])[0];
+    // (under water, by the sub's own top speed dived: the boats' marks are out of any sub's reach)
+    const marks = this.under ? MEDALS.map(([m], k) => [m, this.under.v * [0.85, 0.72, 0.6][k]]) : MEDALS;
+    const medal = (marks.find(([, v]) => avg >= v) || [null])[0];
     const key = this._bestKey(this.type);
     const prev = this.bests[key];
     const record = prev === undefined || this.time < prev;
@@ -264,7 +290,7 @@ export class Trials {
     this.ui.trialResult({
       name: this.def.name, type: this.type, time: this.time, medal, record, best: this.bests[key],
       detail: `${(len / 1000).toFixed(2)} km at ${(avg * 1.94384).toFixed(1)} kn average`,
-      targets: MEDALS.map(([m, v]) => `${m} ${fmtTime(len / v)}`).join(' · '),
+      targets: marks.map(([m, v]) => `${m} ${fmtTime(len / v)}`).join(' · '),
     });
   }
 

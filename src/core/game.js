@@ -84,11 +84,12 @@ import { boatsMethods } from './game/boats.js';
 import { travelMethods } from './game/travel.js';
 import { lionsMethods } from './game/lions.js';
 import { hudMethods } from './game/hud.js';
-import { passesUnder } from '../boats/submarine.js';
+import { passesUnder, SUBS } from '../boats/submarine.js';
 import { DeepSubs } from '../boats/deepSubs.js';
 import { BoatPreview } from '../ui/boatPreview.js';
 import { Underwater } from '../environment/underwater.js';
 import { Multiplayer } from '../net/net.js';
+import { SharedRace } from '../net/race.js';
 import { Chat } from '../net/chat.js';
 import { Lobby } from '../net/lobby.js';
 
@@ -281,19 +282,22 @@ export class Game {
     this.trials = new Trials(this.scene, {
       ui: this.ui, audio: this.audio,
       onFinish: (time) => {
+        this.race.finish(time); // (a shared race: your place, sent to the others)
         const r = this.ghosts.finish(seedToHex(getSeed()), time);
         if (r) this._lastCourse = { id: r.id, run: r.run };
         this._ghostImproved = r ? r.improved : false;
         if (this.dailyRun && this.dailyRun.event === 'sprint' && this.trials.type === 'sprint') this._dailyDone('sprint', time);
       },
       onGate: (i, t) => {
+        this.race.gate(i);
         const d = this.ghosts.split(i, t);
         if (d !== null) this.ui.toast(`👻 ${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} s ${d <= 0 ? 'ahead of' : 'behind'} the ghost`, 1600);
       },
       onTeleport: () => { this.wakes.forEach((w) => w.clear()); this.spray.clear(); this.player.updateVisual(0); this.rig.snap(this.player); },
       onRace: (t) => {
+        if (this.race.humans) return; // (racing other players: they're the rivals)
         const last = t.route[t.route.length - 1];
-        this.regatta.start(this.player.type, t.path, t.startPos, last.dist, this.player);
+        this.regatta.start(this.player.type, t.path, t.startPos, last.dist, this.player, t.under);
         this._raceI = 0;
       },
       onRaceEnd: () => this.regatta.clear(),
@@ -440,6 +444,7 @@ export class Game {
     this.salvage = new Salvage(this.scene);
     // multiplayer: off until you open your world or join one (the Worlds panel)
     this.mp = new Multiplayer(this);
+    this.race = new SharedRace(this); // (a trial raced with the players nearby)
     this.deepSubs = new DeepSubs(this.scene, this.boatMat); // (other subs, down deep only)
     this.boatPreview = new BoatPreview(document.getElementById('boat-preview'), this.boatMat); // (the Boats menu's model)
     this.chat = new Chat(this.mp);
@@ -614,16 +619,33 @@ export class Game {
     this.ui.setBoatRoom((t) => t === this.player.type || (BIG_SHIPS.includes(t) ? !!this.roomFor(t) : this.boatFits(t)));
   }
 
-  /** ghost: a recorded run to race (its course replaces a new one) */
-  startTrial(type, ghost = null, random = null) {
+  /** a trial in a sub dived deep is an underwater one (as is a recorded underwater course, run in a sub): the sub's
+   * type and its top speed dived (thrust cut by cfg.under; drag goes with the square of speed), or null */
+  _underwater(course = null) {
+    const S = this.abilities.special, p = this.player;
+    if (!S || !S.cfg || !SUBS[p.type] || !(course ? course.under : S.deep)) return null;
+    return { type: p.type, v: p.vTop * Math.sqrt(S.cfg.under) };
+  }
+
+  /** ghost: a recorded run to race (its course replaces a new one); course: a shared race's course to run;
+   * solo: start it here and now (in a shared world a Sprint, Tour or Regatta otherwise asks the players near you
+   * first: src/net/race.js) */
+  startTrial(type, ghost = null, random = null, course = null, solo = false) {
     if (!this.started || !TRIALS[type]) return;
+    if (!solo && this.race.pending) return this.ui.toast('A race is already being got ready');
+    if (!solo && this.race.state === 'done') this.race.end(); // (still waiting on the others: a new trial leaves them to it)
+    if (!solo && !ghost && !random && this.race.invite(type)) return;
     if (this.autopilot.enabled) {
       this.autopilot.disable();
       this.ui.setAutopilot(false);
     }
     this.jobs.cancelTaxi('Fare cancelled for the trial', this.player);
     this.ghosts.stop();
-    if (!this.trials.start(type, this.player, ghost ? ghost.course : null, random)) return this.ui.toast('No canal nearby for a trial');
+    const run = ghost ? ghost.course : course, under = this._underwater(run);
+    if (!this.trials.start(type, this.player, run, random, under)) return this.ui.toast(under ? 'Not enough deep water here for an underwater trial' : 'No canal nearby for a trial');
+    // (moved to the start line, a sub goes straight down to the depth it holds there too: in a trench the floor
+    // can be 40 m further down than it was, too far to sink before the first gate)
+    if (under) this.abilities.special.diveNow(this.player);
     if (this.trials.course) this.ghosts.begin(this.trials.course, this.player.type);
     if (ghost) this.ghosts.race(ghost);
   }
@@ -1477,6 +1499,7 @@ export class Game {
       }
       if (this.started) {
         this.trials.update(dt, this.player);
+        this.race.update(dt);
         // record the run, and sail the ghost alongside
         const T = this.trials;
         if (T.state === 'running') this.ghosts.record(dt, T.time, this.player, T.active_i);

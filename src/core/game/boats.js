@@ -44,9 +44,18 @@ export const boatsMethods = {
     if (type === 'gondola' && this.started) this.ui.toast(IS_TOUCH ? '🚣 Tap Row each time the oar comes forward (the marker in the green)' : '🚣 You row: tap W each time the oar comes forward (the marker in the green). S is a back stroke', 4500);
   },
 
+  /** no changing boats in a trial, solo or shared (its time belongs to one boat), nor while waiting for a shared
+   * race to start (you'll be put in the starter's boat). true (and says so) when locked */
+  boatLocked() {
+    if (!this.trials.active && !this.race.pending) return false;
+    this.ui.toast(this.trials.active ? 'No changing boats during a trial' : 'No changing boats: you’re waiting for a race');
+    return true;
+  },
+
   /** a player-chosen switch (menu, V, R): only if there's room */
   switchBoat(type) {
     if (type === this.player.type) return true;
+    if (this.boatLocked()) { this.ui.setSeg('m-boat', this.player.type); return false; }
     if (this.player.lift > 2 || this.player.submerged) {
       this.ui.toast(this.player.submerged ? 'Surface first' : 'Land first');
       this.ui.setSeg('m-boat', this.player.type);

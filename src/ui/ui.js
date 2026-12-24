@@ -1172,9 +1172,45 @@ export class UI {
     $('res-best').textContent = r.record ? 'New personal best!' : r.gates !== undefined ? `Best: ${r.best} gates` : `Best: ${fmtTime(r.best)}`;
     $('res-targets').textContent = r.targets;
     $('res-ghost-row').style.display = r.type === 'timeattack' ? 'none' : '';
+    $('res-board').classList.toggle('hidden', !this._board); // (a shared race's board, when there is one)
     $('trial-result').classList.remove('hidden');
   }
+  /** a shared race's board in the result card (src/net/race.js): rows { nick, you, time (s; null out; undefined
+   * still racing) } in place order. o: { open (show the card if it isn't up: you're out), going (s left for the
+   * rest; -1 still racing, no cutoff yet; 0 all in), out, name } */
+  raceBoard(rows, o) {
+    const list = $('rb-list');
+    list.replaceChildren(...rows.map((r, k) => {
+      const li = document.createElement('li');
+      li.className = (r.you ? 'you ' : '') + (r.time > 0 ? 'home' : r.time === null ? 'out' : 'going');
+      const pl = document.createElement('b'), n = document.createElement('span'), t = document.createElement('span');
+      pl.textContent = r.time > 0 ? `${k + 1}` : '–'; // (rows come in place order: those home first)
+      n.textContent = r.you ? `${r.nick} (you)` : r.nick;
+      t.textContent = r.time > 0 ? fmtTime(r.time) : r.time === null ? 'out' : 'racing…';
+      li.append(pl, n, t);
+      return li;
+    }));
+    $('rb-note').textContent = o.going > 0 ? `${Math.ceil(o.going)} s left for the rest to finish` : o.going < 0 ? 'Still racing' : 'Final results';
+    this._board = true; // (until the card's closed)
+    if (this.resultOpen || o.open) $('res-board').classList.remove('hidden');
+    if (o.open && !this.resultOpen) {
+      // out of it (quit, off course, or the time ran out): a card with just the board
+      this.resultOpen = true;
+      document.body.classList.add('menu-open');
+      $('res-medal').textContent = '🏁';
+      $('res-title').textContent = `${o.name} race`;
+      $('res-time').textContent = o.out ? 'Out' : '—';
+      $('res-detail').textContent = o.out ? 'You’re out of this one' : '';
+      $('res-best').textContent = '';
+      $('res-targets').textContent = '';
+      $('res-ghost-row').style.display = 'none';
+      $('trial-result').classList.remove('hidden');
+    }
+  }
+
   hideResult() {
+    $('res-board').classList.add('hidden');
+    this._board = false;
     this.resultOpen = false;
     if (!this.menuOpen) document.body.classList.remove('menu-open');
     $('trial-result').classList.add('hidden');

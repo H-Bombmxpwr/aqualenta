@@ -562,6 +562,128 @@ export const CHECKS = [
     }
   }],
 
+  ['underwater trials: dived deep, the gates are down there (a lake, then a trench’s floor), count only dived, and the regatta’s rivals are subs', async (page) => {
+    for (const place of ['lake', 'deepTrench']) {
+      await reset(page); // (a fresh sub each time: one still deep from the last place would go up on E)
+      await teleport(page, place);
+      await page.ev(`(${G}.switchBoat('minisub'), 1)`); await sleep(800);
+      await page.ev(`(${G}.action('ability'), 1)`); await sleep(1500);
+      await page.ev(`(${G}.action('ability'), 1)`); await sleep(8000);
+      ok(await page.ev(`${G}.abilities.special.deep`), `the mini-sub didn't get down deep in the ${place}`);
+      await page.ev(`(${G}.startTrial('sprint'), 1)`); await sleep(500);
+      const t = JSON.parse(await page.ev(`(() => { const T = ${G}.trials; return JSON.stringify({ under: !!T.under, ys: T.route.map((g) => g.y), lift: ${G}.player.lift, name: document.getElementById('trial-name').textContent }); })()`));
+      const floor = place === 'deepTrench' ? -50 : -10; // (a lake: the mini-sub's 22 m; a trench: its floor, ~70 m)
+      ok(t.under && t.name === 'Underwater Sprint' && t.ys.every((y) => y < floor) && Math.abs(t.lift - t.ys[0]) < 8, `not an underwater course in the ${place}: ${j(t)}`);
+      // through the first gate on the surface: not counted; dived: counted
+      const pass = JSON.parse(await page.ev(`(() => { const g = ${G}, T = g.trials, q = T.gates.gates[0], p = g.player, h = Math.atan2(q.dx, q.dz);
+        T.state = 'running';
+        const through = () => { p.place(q.x - q.dx * 8, q.z - q.dz * 8, h); T.update(0.016, p); p.place(q.x + q.dx * 6, q.z + q.dz * 6, h); T.update(0.016, p); return T.active_i; };
+        const lift = p.lift; p.lift = 0; p.submerged = false;
+        const surf = through();
+        p.lift = lift; p.submerged = true;
+        return JSON.stringify({ surf, dived: through() }); })()`));
+      ok(pass.surf === 0 && pass.dived === 1, `an underwater gate counted on the surface, or not dived: ${j(pass)}`);
+      await page.ev(`(${G}.trials.cancel(null), 1)`);
+      await page.ev(`(${G}.startTrial('regatta'), 1)`); await sleep(1500);
+      const r = JSON.parse(await page.ev(`JSON.stringify(${G}.regatta.rivals.map((r) => [r.sub, r.b.lift]))`));
+      ok(r.length >= 2 && r.every(([s, l]) => s && l < -5) && r.some(([s]) => s !== 'minisub'), `the regatta's rivals aren't other subs, dived: ${j(r)}`);
+      await page.ev(`(${G}.trials.cancel(null), 1)`);
+    }
+    await reset(page);
+  }],
+
+  ['multiplayer races: asked to race, lined up in the starter’s boat, locked in it, out and back; starting one asks the others', async (page) => {
+    await reset(page);
+    await teleport(page, 'grand');
+    const origin = await page.ev('location.origin');
+    const seed = await page.ev(`${G}.mp.seedHex`);
+    const bot = new WebSocket(`${origin.replace(/^http/, 'ws')}/mp?seed=${seed}&nick=Bot`);
+    const got = [];
+    bot.addEventListener('message', (e) => got.push(JSON.parse(e.data)));
+    await new Promise((r, x) => { bot.addEventListener('open', r); bot.addEventListener('error', x); });
+    const say = (m) => bot.send(JSON.stringify(m));
+    const race = (op) => got.filter((m) => m.t === 'race' && m.op === op);
+    try {
+      await sleep(300);
+      const botId = got.find((m) => m.t === 'welcome').id;
+      await page.ev(`(${G}.mp.setNick('Tester'), ${G}.mp.open(), 1)`);
+      await page.waitFor(() => page.ev(`${G}.mp.on`), 15000, 'the game to join the world');
+      const me = await page.ev(`${G}.mp.id`);
+      // a real course from here (made by the trial itself, then put away), for the bot to send as its own
+      const course = JSON.parse(await page.ev(`(() => { const g = ${G}; g.trials.start('sprint', g.player); const c = g.trials.course, s = c.start; g.trials.cancel(null);
+        return JSON.stringify({ s: [s.x, s.z, s.h], g: c.gates.map((q) => [q.x, q.z, q.dx, q.dz, q.w, q.dist]) }); })()`));
+      const p0 = JSON.parse(await page.ev(`JSON.stringify({ x: ${G}.player.x, z: ${G}.player.z, h: ${G}.player.heading })`));
+      const near = async () => { for (let i = 0; i < 8; i++) { say({ t: 's', d: [p0.x + 15, p0.z, p0.h, 0, 0, 0, 0] }); await sleep(100); } };
+      await near();
+      // 1. the bot starts a Sprint: the game is asked (Y), joins, and is lined up in the bot's runabout
+      say({ t: 'race', op: 'invite', to: [me], rid: 7, type: 'sprint', boat: 'runabout' });
+      await sleep(500);
+      ok((await page.ev(`${G}.ui.asking`)) === 'race7', 'the game was not asked to race');
+      await page.ev(`(${G}.ui.answer(true), 1)`);
+      await sleep(400);
+      ok(race('join').length === 1, 'joining never reached the starter');
+      const slot = [course.s[0] - 6, course.s[1] - 6];
+      say({ t: 'race', op: 'go', to: [me], rid: 7, type: 'sprint', boat: 'runabout', course, racers: [botId, me], slots: [[me, slot[0], slot[1], course.s[2]]] });
+      await sleep(800);
+      const on = JSON.parse(await page.ev(`(() => { const g = ${G}, p = g.player; const swap = g.switchBoat('dinghy');
+        return JSON.stringify({ type: p.type, active: g.trials.active, shared: g.trials.shared, d: Math.hypot(p.x - ${slot[0]}, p.z - ${slot[1]}), swap, after: p.type, state: g.race.state }); })()`));
+      ok(on.type === 'runabout' && on.active && on.shared && on.d < 1.5 && on.state === 'racing', `not lined up in the starter's boat on its place: ${j(on)}`);
+      ok(on.swap === false && on.after === 'runabout', `changed boats in the middle of a race: ${j(on)}`);
+      // the bot gets home first; the game quits: out, its own boat back, and a board of both
+      say({ t: 'race', op: 'gate', to: [me], rid: 7, i: 0 });
+      say({ t: 'race', op: 'res', to: [me], rid: 7, time: 40 });
+      await sleep(400);
+      await page.ev(`(${G}.action('trial'), 1)`);
+      await sleep(600);
+      const out = JSON.parse(await page.ev(`JSON.stringify({ type: ${G}.player.type, active: ${G}.trials.active, card: !document.getElementById('trial-result').classList.contains('hidden'),
+        board: [...document.querySelectorAll('#rb-list li')].map((li) => li.textContent), state: ${G}.race.state })`));
+      ok(out.type === 'dinghy' && !out.active && out.card, `out of the race, but not back in the dinghy with the board up: ${j(out)}`);
+      ok(out.board.length === 2 && /Bot/.test(out.board[0]) && /0:40/.test(out.board[0]) && /out/.test(out.board[1]), `the board reads: ${j(out.board)}`);
+      ok(race('res').some((m) => m.time === null), 'the bot never heard the game was out');
+      await page.ev(`(${G}.ui.hideResult(), 1)`);
+      // 2. the game starts a Regatta: the bot nearby is asked, joins, and is sent the course; no computer rivals
+      got.length = 0;
+      await near();
+      await page.ev(`(${G}.startTrial('regatta'), 1)`);
+      await sleep(400);
+      const inv = race('invite')[0];
+      ok(inv && inv.type === 'regatta' && inv.boat === 'dinghy', `the bot wasn't asked to the regatta: ${j(inv)}`);
+      say({ t: 'race', op: 'join', to: [me], rid: inv.rid });
+      await page.waitFor(() => page.ev(`${G}.trials.active`), 14000, 'the regatta to start after the answers');
+      await sleep(300);
+      const go = race('go')[0];
+      const st = JSON.parse(await page.ev(`JSON.stringify({ type: ${G}.trials.type, rivals: ${G}.regatta.active, shared: ${G}.trials.shared })`));
+      ok(go && go.course.g.length > 3 && go.slots.length === 1 && go.slots[0][0] === botId, `the bot wasn't sent the course and its place: ${j(go)}`);
+      ok(st.type === 'regatta' && !st.rivals && st.shared, `a shared regatta should have only the players: ${j(st)}`);
+      ok(await page.ev(`${G}.ui.asking`) === null, 'the starter was asked to its own race');
+      say({ t: 'race', op: 'res', to: [me], rid: inv.rid, time: null });
+      await sleep(300);
+      await page.ev(`(${G}.trials.cancel(null), 1)`);
+      await sleep(300);
+      // 3. an underwater race: the game, in its dinghy on a lake, joins and starts in the bot's mini-sub, dived
+      await page.ev(`(${G}.ui.hideResult(), ${G}.race.end(), 1)`);
+      await reset(page);
+      await teleport(page, 'lake');
+      const deep = JSON.parse(await page.ev(`(() => { const g = ${G}; g.trials.start('sprint', g.player, null, null, { type: 'minisub', v: 10 }); const c = g.trials.course, s = c.start; g.trials.cancel(null);
+        return JSON.stringify({ s: [s.x, s.z, s.h], g: c.gates.map((q) => [q.x, q.z, q.dx, q.dz, q.w, q.dist]) }); })()`));
+      got.length = 0;
+      say({ t: 'race', op: 'invite', to: [me], rid: 9, type: 'sprint', boat: 'minisub', under: true });
+      await sleep(500);
+      await page.ev(`(${G}.ui.answer(true), 1)`);
+      await sleep(400);
+      say({ t: 'race', op: 'go', to: [me], rid: 9, type: 'sprint', boat: 'minisub', under: true, course: deep, racers: [botId, me], slots: [[me, deep.s[0], deep.s[1], deep.s[2]]] });
+      await sleep(800);
+      const sub = JSON.parse(await page.ev(`JSON.stringify({ type: ${G}.player.type, under: !!${G}.trials.under, sub: ${G}.player.submerged, lift: ${G}.player.lift, gy: ${G}.trials.route[0].y })`));
+      ok(sub.type === 'minisub' && sub.under && sub.sub && sub.lift < -10 && Math.abs(sub.lift - sub.gy) < 8, `an underwater race's joiner wasn't put in the sub, dived to the gates: ${j(sub)}`);
+      await page.ev(`(${G}.action('trial'), 1)`);
+      await sleep(400);
+    } finally {
+      bot.close();
+      await page.ev(`(${G}.ui.hideResult(), ${G}.race.end(), ${G}.mp.want && ${G}.mp.leave(), 1)`);
+      await reset(page);
+    }
+  }],
+
   ['the guided voyage: to the practice world, a step, and home again', async (page) => {
     const home = await page.ev('location.hash');
     await page.ev(`(${G}.tutorial.start(), 1)`);

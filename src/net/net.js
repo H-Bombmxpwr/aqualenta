@@ -87,6 +87,9 @@ export class Multiplayer {
 
   kick(id) { if (this.isHost) this._send({ t: 'kick', id }); }
 
+  /** a shared race's message (src/net/race.js), to the players it names */
+  race(m) { if (this.on) this._send({ t: 'race', ...m }); }
+
   mute(id, on) { if (on) this.muted.add(id); else this.muted.delete(id); this._changed(); }
 
   // ---- the connection ----
@@ -118,6 +121,7 @@ export class Multiplayer {
     this.state = 'off';
     this.id = this.host = null;
     if (hadSky) this._ownSky();
+    if (this.g.race) this.g.race.offline();
     this._changed();
   }
 
@@ -159,6 +163,7 @@ export class Multiplayer {
       case 'leave': {
         const r = this.others.get(m.id);
         if (r) { this.g.ui.toast(`${r.nick} left`, 2500); r.dispose(); this.others.delete(m.id); this.muted.delete(m.id); }
+        if (this.g.race) this.g.race.left(m.id);
         break;
       }
       case 's': { const r = this.others.get(m.id); if (r) r.push(now, m.d); return; } // (no panel refresh ten times a second)
@@ -172,6 +177,7 @@ export class Multiplayer {
       case 'chat':
         if (!this.muted.has(m.id) && this.onChat) this.onChat({ nick: m.nick, text: m.text, mine: m.id === this.id });
         return;
+      case 'race': if (this.g.race) this.g.race.msg(m); return;
       case 'slow': this.g.ui.toast('One message every two seconds', 1800); return;
       case 'kicked': this.want = false; this._markUrl(false); this.g.ui.toast('The world’s opener removed you: playing alone', 4000); break;
       case 'no':

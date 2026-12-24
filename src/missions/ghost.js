@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { TIDE } from '../environment/tide.js';
+import { deepFor } from '../boats/deepSubs.js';
 
 const STORE = 'acqua-lenta-ghosts-v1';
 const KEEP = 12; // courses remembered
@@ -56,7 +57,7 @@ function unpackLine(p, withHeading) {
 /** a course: { type, gates: [{x,z,dx,dz,w,dist,finish}], start: {x,z,h}, path?: [{x,z,s}] } */
 export function courseId(seedHex, c) {
   let h = 2166136261;
-  const str = seedHex + c.type + c.gates.map((g) => `${Math.round(g.x)},${Math.round(g.z)}`).join(';');
+  const str = seedHex + c.type + (c.under ? 'u' : '') + c.gates.map((g) => `${Math.round(g.x)},${Math.round(g.z)}`).join(';');
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);
 }
@@ -70,6 +71,7 @@ export function encodeChallenge(run) {
     s: packLine(run.samples, true),
   };
   if (c.path) o.p = packLine(c.path.filter((_, i) => i % 2 === 0).map((q) => [q.x, q.z]), false);
+  if (c.under) o.u = 1; // (an underwater course: the gates' depths come from the world again)
   return b64(new TextEncoder().encode(JSON.stringify(o)));
 }
 
@@ -87,7 +89,7 @@ export function decodeChallenge(str) {
     }
     return {
       boat: o.b, time: o.T, splits: o.sp, samples: unpackLine(o.s, true),
-      course: { type: o.t, gates, start: { x: o.st[0], z: o.st[1], h: o.st[2] }, path },
+      course: { type: o.t, gates, start: { x: o.st[0], z: o.st[1], h: o.st[2] }, path, under: !!o.u },
     };
   } catch { return null; }
 }
@@ -186,7 +188,9 @@ export class Ghosts {
     let dh = b[2] - a[2];
     dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     const root = this.boat.root;
-    root.position.set(a[0] + (b[0] - a[0]) * k, TIDE.h + 0.02, a[1] + (b[1] - a[1]) * k);
+    const x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k;
+    // (an underwater run's ghost sub is down at the depth a dived sub holds there)
+    root.position.set(x, TIDE.h + (this.ghost.course.under ? -(deepFor(this.ghost.boat, x, z) || 0) : 0.02), z);
     root.rotation.set(0, a[2] + dh * k, 0);
   }
 

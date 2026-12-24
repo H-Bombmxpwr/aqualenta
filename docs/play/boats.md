@@ -115,6 +115,8 @@ posts, pier piles, dikes and bridge piers, goes all the way down to the bottom; 
   with weed, rocks and shoals of fish, the surface a bright ripple overhead, darker the deeper and the later it is.
 - **Deep trench:** about 70 m down, past every sub's usual limit. Inside its rim the subs dive on down to the floor,
   and the dive light says so. See [the world](world.md) for what lies at the bottom.
+- **Underwater trials:** start a trial dived deep and its gates are down there with you, in a lake or on a trench's
+  floor; a Regatta down there is against the other subs. See [speed trials](activities.md#speed-trials).
 - **It comes up by itself** when the bottom rises ahead (an island's slope, a canal mouth) or the tide goes out,
   and the prompt says why.
 - **Low tide** shuts the canals to diving altogether. **The river locks** are surface only.

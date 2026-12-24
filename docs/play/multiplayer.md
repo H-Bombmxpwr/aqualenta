@@ -39,6 +39,26 @@ played, alone.
 Lions, jobs, money, trophies and the daily challenge stay your own. Traffic boats and fish are each player's
 own too, so they won't line up between you.
 
+## Racing together
+
+Start a **Sprint**, **Grand Tour** or **Regatta** in a shared world and everyone within 300 m of you is asked
+to race it (Time Attack stays your own).
+
+- **The invite:** a card says who's starting what; {kbd}`Y` (*Take it*) joins, {kbd}`X` or waiting turns it
+  down. You have 10 seconds. You're not asked while you're in a trial already, flying or dived. The starter
+  sees who's in, and can call it off with {kbd}`T`. If nobody joins, the starter races alone as usual.
+- **The start:** everyone who joined is put in the **starter's boat**, lined up behind them on the start (side
+  by side where the canal's wide enough), and all go on one countdown. A Regatta raced together has no computer
+  crews: the other players are the rivals. Started in a submarine dived deep, it's an underwater race: those
+  who join are put in the starter's sub, already down at the start (see [speed trials](activities.md#speed-trials)).
+- **The race:** boats bump as anywhere else. Nobody can change boats until the race is over. The bar at the top
+  shows your place. {kbd}`T` quits (you're out).
+- **The finish:** when the first racer crosses the line, the rest have 60 seconds. The results card shows a
+  board of everyone's place and time (or *out*), filled in as they come home. Medals and your best times count
+  as usual; the daily board doesn't. Then you're back in the boat you had before, where you finished.
+
+Players who weren't asked just see the racers speed past.
+
 ## Keeping it friendly
 
 - Messages are at most 120 characters, one every two seconds. Links are removed, and swearing, slurs and sexual words

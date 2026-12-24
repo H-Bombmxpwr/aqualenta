@@ -267,6 +267,21 @@ export class Submarine {
     const t = Math.min(1, Math.max(0, (this.water - LAKE_MAX) / 12));
     return Math.max(c.peri, Math.min(c.maxDeep + Math.max(0, room - c.maxDeep) * t, room));
   }
+  /** dived deep (not just at periscope depth): a trial started like this is an underwater one */
+  get deep() { return this.level === DEEP && this.depth > 3; }
+
+  /** straight down to the deep level here, where there's room (a shared underwater race's joiner, put in this sub
+   * on the start line): true if it's down */
+  diveNow(p) {
+    if (this._room(p) !== DEEP) return false;
+    this.level = DEEP;
+    this.dir = -1;
+    this.depth = this._target();
+    p.lift = -this.depth;
+    p.submerged = true;
+    return true;
+  }
+
   /** in a deep trench: down past the sub's usual limit, or over water deeper than any lake */
   get trench() { return this.water > LAKE_MAX || this.depth > this.cfg.maxDeep + 0.5; }
 

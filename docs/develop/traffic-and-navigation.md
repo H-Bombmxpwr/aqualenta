@@ -98,7 +98,17 @@ at night too.
   set to intercept, and sets up the roadblock at three stars.
 
 `missions/regatta.js`
-: The three rival crews, each driven by a pilot along the course.
+: The three rival crews, each driven by a pilot along the course. In an underwater regatta they are subs of the
+  other kinds (`Regatta.subRivals`: the military one only where the whole course is deep enough for it), holding
+  the depth a dived sub holds (`deepFor`), at no more than your sub's own top speed dived.
+
+`missions/deepCourse.js`
+: An underwater trial's course (`DeepPlanner`): steps of 10 m through water deep enough for the sub to stay down,
+  with room either side for the gates, wandering a little and keeping clear of its own earlier stretch (so the
+  rivals, who place themselves by the nearest bit of course, never jump ahead). Started over a trench, it stays
+  in it. It has the canal planner's `shift()` / `wps` shape, so `trials.js` uses it the same way; gates get their
+  depth (`y`) from `deepFor` and count only for a sub dived within 8 m of it. A sub put on the start line goes
+  straight down to that depth (`Submarine.diveNow`).
 
 `life/festival.js`
 : The festa. Gondolas row a wide circle round the fireworks barge (`life/fireworksBarge.js`).
