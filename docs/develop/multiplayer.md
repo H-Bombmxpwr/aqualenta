@@ -25,7 +25,7 @@ JSON over one socket, `ws(s)://<host>/mp?seed=<hex>&nick=<name>`.
 | From the game | What | Server |
 |---|---|---|
 | `s` `{ d: [x, z, heading, lift, speed, throttle, flags] }` | your boat, 10 a second (`flags & 1`: dived) | checked, relayed |
-| `look` `{ look: { type, paint, fig, skipper } }` | when your boat or paint changes | cleaned, kept, relayed |
+| `look` `{ look: { type, paint, fig, skipper } }` | when your boat or paint changes | cleaned (colours; the flag; the boat's name filtered like a nickname, a rude one dropped), kept, relayed |
 | `sky` `{ sky: { clock, cycle, dm, wx, tide } }` | every 3 s, from the opener only | kept for joiners, relayed |
 | `chat` `{ text }` | a line | filtered, one per 2 s, sent to everyone (sender too) |
 | `where`, `nick`, `kick` | for the lobby; a new name; the opener removing someone | a name at most every 5 s |

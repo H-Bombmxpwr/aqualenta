@@ -177,7 +177,7 @@ In the *Boats* panel each boat can be repainted, and keeps its own paint:
 - **Colours:** hull, trim and upholstery.
 - **Flag:** the Old Republic, the tricolore, a regatta flag or a pennant at the stern.
 - **Lettering:** the colour of the name (gilt to start with).
-- **Name:** one for all your boats, painted across the transom, or along both sides where there's no flat stern to
+- **Name:** each boat its own (**Apply to all** paints the one you're on across every boat), across the transom, or along both sides where there's no flat stern to
   carry it (the gondola and the submarines).
 
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the

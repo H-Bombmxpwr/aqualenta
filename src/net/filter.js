@@ -60,6 +60,12 @@ export function cleanChat(s) {
   return starOut(t);
 }
 
+/** a boat's painted name, as others see it: as a nickname is kept, but a rude one is painted out ('') */
+export function cleanBoatName(s) {
+  const t = String(s ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18);
+  return rude(t) ? '' : t;
+}
+
 /** a nickname: letters, digits and a little punctuation, nothing rude (then it's just 'Sailor') */
 export function cleanNick(s) {
   const t = String(s ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NICK_MAX);

@@ -134,8 +134,9 @@ export class UI {
       const b = e.target.closest('button');
       if (b && !b.disabled) this.h.onPaint(el.dataset.part, b.dataset.v);
     }));
-    $('paint-name').value = settings.boatName || '';
     $('paint-name').addEventListener('change', () => this.h.onBoatName($('paint-name').value.trim().slice(0, 18)));
+    // (a name still being typed is set first: pressing the button takes the focus, which sends 'change')
+    $('paint-name-all').addEventListener('click', () => this.h.onBoatNameAll());
     $('paint-name').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('paint-name').blur(); });
 
     document.querySelectorAll('[data-trial]').forEach((b) => {
@@ -691,7 +692,7 @@ export class UI {
     const shop = $('paint-shop');
     const ok = paintable(type);
     shop.classList.toggle('off', !ok);
-    $('paint-note').textContent = ok ? 'Colours, the flag and the lettering are kept for each boat; the name goes on all of them.' : 'This one can’t be repainted.';
+    $('paint-note').textContent = ok ? 'Each boat keeps its own colours, flag and name: Apply to all paints this name on every boat.' : 'This one can’t be repainted.';
     const p = paintFor(type);
     shop.querySelectorAll('.swatches').forEach((el) => {
       const part = el.dataset.part;
@@ -707,7 +708,7 @@ export class UI {
       b.title = b.disabled ? `Collect ${lionsNeeded(lock)} lions` : '';
       b.classList.toggle('on', (p.flag || '') === b.dataset.v);
     });
-    $('paint-name').value = settings.boatName || '';
+    $('paint-name').value = paintFor(type).name || '';
     // the figurehead: bronze (all fifteen bronze lions; `true` in older saves), silver (25 worlds' silver
     // lions) or gold (5 gold lions)
     const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, goldN = this.h.goldLions ? this.h.goldLions() : 0;

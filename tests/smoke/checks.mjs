@@ -46,7 +46,7 @@ export const CHECKS = [
     await reset(page);
   }],
 
-  ['the Boats menu shows your boat beside it, repainted as you paint (flag and lettering each boat\u2019s own), turned by dragging', async (page) => {
+  ['the Boats menu shows your boat beside it, repainted as you paint (flag, lettering and name each boat\u2019s own), turned by dragging', async (page) => {
     const look = () => page.ev(`(() => { const P = ${G}.boatPreview, el = document.getElementById('boat-preview');
       return JSON.stringify({ open: P.open, seen: !el.classList.contains('hidden'), type: P.boat && P.boat.type, id: P.boat && P.boat.root.id, yaw: P.boat && +P.boat.root.rotation.y.toFixed(2), canvas: !!el.querySelector('canvas') }); })()`).then(JSON.parse);
     await page.ev(`(${G}.switchBoat('runabout'), ${G}.ui.openMenu('boats-menu'), 1)`); await sleep(400);
@@ -63,13 +63,18 @@ export const CHECKS = [
     await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: mx + 90, y: my, button: 'left', clickCount: 1 });
     const c = await look();
     ok(Math.min(Math.abs(c.yaw), Math.abs(c.yaw - 2 * Math.PI)) < 0.1, `a drag didn't turn it about 45 degrees on from 315: ${j(c)}`);
-    // the flag and the lettering are the runabout's own: the dinghy keeps its own
+    // the flag, the lettering and the name are the runabout's own: the dinghy keeps its own; then Apply to all
+    // paints the name on every boat (the dinghy too)
     const fl = JSON.parse(await page.ev(`(async () => { const { paintFor } = await import('/src/boats/paint.js');
       const f = [...document.querySelectorAll('#paint-flag button')].find((b) => b.dataset.v && !b.disabled);
-      f.click(); document.querySelector('#paint-shop [data-part=name] button:nth-child(4)').click();
+      f.click(); document.querySelector('#paint-shop [data-part=letters] button:nth-child(4)').click();
+      const i = document.getElementById('paint-name'); i.value = 'Smoke Test'; i.dispatchEvent(new Event('change'));
       const run = { ...paintFor('runabout') }, din = { ...paintFor('dinghy') };
-      return JSON.stringify({ want: f.dataset.v, run, din }); })()`));
-    ok(fl.run.flag === fl.want && fl.run.name && fl.din.flag !== fl.want && !fl.din.name, `the flag or lettering isn't the boat's own: ${j(fl)}`);
+      document.getElementById('paint-name-all').click();
+      return JSON.stringify({ want: f.dataset.v, run, din, after: paintFor('dinghy').name || '' }); })()`));
+    ok(fl.run.flag === fl.want && fl.run.letters && fl.din.flag !== fl.want && !fl.din.letters, `the flag or lettering isn't the boat's own: ${j(fl)}`);
+    ok(fl.run.name === 'Smoke Test' && !fl.din.name && fl.after === 'Smoke Test', `the name isn't the boat's own, or Apply to all didn't paint it on every boat: ${j(fl)}`);
+    await page.ev(`(async () => { const { nameAll } = await import('/src/boats/paint.js'); nameAll(''); ${G}._repaint(); return 1; })()`); // (the rest of the run unnamed, as before)
     await page.ev(`(${G}.ui.closeMenu(), 1)`); await sleep(200);
     ok(!(await look()).seen, 'the model stayed after the menu closed');
   }],

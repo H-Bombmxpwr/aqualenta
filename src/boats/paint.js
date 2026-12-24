@@ -3,7 +3,7 @@
 // boat is built (MeshBuilder.remap: the model's own colour -> yours), so every
 // model works without knowing about it; the flag and the name plate are their
 // own small meshes on the boat. Saved in settings (settings.paint per boat, its flag
-// too; settings.boatName for all of them), and seen in photos like the rest of the boat.
+// and name too, and the lettering's colour), and seen in photos like the rest of the boat.
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { settings, saveSettings } from '../core/settings.js';
@@ -47,8 +47,8 @@ export const PAINTS = {
   uph: [
     ['', 'Original'], ['#8e1f24', 'Red velvet'], ['#e9e2d0', 'Cream leather'], ['#1f2f5c', 'Navy'], ['#2f5a3a', 'Bottle green'], ['#c9a24a', 'Gold damask'], ['#5a2f5a', 'Royal purple'],
   ],
-  // the name's lettering (each boat its own, as the rest)
-  name: [
+  // the colour of the name's lettering
+  letters: [
     ['', 'Gilt'], ['#f4efe4', 'White'], ['#141416', 'Black'], ['#b8312f', 'Red'], ['#1f2f5c', 'Navy'], ['#2f6a45', 'Green'], ['#c9ccd2', 'Silver'], ['#36a9bd', 'Teal'],
   ],
 };
@@ -91,21 +91,32 @@ export const FLAGS = [
   ['', 'No flag'], ['serenissima', 'Old Republic'], ['tricolore', 'Tricolore'], ['regatta', 'Regatta'], ['pennant', 'Pennant'], ['doge', 'Lion standard', 'lions9'], ['lion', 'Winged lion', 'lions'],
 ];
 
-/** this boat's chosen colours: { hull, trim, uph } (empty = the boat's own) */
+/** this boat's own look: { hull, trim, uph, letters } colours, its flag and its name (empty = the boat's own) */
 export function paintFor(type) {
   return (settings.paint && settings.paint[type]) || {};
 }
 
-/** older saves kept one flag for every boat (settings.flag): give each boat that flag as its own, once */
-export function migrateFlag() {
-  if (!settings.flag) return;
+/** older saves kept one flag and one name for every boat (settings.flag, settings.boatName): give each boat them as
+ *  its own, once */
+export function migratePaint() {
+  const was = { flag: settings.flag, name: (settings.boatName || '').trim() };
+  if (!was.flag && !was.name) return;
   settings.paint = settings.paint || {};
-  for (const type of Object.keys(KEYS)) if (!('flag' in paintFor(type))) settings.paint[type] = { ...paintFor(type), flag: settings.flag };
+  for (const type of Object.keys(KEYS))
+    for (const part of ['flag', 'name']) if (was[part] && !(part in paintFor(type))) settings.paint[type] = { ...paintFor(type), [part]: was[part] };
   delete settings.flag;
+  delete settings.boatName;
   saveSettings();
 }
 
-/** part: 'hull', 'trim', 'uph' (a colour) or 'flag' (a FLAGS kind); '' for the boat's own */
+/** the same name on every boat (the paint shop's "Apply to all") */
+export function nameAll(name) {
+  settings.paint = settings.paint || {};
+  for (const type of Object.keys(KEYS)) settings.paint[type] = { ...paintFor(type), name };
+  saveSettings();
+}
+
+/** part: 'hull', 'trim', 'uph', 'letters' (a colour), 'flag' (a FLAGS kind) or 'name'; '' for the boat's own */
 export function setPaint(type, part, value) {
   settings.paint = settings.paint || {};
   settings.paint[type] = { ...paintFor(type), [part]: value };
@@ -202,8 +213,8 @@ function plateTexture(name, colour = GILT) {
 export function buildDecor(type, info, halfBeam, hullGeo) {
   if (!paintable(type)) return null;
   const grp = new THREE.Group();
-  const name = (settings.boatName || '').trim();
-  const lettering = paintFor(type).name || GILT;
+  const name = (paintFor(type).name || '').trim();
+  const lettering = paintFor(type).letters || GILT;
   // a name plate facing yaw (0 aft; ±π/2 the sides, as a plane wears its registration)
   const plate = (px, py, pz, pw, yaw) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * 0.19), new THREE.MeshBasicMaterial({ map: plateTexture(name, lettering), transparent: true, depthWrite: false, toneMapped: false }));

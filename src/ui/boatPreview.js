@@ -56,7 +56,7 @@ export class BoatPreview {
 
   /** what the model depends on: when this changes, it's built again */
   _look(type) {
-    return JSON.stringify([type, settings.paint && settings.paint[type], settings.boatName, settings.skipper, settings.figurehead]);
+    return JSON.stringify([type, settings.paint && settings.paint[type], settings.skipper, settings.figurehead]);
   }
 
   show(type) {

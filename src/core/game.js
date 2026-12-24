@@ -71,7 +71,7 @@ import { Guide } from '../navigation/guide.js';
 import { AirTraffic } from '../life/airTraffic.js';
 import { HeliEscorts } from '../life/heliEscorts.js';
 import { Achievements } from '../missions/achievements.js';
-import { setPaint, migrateFlag } from '../boats/paint.js';
+import { setPaint, migratePaint, nameAll, paintFor } from '../boats/paint.js';
 import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
 import { Rowing } from '../boats/rowing.js';
 import { Tutorial } from '../ui/tutorial.js';
@@ -96,7 +96,7 @@ const STEP = 1 / 60;
 
 export class Game {
   constructor(container) {
-    migrateFlag(); // (before any boat is built: one flag for all of them in older saves, now each boat's own)
+    migratePaint(); // (before any boat is built: one flag and name for all of them in older saves, now each boat's own)
     const p = preset();
     this.renderer = new THREE.WebGLRenderer({ antialias: qualityLevel() > 0, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(p.pixelRatio);
@@ -228,7 +228,13 @@ export class Game {
       silverLions: () => this.lions.goldCount,
       goldLions: () => this.lions.luckCount,
       onFigurehead: (on) => { settings.figurehead = on; saveSettings(); this._repaint(); this.ui.renderPaint(this.player.type, this.lions.count); },
-      onBoatName: (v) => { settings.boatName = v; saveSettings(); this._repaint(); },
+      onBoatName: (v) => { setPaint(this.player.type, 'name', v); this._repaint(); }, // (each boat its own)
+      onBoatNameAll: () => {
+        const n = paintFor(this.player.type).name || '';
+        nameAll(n);
+        this._repaint();
+        this.ui.toast(n ? `⛵ Every boat is the ${n} now` : 'Every boat’s name painted out', 2600);
+      },
       onDaily: (ev) => this.startDaily(ev, this._dailyKey || dayKey()),
       onDailyLink: () => this.copyDailyLink(),
       onDailyToday: () => { this._dailyKey = dayKey(); this._renderDaily(); },
@@ -392,7 +398,7 @@ export class Game {
           streak: this.daily.streak, lions: this.lions.count, lionsAll: this.lions.everFoundAll, goldLions: this.lions.goldCount, luckLions: this.lions.luckCount,
           rowCombo: this.rowing.combo || 0, festa: !!(this.festival.rewarded), hour: this.clock, chop: p.chop || 0,
           kn: p.speed * 1.944, tide: TIDE.h, boat: p.type,
-          painted: Object.values(settings.paint || {}).some((x) => x && (x.hull || x.trim || x.uph)), named: !!(settings.boatName || '').trim(),
+          painted: Object.values(settings.paint || {}).some((x) => x && (x.hull || x.trim || x.uph)), named: Object.values(settings.paint || {}).some((x) => x && (x.name || '').trim()),
         };
       },
     });
@@ -410,7 +416,7 @@ export class Game {
       onExit: (hour) => { if (!this.mp.on) this.clock = hour; this.rig.snap(this.player); },
       setHour: (h) => { if (!this.mp.on) this.clock = h; },
       getHour: () => this.clock,
-      onCapture: (img) => { this.album.add({ img, name: 'Photo mode', hour: this.clock, boat: this.player.type, vessel: (settings.boatName || '').trim(), seed: seedToHex(getSeed()) }); this.ui.toast('📷 Saved: full size to your downloads, a copy in the album', 3200); },
+      onCapture: (img) => { this.album.add({ img, name: 'Photo mode', hour: this.clock, boat: this.player.type, vessel: (paintFor(this.player.type).name || '').trim(), seed: seedToHex(getSeed()) }); this.ui.toast('📷 Saved: full size to your downloads, a copy in the album', 3200); },
       toast: (m) => this.ui.toast(m, 1200),
       clean: () => this.jobs.hideMarkers(),
     });
@@ -418,14 +424,14 @@ export class Game {
     this.jobs = new Jobs(this.scene, {
       ui: this.ui, audio: this.audio,
       snap: (cb) => { this._snapCb = cb; },
-      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (settings.boatName || '').trim(), seed: seedToHex(getSeed()) }),
+      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (paintFor(this.player.type).name || '').trim(), seed: seedToHex(getSeed()) }),
     });
     // the fireboat's calls and the garbage barge's junk
     // air jobs for the seaplane and the helicopter (rescue, air taxi, ring races, aerial photos)
     this.airJobs = new AirJobs(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs, world: this.world,
       snap: (cb) => { this._snapCb = cb; },
-      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (settings.boatName || '').trim(), seed: seedToHex(getSeed()) }),
+      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (paintFor(this.player.type).name || '').trim(), seed: seedToHex(getSeed()) }),
     });
     this.fires = new Fires(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs,

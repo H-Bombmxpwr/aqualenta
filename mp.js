@@ -10,7 +10,7 @@
 // A socket is open only while someone has their world open or has joined one, so with nobody in multiplayer
 // the server sleeps as before (Railway bills it only while it's awake).
 import { WebSocketServer } from 'ws';
-import { cleanChat, cleanNick } from './src/net/filter.js';
+import { cleanChat, cleanNick, cleanBoatName } from './src/net/filter.js';
 
 export const ROOM_MAX = 16; // players in one world
 const ROOMS_MAX = 300; // worlds open at once on this server
@@ -41,7 +41,10 @@ const pub = (p) => ({ id: p.id, nick: p.nick, look: p.look, where: p.where });
 function cleanLook(l) {
   if (!l || typeof l !== 'object' || !TYPE.test(l.type)) return null;
   const paint = {};
-  for (const k of ['hull', 'trim', 'uph']) if (l.paint && HEX.test(l.paint[k])) paint[k] = l.paint[k];
+  for (const k of ['hull', 'trim', 'uph', 'letters']) if (l.paint && HEX.test(l.paint[k])) paint[k] = l.paint[k];
+  // (each boat's own flag and name: a flag by its kind's name, the name filtered as nicknames are)
+  if (l.paint && /^[a-z]{1,16}$/.test(l.paint.flag)) paint.flag = l.paint.flag;
+  if (l.paint && l.paint.name) { const n = cleanBoatName(l.paint.name); if (n) paint.name = n; }
   return {
     type: l.type, paint,
     fig: ['bronze', 'silver', 'gold'].includes(l.fig) ? l.fig : l.fig === true ? 'bronze' : false,

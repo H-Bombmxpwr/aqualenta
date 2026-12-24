@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { WebSocket } from 'ws';
-import { cleanChat, cleanNick } from '../../src/net/filter.js';
+import { cleanChat, cleanNick, cleanBoatName } from '../../src/net/filter.js';
 import { attachMp, handleWorlds, resetRooms, ROOM_MAX } from '../../mp.js';
 
 test('chat and names: swearing starred (through disguises), links dropped, innocent words left alone', () => {
@@ -24,6 +24,10 @@ test('chat and names: swearing starred (through disguises), links dropped, innoc
   assert.equal(cleanNick('<b>Bob</b>'), 'bBobb');
   assert.equal(cleanNick('fuckface'), 'Sailor');
   assert.equal(cleanNick(''), 'Sailor');
+  // a boat's painted name: kept as a nickname is, but a rude one is painted out rather than renamed
+  assert.equal(cleanBoatName('La Serenissima'), 'La Serenissima');
+  assert.equal(cleanBoatName('fuckface'), '');
+  assert.equal(cleanBoatName('x'.repeat(40)).length, 18);
 });
 
 let server, port;

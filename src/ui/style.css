@@ -1050,6 +1050,8 @@ body.touch #boat-preview.inline { top: calc(-1 * (var(--t-t) + 0.3rem)); }
 #paint-shop .paint-row, #skipper .paint-row { display: flex; align-items: center; gap: 0.6rem; margin: 0.35rem 0; flex-wrap: wrap; }
 #paint-shop .paint-row > label, #skipper .paint-row > label { width: 3.6rem; font-size: 0.88rem; opacity: 0.8; }
 #paint-shop .swatches, #skipper .swatches { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+#paint-name { flex: 1; min-width: 8rem; }
+#paint-name-all { flex: none; padding: 0.35rem 0.8rem; font-size: 0.85rem; }
 #paint-shop .sw, #skipper .sw { width: 26px; height: 26px; padding: 0; border-radius: 50%; background: var(--c, transparent); box-shadow: inset 0 0 0 1px rgba(255, 245, 230, 0.35); border: none; }
 #paint-shop .sw.orig { background: repeating-linear-gradient(45deg, rgba(255, 245, 230, 0.25) 0 4px, transparent 4px 8px); }
 #paint-shop .sw.on, #skipper .sw.on { box-shadow: 0 0 0 2px var(--cream), 0 0 0 4px var(--accent); }
