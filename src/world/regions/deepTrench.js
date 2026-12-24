@@ -67,10 +67,10 @@ export default {
     const s = r.station.g;
     return [0.4, 2.5, 4.3].map((a) => ({ g: [s[0] + Math.cos(r.yaw + a) * 95, s[1] + Math.sin(r.yaw + a) * 95], look: s }));
   },
-  /** the bronze lion's boat: alongside the station, off its long side (there's no shore to moor by) */
-  moor(r) {
-    const [du, dv] = r.f.dir(1, 0);
-    return { g: r.f.grid(r.station.u + 1, r.station.v - SV - 9), dir: [du, dv] };
+  /** the lion (bronze, or a world's silver one): on the floor a few metres from the foot of the station's chain,
+   *  so whatever leads you to it leads you to the station */
+  lionSpot(r) {
+    return { g: r.f.grid(r.station.u - SU + 0.6 + 8, r.station.v + SV + 0.35 + 3) };
   },
   mapShapes(r) {
     const { g, R } = this.deep(r), out = [];

@@ -117,9 +117,9 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
 - **The fifteen bronze lions** (bronze, on grey stone) stand in every world (every seed), each with a name. Find one and it goes
   into your collection for good: find the salt-marsh lion in one world and it's yours in all of them.
   Each pays €25. Hover a lion in the cabinet to see where it stands.
-  - **Ten region lions,** one for each kind of region: the salt marsh, the glassworks, the fishing town,
-    the painted village, the barrier beach, the walled shipyard, the abandoned islands, the fish farms,
-    the mainland port, and the river and locks. Each rides aboard a little crimson-and-gilt boat of
+  - **Eleven region lions,** one for each kind of region with a shore: the salt marsh, the glassworks, the
+    fishing town, the painted village, the barrier beach, the walled shipyard, the abandoned islands, the fish
+    farms, the mainland port, the river and locks, and the grand bridge. Each rides aboard a little crimson-and-gilt boat of
     its own, with a lantern and a pennant, moored just off the nearest region of its kind, usually
     4–8 km from the start, so you'll have to go exploring (or teleport there). Steer close by.
   - **The hillside lion** is up the slope of the nearest big island. Only the duck boat, driving ashore,
@@ -128,16 +128,19 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
     past the top. Drive by the foot of the column in a boat and you're told so.
   - **The canal lion** rides a small raft up the narrowest canal near the start. It shows itself only to
     a gondolier.
+  - **The trench lion** stands on a pedestal on the floor of the nearest deep trench, 70 m down, a few metres
+    from the foot of the diving station's anchor chain, so the arrow and the charts lead you to the station.
+    Over it in a boat you're told it's down there and needs a submarine; dive deep beside the chain to reach it.
 - **The silver lion:** every world hides one silver lion of its own on a black obsidian plinth, worth €100.
   It can take the form of any of the fifteen bronze lions, whichever the world picks: aboard a gilded boat
-  moored off one of the ten kinds of region (often a far-off one, 6–10 km out, since regions of a kind are few),
-  up an island's slope (drive ashore in the duck boat), atop a tall column (fly past it in the seaplane) or up a
+  moored off one of the kinds of region (often a far-off one, 6–10 km out, since regions of a kind are few), on
+  the floor of a far-off deep trench (dive to it in a submarine), up an island's slope (drive ashore in the duck boat), atop a tall column (fly past it in the seaplane) or up a
   narrow canal (only a gondolier sees it). If its kind can't be placed, it rides a small raft against a quay.
   It's in the same spot every visit; the trophy cabinet and the rumours say which kind this world's is. The trophy cabinet
   has tabs for bronze, silver and gold lions; the medals are below them. The rafts hug the wall, so the canal stays passable, and no moored
   boat is ever tied up over a lion's boat or raft. Only the hillside lion stands on a stone pedestal.
   Silver lions from different worlds add up: there are trophies for one and for five, and the silver lion
-  figurehead at 10. The cabinet shows your tally with a bar to the figurehead, and folds the other worlds you've
+  figurehead at 25 (anyone who had it from fewer loses it). The cabinet shows your tally with a bar to the figurehead, and folds the other worlds you've
   found one in into a list you can open: tap a world's code there to sail to it.
 - **Gold lions:** the rarest, and found only by luck. No chart shows them. Now and then, every 6 to 14
   minutes of play, one washes up adrift on a bit of wreckage near a shore a few hundred metres from you.
@@ -178,7 +181,7 @@ Your collection pays off as it grows:
 | 3 | Rose marble hull paint. Lions glint from twice as far (180 m). |
 | 6 | Blown-glass trim. The cartographer's charts are a quarter off. |
 | 9 | The lion standard flag. A gold arrow on the minimap's rim points to the nearest lion left. |
-| 13 | Fireworks over your boat and the city's bells. Gold leaf, the winged lion flag, and a bronze lion figurehead on your bow (on every boat; switch it off in the Boats panel). 10 worlds' silver lions earn a silver figurehead, and 5 gold lions a gold one. |
+| 13 | Fireworks over your boat and the city's bells. Gold leaf, the winged lion flag, and a bronze lion figurehead on your bow (on every boat; switch it off in the Boats panel). 25 worlds' silver lions earn a silver figurehead, and 5 gold lions a gold one. |
 
 ```{note}
 Chart prices follow your earnings. A taxi fare pays roughly €10–30 and takes two or three minutes,

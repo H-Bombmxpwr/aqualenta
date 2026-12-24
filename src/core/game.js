@@ -66,7 +66,7 @@ import { HullSounds } from '../audio/hullSounds.js';
 import { NavLights } from '../environment/navLights.js';
 import { Searchlight } from '../boats/searchlight.js';
 import { cityPhase } from '../life/schedule.js';
-import { Lions } from '../missions/lions.js';
+import { Lions, SILVER_FIGURE } from '../missions/lions.js';
 import { Guide } from '../navigation/guide.js';
 import { AirTraffic } from '../life/airTraffic.js';
 import { HeliEscorts } from '../life/heliEscorts.js';
@@ -85,6 +85,7 @@ import { travelMethods } from './game/travel.js';
 import { lionsMethods } from './game/lions.js';
 import { hudMethods } from './game/hud.js';
 import { passesUnder } from '../boats/submarine.js';
+import { DeepSubs } from '../boats/deepSubs.js';
 import { Underwater } from '../environment/underwater.js';
 import { Multiplayer } from '../net/net.js';
 import { Chat } from '../net/chat.js';
@@ -424,6 +425,7 @@ export class Game {
     this.salvage = new Salvage(this.scene);
     // multiplayer: off until you open your world or join one (the Worlds panel)
     this.mp = new Multiplayer(this);
+    this.deepSubs = new DeepSubs(this.scene, this.boatMat); // (other subs, down deep only)
     this.chat = new Chat(this.mp);
     this.lobby = new Lobby(this, this.mp);
     this.mp.listeners.add((mp) => { document.querySelector('#tb-worlds .mp-dot').classList.toggle('hidden', !mp.on); });
@@ -523,7 +525,12 @@ export class Game {
   spawn() {
     const s = findStart();
     // each Venice hides its own lions, round where it starts
-    if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this._lionStart = [s.x, s.z]; this.lions.setup(s.x, s.z); this._lionsKeepClear(); this._tiersHad = this._lionTiers(); }
+    if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this._lionStart = [s.x, s.z]; this.lions.setup(s.x, s.z); this._lionsKeepClear(); this._tiersHad = this._lionTiers();
+      this.deepSubs.clear();
+      // (a figurehead worn without the lions for it comes off: the silver one needs 25 worlds' silver lions again)
+      const lost = this._figureheadEarned();
+      if (lost) { this._repaint(); this.ui.toast(`🦁 Off the bow: ${lost}: your lions don’t earn it${/silver/.test(lost) ? ` (it takes ${SILVER_FIGURE} worlds’ silver lions)` : ''}`, 6000); }
+    }
     this.player.place(s.x, s.z, s.heading);
     this.player.updateVisual(0);
     this.player.root.updateMatrixWorld(true);
@@ -1160,6 +1167,7 @@ export class Game {
     if (this.voyage.active) { ctrl.throttle = 0; ctrl.steer = 0; ctrl.boost = false; }
     p.step(STEP, this.abilities.preStep(STEP, p, ctrl));
     this.mp.step(STEP, p); // (another player's boat: knocked like any other)
+    this.deepSubs.step(STEP, p);
     // the tide: too high to get under some bridges, too low for deep hulls in the narrow rii
     if (this.tide.bridges(p)) this._tideMsgT = 2.5;
     this._hwT = (this._hwT || 0) - STEP;
@@ -1469,6 +1477,7 @@ export class Game {
       if (!this.started) { const s = findStart(), p = this.player; if (Math.hypot(p.x - s.x, p.z - s.z) > 250) this.spawn(); }
     }
     this.mp.update(dt);
+    this.deepSubs.update(dt);
     this._timeOfDay(paused ? 0 : dt);
     this.atmosphere.update(paused ? 0 : dt, this.camera, this.player); // (a menu stops the clouds)
     {

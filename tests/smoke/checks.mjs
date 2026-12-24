@@ -209,6 +209,11 @@ export const CHECKS = [
     const d = await page.ev(`(() => { const s = ${G}.abilities.special; return { depth: s.depth, max: s.cfg.maxDeep, light: s.instruments(${G}.player).light.text, wrecks: ${G}.underwater.depths.built.size }; })()`);
     // (the mini-sub sinks at 1.3 m/s anywhere else: 9 s would take it to ~12 m, and never past its 22 m limit)
     ok(d.depth > d.max + 5 && /trench/i.test(d.light) && d.wrecks > 0, `not diving the trench: ${j(d)}`);
+    // other subs down there (at least two, all deep), and a lion standing on the floor rather than afloat
+    const o = await page.ev(`(() => { const g = ${G}; return { subs: g.deepSubs.list.filter((s) => s.trench).map((s) => [s.type, +s.depth.toFixed(1)]), lion: (g.lions.list.find((l) => l.deep) || {}).y }; })()`);
+    // (deep, never at periscope depth: the military sub's periscope depth is 11.2 m, the others' less)
+    ok(o.subs.length >= 2 && o.subs.every(([, v]) => v > 16), `the trench should hold two deep subs: ${j(o)}`);
+    ok(!(o.lion > -50), `the trench lion isn't down on the floor: ${j(o)}`);
     // the dive station floats: a sub with its tower under passes beneath it
     await page.ev(`(${G}.player.place(${at.st[0]} + 12, ${at.st[1]}, -Math.PI / 2), 1)`);
     await throttle(page, 1); await sleep(6000); await throttle(page, 0);

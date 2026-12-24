@@ -817,7 +817,7 @@ export class UI {
     const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
     // the fifteen, each named, with where it's found
     $('cab-lions').innerHTML = lions.collection.map((c) =>
-      `<div class="lt${c.got ? ' got' : ''}" title="${esc(c.how)}"><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'In your collection' : c.here === false ? 'Not in this world' : c.need ? `Needs the ${c.need === 'seaplane' ? 'seaplane' : c.need === 'gondola' ? 'gondola' : 'duck boat'}` : 'Still to find'}</em></div>`).join('');
+      `<div class="lt${c.got ? ' got' : ''}" title="${esc(c.how)}"><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'In your collection' : c.here === false ? 'Not in this world' : c.need ? `Needs ${c.need === 'seaplane' ? 'the seaplane' : c.need === 'gondola' ? 'the gondola' : c.need === 'minisub' ? 'a submarine' : 'the duck boat'}` : 'Still to find'}</em></div>`).join('');
     // this world: its own silver lion, and the silver lions of every world you've found
     $('cab-world-h').textContent = `This world · seed ${hex(lions.seed)}`;
     const others = lions.goldSeeds.filter((k) => k !== lions.seed);

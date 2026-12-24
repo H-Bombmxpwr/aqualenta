@@ -16,7 +16,7 @@ export const TAG_LAYER = 1;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** build a boat as another player has it: their paint, skipper and figurehead stand in for yours meanwhile */
-function withLook(look, fn) {
+export function withLook(look, fn) {
   const keep = { paint: settings.paint, skipper: settings.skipper, figurehead: settings.figurehead };
   settings.paint = { [look.type]: look.paint || {} };
   if (look.skipper) settings.skipper = look.skipper;

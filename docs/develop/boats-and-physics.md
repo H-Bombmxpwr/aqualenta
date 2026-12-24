@@ -173,7 +173,10 @@ Fixed things
   under it: a sub whose tower top is more than 1.5 m down passes beneath.
 
 Submarines
-: A submerged sub passes under everything but the big ships' hulls (see `passesUnder` above).
+: A submerged sub passes under everything but the big ships' hulls (see `passesUnder` above). Other subs (`boats/deepSubs.js`) are
+  `PlayerBoat` bodies driven by the game: at least two in any trench near you, now and then a roamer in a lake's deep
+  water, each holding `deepFor(type, x, z)` (0 where it's too shallow to be well under periscope depth: it turns
+  away). A dived sub meets them with `collidePair`, and the knock eases off their course.
 
 Moored boats
 : These are live bodies too (`MooredFleet` in `boats/moored.js`): drawn as instances, pushed by collisions, and

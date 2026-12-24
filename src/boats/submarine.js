@@ -318,6 +318,7 @@ export class Submarine {
       if (d < SONAR_R) found.push({ x, z, kind: 'sonar', what, label, at: d / SONAR_V, fade: 0 });
     };
     for (const b of g.traffic.boats) add(b.x, b.z, 'boat', 'Sonar: a boat');
+    for (const o of g.deepSubs.list) add(o.B.x, o.B.z, 'boat', 'Sonar: another submarine, down deep');
     for (const s of g.underwater.shoals) if (s) add(s.x, s.z, 'fish', 'Sonar: a shoal of fish');
     for (const it of g.salvage.items) add(it.x, it.z, 'salvage', `Sonar: ${it.name || 'something to salvage'}`);
     this.contacts = found;

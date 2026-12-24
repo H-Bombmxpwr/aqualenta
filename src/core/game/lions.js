@@ -27,13 +27,8 @@ export const lionsMethods = {
    *  (as if you'd just arrived: the lost ones stand there to be found again). Returns a note for the message */
   _lionsTaken() {
     const L = this.lions, n = L.count, lost = [];
-    // the figurehead tier you no longer have
-    const f = settings.figurehead, tier = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
-    const ok = this._lionTiers();
-    if (tier && !ok[tier]) { // (down to the best one you still have, or none)
-      settings.figurehead = ['gold', 'silver', 'bronze'].find((k) => ok[k]) || false;
-      lost.push(`the ${tier} figurehead${settings.figurehead ? ` (back to ${settings.figurehead})` : ''}`);
-    }
+    const fig = this._figureheadEarned();
+    if (fig) lost.push(fig);
     // a flag or paint locked behind more lions than you have now
     const fl = FLAGS.find((x) => x[0] === (settings.flag || ''));
     if (fl && lionsNeeded(fl[2]) > n) { settings.flag = ''; lost.push(`the ${fl[1].toLowerCase()} flag`); }
@@ -49,6 +44,18 @@ export const lionsMethods = {
     if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(this.player.type, L.count);
     this._tiersHad = this._lionTiers();
     return lost.length ? ` · lost: ${lost.join(', ')}` : '';
+  },
+
+  /** take the figurehead off the bow if your lions no longer earn it (lions taken, or a tier now needing more
+   *  than when it was given: silver went from 10 worlds back to 25), down to the best one you still have.
+   *  Returns what was lost, for a message, or '' */
+  _figureheadEarned() {
+    const f = settings.figurehead, tier = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
+    const ok = this._lionTiers();
+    if (!tier || ok[tier]) return '';
+    settings.figurehead = ['gold', 'silver', 'bronze'].find((k) => ok[k]) || false;
+    saveSettings();
+    return `the ${tier} figurehead${settings.figurehead ? ` (back to ${settings.figurehead})` : ''}`;
   },
 
   /** which figurehead tiers your lions earn now */

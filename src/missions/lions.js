@@ -29,6 +29,8 @@ import { regionSpots, KINDS as REGIONS } from '../world/regions/index.js';
 import { sdfWorld } from '../world/layout.js';
 import { glowTexture } from '../environment/nightLights.js';
 import { TIDE } from '../environment/tide.js';
+import { seabedDepth } from '../world/below/seabed.js';
+import { SUBS } from '../boats/submarine.js';
 
 
 const STORE = 'acqua-lenta-lions-v3', OLD_STORES = ['acqua-lenta-lions-v2', 'acqua-lenta-lions-v1'];
@@ -49,12 +51,13 @@ export const SILVER_HOW = {
   column: 'atop a tall column over the rooftops: fly low past it in the seaplane',
   island: 'up the slope of an island: drive ashore in the duck boat',
   rio: 'up a narrow canal of a far-off city: it shows itself only to a gondolier',
+  deepTrench: 'at the bottom of a far-off deep trench, 70 m down by its diving station’s anchor: dive to it in a submarine',
 };
 /** where a world's silver lion is, by its kind: any of the bronze lions' kinds (a region's: on a gilded boat off one) */
 export const silverHow = (kind) => SILVER_HOW[kind] || (REGIONS[kind] ? `aboard a little gilded boat moored off a far-off ${REGIONS[kind].label.toLowerCase()}` : SILVER_HOW.raft);
 
 /** silver lions (from as many worlds) for the silver lion figurehead */
-export const SILVER_FIGURE = 10;
+export const SILVER_FIGURE = 25;
 
 export function placeLions(startX, startZ, want = 12) {
   const [gx, gz] = toGrid(startX, startZ);
@@ -218,9 +221,9 @@ export const CORE = [
   { id: 'rio', name: 'Canal lion', need: 'gondola', how: 'up the narrowest canal near the start: it shows itself only to a gondolier' },
   // (newer places go on the end, so older saves that kept only a count still mean the same lions)
   { id: 'grandBridge', name: 'Bridge lion', region: 'grandBridge' },
-  { id: 'deepTrench', name: 'Trench lion', region: 'deepTrench' },
+  { id: 'deepTrench', name: 'Trench lion', region: 'deepTrench', need: 'minisub', how: 'at the bottom of the nearest deep trench, 70 m down by its diving station’s anchor: dive to it in a submarine' },
 ];
-for (const c of CORE) if (c.region) c.how = `aboard a little gilded boat moored off the nearest ${REGIONS[c.region].label.toLowerCase()}`;
+for (const c of CORE) if (c.region && !c.how) c.how = `aboard a little gilded boat moored off the nearest ${REGIONS[c.region].label.toLowerCase()}`;
 export const N_LIONS = CORE.length;
 const BOAT_DECK = 0.6; // a region lion's boat: its deck over the water
 const BOAT_R = 3; // what you bump into round it
@@ -404,7 +407,7 @@ export class Lions {
     for (const c of CORE) {
       if (!c.region) continue;
       const at = this._regionSpot(c.region, startX, startZ);
-      if (at) lions.push({ ...at, id: c.id, core: idx(c.id), afloat: true });
+      if (at) lions.push({ ...at, id: c.id, core: idx(c.id), afloat: !at.deep });
     }
     // the gondola's lion: the narrowest canal among the fondamenta spots
     const rio = take((c) => c.slice().sort((a, b) => a.hw - b.hw)[0]);
@@ -434,11 +437,11 @@ export class Lions {
       const pick = (k) => regs[(Math.floor(hash(regs.length, 4, 9145) * regs.length) + k) % regs.length];
       for (let k = 0; k < regs.length && !silver; k++) {
         const at = this._regionSpot(kind, startX, startZ, [pick(k)]);
-        if (at) silver = { ...at, id: `gold:${kind}:${Math.round(at.x)},${Math.round(at.z)}`, afloat: true, gold: true, kind };
+        if (at) silver = { ...at, id: `gold:${kind}:${Math.round(at.x)},${Math.round(at.z)}`, afloat: !at.deep, gold: true, kind };
       }
       if (!silver && all[0] && mine) {
         const at = this._regionSpot(kind, startX, startZ, [all[0]], { x: mine.x, z: mine.z, r: 250 });
-        if (at) silver = { ...at, id: `gold:${kind}:${Math.round(at.x)},${Math.round(at.z)}`, afloat: true, gold: true, kind };
+        if (at) silver = { ...at, id: `gold:${kind}:${Math.round(at.x)},${Math.round(at.z)}`, afloat: !at.deep, gold: true, kind };
       }
     }
     for (let k = 0; k < 12 && !silver && !REGIONS[kind]; k++) {
@@ -516,11 +519,12 @@ export class Lions {
   _regionSpot(kind, sx, sz, regs = null, avoid = null) {
     const [gx, gz] = toGrid(sx, sz);
     for (const reg of regs || regionSpots(kind, gx, gz).slice(0, 3)) {
-      if (reg.K.moor) {
-        // (a place with no shore, the deep trench: alongside what it offers instead)
-        const m = reg.K.moor(reg), [x, z] = toWorld(m.g[0], m.g[1]), [ax, az] = toWorld(m.g[0] + m.dir[0], m.g[1] + m.dir[1]);
+      if (reg.K.lionSpot) {
+        // (a place with no shore, the deep trench: its lion stands on the floor far down, on a pedestal, and
+        // only a submarine reaches it; the arrow and the charts lead to the spot over it, by the diving station)
+        const m = reg.K.lionSpot(reg), [x, z] = toWorld(m.g[0], m.g[1]);
         if (avoid && Math.hypot(x - avoid.x, z - avoid.z) < avoid.r) continue;
-        return { x, z, yaw: Math.atan2(ax - x, az - z), where: reg.name };
+        return { x, z, y: -seabedDepth(x, z) - 0.2, yaw: hash(x | 0, z | 0, 9147) * 6.28, deep: true, where: reg.name };
       }
       const cands = reg.K.spots(reg).slice();
       for (let k = 0; k < 12; k++) {
@@ -810,6 +814,15 @@ export class Lions {
         if (d < 45 && !this.warned.has(l.id)) {
           this.warned.add(l.id);
           this.h.ui.toast(`🦁 There’s a lion up on top of this column, ${COLUMN_H} m up! Only the seaplane gets to it: take off and fly low past the top`, 5500);
+        } else if (d > 120) this.warned.delete(l.id);
+        continue;
+      }
+      // over a trench's lion: say it's down at the bottom and wants a sub (once each visit)
+      if (l.deep && !got && py > l.y + 18) { // (a sub's middle rides 2-12 m over the floor, the big one's highest)
+        if (d < 45 && !this.warned.has(l.id)) {
+          this.warned.add(l.id);
+          const sub = player.type in SUBS;
+          this.h.ui.toast(sub ? `🦁 There’s a lion at the bottom here, ${Math.round(-l.y)} m down! Dive deep (E) to reach it` : `🦁 There’s a lion down at the bottom of the trench, ${Math.round(-l.y)} m under you! Only a submarine gets to it: take one (Boats panel) and dive`, 5500);
         } else if (d > 120) this.warned.delete(l.id);
         continue;
       }

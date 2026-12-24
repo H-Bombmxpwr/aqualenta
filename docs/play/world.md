@@ -115,7 +115,11 @@ Deep trench
   - **At the bottom:** the water turns clear and dark blue. Old wooden wrecks lie there (a long galley broken
     open to its ribs, a tubby cog with its castle and mast still up, a barge of amphorae), with algae glowing
     blue-green on their timbers, cannons, ballast stones and a burst chest with a glint of gold. Sea pens glow
-    on the mud, jellyfish drift past, and the station's anchor lies at the foot of its chain.
+    on the mud, jellyfish drift past, and the station's anchor lies at the foot of its chain, with a bronze lion
+    on its pedestal a few metres off.
+  - **Other submarines:** at least two always cruise a trench's floor, their bow lamps showing first in the dark,
+    and now and then one is out in the deep water of a lake. They only ever travel down deep, never at
+    periscope depth or on the surface. A dived sub bumps them like any other boat, and sonar finds them.
 
 ### Shores
 
