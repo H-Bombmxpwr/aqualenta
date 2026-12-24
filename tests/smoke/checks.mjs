@@ -20,6 +20,19 @@ export const CHECKS = [
     ok(cells > 20, `only ${cells} cells built`);
   }],
 
+  ['at speed, the city ahead appears once (built past the fog, it starts hidden, with no blink)', async (page) => {
+    // a fast boat's streaming builds cells out past the fog: shown until the next cull, they stood as flat
+    // fog-coloured shapes against the sky, vanished, then came back
+    const r = JSON.parse(await page.ev(`(() => { const W = ${G}.world, p = ${G}.player;
+      W.cull({ x: p.x, z: p.z }, 300);
+      const c = W._build(W.center[0] + 30, W.center[1], 0); // (a cell some 2 km out, well past the fog)
+      const out = { shown: c.shown, meshes: c.meshes.every((m) => !m.visible) };
+      W._dispose(c);
+      W.cull(${G}.camera.position, ${G}.atmosphere.fogFar);
+      return JSON.stringify(out); })()`));
+    ok(!r.shown && r.meshes, `a cell built past the fog was drawn until the next cull: ${j(r)}`);
+  }],
+
   ['every boat can be taken out', async (page) => {
     await teleport(page, 'lake');
     const order = await page.ev(`import('/src/boats/playerBoats.js').then((m) => m.BOAT_ORDER)`);

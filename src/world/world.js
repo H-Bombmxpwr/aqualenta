@@ -299,11 +299,16 @@ export class World {
     // painted lamplight, seen from afar after dark
     const lampGlow = lampGlowMesh(data.lampsW);
     if (lampGlow) { this.scene.add(lampGlow); trackLampGroup(lampGlow, true); }
-    return { ci, cj, meshes, beams, data, lampGlow, detail, shown: true };
+    const c = { ci, cj, meshes, beams, data, lampGlow, detail, shown: true };
+    // built hidden if it's past the fog: at speed the city ahead is built out there, and shown until the next
+    // cull its buildings stand as flat fog-coloured shapes against the sky, then vanish, then come back (a blink)
+    if (this._fog && !this._inSight(c, false)) this._setShown(c, false);
+    return c;
   }
 
   // Build everything within radius immediately (used at start / after reset).
   buildAllNow(x, z) {
+    this._fog = null; // (a jump: the last cull was somewhere else, so build all shown and let the next cull sort them)
     this.update(x, z, Infinity);
   }
 
@@ -374,7 +379,6 @@ export class World {
       if (old && old.detail === want) continue;
       if (old) this._dispose(old);
       const c = this._build(a, b, want);
-      if (old && !old.shown) this._setShown(c, false);
       this.cells.set(k, c);
       this._wide = null;
     }
@@ -395,13 +399,18 @@ export class World {
 
   /** hide cells lost in the fog (cam: camera position, fogFar: m where the fog is solid) */
   cull(cam, fogFar) {
-    const lim = fogFar + FOG_SLACK + S * 0.71; // + the cell's half diagonal
+    this._fog = { x: cam.x, z: cam.z, lim: fogFar + FOG_SLACK + S * 0.71 }; // (+ the cell's half diagonal)
     for (const c of this.cells.values()) {
-      const [x, z] = toWorld((c.ci + 0.5) * S, (c.cj + 0.5) * S);
-      const d = Math.hypot(x - cam.x, z - cam.z);
-      const on = c.shown ? d < lim + 40 : d < lim; // (hidden only well past the edge, shown again inside it)
+      const on = this._inSight(c, c.shown);
       if (on !== c.shown) this._setShown(c, on);
     }
+  }
+
+  /** is cell c inside the fog, as of the last cull? (hidden only well past the edge, shown again inside it) */
+  _inSight(c, shown) {
+    const f = this._fog, [x, z] = toWorld((c.ci + 0.5) * S, (c.cj + 0.5) * S);
+    const d = Math.hypot(x - f.x, z - f.z);
+    return shown ? d < f.lim + 40 : d < f.lim;
   }
 
   get loading() {

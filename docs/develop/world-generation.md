@@ -184,7 +184,9 @@ depending on the quality preset.
 - **Detail rings.** Within about 2.9 cells cells are built in full detail. Beyond that they're plain: no
   facade relief, window frames or balconies. Once detailed, a cell keeps its detail until it's 1.3 cells
   further out, so cells on the edge don't flip back and forth.
-- **Fog culling.** Cells past the fog are hidden.
+- **Fog culling.** Cells past the fog are hidden, a few times a second. A cell built out there (at speed the
+  lead point runs past the fog) starts hidden, by the last cull's test: shown until the next one, its buildings
+  would stand as flat fog-coloured shapes against the sky, then blink out and back.
 
 `farLod.js` draws the far distance (around the giant islands, where the fog is pushed back) as coarse
 blocks and terrain, in 8 × 8-cell chunks. A hole is cut in the shader where full-detail cells are, so the two
