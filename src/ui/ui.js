@@ -697,7 +697,7 @@ export class UI {
       b.classList.toggle('on', (settings.flag || '') === b.dataset.v);
     });
     $('paint-name').value = settings.boatName || '';
-    // the figurehead: bronze (all fourteen bronze lions; `true` in older saves), silver (25 worlds' silver
+    // the figurehead: bronze (all fifteen bronze lions; `true` in older saves), silver (25 worlds' silver
     // lions) or gold (5 gold lions)
     const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, goldN = this.h.goldLions ? this.h.goldLions() : 0;
     const figOk = { off: true, bronze: all, silver: silverN >= SILVER_FIGURE, gold: goldN >= 5 };
@@ -815,7 +815,7 @@ export class UI {
       return `<div class="medal-card${a.won ? ' won' : ''}">${medalSVG(a, a.won)}<b>${name}</b><span>${text}</span>${a.won ? `<em>${new Date(a.at).toLocaleDateString()}</em>` : ''}</div>`;
     }).join('');
     const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
-    // the fourteen, each named, with where it's found
+    // the fifteen, each named, with where it's found
     $('cab-lions').innerHTML = lions.collection.map((c) =>
       `<div class="lt${c.got ? ' got' : ''}" title="${esc(c.how)}"><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'In your collection' : c.here === false ? 'Not in this world' : c.need ? `Needs the ${c.need === 'seaplane' ? 'seaplane' : c.need === 'gondola' ? 'gondola' : 'duck boat'}` : 'Still to find'}</em></div>`).join('');
     // this world: its own silver lion, and the silver lions of every world you've found

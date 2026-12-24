@@ -1,7 +1,8 @@
 // Under the water, for the submarines. While the camera is below the surface: blue-green murk instead of
 // the sky (fog close in, darker the deeper and the later it gets), the surface seen from underneath as a
 // bright rippling ceiling, a sandy seabed that follows the camera (world/below/seabed.js: down to the foot of
-// the quay walls, up every beach and island's slope), weed and rocks on it, and shoals of fish.
+// the quay walls, up every beach and island's slope), weed and rocks on it, and shoals of fish; and down a deep
+// trench, ink-blue water and what lies at its bottom (world/below/wrecks.js).
 // Everything is hidden again, and the sky and fog given back, the moment the camera comes up.
 import * as THREE from 'three';
 import { TIDE } from './tide.js';
@@ -9,13 +10,15 @@ import { sdfWorld } from '../world/layout.js';
 import { bedAt } from '../world/below/seabed.js';
 import { hash } from '../core/rng.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TrenchDepths } from '../world/below/wrecks.js';
 
 const SPAN = 320, SEG = 64; // the seabed patch round the camera: 320 m across, a vertex every 5 m
 const RECENTER = 40; // m the camera moves before the patch is rebuilt round it
 const SCATTER = 12, REACH = 132; // weed and rocks: one chance per 12 m square out to 132 m
 const SHOALS = 3, FISH = 24;
 const MURK = new THREE.Color('#2f7570'), MURK_DEEP = new THREE.Color('#0e3442'), MURK_NIGHT = new THREE.Color('#04121a');
-const SAND = new THREE.Color('#c8b48a'), SILT = new THREE.Color('#6f7a5a');
+const MURK_ABYSS = new THREE.Color('#03102e'); // a deep trench's bottom: clear, dark blue
+const SAND = new THREE.Color('#c8b48a'), SILT = new THREE.Color('#6f7a5a'), MUD = new THREE.Color('#1b2632'); // (MUD: a trench's dark bottom)
 
 /** the seabed's height (m, datum 0) under world point (x, z), with a gentle sandy ripple */
 export function floorAt(x, z) {
@@ -77,6 +80,7 @@ export class Underwater {
     this._y = new THREE.Vector3(0, 1, 0);
     this._col = new THREE.Color();
     this.saved = null;
+    this.depths = new TrenchDepths(this.root);
   }
 
   /** rebuild the seabed patch, the weed and the rocks round (cx, cz) */
@@ -90,6 +94,7 @@ export class Underwater {
       pos.setY(i, y);
       // pale sand in the shallows, greener silt down deep, speckled
       c.copy(SAND).lerp(SILT, Math.min(1, -y / 25) * 0.8 + hash(Math.round(x / 5), Math.round(z / 5), 91) * 0.15);
+      if (y < -48) c.lerp(MUD, Math.min(1, (-y - 48) / 14) * 0.9); // (past any lake's floor: a trench, where no light reaches)
       colr.setXYZ(i, c.r, c.g, c.b);
     }
     this.floor.position.set(cx, 0, cz);
@@ -105,7 +110,9 @@ export class Underwater {
         if (h > 0.62) continue;
         const x = (gi + hash(gi, gj, 402)) * SCATTER, z = (gj + hash(gi, gj, 403)) * SCATTER;
         if (sdfWorld(x, z) < 1.5) continue;
-        const y = floorAt(x, z), sz = 0.6 + hash(gi, gj, 404) * 1.1;
+        const y = floorAt(x, z);
+        if (y < -50 && h < 0.45) continue; // (no weed down where the light never reaches)
+        const sz = 0.6 + hash(gi, gj, 404) * 1.1;
         q.setFromAxisAngle(this._y, hash(gi, gj, 405) * 6.28);
         if (h < 0.45) { s.set(sz, sz * (0.7 + hash(gi, gj, 406)), sz); m.compose(v.set(x, y, z), q, s); this.weed.setMatrixAt(w++, m); }
         else { s.set(sz, sz * 0.6, sz * 0.9); m.compose(v.set(x, y + 0.2, z), q, s); this.rocks.setMatrixAt(r++, m); }
@@ -154,13 +161,16 @@ export class Underwater {
     water.mesh.visible = false;
     // the murk: greener near the top, darker and closer the deeper the camera, black-blue at night
     const deep = Math.min(1, (TIDE.h - camera.position.y) / 30);
-    const c = this._col.copy(MURK).lerp(MURK_DEEP, deep).lerp(MURK_NIGHT, night * 0.85);
+    this.depths.update(dt, camera);
+    const abyss = this.depths.abyss;
+    const c = this._col.copy(MURK).lerp(MURK_DEEP, deep).lerp(MURK_ABYSS, abyss).lerp(MURK_NIGHT, night * 0.85 * (1 - abyss * 0.6));
     this.scene.fog.color.copy(c);
     this.scene.background.copy(c);
     this.scene.fog.near = 1;
     // (and always far enough to see the sub you're chasing: the big one is followed from 50 m back)
     const toSub = Math.hypot(camera.position.x - focus.x, camera.position.z - focus.z, camera.position.y - (focus.lift || 0));
-    this.scene.fog.far = Math.max(70 - 35 * deep - 20 * night, toSub + 30);
+    // (a trench's still bottom water is clearer than the lakes': you see the wrecks from a little further off)
+    this.scene.fog.far = Math.max(70 - 35 * deep - 20 * night + 20 * abyss, toSub + 30);
     this._lastFog = this.scene.fog.color.clone();
     this._lastFar = this.scene.fog.far;
     // the seabed and the surface follow the camera

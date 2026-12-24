@@ -1,6 +1,6 @@
 # Regions
 
-<p class="lede">The eleven kinds of place beyond the city, and how to add a twelfth (the full checklist is `ADDING_A_LOCATION.md` in the repository root).</p>
+<p class="lede">The twelve kinds of place beyond the city, and how to add a thirteenth (the full checklist is `ADDING_A_LOCATION.md` in the repository root).</p>
 
 Each region kind is one file in `src/world/regions/`. A kind is a plain object that answers a handful of
 questions about itself. `regions/index.js` places the regions and asks those questions on behalf of the rest of
@@ -13,6 +13,7 @@ src/world/regions/
   fishingTown.js     paintedVillage.js   glassworks.js        towns
   marsh.js           fishFarms.js        ruins.js             lagoon places
   lido.js            arsenale.js         port.js   riverLocks.js   grandBridge.js
+  deepTrench.js      no land: a floor far down (bed), an afloat dive station; its wrecks in world/below/wrecks.js
   riverWorks.js      the working lock gates and swing bridges
 ```
 
@@ -28,6 +29,7 @@ src/world/regions/
   <figure><img src="../_static/tp/port.jpg" alt="" loading="lazy" /><figcaption>port</figcaption></figure>
   <figure><img src="../_static/tp/riverLocks.jpg" alt="" loading="lazy" /><figcaption>riverLocks</figcaption></figure>
   <figure><img src="../_static/tp/grandBridge.jpg" alt="" loading="lazy" /><figcaption>grandBridge</figcaption></figure>
+  <figure><img src="../_static/tp/deepTrench.jpg" alt="" loading="lazy" /><figcaption>deepTrench</figcaption></figure>
 </div>
 
 ## The kind interface
@@ -48,7 +50,11 @@ src/world/regions/
 | `blocksEdge(r, gx, gz)` | | `true` where the city's lagoon routes should not run (inside works, behind walls). |
 | `mapKind(r, gx, gz)` | | `2` for built works (quays, dikes) rather than natural land. |
 | `mapSdf(r, gx, gz)` | | A simpler outline for the map than `sdf` (the port leaves out its ships and causeway piers). |
-| `mapShapes(r)` | | Polygons the map draws over the land: `[{ poly: [[gx, gz], …], fill, stroke? }]` (the port's ships, cranes, containers, causeway). |
+| `mapShapes(r)` | | Polygons the map draws over the land (or water): `[{ poly: [[gx, gz], …], fill, stroke? }]` (the port's ships, cranes, containers, causeway). |
+| `reach(r, gx, gz)` | | Distance its water is measured from, in place of `sdf` (the deep trench has no land: it measures from its rim). |
+| `bed(r, gx, gz)` | | Its own seabed height (m, datum 0), deeper than the usual one; `seabed.js` takes the deepest. A sub dives past its usual limit where the water is deeper than any lake. |
+| `deep(r)` | | `{ g, R }`: a disc of deep water, drawn ink-blue on the surface (`water.js`) and the map. |
+| `moor(r)` | | Where the bronze lion's boat moors when there's no shore to moor by: `{ g, dir }`. |
 | `labels(r)` | | Extra names for the big map: `[{ text, g: [gx, gz] }]` (the grand bridge's two quarters). |
 | `trafficLoop(r)` | | A closed loop of grid points that a couple of AI barges follow while the player is in the region. |
 | `edge(r, axis, i, j)` | town | Its own canal plan: is this grid edge a canal? |

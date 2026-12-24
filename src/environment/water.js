@@ -27,6 +27,8 @@ export class Water {
       uReflFade: { value: 1 }, // 1 near the water, 0 high above it (where the mirror isn't drawn at all)
       uNight: { value: 0 },
       uStorm: { value: 0 }, // 0 calm .. 1 storm-tossed: rougher, faster, big swells, whitecaps, darker
+      // deep trenches nearby (regions/deepTrench.js): x, z, the deep disc's radius, the rim's outer radius (0: none)
+      uDeep: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
     };
     this.mesh = null;
     this.reflections = null;
@@ -61,6 +63,7 @@ export class Water {
           uniform float uReflFade;
           uniform float uNight;
           uniform float uStorm;
+          uniform vec4 uDeep[4];
           varying vec4 vReflUv;
           varying vec3 vWPos;
           float wCrest;
@@ -91,9 +94,23 @@ export class Water {
           #else
             vec3 refl = uSkyCol * (0.75 + 0.25 * wN.x);
           #endif
+          // a deep trench: ink-blue over the deep, a paler turquoise band where the rim shelves up
+          float dk = 0.0, rimk = 0.0;
+          for (int i = 0; i < 4; i++) {
+            vec4 t = uDeep[i];
+            if (t.w <= 0.0) continue;
+            float q = length(vWPos.xz - t.xy);
+            dk = max(dk, 1.0 - smoothstep(t.z - 25.0, t.z, q));
+            rimk = max(rimk, smoothstep(t.z - 10.0, t.z + 8.0, q) * (1.0 - smoothstep(t.w - 25.0, t.w, q)));
+          }
+          float lit = 1.0 - 0.7 * uNight;
+          outgoingLight = mix(outgoingLight, vec3(0.16, 0.42, 0.5) * lit, rimk * 0.45);
+          outgoingLight = mix(outgoingLight, vec3(0.02, 0.07, 0.24) * lit, dk * 0.8);
           // by night the lamps and lighthouses shine in the water, so keep more of the mirror
           float rk = mix(uReflect, max(uReflect, 0.75), uNight) * (1.0 - 0.45 * uStorm) * uReflFade; // (a broken sea mirrors less)
           outgoingLight = mix(outgoingLight, refl * 0.92, fres * 0.95 * rk) + reflectedLight.directSpecular * 0.4;
+          // (and the sky it mirrors comes back darker and bluer off the deep: it must read as ink from a boat too)
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.32, 0.46, 0.9) + vec3(0.0, 0.02, 0.1) * lit, dk * 0.8);
           // a storm darkens the water to slate, and its crests break in foam (dimmer at night)
           outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.62, 0.7, 0.72), uStorm * 0.7);
           outgoingLight = mix(outgoingLight, vec3(0.78, 0.82, 0.84) * (1.0 - 0.75 * uNight), wCrest * 0.6);
@@ -101,6 +118,11 @@ export class Water {
     };
     mat.customProgramCacheKey = () => (reflect ? 'water-r' : 'water-n');
     return mat;
+  }
+
+  /** the deep trenches near the camera: [{ x, z, R, rim }] in world space (at most four) */
+  setDeep(list) {
+    this.uniforms.uDeep.value.forEach((v, i) => { const d = list[i]; v.set(d ? d.x : 0, d ? d.z : 0, d ? d.R : 0, d ? d.rim : 0); });
   }
 
   setQuality(p, width, height) {

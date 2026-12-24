@@ -113,6 +113,8 @@ posts, pier piles, dikes and bridge piers, goes all the way down to the bottom; 
   fits any canal; the tourist sub needs the wide ones.
 - **Open lagoon and lakes:** deep enough to dive. Down deep the view turns to blue-green murk over a sandy seabed
   with weed, rocks and shoals of fish, the surface a bright ripple overhead, darker the deeper and the later it is.
+- **Deep trench:** about 70 m down, past every sub's usual limit. Inside its rim the subs dive (and climb) three
+  times as fast, and the dive light says so. See [the world](world.md) for what lies at the bottom.
 - **It comes up by itself** when the bottom rises ahead (an island's slope, a canal mouth) or the tide goes out,
   and the prompt says why.
 - **Low tide** shuts the canals to diving altogether. **The river locks** are surface only.
@@ -172,7 +174,7 @@ In the *Boats* panel each boat can be repainted:
 - **Name:** painted across the transom.
 
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
-lion standard flag at 9, and gold leaf, the winged lion flag and a bronze lion figurehead at all fourteen.
+lion standard flag at 9, and gold leaf, the winged lion flag and a bronze lion figurehead at all fifteen.
 The silver lion figurehead comes with 10 worlds' silver lions, and the gold one with 5 gold lions. Pick Off, Bronze, Silver or Gold in the Boats panel.
 The figurehead goes on the bow of every boat but the seaplane (on the subs it stands on top of the tower, so it stays out at periscope depth); switch it on or off in the Boats panel
 (see {doc}`activities`).

@@ -52,7 +52,7 @@ close to one another. Herons, cormorants and jumping fish live out there.
 
 ## Regions
 
-Further out, the world grows ten kinds of **region**: places with a character of their own. Each one sits in
+Further out, the world grows twelve kinds of **region**: places with a character of their own. Each one sits in
 water of its own that hugs its land and blends into the city around it. Now and then two regions sit side by
 side in shared water: a marsh beside the fish farms, or the port beside a shipyard. Two towns never pair up:
 each town stands on its own, with open water round it, and the three kinds of town are equally common.
@@ -69,6 +69,7 @@ each town stands on its own, with open water round it, and the three kinds of to
   <figure><img src="../_static/tp/port.jpg" alt="" /><figcaption>Mainland port</figcaption></figure>
   <figure><img src="../_static/tp/riverLocks.jpg" alt="" /><figcaption>River &amp; locks</figcaption></figure>
   <figure><img src="../_static/tp/grandBridge.jpg" alt="" /><figcaption>Grand bridge</figcaption></figure>
+  <figure><img src="../_static/tp/deepTrench.jpg" alt="" /><figcaption>Deep trench</figcaption></figure>
 </div>
 
 ### Towns
@@ -102,6 +103,19 @@ Fish farms (valli da pesca)
 Abandoned islands
 : A scatter of small islands left to the brambles. On them stand a roofless monastery round its cloister,
   an octagonal fort, a long quarantine hospital and a lone chapel. Rotten piles mark the old landing stages.
+
+Deep trench
+: A round hole in the lagoon floor, about 70 m deep where the lakes stop at 55. From a boat it's a disc of
+  ink-blue water with a paler turquoise ring over the rim, dark blue on the map too, and an old diving station
+  rides over it: a tarred timber raft with a tiled deck house, a timber derrick swinging a bronze diving bell, a
+  hand-cranked air pump, oil lamps and a red flag. It floats on one anchor chain that runs all the way down.
+  - **In a submarine:** inside the rim every sub dives on past its usual limit, three times as fast as anywhere
+    else, and slips under the station. Head out over the rim and the floor coming up lifts it back to its
+    ordinary depth, the way the bottom near an island does.
+  - **At the bottom:** the water turns clear and dark blue. Old wooden wrecks lie there (a long galley broken
+    open to its ribs, a tubby cog with its castle and mast still up, a barge of amphorae), with algae glowing
+    blue-green on their timbers, cannons, ballast stones and a burst chest with a glint of gold. Sea pens glow
+    on the mud, jellyfish drift past, and the station's anchor lies at the foot of its chain.
 
 ### Shores
 

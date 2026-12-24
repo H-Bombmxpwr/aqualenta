@@ -28,7 +28,7 @@ src/
   world/             the city: layout, cells, islands, giant islands, landmarks, streaming; below/ is what's
                      under the water (seabed, natural shores, footings down to the bed),
                      far LOD, lagoon channels, finder (teleport spots), showcase (teleport shots)
-  world/regions/     the eleven region kinds, one file each, plus kit.js, index.js and riverWorks.js
+  world/regions/     the twelve region kinds, one file each, plus kit.js, index.js and riverWorks.js
   boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint, funnel smoke,
                      and one file each for the boats with a mechanism of their own (hydrofoil,
                      fireboat, duckboat, seaplane, seaHeli, garbageBarge, submarine) plus the cruise ship's and the

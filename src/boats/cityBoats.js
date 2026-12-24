@@ -46,7 +46,13 @@ export function modelMarketBoat(b) {
   // a hanging scale and a chalk price board
   b.rod([0, 2.3, 0.2], [0, 1.7, 0.2], 0.01, col('#8a8a86'));
   b.box(-0.18, 1.62, 0.05, 0.18, 1.7, 0.35, col('#c9a24a'));
-  b.box(1.05, 0.9, -0.5, 1.07, 1.5, 0.5, col('#262626'));
+  // (the board hangs on two cords from the awning's edge, in a wooden frame with chalk lines on it: on its own it
+  // was a black slab standing in the air beside the hull)
+  const frame = col('#6b4a30'), chalk = col('#e8e4d8');
+  for (const z of [-0.38, 0.38]) b.rod([1.0, 2.32, z], [1.0, 1.98, z], 0.008, col('#8a8a86'));
+  b.box(0.97, 1.5, -0.46, 1.03, 1.98, 0.46, frame);
+  b.box(1.03, 1.54, -0.42, 1.045, 1.94, 0.42, col('#2a2e2c'));
+  for (const [y, w] of [[1.86, 0.3], [1.77, 0.34], [1.68, 0.26], [1.59, 0.32]]) b.box(1.045, y - 0.012, -w, 1.05, y + 0.012, w * 0.6, chalk);
   return { sternZ: -4, gunwale: sec(0).h, noOutboard: true, driver: [0.5, 0.45, -3.2], eye: [0.5, 1.55, -3.0] };
 }
 

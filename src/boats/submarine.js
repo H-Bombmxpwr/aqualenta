@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { sdfWorld, toGrid } from '../world/layout.js';
 import { TIDE } from '../environment/tide.js';
-import { seabedDepth, limitFor } from '../world/below/seabed.js';
+import { seabedDepth, limitFor, MAX as LAKE_MAX } from '../world/below/seabed.js';
 import { regionAtPoint } from '../world/regions/index.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Bubbles } from './bubbles.js';
@@ -129,7 +129,7 @@ export function modelTouristSub(b, pal = null) {
   stern(b, -9.6, 0.9, yc, body, dark);
   return {
     sternZ: -10, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
-    driver: [0, top + 1.3, 4.6], passenger: [0.5, top + 0.08, 0], eye: [0, top + 2.75, 5.6], deckY: top + 0.08, // (eye: the crow's nest, above the mast)
+    driver: [0, top + 1.3, 4.6], passenger: [0.5, top + 0.08, 0], eye: [0, top + 1.65, 7.15], deckY: top + 0.08, // (eye: a metre out in front of the sail's cap, the viewing dome in sight below, as the mini-sub's bow is)
     periscope: [0, top + 1.42, 4.9], searchlight: [0, top + 1.45, 5.9], // (the Q lamp: on the sail's cap, forward)
     prop: [0, yc, -10.2], propR: 0.75,
   };
@@ -157,7 +157,7 @@ export function modelMilitarySub(b) {
   b.box(-4.5, yc - 0.1, 34, 4.5, yc + 0.1, 37, hull); // bow planes
   return {
     sternZ: -50, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true,
-    driver: [0, top + 8, 24], passenger: [0, top, 0], eye: [0, top + 12, 28], deckY: top + 0.15, // (eye: the crow's nest, over the masts)
+    driver: [0, top + 8, 24], passenger: [0, top, 0], eye: [0, top + 9.6, 28], deckY: top + 0.15, // (eye: just over the front of the sail, ahead of the masts, as the mini-sub's)
     periscope: [0, top + 8, 26.5], searchlight: [0, top + 8.05, 27.8], // (the Q lamp: atop the sail, forward)
     prop: [0, yc, -50.3], propR: 2.4,
   };
@@ -208,7 +208,9 @@ export class Submarine {
     this.peri.scale.setScalar(this.periScale);
     this.peri.scale.y = 0.01 * this.periScale;
     p.tilt.add(this.peri);
-    this.nest = p.headLocal.clone(); // (the model's eye: on top of the sail)
+    // the model's own eye, on top of the sail: from the model, not from p.headLocal, which after a swap under water
+    // could still hold the last sub's (the tourist sub's view sat behind its sail, the military sub's inside its hull)
+    this.nest = p.info && p.info.eye ? new THREE.Vector3(...p.info.eye) : p.headLocal.clone();
     // the propeller, turning with the throttle, and the bubbles it leaves under water
     const info = p.info || {};
     this.prop = new THREE.Mesh(propGeo(info.propR || 0.5), PROP_MAT);
@@ -236,7 +238,8 @@ export class Submarine {
     const L = (p.spec.length || 8) / 2;
     let allowed = DEEP, water = Infinity, why = '';
     // (the stern too: a 100 m hull reaches a long way back up a slope it has just come down)
-    for (const d of [-L, 0, L + 4, L + 4 + Math.max(0, p.forwardSpeed) * 3]) {
+    // (and further ahead down in a trench, where the rim's cliff comes up a long way at once)
+    for (const d of [-L, 0, L + 4, L + 4 + Math.max(0, p.forwardSpeed) * (this.depth > c.maxDeep ? 5 : 3)]) {
       const x = p.x + fx * d, z = p.z + fz * d, sdf = sdfWorld(x, z), bed = seabedDepth(x, z);
       const lim = limitFor(sdf, TIDE.h, bed);
       const w = bed + TIDE.h;
@@ -256,8 +259,14 @@ export class Submarine {
     const c = this.cfg;
     if (this.level === SURFACE) return 0;
     if (this.level === PERISCOPE) return c.peri;
-    return Math.max(c.peri, Math.min(c.maxDeep, this.water - c.keel - (c.clear || DEEP_CLEAR)));
+    const room = this.water - c.keel - (c.clear || DEEP_CLEAR);
+    // in a deep trench (water deeper than any lake) the sub's own limit gives way to the trench's floor, easing
+    // back over the rim's slope so crossing out lifts it to its usual depth the way a shelving bottom would
+    const t = Math.min(1, Math.max(0, (this.water - LAKE_MAX) / 12));
+    return Math.max(c.peri, Math.min(c.maxDeep + Math.max(0, room - c.maxDeep) * t, room));
   }
+  /** in a deep trench: down past the sub's usual limit, or over water deeper than any lake */
+  get trench() { return this.water > LAKE_MAX || this.depth > this.cfg.maxDeep + 0.5; }
 
   trigger(p) {
     const g = this.g, max = this._room(p);
@@ -283,7 +292,7 @@ export class Submarine {
     const water = Number.isFinite(this.water) ? this.water : 0;
     const under = Math.max(0, water - c.keel - this.depth);
     const why = this.why === 'the locks' ? 'surface only in the locks' : this.why === 'low tide' ? 'low tide' : 'too shallow';
-    const light = max === DEEP ? { on: 'go', text: 'Deep water: can dive' }
+    const light = max === DEEP ? { on: 'go', text: this.trench ? 'Deep trench: dives three times as fast' : 'Deep water: can dive' }
       : max === PERISCOPE ? { on: 'mid', text: this.level === PERISCOPE ? 'Periscope depth: no deeper here' : 'Periscope depth at most' }
         : { on: 'stop', text: `Can’t dive: ${why}` };
     const key = (k, touch) => (IS_TOUCH ? touch : k);
@@ -360,7 +369,8 @@ export class Submarine {
     }
     // ease towards the level's depth: slow down, quicker up, quickest when the bottom is rising
     const target = this._target(), was = this.depth;
-    const rate = target > this.depth ? this.cfg.rate : this.water - this.cfg.keel - this.depth < 1.5 ? 4 : 2;
+    // (three times as quick in a deep trench, so the long way down, and back up over the rim, doesn't drag)
+    const rate = (target > this.depth ? this.cfg.rate : this.water - this.cfg.keel - this.depth < 1.5 ? 4 : 2) * (this.trench ? 3 : 1);
     this.depth += Math.max(-rate * dt, Math.min(rate * dt, target - this.depth));
     const climb = (this.depth - was) / Math.max(1e-4, dt);
     p.lift = -this.depth;
@@ -407,7 +417,7 @@ export class Submarine {
     this.g.scene.remove(this.ring);
     this.ring.geometry.dispose();
     this.ring.material.dispose();
-    p.headLocal.copy(this.nest);
+    if (p.info && p.info.eye) p.headLocal.set(...p.info.eye); // (whatever hull is in place now: on a swap, the new one's)
     p.camUnder = false;
     p.lift = 0;
     p.submerged = false;

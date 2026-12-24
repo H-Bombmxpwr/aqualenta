@@ -7,7 +7,7 @@
 import { shot } from '../world/showcase.js';
 
 const KINDS = ['grand', 'campo', 'cathedral', 'bridge', 'shipyard', 'fishingTown', 'paintedVillage', 'glassworks',
-  'lake', 'lighthouse', 'marsh', 'fishFarms', 'ruins', 'island', 'lido', 'arsenale', 'port', 'riverLocks', 'grandBridge'];
+  'lake', 'lighthouse', 'marsh', 'fishFarms', 'ruins', 'island', 'lido', 'arsenale', 'port', 'riverLocks', 'grandBridge', 'deepTrench'];
 const W = 480, H = 300;
 const frames = (n) => new Promise((res) => { const step = () => (n-- <= 0 ? res() : requestAnimationFrame(step)); step(); });
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));

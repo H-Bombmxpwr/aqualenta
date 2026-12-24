@@ -49,7 +49,7 @@ export const PAINTS = {
     ['', 'Original'], ['#8e1f24', 'Red velvet'], ['#e9e2d0', 'Cream leather'], ['#1f2f5c', 'Navy'], ['#2f5a3a', 'Bottle green'], ['#c9a24a', 'Gold damask'], ['#5a2f5a', 'Royal purple'],
   ],
 };
-// ---- the figurehead: a winged lion on the stem, bronze (all fourteen bronze lions), silver (25 worlds' silver
+// ---- the figurehead: a winged lion on the stem, bronze (all fifteen bronze lions), silver (25 worlds' silver
 // lions) or gold (5 gold lions); Boats panel ----
 const figGeos = {};
 /** a lion at the bow, sized to the boat; hullGeo finds the stem (model units); kind 'bronze' | 'silver' | 'gold' */

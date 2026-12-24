@@ -4,7 +4,7 @@ import { settings, saveSettings, preset, qualityLevel, session } from './setting
 import { setSeed, getSeed, seedFromHash, seedToHex, randomSeed, hash } from './rng.js';
 import * as layout from '../world/layout.js';
 import { findStart, resetLayoutCache, sdfWorld, toGrid, cellOpen, S } from '../world/layout.js';
-import { regionAtPoint } from '../world/regions/index.js';
+import { regionAtPoint, deepWaterNear } from '../world/regions/index.js';
 import { World } from '../world/world.js';
 import { FarLod } from '../world/farLod.js';
 import { FestaBand } from '../audio/festaBand.js';
@@ -1189,7 +1189,8 @@ export class Game {
       if (A.moored && (A.x !== ax || A.z !== az)) fleet.wake(A);
     };
     const airborne = p.air > 0.6 || p.lift > 2; // a dinghy hop clears the other boats (and the seaplane flies over them)
-    if (!p.noWalls) for (const o of obs) collideAnchored(p, o);
+    // (something afloat, like the trench's dive station, has only water under it: a sub with its tower under slips beneath)
+    if (!p.noWalls) for (const o of obs) if (!(o.float && p.subTop > 1.5)) collideAnchored(p, o);
     if (!airborne) {
       // hit a boat with the police watching (or hit the police) and they come after you
       const hit = (b) => {
@@ -1521,6 +1522,12 @@ export class Game {
       if (sub) { if (!(now - (this._dvT || 0) < 120)) { this._dvT = now; this.ui.setDive(sub.instruments(this.player)); } }
       else if (this._dvShown) this.ui.setDive(null);
       this._dvShown = !!sub;
+      // the deep trenches round about, for the water's colour (they're a kilometre or two apart at most)
+      if (!(now - (this._deepT || 0) < 500)) {
+        this._deepT = now;
+        const p = this.player, [gx, gz] = toGrid(p.x, p.z);
+        this.water.setDeep(deepWaterNear(gx, gz).map((d) => { const [x, z] = layout.toWorld(d.g[0], d.g[1]); return { x, z, R: d.R, rim: d.rim }; }));
+      }
     }
     // sailboat wind panel (only while sailing)
     const sailing = this.started && !!this.player.spec.sail;

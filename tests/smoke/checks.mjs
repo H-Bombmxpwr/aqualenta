@@ -197,6 +197,26 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['the deep trench: blue on the surface, a sub dives past its limit three times as fast, wrecks below, under the station', async (page) => {
+    await teleport(page, 'deepTrench');
+    const at = await page.ev(`(async () => { const { toGrid, toWorld } = await import('/src/world/layout.js'); const R = await import('/src/world/regions/index.js'); const p = ${G}.player, [gx, gz] = toGrid(p.x, p.z);
+      const r = R.regionsNear(gx, gz).find((q) => q.kind === 'deepTrench'); return r && { st: toWorld(...r.station.g), deep: ${G}.water.uniforms.uDeep.value.some((v) => v.w > 0) }; })()`);
+    ok(at && at.deep, `no trench by the teleport, or its water isn't marked: ${j(at)}`);
+    await page.ev(`(${G}.setBoat('minisub'), ${G}.player.place(${at.st[0]}, ${at.st[1]} + 45, 0), 1)`);
+    await sleep(1000);
+    await page.ev(`(${G}.action('ability'), 1)`); await sleep(1500);
+    await page.ev(`(${G}.action('ability'), 1)`); await sleep(9000);
+    const d = await page.ev(`(() => { const s = ${G}.abilities.special; return { depth: s.depth, max: s.cfg.maxDeep, light: s.instruments(${G}.player).light.text, wrecks: ${G}.underwater.depths.built.size }; })()`);
+    // (the mini-sub sinks at 1.3 m/s anywhere else: 9 s would take it to ~12 m, and never past its 22 m limit)
+    ok(d.depth > d.max + 5 && /trench/i.test(d.light) && d.wrecks > 0, `not diving the trench: ${j(d)}`);
+    // the dive station floats: a sub with its tower under passes beneath it
+    await page.ev(`(${G}.player.place(${at.st[0]} + 12, ${at.st[1]}, -Math.PI / 2), 1)`);
+    await throttle(page, 1); await sleep(6000); await throttle(page, 0);
+    const x = await page.ev(`${G}.player.x`);
+    ok(x < at.st[0] - 4, `the sub didn't pass under the station: x ${x.toFixed(1)} (station at ${at.st[0].toFixed(1)})`);
+    await reset(page);
+  }],
+
   ['the military submarine: B to it on a lake, E dives it, V and B swap with a small sub under water', async (page) => {
     await teleport(page, 'lake');
     const got = await page.ev(`${G}._bigShip('military')`);

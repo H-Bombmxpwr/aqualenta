@@ -69,13 +69,17 @@ They drive the player body through three fields:
 deeper per metre out, 0.75 m more per metre past 30 m, at most 55 m; `sdfWorld` reads at most 60 m, so the
 lakes bottom out near 52 m), and `bedAt(x, z)` raises that to a natural shore's own ground where it's higher
 (`below/shore.js`: `islandHeight` for the islands, `height()` for the lido, marsh and river-locks regions,
-falling away past 30 m from their land so there's no cliff at a region's edge). `limitFor(sdf, tide, depth)`
+falling away past 30 m from their land so there's no cliff at a region's edge), and lowers it to a region's own
+`bed` where that's deeper (`regionBed`: the deep trench's ~70 m floor). `limitFor(sdf, tide, depth)`
 says how deep a sub may go there: `'surface'`,
 `'periscope'` (at least 3.5 m of water) or `'deep'` (at least 12 m, so never in a canal), and canals (within
 20 m of land) are surface only below a −0.2 m tide. Each sub checks the water here and a little ahead along its
 heading against its own keel and periscope depth (`SUBS` in `submarine.js`), steps between the levels on
 {kbd}`E`, and rises by itself when the room shrinks. The river-locks region is surface only. Each sub's
-`rate` is how fast it sinks (the military one 3.5 m/s). The periscope is up only at periscope depth, and the
+`rate` is how fast it sinks (the military one 3.5 m/s). Where the water is deeper than any lake (`MAX`, 55 m:
+only a deep trench) `maxDeep` eases away over the next 12 m of depth so the sub follows the trench's floor, and
+both ways it moves three times as fast (`trench`); over the rim the floor coming up lifts it back, as any
+rising bottom does. The periscope is up only at periscope depth, and the
 cockpit eye (`headLocal`) moves to its head there and back to the model's `eye` atop the sail otherwise. Deep
 down the sub sets `camUnder`, and the chase camera (`cameraRig.js`) keeps under the surface, closer in; following
 a sub it hops across the waterline instead of easing through it.
@@ -165,7 +169,8 @@ Boats
 
 Fixed things
 : Poles, piles, steps and lighthouses are listed per cell as obstacles `{g, r, a}`. `collideAnchored` treats
-  them as immovable circles.
+  them as immovable circles. One marked `float` (the trench's dive station) rides on the water with nothing
+  under it: a sub whose tower top is more than 1.5 m down passes beneath.
 
 Submarines
 : A submerged sub passes under everything but the big ships' hulls (see `passesUnder` above).

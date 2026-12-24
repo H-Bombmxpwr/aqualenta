@@ -1161,7 +1161,7 @@ body.photo-mode #lead { visibility: hidden !important; }
 
 body.touch #wind { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 3.6rem); }
 
-/* the cabinet: the fourteen lions named, and this world's silver one */
+/* the cabinet: the fifteen lions named, and this world's silver one */
 .lion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.4rem; margin: 0.5rem 0 0.3rem; }
 .lt { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 0.5rem; align-items: center; padding: 0.35rem 0.5rem; border-radius: 10px; background: rgba(255, 245, 230, 0.04); border: 1px solid rgba(255, 245, 230, 0.08); }
 .lt .lion { grid-row: 1 / 3; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255, 245, 230, 0.06); color: rgba(255, 245, 230, 0.25); }
@@ -1188,7 +1188,7 @@ body.hud-off #hold, body.hud-off #wind, body.hud-off #flight, body.hud-off #dive
 body.hud-off #job, body.hud-off #lead, body.hud-off #radio, body.hud-off #row-meter, body.hud-off #fishing,
 body.hud-off #toast, body.hud-off #chase, body.hud-off #captions, body.hud-off #tut-arrow, body.hud-off #trophy-pop { visibility: hidden !important; }
 
-/* the cabinet's lion tabs: gold (the fourteen) and silver (one per world); medals below, always */
+/* the cabinet's lion tabs: gold (the fifteen) and silver (one per world); medals below, always */
 .cab-tabs { display: flex; gap: 0.4rem; margin: 0.9rem 0 0.5rem; border-bottom: 1px solid rgba(255, 235, 200, 0.18); }
 .cab-tabs button { background: none; border: 1px solid transparent; border-bottom: none; border-radius: 10px 10px 0 0; padding: 0.45rem 0.9rem; color: inherit; opacity: 0.65; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 0.45rem; margin-bottom: -1px; }
 .cab-tabs button:hover { opacity: 0.9; }

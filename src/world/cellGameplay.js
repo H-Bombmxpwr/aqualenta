@@ -5,13 +5,14 @@ import { ANCHOR } from '../physics/mass.js';
 
 /**
  * Adds to cell data:
- *  obstaclesW:   [{x, z, r, m}] anchored things (poles, piles, pontoons, stone)
+ *  obstaclesW:   [{x, z, r, m, float}] anchored things (poles, piles, pontoons, stone); float: it rides on the
+ *                water with nothing under it, so a submerged sub passes beneath
  *  mooredBodies: physics bodies for its moored boats (from fleet, if given)
  */
 export function cellGameplay(data, fleet = null) {
   data.obstaclesW = data.obstacles.map((o) => {
     const w = toWorld(o.g[0], o.g[1]);
-    return { x: w[0], z: w[1], r: o.r, m: ANCHOR[o.a || (o.r >= 2 ? 'stone' : 'pole')] };
+    return { x: w[0], z: w[1], r: o.r, m: ANCHOR[o.a || (o.r >= 2 ? 'stone' : 'pole')], float: !!o.float };
   });
   data.mooredBodies = fleet ? fleet.addCell(data.moored) : [];
   // café terraces (their chatter carries over the water)

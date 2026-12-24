@@ -46,11 +46,12 @@ Keys can be remapped in the Controls panel. Touch controls appear on phones.
   deep in the lagoon, onto a seabed with weed, rocks and fish), plus four big ships for the lakes (B cycles them:
   a barge, a garbage barge with a crane, a 190 m cruise ship, which also sails the biggest lakes on its own, and a
   100 m military submarine), and a paint shop.
-- **World:** canal mazes, lagoons, islands, giant islands with rivers, and eleven regions. The regions are a fishing
+- **World:** canal mazes, lagoons, islands, giant islands with rivers, and twelve regions. The regions are a fishing
   town, a painted village, glassworks, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled
-  shipyard, a port, a river with locks and a grand bridge between two town quarters.
+  shipyard, a port, a river with locks, a grand bridge between two town quarters, and a deep trench (70 m
+  down, with glowing wrecks at the bottom and an old diving station afloat over it).
 - **Things to do:** speed trials, a regatta, taxi fares, deliveries, parking, fishing, firefighting, salvage,
-  postcards, a quest to collect fourteen lions across the regions (with charts to buy),
+  postcards, a quest to collect fifteen lions across the regions (with charts to buy),
   trophies, police chases and a daily challenge with a shared leaderboard.
 - **Living city:** traffic that follows the time of day, people on the quays, festa nights with fireworks.
 - **Weather and tides:** day and night, rain, fog and storms, acqua alta, and a tide planner.

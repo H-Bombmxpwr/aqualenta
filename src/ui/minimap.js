@@ -34,6 +34,7 @@ const KIND_COL = {
   fishingTown: '#eb9f5a', paintedVillage: '#eaa6bd', glassworks: '#86c3c6', // (the towns: clear of the city's sand and of each other)
   marsh: '#a9b47c', fishFarms: '#8fae73', ruins: '#bfb08c', lido: '#eadca8',
   arsenale: '#c47c64', port: '#c9b28c', riverLocks: '#b3c47a', grandBridge: '#d8c7a2',
+  deepTrench: '#0f2f6e', // (no land: its deep water, drawn by its mapShapes)
 };
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
 const MAX_RANGE = 2500; // m: the big map zoomed right out (see game/map.js)

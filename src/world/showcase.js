@@ -48,6 +48,11 @@ function canalTown(r, eyeH, atH) {
 }
 
 const REGION = {
+  // the deep trench: the dive station riding over the dark water, its bell out over the side
+  deepTrench(r) {
+    const [sx, sz] = r.station.g, a = r.yaw + 1.1;
+    return G([sx + Math.cos(a) * 34, 7, sz + Math.sin(a) * 34], [sx, 2.5, sz], 52);
+  },
   fishingTown: (r) => canalTown(r, 6.5, 5),
   glassworks: (r) => canalTown(r, 7, 8),
   // the painted village: from the water just off its edge, straight at a row

@@ -1,4 +1,4 @@
-// Regions: ten kinds of place that break up the endless canals and lagoon,
+// Regions: twelve kinds of place that break up the endless canals and lagoon,
 // each a pure function of the seed, placed on a coarse grid (one candidate per
 // RG x RG block, most blocks get one) and kept well clear of the start and the
 // giant islands, and of each other.
@@ -9,7 +9,9 @@
 //    the glassworks town. The city grid builds them (cell.js asks style()).
 //  - lagoon places ('lagoon'): a lagoon of their own with land of their own
 //    in it: salt marsh, barrier beach, walled shipyard, abandoned islands,
-//    fish farms, mainland port, river with locks. Their land joins the
+//    fish farms, mainland port, river with locks, the grand bridge; and the
+//    deep trench, which has no land at all, only its own floor far down
+//    (bed: world/below/seabed.js takes the deepest). Their land joins the
 //    layout's distance field (islandLayout.islandSdf), so collisions, the
 //    camera, AI routes and the minimap all agree, and each builds its own
 //    geometry cell by cell.
@@ -31,9 +33,10 @@ import fishFarms from './fishFarms.js';
 import port from './port.js';
 import riverLocks from './riverLocks.js';
 import grandBridge from './grandBridge.js';
+import deepTrench from './deepTrench.js';
 
 export const RG = 2700; // region grid (m): close enough that one is never far away
-export const KINDS = { fishingTown, paintedVillage, glassworks, marsh, lido, arsenale, ruins, fishFarms, port, riverLocks, grandBridge };
+export const KINDS = { fishingTown, paintedVillage, glassworks, marsh, lido, arsenale, ruins, fishFarms, port, riverLocks, grandBridge, deepTrench };
 const ORDER = Object.keys(KINDS);
 
 const memo = new Map();
@@ -70,6 +73,7 @@ const PAIRS = {
   port: ['arsenale', 'riverLocks'],
   riverLocks: ['port', 'marsh'],
   grandBridge: ['marsh', 'ruins', 'fishFarms'],
+  deepTrench: ['ruins', 'lido', 'town'],
 };
 const TOWNS = ['fishingTown', 'paintedVillage', 'glassworks'], TOWN_W = [0.37, 0.25];
 const P_PAIR = 0.5;
@@ -151,7 +155,7 @@ function hugs(r, gx, gz) {
   if (d > extAt(r, gx, gz)) return false;
   const m = (r.K.water ?? WATER) * (0.8 + 0.4 * (vnoise(gx / 320, gz / 320, 9840 + (r.I & 7)) + 1) / 2);
   if (r.type === 'town') return d < townR(r, gx, gz) + m;
-  return r.K.sdf(r, gx, gz) < m;
+  return (r.K.reach || r.K.sdf)(r, gx, gz) < m; // (reach: a kind with no land of its own measures from something else)
 }
 
 /** the region whose water holds (gx, gz), or null */
@@ -209,6 +213,18 @@ export function regionSdf(gx, gz) {
     d = Math.min(d, r.K.sdf(r, gx, gz));
   }
   return d;
+}
+/** the deepest floor any region puts under grid point (gx, gz) (m, datum 0), or 0 where none does */
+export function regionBed(gx, gz) {
+  let y = 0;
+  for (const r of regionsNear(gx, gz)) if (r.K.bed) y = Math.min(y, r.K.bed(r, gx, gz));
+  return y;
+}
+/** the deep water near grid point (gx, gz), for the surface's colour: [{ g, R, rim }] (grid) */
+export function deepWaterNear(gx, gz) {
+  const out = [];
+  for (const r of regionsNear(gx, gz, 2000)) if (r.K.deep) out.push({ ...r.K.deep(r), rim: r.R });
+  return out;
 }
 /** lagoon graph edges a region wants left out of the boat network (inside its works) */
 export function regionBlocksEdge(gx, gz) {
