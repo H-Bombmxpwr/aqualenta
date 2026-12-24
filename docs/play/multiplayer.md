@@ -26,7 +26,12 @@ played, alone.
 - **Bumps:** boats knock into each other just as they do with the traffic: by weight and speed, so a dinghy
   glances off a barge, a barge shoulders a dinghy aside, and an off-centre hit sets both spinning.
 - **The sky, the weather and the tide:** they follow whoever opened the world, so you all watch the same sunset
-  in the same weather. If they leave, the next player to have joined takes over.
+  in the same weather. If they leave, the next player to have joined takes over. In someone else's world the
+  Time & weather panel's controls (the time, weather, tide, day length and a festa) are greyed out, with a note
+  saying why, and photo mode's own clock is off.
+- **No pausing:** playing alone, a menu, photo mode or switching to another tab stops the game. In a shared world
+  (yours open, or one you've joined) it all runs on, as it does for everyone else: your boat keeps going and the
+  clock keeps time while you're away.
 - **Chat:** {kbd}`Enter` (or the 💬 button on a touch screen) opens the box; {kbd}`Enter` sends, {kbd}`Esc`
   closes it. Lines fade after a few seconds. The first time someone else is with you, a hint says how. The key
   can be changed in Controls.

@@ -4,17 +4,22 @@
 // Pictures go to tests/smoke/out/shots/<boat>-<view>.png. Starts and stops its own dev server and muted Chrome.
 // npm run shots -- --gallery <boat> [more boats]: instead, the docs' boat gallery pictures, one each, straight to
 // docs/_static/shots/boat-<boat>.webp: 800×500, the interface hidden, midday, clear, from ahead and to the left.
+// npm run shots -- --place <kind> [more kinds] [--thumb]: a place instead (any teleport kind: a region, 'lake'…):
+// from a boat where the teleport leaves you, from the air, the big map, and for a place with a seabed of its own
+// (a region with `bed`) from a mini-sub down on its floor, to tests/smoke/out/shots/place-<kind>-<view>.png.
+// --thumb also frames its teleport card picture (dev/thumbnails.js) into public/tp/<kind>.jpg and docs/_static/tp/.
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { writeFileSync, mkdirSync, unlinkSync } from 'node:fs';
+import { writeFileSync, mkdirSync, unlinkSync, copyFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { startBrowser, sleep, boot, toOpenWater, aim } from './browser.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = join(ROOT, 'tests/smoke/out/shots');
-const gallery = process.argv.includes('--gallery');
-const boats = process.argv.slice(2).filter((a) => a !== '--gallery');
-if (!boats.length) { console.log('usage: npm run shots -- [--gallery] <boat> [more boats]   (e.g. minisub tourist military)'); process.exit(2); }
+const FLAGS = ['--gallery', '--place', '--thumb'];
+const gallery = process.argv.includes('--gallery'), places = process.argv.includes('--place'), thumb = process.argv.includes('--thumb');
+const boats = process.argv.slice(2).filter((a) => !FLAGS.includes(a));
+if (!boats.length) { console.log('usage: npm run shots -- [--gallery] <boat> [more boats]   (e.g. minisub tourist military)\n       npm run shots -- --place [--thumb] <kind> [more kinds]   (e.g. deepTrench ruins)'); process.exit(2); }
 const DOCS = join(ROOT, 'docs/_static/shots');
 
 mkdirSync(OUT, { recursive: true });
@@ -22,7 +27,13 @@ const s = await startBrowser({ root: ROOT });
 let code = 0;
 try {
   const { page, base } = s, G = 'window.__game';
-  await boot(page, base);
+  await boot(page, base, undefined, thumb ? 'thumbs&' : '');
+  if (places) {
+    for (const kind of boats) code = (await shootPlace(page, G, kind)) || code;
+    if (page.errors.length) { console.log(`  ✖ errors in the page:\n    ${page.errors.join('\n    ')}`); code = 1; }
+    s.close();
+    process.exit(code);
+  }
   if (gallery) {
     await page.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 500, deviceScaleFactor: 1, mobile: false });
     await page.ev(`(${G}.weather.setMode('clear'), document.body.classList.add('hud-off'), 1)`);
@@ -80,3 +91,55 @@ try {
   if (page.errors.length) { console.log(`  ✖ errors in the page:\n    ${page.errors.join('\n    ')}`); code = 1; }
 } finally { s.close(); }
 process.exit(code);
+
+/** the place views for one teleport kind; returns 1 if it couldn't be shot */
+async function shootPlace(page, G, kind) {
+  const shot = async (view) => { const f = join(OUT, `place-${kind}-${view}.png`); writeFileSync(f, await page.screenshot()); console.log(`  ${f}`); };
+  await page.ev(`(${G}.weather.setMode('clear'), ${G}.clock = 11, ${G}.setBoat('dinghy'), ${G}.teleport('${kind}'), 1)`);
+  await sleep(4000);
+  // the region you landed by (null for a city place or open water): its middle in world space, and whether it has a floor of its own
+  const reg = await page.ev(`(async () => { const { toGrid, toWorld } = await import('/src/world/layout.js'); const R = await import('/src/world/regions/index.js');
+    const p = ${G}.player, [gx, gz] = toGrid(p.x, p.z), r = R.regionsNear(gx, gz).filter((q) => q.kind === '${kind}').sort((a, b) => Math.hypot(a.cx - gx, a.cz - gz) - Math.hypot(b.cx - gx, b.cz - gz))[0];
+    return r ? { c: toWorld(r.cx, r.cz), bed: !!r.K.bed, ext: r.ext } : null; })()`);
+  await shot('boat');
+  // from the air: well back and up from where you are, looking at the middle of the place (or ahead, without one)
+  const c = reg ? reg.c : await page.ev(`(() => { const p = ${G}.player; return [p.x + Math.sin(p.heading) * 150, p.z + Math.cos(p.heading) * 150]; })()`);
+  const up = reg ? Math.min(420, reg.ext * 0.45) : 160;
+  // (one frame drawn by hand with the haze held back, as the teleport cards' pictures are (dev/thumbnails.js): the
+  // game sets the fog afresh every frame, and from up there it hides the place. Twice: the cells stream in first)
+  const air = `(() => { const g = ${G}, c = ${JSON.stringify(c)}, p = g.player, dx = p.x - c[0], dz = p.z - c[1], l = Math.hypot(dx, dz) || 1;
+    const f = g.scene.fog, cam = g.camera, keep = [f.near, f.far, cam.position.clone(), cam.quaternion.clone()];
+    f.near = 700; f.far = 3200;
+    cam.position.set(c[0] + (dx / l) * ${up * 1.2}, ${up}, c[1] + (dz / l) * ${up * 1.2}); cam.lookAt(c[0], 0, c[1]); cam.updateMatrixWorld();
+    g.world.cull(cam.position, 3000);
+    g.renderer.render(g.scene, cam);
+    const url = g.renderer.domElement.toDataURL('image/png');
+    [f.near, f.far] = keep; cam.position.copy(keep[2]); cam.quaternion.copy(keep[3]);
+    return url; })()`;
+  await page.ev(air); await sleep(2500);
+  const f = join(OUT, `place-${kind}-air.png`);
+  writeFileSync(f, Buffer.from((await page.ev(air)).split(',')[1], 'base64'));
+  console.log(`  ${f}`);
+  await page.ev(`(${G}._toggleMap(true), 1)`); await sleep(2500);
+  await shot('map');
+  await page.ev(`(${G}._toggleMap(false), 1)`); await sleep(600);
+  if (reg && reg.bed) {
+    // down on its own floor in a mini-sub, the chase camera looking on
+    await page.ev(`(${G}.setBoat('minisub'), ${G}.player.place(${c[0]} + 25, ${c[1]} + 25, 0), 1)`); await sleep(1200);
+    await page.ev(`(${G}.action('ability'), 1)`); await sleep(1500);
+    await page.ev(`(${G}.action('ability'), 1)`); await sleep(24000);
+    await shot('under');
+    await page.ev(`(${G}.setBoat('dinghy'), 1)`);
+  }
+  if (thumb) {
+    // (framed twice: the first pass streams the cells in round the eye)
+    const url = await page.ev(`(async () => { const t = window.__thumbs; if (!t || !t.kinds.includes('${kind}')) return null;
+      await t('${kind}'); await new Promise((r) => setTimeout(r, 800)); return t('${kind}'); })()`);
+    if (!url) { console.log(`  ✖ ${kind}: no teleport card picture (not a thumbnail kind? see dev/thumbnails.js KINDS)`); return 1; }
+    const f = join(ROOT, `public/tp/${kind}.jpg`);
+    writeFileSync(f, Buffer.from(url.split(',')[1], 'base64'));
+    copyFileSync(f, join(ROOT, `docs/_static/tp/${kind}.jpg`));
+    console.log(`  ${f} (and docs/_static/tp/)`);
+  }
+  return 0;
+}

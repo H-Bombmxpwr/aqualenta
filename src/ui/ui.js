@@ -629,6 +629,17 @@ export class UI {
     else this.openMenu();
   }
 
+  /** in someone else's world: the time, weather, tide, day length and festa controls (and photo mode's hour)
+   *  are greyed out, with a line saying why; the opener's sky is what everyone there sees. shared: any shared world,
+   *  yours too, where photo mode's own hour is off (the clock runs on for everyone) */
+  setSkyLocked(locked, shared) {
+    for (const id of ['m-time', 'm-weather', 'm-tide', 'm-daylen']) $(id).querySelectorAll('button').forEach((b) => { b.disabled = locked; });
+    for (const id of ['m-hour', 'm-festa']) $(id).disabled = locked;
+    $('ph-hour').disabled = shared;
+    $('ph-hour').title = shared ? 'The clock runs on for everyone in a shared world' : '';
+    $('m-sky-lock').classList.toggle('hidden', !locked);
+  }
+
   // ---- time of day ----
   setTime(mode, hour) {
     this.setSeg('m-time', mode);

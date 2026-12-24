@@ -14,6 +14,10 @@ The deeper reference for the kind interface and the kit lives in `docs/develop/r
       `size(h)`, `make(r)`, `build(...)`, `spots(r)`, and for a lagoon kind also `sdf`.
       Start from the closest kind: `ruins.js` (small lagoon), `paintedVillage.js` (small town), or
       `grandBridge.js` / `port.js` (built land made of slabs, with planned props).
+- [ ] **No land?** A place made of water (the deep trench) returns a large `sdf`, measures its water from
+      something else with `reach`, and can give its own seabed (`bed`) and a deep-water disc (`deep`): see the
+      field table in `docs/develop/regions.md`. What floats goes inside `MeshBuilder.afloat` (so it isn't drawn
+      down to the bed) and its obstacles get `float: true` (a dived sub passes under).
 - [ ] **Land and collisions.** `sdf` must match what you build: quays at `sdf = 0`. Anything boats must not
       pass through (piers, hulls) goes into `sdf`. Small props (trees, columns) push
       `out.obstacles.push({ g: [gx, gz], r })`.
@@ -54,8 +58,8 @@ The deeper reference for the kind interface and the kit lives in `docs/develop/r
       `travel.js`, so the barge and cruise ship are swapped for the usual boat.
 - [ ] **Showcase shot:** add an entry to `REGION` in `src/world/showcase.js` (eye, target and field of view).
 - [ ] **Thumbnail list:** add `<kind>` to `KINDS` in `src/dev/thumbnails.js`.
-- [ ] **Photo:** open the game with `?autostart&thumbs`, run `await __thumbs('<kind>')`, and save the JPEG as
-      `public/tp/<kind>.jpg`. Copy it to `docs/_static/tp/<kind>.jpg` too.
+- [ ] **Photo:** `npm run shots -- --place --thumb <kind>` frames it and writes `public/tp/<kind>.jpg` and
+      `docs/_static/tp/<kind>.jpg` (it needs the showcase entry and the thumbnail-list entry above).
 
 ## 5. The bronze lion
 
@@ -65,11 +69,13 @@ nearest place of that kind.
 - [ ] **Add a CORE entry** in `src/missions/lions.js`: `{ id: '<kind>', name: '<Short> lion', region: '<kind>' }`.
       **Append it at the end** of `CORE`, never in the middle: older saves that stored only a count of lions
       map to the first n entries.
-- [ ] **Update the count wherever it is written out**: `achievements.js` ("Collect all N bronze lions"),
-      comments in `lions.js`, `ui/ui.js`, `boats/paint.js` and `ui/style.css`, plus `README.md`,
-      `docs/play/activities.md` and `docs/play/boats.md`. `N_LIONS` itself is `CORE.length`.
+- [ ] **Update the count wherever it is written out** (the lions and the kinds of region): `npm test` lists
+      every stale one (`tests/unit/counts.test.mjs`, which reads the README, the docs, the page and the code's
+      comments). `N_LIONS` itself is `CORE.length`.
 - [ ] **Check the mooring:** `_regionSpot` walks in from the kind's `spots(r)` toward the land. Make sure at
-      least one spot faces a shore with room to moor.
+      least one spot faces a shore with room to moor. **No shore** (the deep trench): give `lionSpot(r)` instead,
+      `{ g: [gx, gz] }`; the lion stands on a pedestal on the seabed there, and needs a `need`/`how` in its CORE
+      entry and a message in `Lions.update` saying how it's reached (as the column's and the trench's do).
 
 ## 6. Everything else that lists the places
 
@@ -85,5 +91,6 @@ nearest place of that kind.
       that regions don't collide.
 - [ ] `npx vite build`.
 - [ ] `npm run smoke`: the smoke suite teleports to every kind in `KINDS` and fails on errors.
-- [ ] Look at it in the game: teleport there, fly over it, open the big map, and check that the lion's boat
-      is moored somewhere sensible.
+- [ ] Look at it: `npm run shots -- --place <kind>` (from a boat, from the air, the big map, and under water if
+      it has a seabed of its own), then teleport there in the game and check that the lion's boat is moored
+      somewhere sensible.

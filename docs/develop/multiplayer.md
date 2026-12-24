@@ -48,7 +48,11 @@ opener left: the next to have joined takes over), the relayed `s` / `look` / `sk
   while their own packets catch up: their screen ran the same collision on their boat.
 - **The sky:** a joiner takes the opener's weather and tide as fixed modes (not saved) and their clock through
   `skyClock()` in `_timeOfDay`, run on from when it arrived if the opener's day is cycling. Leaving puts your
-  own settings back.
+  own settings back. While you're not the opener, `ui.setSkyLocked` disables the Time & weather controls and
+  `_skyMine()` makes their handlers refuse; photo mode's hour is off in any shared world.
+- **No pause:** `game._shared` (`mp.on`) turns off the single-player stops: `paused` (menus, photo mode) and the
+  camera hold in `frame()`, and `_onTabHidden` (which otherwise stops your boat and the sound) only catches the
+  clock up on coming back.
 - **Map:** `mp.markers()` adds `kind: 'player'` markers to `_markers()`, drawn by the minimap.
 
 ## Limits

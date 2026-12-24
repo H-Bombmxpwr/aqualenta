@@ -73,6 +73,7 @@ button.primary {
 }
 button.primary:hover { background: #d66e4b; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
+input[type='range']:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .controls-hint { margin-top: 2.2rem; display: flex; gap: 1.2rem; justify-content: center; flex-wrap: wrap; font-size: 0.95rem; opacity: 0.85; }
 kbd {

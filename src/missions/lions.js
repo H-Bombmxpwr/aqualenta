@@ -1,9 +1,10 @@
-// The lions: the game's long quest. Thirteen core lions stand in every world
+// The lions: the game's long quest. Fifteen core lions stand in every world
 // (the same fifteen, each with its name); find one and it goes into your
-// collection for good, whichever world you found it in. Ten keep watch over the
-// ten kinds of region (the salt marsh, the glassworks, the port…), each on a
+// collection for good, whichever world you found it in. Twelve keep watch over the
+// twelve kinds of region (the salt marsh, the glassworks, the port…), each on a
 // little gilded boat of its own, moored off the nearest region of its kind,
-// so you have to go exploring. The ones ashore stand on stepped pedestals.
+// so you have to go exploring; the deep trench's stands on its floor, for a
+// submarine. The ones ashore stand on stepped pedestals.
 // Three are in or near the city and need the right boat: one up on an island
 // (the duck boat, ashore), one atop a tall column over the rooftops (the
 // seaplane, flying low past it) and one up the narrowest canal near the start
@@ -403,7 +404,7 @@ export class Lions {
     const take = (pick) => { const s = pick(spots.filter((p) => !used.has(p.id))); if (s) used.add(s.id); return s; };
     const lions = [];
     const idx = (id) => CORE.findIndex((c) => c.id === id);
-    // the ten region lions: aboard little boats moored off the nearest region of each kind
+    // the region lions: aboard little boats moored off the nearest region of each kind (the trench's on its floor)
     for (const c of CORE) {
       if (!c.region) continue;
       const at = this._regionSpot(c.region, startX, startZ);

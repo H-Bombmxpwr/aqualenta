@@ -136,7 +136,7 @@ Regions
 
 ## Regions
 
-Ten kinds of region are placed on a coarse 2.7 km grid (`regions/index.js`, `RG = 2700`). In each block, the
+Twelve kinds of region are placed on a coarse 2.7 km grid (`regions/index.js`, `RG = 2700`). In each block, the
 seed decides:
 
 - **Whether it holds a region** (about 95% do) and which kind.

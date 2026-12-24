@@ -182,8 +182,11 @@ export class Game {
       onBoat: (t) => this.switchBoat(t),
       onSpray: (v) => { settings.spray = v; saveSettings(); this.spray.level = v; },
       onReflect: (v) => { settings.reflect = v; saveSettings(); this.water.setReflect(v); },
-      onTimeMode: (m) => this.setTimeMode(m),
+      // (in someone else's world the sky, the weather and the tide are the opener's: the controls are disabled,
+      // and these refuse in case anything else calls them)
+      onTimeMode: (m) => this._skyMine() && this.setTimeMode(m),
       onHour: (h) => {
+        if (!this._skyMine()) return;
         this.clock = h; settings.hour = h;
         if (settings.timeMode !== 'cycle') this.setTimeMode('custom', true);
         // the clock face and the line about the city follow the slider as you drag it
@@ -192,14 +195,16 @@ export class Game {
         if (el) el.textContent = cityPhase(h).line;
         this._crowdT = 0; // (and the city catches up at once: who's on the water, who's on the quays)
       },
-      onDayLength: (m) => { settings.dayMinutes = m; saveSettings(); },
+      onDayLength: (m) => { if (this._skyMine()) { settings.dayMinutes = m; saveSettings(); } },
       onWeather: (m) => {
+        if (!this._skyMine()) return;
         settings.weather = m; saveSettings(); this.weather.setMode(m);
         // picked by hand: there and then, not over the next minute
         if (m !== 'auto') { this.weather.snap(); this._snapFog = true; this.ui.toast(this.weather.label()); }
       },
-      onTide: (m) => { settings.tide = m; saveSettings(); this.tide.setMode(m); },
+      onTide: (m) => { if (this._skyMine()) { settings.tide = m; saveSettings(); this.tide.setMode(m); } },
       onFestival: () => {
+        if (!this._skyMine()) return; // (it brings the night on: the opener's clock)
         // it's a night thing: bring the night on if need be
         if ((this.atmosphere.night || 0) < 0.6) { this.clock = 21.2; if (settings.timeMode !== 'cycle') this.setTimeMode('custom', true); this._timeOfDay(0); }
         this.festival.stop();
@@ -398,8 +403,10 @@ export class Game {
     this.album = new Album();
     this.photo = new PhotoMode(this.renderer, this.scene, this.camera, {
       onEnter: () => { if (this.ui.menuOpen) this.ui.closeMenu(); },
-      onExit: (hour) => { this.clock = hour; this.rig.snap(this.player); },
-      setHour: (h) => { this.clock = h; },
+      // (photo mode's own hour is a single-player thing: in a shared world the clock runs on for everyone, and the
+      // opener's would be sent out to them all)
+      onExit: (hour) => { if (!this.mp.on) this.clock = hour; this.rig.snap(this.player); },
+      setHour: (h) => { if (!this.mp.on) this.clock = h; },
       getHour: () => this.clock,
       onCapture: (img) => { this.album.add({ img, name: 'Photo mode', hour: this.clock, boat: this.player.type, vessel: (settings.boatName || '').trim(), seed: seedToHex(getSeed()) }); this.ui.toast('📷 Saved: full size to your downloads, a copy in the album', 3200); },
       toast: (m) => this.ui.toast(m, 1200),
@@ -941,7 +948,29 @@ export class Game {
     el.title = `Lions: ${L.count} of ${L.total} collected${L.goldHere ? ', and this world’s silver lion' : ''}. Click for the cartographer`;
   }
 
+  /** may you change the sky, the weather and the tide? Not in someone else's world: they follow its opener */
+  _skyMine() {
+    if (!this.mp.on || this.mp.isHost) return true;
+    this.ui.toast('The world’s opener sets the time, the weather and the tide here', 2600);
+    return false;
+  }
+
+  /** stopping for a menu, photo mode or a hidden tab is a single-player thing: in a shared world (yours open,
+   *  or one you've joined) it all runs on, as it does for everyone else in it */
+  get _shared() { return this.mp.on; }
+
   _onTabHidden(hidden) {
+    if (this._shared) {
+      // (only the clock to catch up on coming back: the browser stops drawing a hidden tab, but your boat stays as
+      // it was, the sound plays on, and your connection is kept)
+      if (hidden) this._hiddenAt = performance.now();
+      else if (this._hiddenAt) {
+        const away = (performance.now() - this._hiddenAt) / 1000;
+        this._hiddenAt = 0;
+        if (!this.mp.sky && settings.timeMode === 'cycle') this.clock = (this.clock + (away * 24) / (60 * (settings.dayMinutes || 30))) % 24;
+      }
+      return;
+    }
     const els = [this.music.el, this.partyMusic.el, this.crashMusic.el].filter(Boolean);
     if (hidden) {
       const p = this.player;
@@ -1277,7 +1306,10 @@ export class Game {
     const rawDt = (now - this.last) / 1000;
     const dt = Math.min(0.05, rawDt);
     this.last = now;
-    const paused = this.ui.menuOpen || this.photo.active;
+    const paused = !this._shared && (this.ui.menuOpen || this.photo.active); // (a shared world never stops)
+    // the sky's controls: the opener's alone in someone else's world
+    const skyLock = `${this.mp.on && !this.mp.isHost}/${this._shared}`;
+    if (skyLock !== this._skyLock) { this._skyLock = skyLock; this.ui.setSkyLocked(this.mp.on && !this.mp.isHost, this._shared); }
 
     this.input.update(dt);
     this._autoQuality(rawDt, paused);
@@ -1469,7 +1501,7 @@ export class Game {
     this.rig.holdOrbit = this._fishHold;
     if (this.photo.active) this.photo.update(dt);
     else if (this.voyage.active) this.voyage.camera(dt);
-    else this.rig.update(this.ui.menuOpen ? 0 : dt, this._cineSubject(this._viewBody(), this.ui.menuOpen ? 0 : dt), this.autopilot.enabled ? this.autopilot.path : null); // (a menu holds the camera still too)
+    else { const cdt = this.ui.menuOpen && !this._shared ? 0 : dt; this.rig.update(cdt, this._cineSubject(this._viewBody(), cdt), this.autopilot.enabled ? this.autopilot.path : null); } // (a menu holds the camera still too, playing alone)
     // on the title the autopilot cruises on: on a camera cut, bring it quietly back near the start if it has
     // wandered off, so you begin near 0, 0 (in whichever world is showing) without a jump when you press start
     if (this.rig.shotCut) {

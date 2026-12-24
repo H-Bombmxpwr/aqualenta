@@ -38,13 +38,18 @@ npm run shots -- minisub tourist   # pictures of boats from set angles, to look 
   down there), into `tests/smoke/out/shots/`. Look them over after changing a model: the unit tests catch a
   floating lion, not a deck hanging off the hull. With `--gallery` it makes the docs' boat gallery picture
   instead, one per boat, straight into `docs/_static/shots/boat-<boat>.webp` (800×500, the interface hidden,
-  midday, clear sky, from ahead and to the left; it needs `cwebp`).
+  midday, clear sky, from ahead and to the left; it needs `cwebp`). With `--place <kind> …` it shoots a place
+  instead (any teleport kind): from a boat where the teleport leaves you, from the air, the big map, and for a
+  region with its own seabed from a mini-sub on its floor, as `place-<kind>-<view>.png`; add `--thumb` to write
+  its teleport card picture to `public/tp/` and `docs/_static/tp/`.
 - **CI** (`.github/workflows/ci.yml`) runs the lint, the unit tests and the build on every push and pull
   request to `main`; the smoke test stays local.
 
 `tests/smoke/browser.mjs` also has the helpers the checks and the shots share: `boot(page, base)` loads the
 fixed world with the offers cleared, `toOpenWater(page, minSdf)` moves you out onto open water, and
 `aim(page, from, at)` holds the camera at a point in the boat's own frame (`aim(page, null)` lets go).
+To test what happens when the game starts (a save read, something taken off), use `page.reload()`:
+`page.goto()` to the same address, `#seed` and all, only jumps within the page and nothing starts over.
 
 To add a check, append `['what it checks', async (page) => { ... }]` to `CHECKS` in
 `tests/smoke/checks.mjs`; `page.ev(expression)` runs code in the game and returns the result.

@@ -449,6 +449,16 @@ export const CHECKS = [
       ok(seen && seen.type === 'gondola' && seen.nick === 'Bot' && seen.vis && Math.abs(seen.d - 12) < 3, `the other boat isn't drawn alongside: ${j(seen)}`);
       ok(seen.wx === 'fog' && Math.abs(seen.clock - 4.5) < 0.6, `the sky doesn't follow the world's opener: ${j(seen)}`);
       ok(seen.map === 1, 'the other player is not on the map');
+      // not the opener: the sky's controls are greyed out and a change is refused; and a menu doesn't stop the world
+      const lock = JSON.parse(await page.ev(`(() => { const g = ${G}, $ = (id) => document.getElementById(id);
+        g.ui.openMenu('time-menu'); g.ui.h.onWeather('storm');
+        return JSON.stringify({ wx: $('m-weather').querySelector('button').disabled, hour: $('m-hour').disabled, note: !$('m-sky-lock').classList.contains('hidden'), mode: g.weather.mode }); })()`));
+      ok(lock.wx && lock.hour && lock.note && lock.mode === 'fog', `a joiner could change the opener's sky: ${j(lock)}`);
+      const t0 = await page.ev(`(${G}.traffic.boats[0] || {}).x`);
+      await sleep(1500);
+      const t1 = await page.ev(`(${G}.traffic.boats[0] || {}).x`);
+      ok(t0 !== t1, `the world stopped for a menu in a shared world (traffic at ${t0} then ${t1})`);
+      await page.ev(`(${G}.ui.closeMenu(), 1)`);
       ok(got.some((m) => m.t === 's') && got.some((m) => m.t === 'look' && m.look.type === 'dinghy'), 'the bot never heard the game’s boat');
       // a bump: the bot parks right on you, and your boat eases off it
       for (let i = 0; i < 15; i++) { say({ t: 's', d: [p0.x, p0.z, p0.h + 1.2, 0, 0, 0, 0] }); await sleep(100); }
