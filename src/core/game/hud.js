@@ -38,6 +38,7 @@ export const hudMethods = {
       const q = QUIRKS[this.player.type], ap0 = this.abilities.prompt;
       this.ui.setQuirk(q ? q.name : '', !!(q && q.key) || !!(ap0 && ap0.key) || !!this.abilities.special, !!(ap0 && ap0.key));
       this.ui.setSonar(!!(this.abilities.special && this.abilities.special.ping));
+      document.getElementById('touch-chat').classList.toggle('hidden', !this.mp.on);
     }
     if (this.abilities.driftMsg) return this.ui.setPrompt(this.abilities.driftMsg);
     if (this.trials.active) return this.ui.setPrompt(null);

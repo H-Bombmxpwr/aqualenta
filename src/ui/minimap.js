@@ -590,6 +590,18 @@ export class Minimap {
         else { g.beginPath(); g.moveTo(x, y - r * 0.6); g.lineTo(x + r * 0.35, y + r * 0.4); g.lineTo(x - r * 0.35, y + r * 0.4); g.closePath(); g.fill(); }
         continue;
       }
+      if (m.kind === 'player') {
+        // another player in a shared world: a bright dot with a pale ring, and on the big map their name
+        const r = o.big ? 5.5 : 4;
+        g.fillStyle = '#ffb347'; g.strokeStyle = '#fff6e0'; g.lineWidth = 1.6;
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+        if (labels && m.label) {
+          g.font = '600 12px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+          g.lineWidth = 3; g.strokeStyle = 'rgba(24, 17, 12, 0.8)'; g.strokeText(m.label, x, y - r - 2);
+          g.fillStyle = '#ffe39a'; g.fillText(m.label, x, y - r - 2);
+        }
+        continue;
+      }
       if (m.kind === 'sonar') {
         // a sub's sonar echo: pale green, fading out (a ring for a boat, a scatter for fish, a diamond to salvage)
         if (!m.fade) continue;

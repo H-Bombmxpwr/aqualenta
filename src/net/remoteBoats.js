@@ -1,0 +1,139 @@
+// The other players in your world: each drawn as the boat they're really in, in their own paint, skipper and
+// figurehead, with their name floating over it. Their positions arrive about ten times a second; each boat is
+// drawn a little in the past (DELAY) and slid between the last two it heard, so it moves smoothly rather than
+// hopping, and runs on along its last heading for a moment if a packet is late.
+import * as THREE from 'three';
+import { PlayerBoat } from '../boats/player.js';
+import { settings } from '../core/settings.js';
+
+const DELAY = 0.15; // s behind the newest position: two packets' worth, to slide between
+const KEEP = 1.2; // s of history kept
+const NAME_FAR = 700; // m past which the name tag hides
+// the name tags' own layer: the main camera draws it, the water's reflection camera (layer 0 only) doesn't, so
+// names don't show upside down in the canal
+export const TAG_LAYER = 1;
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** build a boat as another player has it: their paint, skipper and figurehead stand in for yours meanwhile */
+function withLook(look, fn) {
+  const keep = { paint: settings.paint, skipper: settings.skipper, figurehead: settings.figurehead };
+  settings.paint = { [look.type]: look.paint || {} };
+  if (look.skipper) settings.skipper = look.skipper;
+  settings.figurehead = look.fig || false;
+  try { return fn(); } finally { Object.assign(settings, keep); }
+}
+
+/** a name tag: the nickname on a dark pill, always facing you */
+function nameTag(nick) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = '600 30px Georgia, serif';
+  const w = Math.min(244, g.measureText(nick).width + 36);
+  g.fillStyle = 'rgba(24, 17, 12, 0.72)';
+  g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 48, 24); g.fill();
+  g.strokeStyle = 'rgba(214, 178, 106, 0.85)'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#ffe39a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(nick, 128, 33, 220);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, fog: false }));
+  s.renderOrder = 10;
+  s.layers.set(TAG_LAYER);
+  return s;
+}
+
+export class RemoteBoat {
+  constructor(scene, material, info) {
+    this.scene = scene;
+    this.material = material;
+    this.id = info.id;
+    this.nick = info.nick;
+    this.where = info.where || '';
+    this.snaps = []; // [{ t, x, z, h, lift, speed, throttle, flags }]
+    this.boat = null;
+    this.tag = null;
+    this.x = 0; this.z = 0; this.heading = 0; this.lift = 0; this.speed = 0; this.vx = 0; this.vz = 0;
+    this.setLook(info.look || { type: 'dinghy' });
+    this.setNick(info.nick);
+  }
+
+  setLook(look) {
+    this.look = look;
+    if (this.boat) this._drop();
+    this.boat = withLook(look, () => new PlayerBoat(this.scene, this.material, look.type));
+    this.boat.isPlayer = false;
+    this.boat.root.visible = this.snaps.length > 0;
+    if (this.tag) this.boat.root.add(this.tag);
+    this._placeTag();
+  }
+
+  setNick(nick) {
+    this.nick = nick;
+    if (this.tag) { this.tag.parent && this.tag.parent.remove(this.tag); this.tag.material.map.dispose(); this.tag.material.dispose(); }
+    this.tag = nameTag(nick);
+    this.boat.root.add(this.tag);
+    this._placeTag();
+  }
+
+  _placeTag() {
+    if (!this.tag || !this.boat) return;
+    const L = this.boat.spec.length || 6;
+    this.tag.position.set(0, 2.5 + L * 0.22, 0);
+    this.tag.scale.set(4 + L * 0.12, (4 + L * 0.12) / 4, 1);
+  }
+
+  /** a position from the network; t: when it arrived (s) */
+  push(t, d) {
+    const [x, z, h, lift, speed, throttle, flags] = d;
+    this.snaps.push({ t, x, z, h, lift, speed, throttle, flags });
+    while (this.snaps.length > 2 && t - this.snaps[0].t > KEEP) this.snaps.shift();
+    if (!this.boat.root.visible) { this.boat.root.visible = true; Object.assign(this, { x, z, heading: h, lift }); }
+  }
+
+  /** where it is now: between the two packets either side of (now - DELAY), or carried on past the last */
+  update(dt, now, night, camPos) {
+    const S = this.snaps;
+    if (!S.length) return;
+    const rt = now - DELAY;
+    let a = S[0], b = S[S.length - 1];
+    for (let i = 0; i < S.length - 1; i++) if (S[i].t <= rt && S[i + 1].t >= rt) { a = S[i]; b = S[i + 1]; break; }
+    let x, z, h, lift;
+    if (rt >= b.t) {
+      // late: run on along its heading at its speed, for up to half a second
+      const ahead = Math.min(0.5, rt - b.t);
+      x = b.x + Math.sin(b.h) * b.speed * ahead; z = b.z + Math.cos(b.h) * b.speed * ahead; h = b.h; lift = b.lift;
+    } else {
+      const k = b.t > a.t ? Math.max(0, Math.min(1, (rt - a.t) / (b.t - a.t))) : 1;
+      x = a.x + (b.x - a.x) * k; z = a.z + (b.z - a.z) * k; h = a.h + wrap(b.h - a.h) * k; lift = a.lift + (b.lift - a.lift) * k;
+    }
+    if (dt > 0) { this.vx = (x - this.x) / dt; this.vz = (z - this.z) / dt; }
+    Object.assign(this, { x, z, heading: h, lift, speed: b.speed });
+    const B = this.boat;
+    B.x = x; B.z = z; B.heading = h; B.lift = lift;
+    B.rx = undefined; // (no physics blend: this is the pose)
+    B.throttle = b.throttle; B.rpm = Math.abs(b.throttle); B.time += dt;
+    // a little pitch and roll from speed and the swell, as your own boat has
+    B.pitch = -Math.min(0.08, b.speed * 0.004) + Math.sin(B.time * 1.3 + this.id) * 0.01;
+    B.roll = Math.sin(B.time * 0.9 + this.id * 2) * 0.015;
+    B.heave = Math.sin(B.time * 1.1 + this.id) * 0.04;
+    if (B.navOn !== night) B.setNight(night);
+    B.updateVisual(dt);
+    // the name: hidden far off, and under water (a dived sub shows only on the map)
+    const d = Math.hypot(camPos.x - x, camPos.z - z);
+    this.tag.visible = d < NAME_FAR && !(b.flags & 1) && lift > -1.5; // (flags & 1: dived)
+  }
+
+  _drop() {
+    const B = this.boat;
+    if (this.tag) B.root.remove(this.tag);
+    this.scene.remove(B.root);
+    B.root.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); });
+  }
+
+  dispose() {
+    this._drop();
+    if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); }
+  }
+}

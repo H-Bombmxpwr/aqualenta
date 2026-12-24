@@ -8,6 +8,7 @@ import { whereAmI } from '../../world/whereAmI.js';
 
 // what the map's markers are, for the legend and a tap on one
 const MARKER_NAMES = {
+  player: 'Other players',
   taxi: 'Fares waiting', dest: 'Where to', dock: 'Cargo to collect', fire: 'Fires', debris: 'Floating junk', bottle: 'Message bottles',
   view: 'Viewpoints', sonar: 'Sonar contacts', lion: 'Lions', fruit: 'Fruit stands', ferry: 'People stranded', raft: 'Rafts',
   'air-rescue': 'Sea rescue (helicopter)', 'air-taxi': 'Air taxi', 'air-race': 'Ring race', 'air-photo': 'Aerial photos', 'air-hospital': 'Hospital pad',
@@ -36,6 +37,7 @@ export const mapMethods = {
     if (vm) fr.push(vm);
     const so = this.abilities && this.abilities.special && this.abilities.special.contacts; // (a sub's sonar echoes)
     if (so) fr.push(...so);
+    fr.push(...this.mp.markers()); // (the other players in a shared world)
     return f.length || j.length || l.length || fr.length ? a.concat(f, j, l, fr) : a;
   },
 

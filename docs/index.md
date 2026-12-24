@@ -49,6 +49,7 @@ play/boats
 play/activities
 play/world
 play/settings
+play/multiplayer
 ```
 
 ```{toctree}
@@ -64,6 +65,7 @@ develop/traffic-and-navigation
 develop/rendering
 develop/audio
 develop/interface
+develop/multiplayer
 develop/testing
 ```
 

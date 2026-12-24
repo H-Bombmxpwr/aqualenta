@@ -190,6 +190,8 @@
       <button id="lead-tp" class="hidden" title="A long way off: jump to within 1.5 km of it">Teleport within 1.5 km</button>
     </div>
     <!-- a job you came upon: take it or leave it -->
+    <!-- multiplayer chat: a few fading lines, and a box Enter opens (src/net/chat.js) -->
+    <div id="chat" class="hidden"><div class="ch-log" aria-live="polite"></div><input type="text" placeholder="Say something… (Enter to send, Esc to close)" autocomplete="off" spellcheck="false" enterkeyhint="send"></div>
     <div id="ask" class="hidden"><small id="ask-did"></small><b id="ask-t"></b><p id="ask-d"></p><div class="ask-row"><button id="ask-y"><kbd id="ask-ky">Y</kbd> Take it</button><button id="ask-n"><kbd id="ask-kn">X</kbd> Not now</button></div></div>
     <!-- B: the big ships, one card to choose from (greyed where there's no room to move) -->
     <div id="ship-pick" class="hidden"><small>Big ships · open water</small><div class="sp-row"></div><p class="desktop-only"><kbd>1</kbd>–<kbd>4</kbd> or click · <kbd>B</kbd> or <kbd>Esc</kbd> to close</p></div>
@@ -254,6 +256,7 @@
     <div id="touch-pad" class="touch-only">
       <button id="touch-lamp" data-action="searchlight" aria-label="Searchlight"><svg class="ic"><use href="#i-lamp"/></svg></button>
       <button id="touch-quirk" data-action="ability" aria-label="Quirk"><svg class="ic"><use href="#i-spark"/></svg><span></span></button>
+      <button id="touch-chat" class="hidden" data-action="chat" aria-label="Chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v10H10l-4 3.6V15H4z"/></svg></button>
       <button id="touch-sonar" class="hidden" data-action="sonar" aria-label="Sonar"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></button>
     </div>
     <button id="touch-boost" class="touch-only" aria-label="Boost"><span>Boost</span></button>
@@ -283,6 +286,7 @@
         <symbol id="i-radio" viewBox="0 0 24 24"><rect x="2.6" y="7.6" width="18.8" height="12.4" rx="2"/><path d="M6 7.6l11-4.4"/><circle cx="15.6" cy="13.8" r="3.2"/><path d="M5.6 11.4h5.2M5.6 14h5.2M5.6 16.6h5.2"/></symbol>
         <symbol id="i-lamp" viewBox="0 0 24 24"><path d="M3.4 9.2h6l4.4-3.6v12.8l-4.4-3.6h-6z"/><path d="M16.6 8.4l3.6-2M16.8 12h4M16.6 15.6l3.6 2"/></symbol>
         <symbol id="i-tide" viewBox="0 0 24 24"><path d="M2.4 16c2.4 0 2.4-1.8 4.8-1.8s2.4 1.8 4.8 1.8 2.4-1.8 4.8-1.8 2.4 1.8 4.8 1.8"/><path d="M2.4 20.2c2.4 0 2.4-1.8 4.8-1.8s2.4 1.8 4.8 1.8 2.4-1.8 4.8-1.8 2.4 1.8 4.8 1.8"/><path d="M12 2.6v9M8.8 8.4 12 11.6l3.2-3.2"/></symbol>
+        <symbol id="i-worlds" viewBox="0 0 24 24"><path d="M3 16.5h8l-1.6 2.6H4.6zM13 16.5h8l-1.6 2.6h-4.8z"/><path d="M7 15.5V5.2l3.4 10.3zM17 15.5V7.6l2.8 7.9z"/><path d="M2.5 21.4c1.6 0 1.6-.9 3.2-.9s1.6.9 3.2.9 1.6-.9 3.2-.9 1.6.9 3.2.9 1.6-.9 3.2-.9 1.6.9 3.2.9"/></symbol>
         <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.8V11a6 6 0 0 1 12 0v5.8l1.8 1.8H4.2z"/><path d="M10 20.6a2 2 0 0 0 4 0M12 3v2"/></symbol>
         <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3.6h10v4.6a5 5 0 0 1-10 0z"/><path d="M7 5.2H4.4a2.6 2.6 0 0 0 3 3.8M17 5.2h2.6a2.6 2.6 0 0 1-3 3.8"/><path d="M12 13.2v3.6M9.4 16.8h5.2v3.4H9.4zM7.8 20.4h8.4"/></symbol>
         <symbol id="i-lion" viewBox="0 0 24 24"><path d="M12 2.8l1.9 2.5 2.9-1.2.4 3.1 3.1.4-1.2 2.9 2.5 1.9-2.5 1.9 1.2 2.9-3.1.4-.4 3.1-2.9-1.2L12 22l-1.9-2.5-2.9 1.2-.4-3.1-3.1-.4 1.2-2.9-2.5-1.9 2.5-1.9-1.2-2.9 3.1-.4.4-3.1 2.9 1.2z"/><circle cx="12" cy="12.6" r="4.6"/><circle cx="10.3" cy="11.6" r=".6" fill="currentColor"/><circle cx="13.7" cy="11.6" r=".6" fill="currentColor"/><path d="M11 14.4l1 .9 1-.9"/></symbol>
@@ -316,6 +320,7 @@
         <button data-panel="daily-menu" data-tip="Daily challenge"><svg class="ic"><use href="#i-calendar"/></svg></button>
         <button data-panel="time-menu" data-tip="Time &amp; weather"><svg class="ic"><use id="tb-time-ic" href="#i-sun"/></svg></button>
         <button data-panel="tides-menu" data-tip="Tide planner"><svg class="ic"><use href="#i-tide"/></svg></button>
+        <button data-panel="worlds-menu" data-tip="Worlds: sail together" id="tb-worlds"><svg class="ic"><use href="#i-worlds"/></svg><i class="mp-dot hidden"></i></button>
         <button data-action="photo" data-tip="Photo mode · I"><svg class="ic"><use href="#i-camera"/></svg></button>
       </div>
         <div class="tb-group" data-label="Helm">
@@ -474,6 +479,24 @@
         <div class="row hint">Jumps to the nearest one (press again for the next). Cancels any trial or fare.</div>
 
         <div class="row center"><button class="close-panel">Close</button></div>
+      </div>
+    </div>
+
+    <!-- multiplayer: open your world, who's here, the open worlds (src/net/lobby.js) -->
+    <div id="worlds-menu" class="overlay menu-panel hidden">
+      <div class="panel wide">
+        <h2>Worlds</h2>
+        <div class="row hint center" id="wd-status"></div>
+        <div class="row center wd-me">
+          <label>Your name <input id="wd-nick" class="field" maxlength="16" placeholder="Sailor" autocomplete="off" spellcheck="false"></label>
+          <button id="wd-open" class="primary">Open my world</button>
+          <button id="wd-link">🔗 Copy invite link</button>
+        </div>
+        <div id="wd-here-box" class="hidden"><h3>Here with you</h3><div class="wd-list" id="wd-here"></div></div>
+        <h3>Open worlds <button id="wd-refresh" class="wd-small">Refresh</button></h3>
+        <div class="wd-list" id="wd-list"></div>
+        <div class="row hint"><span>Everyone on the same seed sails the same world. You see each other's boats, bump gently when you meet, and chat<span class="desktop-only"> (<kbd>Enter</kbd>)</span>. The sky, weather and tide follow whoever opened the world. Lions, jobs and money stay your own. Only the world's opener can remove someone; anyone can mute.</span></div>
+        <div class="row center"><button class="primary close-panel">Close</button></div>
       </div>
     </div>
 

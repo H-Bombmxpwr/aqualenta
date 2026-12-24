@@ -372,6 +372,58 @@ export const CHECKS = [
     await reset(page);
   }],
   // (last: it reloads the page twice, into the practice world and back)
+  ['multiplayer: join a world, follow its sky, see and bump another boat, chat, leave', async (page) => {
+    // the other player is a script on a plain WebSocket: it opens the world first (so it sets the sky)
+    await reset(page);
+    await teleport(page, 'port');
+    const origin = await page.ev('location.origin');
+    const seed = await page.ev(`${G}.mp.seedHex`);
+    const bot = new WebSocket(`${origin.replace(/^http/, 'ws')}/mp?seed=${seed}&nick=Bot`);
+    const got = [];
+    bot.addEventListener('message', (e) => got.push(JSON.parse(e.data)));
+    await new Promise((r, x) => { bot.addEventListener('open', r); bot.addEventListener('error', x); });
+    const say = (m) => bot.send(JSON.stringify(m));
+    try {
+      await sleep(300);
+      say({ t: 'sky', sky: { clock: 4.5, cycle: false, dm: 30, wx: 'fog', tide: 'auto' } });
+      say({ t: 'look', look: { type: 'gondola', paint: {}, fig: false } });
+      // the game joins
+      await page.ev(`(${G}.mp.open(), 1)`);
+      await page.waitFor(() => page.ev(`${G}.mp.on`), 15000, 'the game to join the world');
+      ok(!(await page.ev(`${G}.mp.isHost`)), 'the game opened the world, though the bot was there first');
+      // the bot sails right alongside, then on top of you
+      const p0 = JSON.parse(await page.ev(`JSON.stringify({ x: ${G}.player.x, z: ${G}.player.z, h: ${G}.player.heading })`));
+      const side = [Math.cos(p0.h), -Math.sin(p0.h)];
+      for (let i = 0; i < 15; i++) { say({ t: 's', d: [p0.x + side[0] * 12, p0.z + side[1] * 12, p0.h, 0, 0, 0, 0] }); await sleep(100); }
+      const seen = JSON.parse(await page.ev(`(() => { const g = ${G}, r = [...g.mp.others.values()][0]; return JSON.stringify(r && { type: r.boat.type, nick: r.nick, vis: r.boat.root.visible, d: Math.hypot(r.x - g.player.x, r.z - g.player.z), sky: g.mp.sky && g.mp.sky.wx, wx: g.weather.mode, clock: g.clock, map: g._markers().filter((m) => m.kind === 'player').length }); })()`));
+      ok(seen && seen.type === 'gondola' && seen.nick === 'Bot' && seen.vis && Math.abs(seen.d - 12) < 3, `the other boat isn't drawn alongside: ${j(seen)}`);
+      ok(seen.wx === 'fog' && Math.abs(seen.clock - 4.5) < 0.6, `the sky doesn't follow the world's opener: ${j(seen)}`);
+      ok(seen.map === 1, 'the other player is not on the map');
+      ok(got.some((m) => m.t === 's') && got.some((m) => m.t === 'look' && m.look.type === 'dinghy'), 'the bot never heard the game’s boat');
+      // a bump: the bot parks right on you, and your boat eases off it
+      for (let i = 0; i < 15; i++) { say({ t: 's', d: [p0.x, p0.z, p0.h + 1.2, 0, 0, 0, 0] }); await sleep(100); }
+      const off = await page.ev(`Math.hypot(${G}.player.x - ${p0.x}, ${G}.player.z - ${p0.z})`);
+      ok(off > 0.8, `two boats on the same spot didn't bump apart (moved ${off.toFixed(2)} m)`);
+      // chat both ways, filtered
+      await page.ev(`(${G}.mp.chat('ahoy there'), 1)`);
+      await sleep(600);
+      ok(got.some((m) => m.t === 'chat' && m.text === 'ahoy there'), 'the bot never heard the game’s chat');
+      say({ t: 'chat', text: 'shit, nice boat' });
+      await sleep(600);
+      const log = await page.ev(`document.querySelector('#chat .ch-log').textContent`);
+      ok(/Bot ★★★★, nice boat/.test(log) && /ahoy there/.test(log), `the chat box shows: ${j(log)}`);
+      // leave: the other boat goes, the sky is yours again
+      await page.ev(`(${G}.mp.leave(), 1)`);
+      await sleep(800);
+      const after = JSON.parse(await page.ev(`JSON.stringify({ n: ${G}.mp.others.size, on: ${G}.mp.on, wx: ${G}.weather.mode, url: location.search })`));
+      ok(after.n === 0 && !after.on && after.wx !== 'fog' && !/mp/.test(after.url), `leaving didn't put things back: ${j(after)}`);
+      ok(got.some((m) => m.t === 'leave'), 'the bot never heard the game leave');
+    } finally {
+      bot.close();
+      await page.ev(`(${G}.mp.want && ${G}.mp.leave(), 1)`);
+    }
+  }],
+
   ['the guided voyage: to the practice world, a step, and home again', async (page) => {
     const home = await page.ev('location.hash');
     await page.ev(`(${G}.tutorial.start(), 1)`);

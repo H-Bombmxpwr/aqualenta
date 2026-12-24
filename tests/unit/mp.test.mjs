@@ -1,0 +1,155 @@
+// Multiplayer: the chat and name filter, and the relay (mp.js) end to end with real sockets on a spare port:
+// two players in one world see each other, a third world is separate, chat is filtered and rate limited,
+// only the opener sets the sky (and the next player takes over when they go), and the opener can remove someone.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { WebSocket } from 'ws';
+import { cleanChat, cleanNick } from '../../src/net/filter.js';
+import { attachMp, handleWorlds, resetRooms, ROOM_MAX } from '../../mp.js';
+
+test('chat and names: swearing starred, links dropped, innocent words left alone', () => {
+  assert.equal(cleanChat('what the fuck'), 'what the ★★★★');
+  assert.equal(cleanChat('f u c k this'), '★★★★ this');
+  assert.equal(cleanChat('sh1t happens'), '★★★★ happens');
+  assert.equal(cleanChat('see www.example.com now'), 'see [link] now');
+  assert.equal(cleanChat('go to https://x.io/a'), 'go to [link]');
+  assert.equal(cleanChat('a cocktail in Scunthorpe, spicy grapes, Dickens'), 'a cocktail in Scunthorpe, spicy grapes, Dickens');
+  assert.equal(cleanChat('wheeeeeeeeeee'), 'wheee');
+  assert.equal(cleanChat('x'.repeat(300)).length <= 120, true);
+  assert.equal(cleanChat('   '), '');
+  assert.equal(cleanNick('Gondoliera_7'), 'Gondoliera_7');
+  assert.equal(cleanNick('<b>Bob</b>'), 'bBobb');
+  assert.equal(cleanNick('fuckface'), 'Sailor');
+  assert.equal(cleanNick(''), 'Sailor');
+});
+
+let server, port;
+before(async () => {
+  server = http.createServer((req, res) => { if (!handleWorlds(req, res)) { res.writeHead(404); res.end(); } });
+  attachMp(server, { perIp: ROOM_MAX + 4 });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  port = server.address().port;
+});
+after(() => new Promise((r) => server.close(r)));
+
+/** a test client: its messages queue up; next(t) waits for the next message of type t */
+function client(seed, nick) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/mp?seed=${seed}&nick=${encodeURIComponent(nick)}`);
+  const box = [], waiting = [];
+  ws.on('message', (raw) => {
+    const m = JSON.parse(raw);
+    const i = waiting.findIndex((w) => w.t === m.t);
+    if (i >= 0) waiting.splice(i, 1)[0].resolve(m); else box.push(m);
+  });
+  const c = {
+    ws,
+    send: (m) => ws.send(JSON.stringify(m)),
+    next: (t, ms = 2000) => {
+      const i = box.findIndex((m) => m.t === t);
+      if (i >= 0) return Promise.resolve(box.splice(i, 1)[0]);
+      return new Promise((resolve, reject) => {
+        const w = { t, resolve };
+        waiting.push(w);
+        setTimeout(() => { const k = waiting.indexOf(w); if (k >= 0) { waiting.splice(k, 1); reject(new Error(`${nick}: no '${t}' within ${ms} ms`)); } }, ms);
+      });
+    },
+    none: async (t, ms = 300) => { await new Promise((r) => setTimeout(r, ms)); return !box.some((m) => m.t === t); },
+    close: () => new Promise((r) => { if (ws.readyState === 3) return r(); ws.once('close', r); ws.close(); }),
+  };
+  return c;
+}
+const worlds = () => new Promise((r) => http.get(`http://127.0.0.1:${port}/api/worlds`, (res) => { let s = ''; res.on('data', (d) => (s += d)); res.on('end', () => r(JSON.parse(s).worlds)); }));
+
+test('two players on one seed see each other; another seed is another world', async () => {
+  resetRooms();
+  const a = client('715b8c74', 'Ana'), wa = await a.next('welcome');
+  assert.equal(wa.host, wa.id, 'the first one in opens the world');
+  const b = client('715b8c74', 'Bo'), wb = await b.next('welcome');
+  assert.deepEqual(wb.players.map((p) => p.nick), ['Ana']);
+  assert.equal((await a.next('join')).nick, 'Bo');
+  const c = client('deadbeef', 'Cy');
+  await c.next('welcome');
+  // a's boat reaches b, not c
+  a.send({ t: 's', d: [10, 20, 1.5, 0, 4, 0.5, 0] });
+  const s = await b.next('s');
+  assert.equal(s.id, wa.id);
+  assert.deepEqual(s.d.slice(0, 2), [10, 20]);
+  assert.ok(await c.none('s'), 'a boat leaked into another world');
+  // a malformed position is dropped
+  a.send({ t: 's', d: [1, 2, 'x'] });
+  assert.ok(await b.none('s'));
+  // the lobby lists both worlds, the busy one first
+  const w = await worlds();
+  assert.deepEqual(w.map((x) => [x.seed, x.players]), [['715b8c74', 2], ['deadbeef', 1]]);
+  assert.equal(w[0].host, 'Ana');
+  // b leaves: a hears it
+  await b.close();
+  assert.equal((await a.next('leave')).id, wb.id);
+  await Promise.all([a.close(), c.close()]);
+});
+
+test('chat is filtered, echoed to the sender and rate limited', async () => {
+  resetRooms();
+  const a = client('aaaa', 'Ana'); await a.next('welcome');
+  const b = client('aaaa', 'Bo'); await b.next('welcome');
+  a.send({ t: 'chat', text: 'shit, visit www.spam.com' });
+  const got = await b.next('chat');
+  assert.equal(got.text, '★★★★, visit [link]');
+  assert.equal(got.nick, 'Ana');
+  assert.equal((await a.next('chat')).text, got.text, 'the sender sees what everyone saw');
+  a.send({ t: 'chat', text: 'again straight away' });
+  await a.next('slow');
+  assert.ok(await b.none('chat'), 'a second line inside two seconds went through');
+  await Promise.all([a.close(), b.close()]);
+});
+
+test('only the opener sets the sky; when they go the next one takes over', async () => {
+  resetRooms();
+  const a = client('bbbb', 'Ana'), wa = await a.next('welcome');
+  const b = client('bbbb', 'Bo'), wb = await b.next('welcome');
+  b.send({ t: 'sky', sky: { clock: 3, wx: 'storm', tide: 'alta' } });
+  assert.ok(await a.none('sky'), 'a joiner changed the sky');
+  a.send({ t: 'sky', sky: { clock: 19.5, cycle: true, dm: 30, wx: 'fog', tide: 'auto' } });
+  const sky = (await b.next('sky')).sky;
+  assert.equal(sky.clock, 19.5); assert.equal(sky.wx, 'fog');
+  // someone joining late gets the sky with their welcome
+  const c = client('bbbb', 'Cy'), wc = await c.next('welcome');
+  assert.equal(wc.sky.wx, 'fog');
+  assert.equal(wc.host, wa.id);
+  await a.close();
+  assert.equal((await b.next('host')).id, wb.id, 'the next to have joined should take over');
+  await Promise.all([b.close(), c.close()]);
+});
+
+test('the opener can remove someone, and they can’t come straight back', async () => {
+  resetRooms();
+  const a = client('cccc', 'Ana'); await a.next('welcome');
+  const b = client('cccc', 'Bo'), wb = await b.next('welcome');
+  b.send({ t: 'kick', id: 1 });
+  assert.ok(await a.none('kicked'), 'a joiner removed the opener');
+  a.send({ t: 'kick', id: wb.id });
+  await b.next('kicked');
+  assert.equal((await a.next('leave')).id, wb.id);
+  const again = client('cccc', 'Bo');
+  assert.equal((await again.next('no')).why, 'removed');
+  await Promise.all([a.close(), again.close()]);
+});
+
+test('a world holds ROOM_MAX players; a bad seed is turned away', async () => {
+  resetRooms();
+  const cs = [];
+  for (let i = 0; i < ROOM_MAX; i++) { const c = client('dddd', 'P' + i); await c.next('welcome'); cs.push(c); }
+  const extra = client('dddd', 'Late');
+  assert.equal((await extra.next('no')).why, 'full');
+  const bad = client('not-a-seed', 'X');
+  assert.equal((await bad.next('no')).why, 'bad world');
+  // one address can't hold more than its share of sockets
+  // (the cap here is ROOM_MAX + 4 and 16 are held: of five more, at least the last is turned away)
+  const flood = [];
+  for (let i = 0; i < 5; i++) flood.push(client('eeee', 'F' + i));
+  const quiet = (p) => p.catch(() => null); // (whichever of the two doesn't come times out later: not a failure)
+  const first = await Promise.all(flood.map((c) => Promise.race([quiet(c.next('welcome')), quiet(c.next('no'))])));
+  assert.ok(first.some((m) => m && m.t === 'no' && m.why === 'busy'), 'one address held more sockets than allowed');
+  await Promise.all([...cs, extra, bad, ...flood].map((c) => c.close()));
+});

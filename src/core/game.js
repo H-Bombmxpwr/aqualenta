@@ -86,6 +86,9 @@ import { lionsMethods } from './game/lions.js';
 import { hudMethods } from './game/hud.js';
 import { passesUnder } from '../boats/submarine.js';
 import { Underwater } from '../environment/underwater.js';
+import { Multiplayer } from '../net/net.js';
+import { Chat } from '../net/chat.js';
+import { Lobby } from '../net/lobby.js';
 
 const STEP = 1 / 60;
 
@@ -237,6 +240,7 @@ export class Game {
         if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));
         this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
         if (id === 'boats-menu') this._boatRoom(); // (the boat list lives there)
+        if (id === 'worlds-menu') this.lobby.refresh();
       },
     });
     this.ui.setSeed(seedToHex(getSeed()));
@@ -418,6 +422,11 @@ export class Game {
       busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || (this.deliveries && this.deliveries.job)),
     });
     this.salvage = new Salvage(this.scene);
+    // multiplayer: off until you open your world or join one (the Worlds panel)
+    this.mp = new Multiplayer(this);
+    this.chat = new Chat(this.mp);
+    this.lobby = new Lobby(this, this.mp);
+    this.mp.listeners.add((mp) => { document.querySelector('#tb-worlds .mp-dot').classList.toggle('hidden', !mp.on); });
     this.pursuit = new Pursuit(this.scene, this.traffic, { ui: this.ui, audio: this.audio, jobs: this.jobs, onEscape: (stars) => this.achievements.note('escape', { stars }) });
     this.traffic.pursuit = this.pursuit;
     this.deliveries = new Deliveries(this.jobs, { ui: this.ui, audio: this.audio });
@@ -632,6 +641,7 @@ export class Game {
   start() {
     if (this.started) return;
     this.started = true;
+    if (new URLSearchParams(location.search).has('mp')) this.mp.open(); // (an invite link, or a world joined from the lobby)
     this.audio.titleQuiet = false;
     this.audio.start();
     this._musicStyle();
@@ -1028,7 +1038,10 @@ export class Game {
 
   // the clock, and everything that follows it: sky, light, lamps, nav lights
   _timeOfDay(dt) {
-    if (settings.timeMode === 'cycle') this.clock = (this.clock + (dt * 24) / (60 * (settings.dayMinutes || 30))) % 24;
+    // in someone else's world, their clock; otherwise your own
+    const theirs = this.mp.skyClock(dt, this.clock);
+    if (theirs != null) this.clock = theirs;
+    else if (settings.timeMode === 'cycle') this.clock = (this.clock + (dt * 24) / (60 * (settings.dayMinutes || 30))) % 24;
     const a = this.atmosphere;
     a.setHour(this.clock);
     // weather on top of the hour's light
@@ -1146,6 +1159,7 @@ export class Game {
     if (p.unlimitedBoost) p.boost = 1;
     if (this.voyage.active) { ctrl.throttle = 0; ctrl.steer = 0; ctrl.boost = false; }
     p.step(STEP, this.abilities.preStep(STEP, p, ctrl));
+    this.mp.step(STEP, p); // (another player's boat: a gentle bump)
     // the tide: too high to get under some bridges, too low for deep hulls in the narrow rii
     if (this.tide.bridges(p)) this._tideMsgT = 2.5;
     this._hwT = (this._hwT || 0) - STEP;
@@ -1453,6 +1467,7 @@ export class Game {
       this.rig.shotCut = false;
       if (!this.started) { const s = findStart(), p = this.player; if (Math.hypot(p.x - s.x, p.z - s.z) > 250) this.spawn(); }
     }
+    this.mp.update(dt);
     this._timeOfDay(paused ? 0 : dt);
     this.atmosphere.update(paused ? 0 : dt, this.camera, this.player); // (a menu stops the clouds)
     {

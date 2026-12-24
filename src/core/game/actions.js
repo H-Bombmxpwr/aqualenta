@@ -131,6 +131,9 @@ export const actionsMethods = {
       case 'ability':
         if (this.started) this.abilities.trigger(this.player);
         break;
+      case 'chat':
+        if (!this.chat.open()) this.ui.toast('Chat is for shared worlds: open yours or join one in the Worlds panel', 2600);
+        break;
       case 'sonar': {
         const S = this.abilities.special;
         if (S && S.ping) S.ping(this.player);

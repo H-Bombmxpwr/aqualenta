@@ -1,0 +1,192 @@
+// Multiplayer: one room per world seed, held in memory on this one server. The world itself is built from the
+// seed on every player's own machine, so only the boats travel: each player sends where their boat is about ten
+// times a second and the room passes it on to the others. The server runs no game; it relays, checks sizes and
+// rates, filters chat and nicknames (src/net/filter.js), and keeps the room's sky (its opener's clock, weather
+// and tide) for anyone joining. Nothing is stored: a room is gone when its last player leaves.
+//
+//   WebSocket /mp?seed=<hex>&nick=<name>   join (or open) that world
+//   GET /api/worlds                       the open worlds, for the lobby
+//
+// A socket is open only while someone has their world open or has joined one, so with nobody in multiplayer
+// the server sleeps as before (Railway bills it only while it's awake).
+import { WebSocketServer } from 'ws';
+import { cleanChat, cleanNick } from './src/net/filter.js';
+
+export const ROOM_MAX = 16; // players in one world
+const ROOMS_MAX = 300; // worlds open at once on this server
+const MSG_MAX = 2048; // bytes in one message
+const RATE = 30; // messages a second a client may send (it sends ~12): past this they're dropped
+const CHAT_GAP = 2000; // ms between one player's chat lines
+const PING = 25000; // ms between heartbeats: a socket that misses one is closed
+const PER_IP = 4; // sockets from one address at once (a family on one router, not one script filling the worlds)
+let perIpMax = PER_IP;
+const WEATHERS = new Set(['clear', 'rain', 'fog', 'storm']);
+const TIDES = new Set(['auto', 'low', 'high', 'alta']);
+const TYPE = /^[a-z][a-z0-9]{1,15}$/;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+const rooms = new Map(); // seed -> { seed, players: Map<id, player>, host, sky, banned: Set<ip> }
+let nextId = 1;
+const perIp = new Map(); // address -> open sockets
+
+const send = (p, msg) => { if (p.ws.readyState === 1) p.ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)); };
+function broadcast(room, msg, except = null) {
+  const s = JSON.stringify(msg);
+  for (const p of room.players.values()) if (p !== except) send(p, s);
+}
+const pub = (p) => ({ id: p.id, nick: p.nick, look: p.look, where: p.where });
+
+// what a client says about its boat and its sky, checked field by field (anything else is dropped)
+function cleanLook(l) {
+  if (!l || typeof l !== 'object' || !TYPE.test(l.type)) return null;
+  const paint = {};
+  for (const k of ['hull', 'trim', 'uph']) if (l.paint && HEX.test(l.paint[k])) paint[k] = l.paint[k];
+  return {
+    type: l.type, paint,
+    fig: ['bronze', 'silver', 'gold'].includes(l.fig) ? l.fig : l.fig === true ? 'bronze' : false,
+    skipper: l.skipper && typeof l.skipper === 'object' ? Object.fromEntries(Object.entries(l.skipper).filter(([k, v]) => /^[a-z]{1,12}$/i.test(k) && (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length < 16))).slice(0, 8)) : null,
+  };
+}
+function cleanSky(s) {
+  if (!s || typeof s !== 'object') return null;
+  const clock = Number(s.clock), dm = Number(s.dm);
+  if (!(clock >= 0 && clock < 24)) return null;
+  return { clock, cycle: !!s.cycle, dm: dm >= 2 && dm <= 240 ? dm : 30, wx: WEATHERS.has(s.wx) ? s.wx : 'clear', tide: TIDES.has(s.tide) ? s.tide : 'auto', at: Date.now() };
+}
+const cleanWhere = (w) => String(w ?? '').replace(/[^\p{L}\p{N} ,'·-]/gu, '').slice(0, 32);
+
+function leave(room, p) {
+  if (!room.players.delete(p.id)) return;
+  if (!room.players.size) { rooms.delete(room.seed); return; }
+  broadcast(room, { t: 'leave', id: p.id });
+  if (room.host === p.id) {
+    // the next to have joined keeps the sky going
+    room.host = room.players.keys().next().value;
+    broadcast(room, { t: 'host', id: room.host });
+  }
+}
+
+function onMessage(room, p, raw) {
+  const now = Date.now();
+  if (now - p.rateT > 1000) { p.rateT = now; p.rateN = 0; }
+  if (++p.rateN > RATE) return;
+  let m;
+  try { m = JSON.parse(raw); } catch { return; }
+  if (!m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 's': {
+      // the boat: [x, z, heading, lift, speed, throttle, flags]
+      const d = m.d;
+      if (!Array.isArray(d) || d.length !== 7 || !d.every(Number.isFinite) || Math.abs(d[0]) > 1e6 || Math.abs(d[1]) > 1e6) return;
+      broadcast(room, { t: 's', id: p.id, d: d.map((v, i) => (i < 2 ? Math.round(v * 100) / 100 : Math.round(v * 1000) / 1000)) }, p);
+      break;
+    }
+    case 'look': {
+      const look = cleanLook(m.look);
+      if (!look) return;
+      p.look = look;
+      broadcast(room, { t: 'look', id: p.id, look }, p);
+      break;
+    }
+    case 'nick':
+      p.nick = cleanNick(m.nick);
+      broadcast(room, { t: 'nick', id: p.id, nick: p.nick });
+      break;
+    case 'where':
+      p.where = cleanWhere(m.where);
+      break;
+    case 'sky': {
+      if (room.host !== p.id) return; // (only the world's opener sets its sky)
+      const sky = cleanSky(m.sky);
+      if (!sky) return;
+      room.sky = sky;
+      broadcast(room, { t: 'sky', sky }, p);
+      break;
+    }
+    case 'chat': {
+      if (now - p.chatT < CHAT_GAP) return send(p, { t: 'slow' });
+      const text = cleanChat(m.text);
+      if (!text) return;
+      p.chatT = now;
+      broadcast(room, { t: 'chat', id: p.id, nick: p.nick, text }); // (to the sender too: what everyone saw)
+      break;
+    }
+    case 'kick': {
+      if (room.host !== p.id || m.id === p.id) return;
+      const q = room.players.get(m.id);
+      if (!q) return;
+      room.banned.add(q.ip); // (for as long as this world is open)
+      send(q, { t: 'kicked' });
+      q.ws.close(4001, 'removed');
+      leave(room, q);
+      break;
+    }
+  }
+}
+
+/** the lobby: open worlds with room to join, busiest first */
+export function worldsList() {
+  const out = [];
+  for (const r of rooms.values()) {
+    const host = r.players.get(r.host);
+    out.push({ seed: r.seed, host: host ? host.nick : '', players: r.players.size, max: ROOM_MAX, where: host ? host.where : '', wx: r.sky ? r.sky.wx : null, clock: r.sky ? r.sky.clock : null });
+  }
+  return out.sort((a, b) => b.players - a.players).slice(0, 50);
+}
+
+/** GET /api/worlds; returns false for any other path */
+export function handleWorlds(req, res) {
+  if (!req.url.startsWith('/api/worlds')) return false;
+  res.writeHead(req.method === 'GET' ? 200 : 405, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(req.method === 'GET' ? JSON.stringify({ worlds: worldsList() }) : '{}');
+  return true;
+}
+
+/** take over /mp upgrades on this HTTP server (others, like Vite's hot reload, are left alone).
+ * perIp: sockets one address may hold (the tests, all on 127.0.0.1, raise it) */
+export function attachMp(server, { perIp: cap = PER_IP } = {}) {
+  perIpMax = cap;
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MSG_MAX });
+  server.on('upgrade', (req, socket, head) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname !== '/mp') return;
+    wss.handleUpgrade(req, socket, head, (ws) => join(ws, req, url));
+  });
+  // heartbeat: drop sockets whose other end has gone without a goodbye (a closed laptop)
+  const beat = setInterval(() => {
+    for (const ws of wss.clients) { if (ws.alive === false) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
+  }, PING);
+  server.on('close', () => clearInterval(beat));
+  return wss;
+}
+
+function join(ws, req, url) {
+  ws.alive = true;
+  ws.on('pong', () => { ws.alive = true; });
+  const seed = String(url.searchParams.get('seed') || '').toLowerCase();
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const no = (why) => { ws.send(JSON.stringify({ t: 'no', why })); ws.close(4000, why); };
+  if (!/^[0-9a-f]{1,8}$/.test(seed)) return no('bad world');
+  if ((perIp.get(ip) || 0) >= perIpMax) return no('busy');
+  perIp.set(ip, (perIp.get(ip) || 0) + 1);
+  ws.once('close', () => { const n = (perIp.get(ip) || 1) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); });
+  let room = rooms.get(seed);
+  if (!room) {
+    if (rooms.size >= ROOMS_MAX) return no('busy');
+    room = { seed, players: new Map(), host: null, sky: null, banned: new Set() };
+    rooms.set(seed, room);
+  }
+  if (room.banned.has(ip)) return no('removed');
+  if (room.players.size >= ROOM_MAX) return no('full');
+  const p = { id: nextId++, ws, ip, nick: cleanNick(url.searchParams.get('nick')), look: null, where: '', rateT: 0, rateN: 0, chatT: 0 };
+  room.players.set(p.id, p);
+  if (room.host == null) room.host = p.id;
+  send(p, { t: 'welcome', id: p.id, host: room.host, sky: room.sky, max: ROOM_MAX, players: [...room.players.values()].filter((q) => q !== p).map(pub) });
+  broadcast(room, { t: 'join', ...pub(p) }, p);
+  ws.on('message', (raw) => onMessage(room, p, raw));
+  ws.on('close', () => leave(room, p));
+  ws.on('error', () => leave(room, p));
+}
+
+/** for the tests: forget every room */
+export function resetRooms() { rooms.clear(); perIp.clear(); nextId = 1; }

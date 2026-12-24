@@ -47,8 +47,11 @@ src/
                      liner's iceberg scene (cinematic camera in the liner, with public/easter/boat-crash.mp3); while it plays it drives the ship and the camera, and V ends it
   input/             keyboard, gamepad and touch, key bindings
   ui/                HUD, menus, minimap, photo mode, album, hints, tutorial, styles
+  net/               multiplayer, the game's side: the connection, the other players' boats, chat, the Worlds
+                     panel, and the chat and name filter (shared with the server)
   dev/               development-only tools (thumbnails.js)
 api.js               the daily leaderboard API (used by server.js and the Vite dev server)
+mp.js                the multiplayer relay: rooms per seed over WebSockets, and GET /api/worlds
 server.js            production static server
 index.html           the page: HUD, menus, and the brass SVG icon set (<symbol id="i-…">)
 public/              static files: favicon, credits page, music, teleport pictures (tp/)

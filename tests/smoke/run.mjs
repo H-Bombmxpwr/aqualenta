@@ -23,6 +23,7 @@ const LEFT_OPEN = `(() => { const g = window.__game, open = [];
   if (g.ui.shipPickOpen) { open.push('the big-ship card'); g.ui.closeShipPick(); }
   if (g.bigMap) { open.push('the big map'); g._toggleMap(false); }
   if (g.photo && g.photo.active) { open.push('photo mode'); g.photo.exit(); }
+  if (g.mp.want) { open.push('a shared world'); g.mp.leave(); }
   return open.join(', '); })()`;
 
 const t0 = Date.now();

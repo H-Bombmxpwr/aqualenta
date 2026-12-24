@@ -4,13 +4,15 @@
 
 ## What runs in production
 
-`npm run build` makes a static bundle in `dist/`. `server.js` serves it. That's the whole server.
-- **No dependencies:** only Node's built-in `http`, `fs`, `zlib`.
+`npm run build` makes a static bundle in `dist/`. `server.js` serves it, and relays multiplayer.
+- **One dependency:** Node's built-in `http`, `fs`, `zlib`, and the small `ws` package for multiplayer.
 - **Compression:** each file is gzip-compressed once and kept in memory, so idle CPU is near zero.
 - **Caching:** hashed assets under `/assets/` are cached for a year (`immutable`), music for a day, and
   `index.html` is always revalidated.
 - **Health check:** `/healthz` answers `ok`.
 - **The API:** `/api/...` goes to `api.js`, the daily leaderboard. See {doc}`leaderboard-api`.
+- **Multiplayer:** WebSockets on `/mp` and the lobby's `GET /api/worlds` go to `mp.js`, in memory on the one
+  replica. See {doc}`../develop/multiplayer`.
 
 ## Railway
 
@@ -40,6 +42,13 @@ To deploy:
 **Keep it near-free when idle.** `sleepApplication: true` lets Railway put the service to sleep after a quiet
 spell, and the first visitor wakes it. One replica is capped at half a CPU and 256 MB. The game itself runs in
 the browser, so the server only ever hands out files and the odd leaderboard post.
+
+Multiplayer keeps that true: a socket is open only while someone has their world open or has joined one, and an
+open socket keeps the service awake. So it costs only while people are sailing together. Roughly, at Railway's
+rates ($10 per GB of memory a month, $20 per vCPU, $0.05 per GB sent out): the process uses about 80 MB and
+very little CPU, a cent or two an hour awake; sixteen players in one world send out about 80 MB an hour, well
+under a cent. Rooms are capped at 16, sockets at 4 per address and messages at 30 a second per player, so
+nobody can run the bill up.
 :::
 
 ### Optional: keeping the leaderboard across restarts
