@@ -46,6 +46,22 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['the Boats menu shows your boat beside it, repainted as you paint, turned by its slider', async (page) => {
+    const look = () => page.ev(`(() => { const P = ${G}.boatPreview, el = document.getElementById('boat-preview');
+      return JSON.stringify({ open: P.open, seen: !el.classList.contains('hidden'), type: P.boat && P.boat.type, id: P.boat && P.boat.root.id, yaw: P.boat && +P.boat.root.rotation.y.toFixed(2), canvas: !!el.querySelector('canvas') }); })()`).then(JSON.parse);
+    await page.ev(`(${G}.switchBoat('runabout'), ${G}.ui.openMenu('boats-menu'), 1)`); await sleep(400);
+    const a = await look();
+    ok(a.open && a.seen && a.canvas && a.type === 'runabout' && Math.abs(a.yaw - (315 * Math.PI) / 180) < 0.02, `the model isn't there, three-quarter on: ${j(a)}`);
+    await page.ev(`(document.querySelector('#paint-shop [data-part=hull] button:nth-child(4)').click(), 1)`); await sleep(300);
+    const b = await look();
+    ok(b.id !== a.id, 'repainting didn\u2019t rebuild the model');
+    await page.ev(`(() => { const s = document.getElementById('bp-turn'); s.value = 90; s.dispatchEvent(new Event('input')); return 1; })()`);
+    const c = await look();
+    ok(Math.abs(c.yaw - Math.PI / 2) < 0.02, `the slider didn't turn it: ${j(c)}`);
+    await page.ev(`(${G}.ui.closeMenu(), 1)`); await sleep(200);
+    ok(!(await look()).seen, 'the model stayed after the menu closed');
+  }],
+
   ['every teleport lands on the water', async (page) => {
     const kinds = ['lake', 'island', 'lighthouse', 'grand', 'cathedral', 'bridge', 'shipyard', 'campo',
       ...(await page.ev(`import('/src/world/regions/index.js').then((m) => Object.keys(m.KINDS))`))];

@@ -160,6 +160,15 @@
     linear-gradient(180deg, #8a5a32, #6a4024);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 30px rgba(0, 0, 0, 0.4);
 }
+/* the model beside it: a dark slipway in the same rope frame, lit from the middle */
+#boat-preview .bp-view {
+  border: 7px solid transparent; border-radius: 12px;
+  border-image: repeating-linear-gradient(45deg, #d8c08a 0 4px, #a8864a 4px 7px, #e8d4a2 7px 10px) 7;
+  background: radial-gradient(ellipse at 50% 58%, #7a5a3c, #3a2416 62%, #24150c);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 30px rgba(0, 0, 0, 0.5);
+}
+#boat-preview.inline { background: linear-gradient(180deg, #7a4d2b, #6a4024); }
+#boat-preview.inline .bp-view { border-width: 4px; border-image-width: 4px; box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5); }
 #boats-menu h2 { font-style: normal; text-transform: uppercase; letter-spacing: 0.2em; font-size: 1.4rem; color: #fff1d2; text-shadow: 0 2px 0 #3a1e0c; }
 #boats-menu h3 {
   /* a painted sign board */

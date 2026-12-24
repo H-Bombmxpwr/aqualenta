@@ -1031,6 +1031,21 @@ body.touch #purse { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) 
 
 /* ---- paint shop (Boats panel) ---- */
 .panel h3 svg.ic { color: var(--brass); }
+/* the boats menu's model (its look: menus.css): beside the panel, which moves left to make room; the slider
+   under it turns the boat round */
+#boats-menu { gap: 1.6rem; }
+#boat-preview { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; width: min(460px, 40vw); }
+#boat-preview .bp-view { width: 100%; height: min(460px, 62vh); box-sizing: border-box; overflow: hidden; }
+#boat-preview .bp-view canvas { width: 100%; height: 100%; display: block; }
+#boat-preview #bp-turn { flex: none; width: 70%; min-height: 28px; }
+/* a phone or a narrow window: at the top of the panel (solid, so the list scrolls out of sight under it) */
+#boat-preview.inline {
+  position: sticky; top: -1.6rem; z-index: 3; width: auto; gap: 0.2rem; margin: -0.4rem -0.4rem 0.6rem; padding: 0.4rem 0.4rem 0.3rem;
+  border-radius: 0 0 10px 10px; box-shadow: 0 8px 14px rgba(20, 10, 4, 0.55);
+}
+#boat-preview.inline .bp-view { height: min(26vh, 200px); }
+#boat-preview.inline #bp-turn { width: 80%; min-height: 36px; }
+body.touch #boat-preview.inline { top: calc(-1 * (var(--t-t) + 0.3rem)); }
 #paint-shop .paint-row, #skipper .paint-row { display: flex; align-items: center; gap: 0.6rem; margin: 0.35rem 0; flex-wrap: wrap; }
 #paint-shop .paint-row > label, #skipper .paint-row > label { width: 3.6rem; font-size: 0.88rem; opacity: 0.8; }
 #paint-shop .swatches, #skipper .swatches { display: flex; flex-wrap: wrap; gap: 0.3rem; }

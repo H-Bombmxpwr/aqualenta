@@ -168,6 +168,10 @@ The gondola keeps its gondolier.
 
 <figure class="shot narrow"><img src="../_static/shots/panel-boats.webp" alt="The Boats panel: pick a boat, read its quirk, paint it" loading="lazy" /><figcaption>The Boats panel: pick a boat, read its quirk, paint it</figcaption></figure>
 
+While the *Boats* panel is open, a model of your boat (or flier) stands beside it, in its paint, flag, name, skipper and
+figurehead, and changes the moment you do. It starts three-quarter on, bow toward you; the slider under it turns it
+round. On a phone or a narrow window it sits at the top of the panel and stays in view as you scroll.
+
 In the *Boats* panel each boat can be repainted:
 - **Colours:** hull, trim and upholstery.
 - **Flag:** the Old Republic, the tricolore, a regatta flag or a pennant at the stern.

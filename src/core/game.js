@@ -86,6 +86,7 @@ import { lionsMethods } from './game/lions.js';
 import { hudMethods } from './game/hud.js';
 import { passesUnder } from '../boats/submarine.js';
 import { DeepSubs } from '../boats/deepSubs.js';
+import { BoatPreview } from '../ui/boatPreview.js';
 import { Underwater } from '../environment/underwater.js';
 import { Multiplayer } from '../net/net.js';
 import { Chat } from '../net/chat.js';
@@ -433,6 +434,7 @@ export class Game {
     // multiplayer: off until you open your world or join one (the Worlds panel)
     this.mp = new Multiplayer(this);
     this.deepSubs = new DeepSubs(this.scene, this.boatMat); // (other subs, down deep only)
+    this.boatPreview = new BoatPreview(document.getElementById('boat-preview'), this.boatMat); // (the Boats menu's model)
     this.chat = new Chat(this.mp);
     this.lobby = new Lobby(this, this.mp);
     this.mp.listeners.add((mp) => { document.querySelector('#tb-worlds .mp-dot').classList.toggle('hidden', !mp.on); });
@@ -1310,6 +1312,10 @@ export class Game {
     // the sky's controls: the opener's alone in someone else's world
     const skyLock = `${this.mp.on && !this.mp.isHost}/${this._shared}`;
     if (skyLock !== this._skyLock) { this._skyLock = skyLock; this.ui.setSkyLocked(this.mp.on && !this.mp.isHost, this._shared); }
+    // the Boats menu's model of your boat: shown while that menu is open, rebuilt as its look changes
+    const bp = this.ui.openPanel === 'boats-menu';
+    if (bp !== this.boatPreview.open) { if (bp) this.boatPreview.show(this.player.type); else this.boatPreview.hide(); }
+    this.boatPreview.update(this.player.type);
 
     this.input.update(dt);
     this._autoQuality(rawDt, paused);
