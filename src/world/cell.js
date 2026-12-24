@@ -382,10 +382,11 @@ export function buildCell(ci, cj, quality) {
           parkingSpot(out, P, s, u, SL, SW, NRM[s]);
         }
       }
-      // loading docks: a pontoon with a cargo boat or a vaporetto stop
-      if (!parked && side.hw >= 6 && len > 26 && hash(ci * 3 + s, cj, 8900) < 0.28) {
+      // loading docks: a pontoon with a cargo boat or a vaporetto stop. Cargo docks are the rarer (a third of
+      // the quays that could have one keep it), so a delivery is something to look out for; the stops stay as common
+      const vap = side.hw >= 10 && len > 36 && hash(ci, cj * 3 + s, 8901) < 0.3;
+      if (!parked && side.hw >= 6 && len > 26 && hash(ci * 3 + s, cj, 8900) < 0.28 && (vap || hash(ci, cj * 7 + s, 8903) < 0.33)) {
         const bridge = bridgeOnEdge(side.axis, side.i, side.j);
-        const vap = side.hw >= 10 && len > 36 && hash(ci, cj * 3 + s, 8901) < 0.3;
         const PL = vap ? 16 : 11;
         let u = ua + 3 + (len - PL - 6) * hash(ci, cj, 8902 + s);
         if (bridge && u < bridge.along + bridge.bw / 2 + 5 && u + PL > bridge.along - bridge.bw / 2 - 5) u = -1e9;
@@ -563,7 +564,7 @@ function loadingDock(out, rng, P, s, u, PL, dF, vap) {
   };
   // pontoon + posts
   boxS(u, u + PL, -0.3, -0.3 - W, -0.3, 0.42, PONTOON, { top: PLANK });
-  out.piers.push({ a: P(s, u, -0.3 - W / 2), b: P(s, u + PL, -0.3 - W / 2), w: W });
+  out.piers.push({ a: P(s, u, -0.3 - W / 2), b: P(s, u + PL, -0.3 - W / 2), w: W, kind: vap ? 'stop' : 'cargo' }); // (the map tells the two apart)
   for (let k = 0; k <= Math.round(PL / 4); k++) {
     const uu = u + (PL * k) / Math.round(PL / 4);
     const [x, z] = P(s, uu, -0.45 - W);

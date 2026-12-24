@@ -379,6 +379,30 @@ export class UI {
     el.classList.toggle('warn', f.warn);
   }
 
+  // ---- submarine dive panel ----
+  setDive(d) {
+    const el = $('dive');
+    el.classList.toggle('hidden', !d);
+    if (!d) return;
+    const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+    set('dv-title', d.level);
+    set('dv-kn', String(Math.round(d.kn)));
+    set('dv-depth', d.depth.toFixed(1));
+    set('dv-under', d.water > 0 ? d.under.toFixed(1) : '—');
+    set('dv-hdg', String(Math.round(d.heading) % 360).padStart(3, '0'));
+    // the gauge: the water column from the surface to the bottom, the hull's top to keel where it sits in it
+    const W = Math.max(1, d.water);
+    $('dv-hull').style.left = `${Math.min(100, (Math.max(0, d.depth - 0.5) / W) * 100)}%`;
+    $('dv-hull').style.width = `${Math.max(3, Math.min(100, (d.keel / W) * 100))}%`;
+    set('dv-water', `${Math.round(d.water)} m to the bottom`);
+    $('dv-light').className = `dv-light ${d.light.on}`;
+    set('dv-light-t', d.light.text);
+    set('dv-where', `Here: ${d.where}`);
+    set('dv-sonar', `Sonar ${d.sonar}`);
+    set('dv-status', d.next);
+    el.classList.toggle('warn', d.warn);
+  }
+
   // ---- sailboat wind panel ----
   /** rel: wind direction relative to the bow (+ = from the right); power 0..1 */
   setWind(show, rel = 0, name = '', power = 0, irons = false) {

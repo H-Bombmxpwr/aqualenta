@@ -250,7 +250,7 @@ export class Minimap {
       if (this.features.has(k)) continue;
       const d = c.data;
       this.features.set(k, {
-        piers: (d.piers || []).map((pr) => ({ a: toWorld(...pr.a), b: toWorld(...pr.b), w: pr.w })),
+        piers: (d.piers || []).map((pr) => ({ a: toWorld(...pr.a), b: toWorld(...pr.b), w: pr.w, kind: pr.kind })),
         lights: (d.lights || []).map((l) => toWorld(l.g[0], l.g[1])),
         parkingW: d.parkingW || [],
       });
@@ -488,15 +488,26 @@ export class Minimap {
       }
     }
 
-    // piers, pontoons and loading docks
-    g.strokeStyle = '#a5794a';
+    // piers, pontoons and loading docks: a cargo dock in timber brown (its crate marker shows when it has a load),
+    // a vaporetto stop in the vaporetto's yellow with a stop sign, so the two never read the same
+    const stops = [];
     for (const d of cells)
       for (const pr of d.piers) {
         const a = tx(...pr.a), b = tx(...pr.b);
         if (!onMap(a[0], a[1], 20) && !onMap(b[0], b[1], 20)) continue;
+        g.strokeStyle = pr.kind === 'stop' ? '#f2c14e' : pr.kind === 'cargo' ? '#b07a3e' : '#a5794a';
         g.lineWidth = Math.max(2, pr.w * k);
         g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+        if (pr.kind === 'stop') stops.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
       }
+    if (labels) this.stopsShown = stops.length; // (for the big map's legend)
+    // the stop's sign: a dark tile with a yellow V (square, so it's never taken for a fare's yellow dot)
+    g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const [x, y] of stops) {
+      g.fillStyle = '#1e3e4e'; g.strokeStyle = '#f2c14e'; g.lineWidth = 1.3;
+      g.fillRect(x - 4.5, y - 4.5, 9, 9); g.strokeRect(x - 4.5, y - 4.5, 9, 9);
+      g.fillStyle = '#f2c14e'; g.fillText('V', x, y + 0.5);
+    }
 
     // bridges
     g.strokeStyle = '#f6ecd8';

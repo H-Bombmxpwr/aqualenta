@@ -12,6 +12,8 @@ import { seabedDepth, limitFor } from '../world/below/seabed.js';
 import { regionAtPoint } from '../world/regions/index.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Bubbles } from './bubbles.js';
+import { whereAmI } from '../world/whereAmI.js';
+import { IS_TOUCH } from '../core/settings.js';
 
 const SURFACE = 0, PERISCOPE = 1, DEEP = 2;
 const LEVEL_NAMES = ['Surfaced', 'Periscope depth', 'Deep'];
@@ -271,6 +273,30 @@ export class Submarine {
     const next = this.level === SURFACE ? 'Surfacing' : this.level === PERISCOPE ? 'Periscope depth' : 'Diving deep';
     const more = this.level === PERISCOPE && max === PERISCOPE ? ': as deep as it goes here' : '';
     g.ui.toast(`${this.level === SURFACE ? '⬆' : '⬇'} ${next}${more}`, 2000);
+  }
+
+  /** the dive panel over the speedometer (as the fliers' flight panel): speed, depth, water under the keel,
+   * heading, where you are, the sonar, and a light for how deep it may go here: green deep, amber periscope
+   * depth at most, red surface only. Read a few times a second (game.js) */
+  instruments(p) {
+    const c = this.cfg, max = this.allowed;
+    const water = Number.isFinite(this.water) ? this.water : 0;
+    const under = Math.max(0, water - c.keel - this.depth);
+    const why = this.why === 'the locks' ? 'surface only in the locks' : this.why === 'low tide' ? 'low tide' : 'too shallow';
+    const light = max === DEEP ? { on: 'go', text: 'Deep water: can dive' }
+      : max === PERISCOPE ? { on: 'mid', text: this.level === PERISCOPE ? 'Periscope depth: no deeper here' : 'Periscope depth at most' }
+        : { on: 'stop', text: `Can’t dive: ${why}` };
+    const key = (k, touch) => (IS_TOUCH ? touch : k);
+    const down = this.level < max, up = this.level > SURFACE;
+    const next = this.dir > 0 && down ? `${key('E', 'Tap ✦')}: ${this.level === SURFACE ? 'dive to periscope depth' : 'dive deep'}`
+      : up ? `${key('E', 'Tap ✦')}: ${this.level === DEEP ? 'up to periscope depth' : 'surface'}` : 'Find deeper water to dive';
+    return {
+      kn: Math.max(0, p.forwardSpeed) * 1.944, depth: this.depth, under, water, // (water: surface to bottom, m)
+      keel: c.keel, heading: ((p.heading * 180) / Math.PI + 360) % 360,
+      level: LEVEL_NAMES[this.level], light, next,
+      sonar: this.pingT > SONAR_SHOW - 1.5 ? 'pinging…' : `ready (${key('G', 'the sonar button')})`,
+      where: whereAmI(p.x, p.z).label, warn: under < 1.2 && this.depth > 0.5,
+    };
   }
 
   /** G: a sonar ping. A ring spreads out through the water, and as it reaches them the minimap shows the boats,

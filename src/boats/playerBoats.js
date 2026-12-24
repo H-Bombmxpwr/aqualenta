@@ -285,8 +285,8 @@ export const PLAYER_BOATS = {
     name: 'Mini-sub',
     blurb: 'a two-seat submarine: periscope depth in the canals, dives deep out in the lagoon (E)',
     model: (b) => modelMiniSub(b),
-    // ~20 kn on the surface, ~14 kn under (an electric motor: quick off the mark)
-    thrust: 4, linDrag: 0.05, quadDrag: dragFor(10.3, 4, 0.05), spool: 0.8, latDrag: 2.2, turn: 1.1, response: 2.4,
+    // ~30 kn on the surface, ~21 kn under (an electric motor: quick off the mark)
+    thrust: 4, linDrag: 0.05, quadDrag: dragFor(15.45, 4, 0.05), spool: 0.8, latDrag: 2.2, turn: 1.1, response: 2.4,
     hull: hullPts(4, 1.0), halfBeam: 1.0, length: 8, camDist: 14, camHeight: 4, build: 1.3,
     pitchHz: 0.9, rollHz: 0.8, damp: 0.5, trim: 0.15, bank: 0.3,
     engineSound: { pitch: 0.55, tone: 0.35, gain: 0.8 },
@@ -296,8 +296,8 @@ export const PLAYER_BOATS = {
     name: 'Tourist sub',
     blurb: 'twenty metres of portholes: dives in the wide canals and the lagoon, slow and steady (E)',
     model: (b) => modelTouristSub(b),
-    // ~12 kn, on the surface or under: built for the view, not the race
-    thrust: 1.4, linDrag: 0.04, quadDrag: dragFor(6.2, 1.4, 0.04), spool: 0.5, latDrag: 1.8, turn: 0.55, response: 1.2,
+    // ~18 kn, on the surface, a little less under: built for the view, not the race
+    thrust: 1.4, linDrag: 0.04, quadDrag: dragFor(9.3, 1.4, 0.04), spool: 0.5, latDrag: 1.8, turn: 0.55, response: 1.2,
     hull: hullPts(10, 1.8), halfBeam: 1.8, length: 20, camDist: 26, camHeight: 7, build: 1.3,
     pitchHz: 0.5, rollHz: 0.45, damp: 0.6, trim: 0.05, bank: 0.12,
     engineSound: { pitch: 0.4, tone: 0.3, gain: 1.0, rumble: 0.5 },
@@ -366,8 +366,8 @@ PLAYER_BOATS.military = {
   name: 'Military submarine',
   blurb: 'a 100 m submarine for the lakes: E dives it, and out in deep water it goes right down',
   model: (b) => modelMilitarySub(b),
-  // ~25 kn surfaced, hardly less dived; as slow to turn as the barge
-  thrust: 0.9, linDrag: 0.004, quadDrag: dragFor(12.9, 0.9, 0.004), latDrag: 0.35, turn: 0.14, response: 0.3,
+  // ~38 kn surfaced, hardly less dived; as slow to turn as the barge
+  thrust: 0.9, linDrag: 0.004, quadDrag: dragFor(19.35, 0.9, 0.004), latDrag: 0.35, turn: 0.14, response: 0.3,
   spool: 0.25, coastDrag: 0.04, reverse: 1.0,
   hull: hullPts(50, 5.2), halfBeam: 5.2, length: 100, camDist: 95, camHeight: 26, build: 1.6,
   heavy: true, openWaterOnly: true,

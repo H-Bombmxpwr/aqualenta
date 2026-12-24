@@ -36,7 +36,9 @@ npm run shots -- minisub tourist   # pictures of boats from set angles, to look 
 - **Shots** (`npm run shots -- <boat> …`): out on open water by day, each boat from behind, the side, close on
   the stern and from above, plus its C view (a sub's also at periscope depth and deep, and its chase camera
   down there), into `tests/smoke/out/shots/`. Look them over after changing a model: the unit tests catch a
-  floating lion, not a deck hanging off the hull.
+  floating lion, not a deck hanging off the hull. With `--gallery` it makes the docs' boat gallery picture
+  instead, one per boat, straight into `docs/_static/shots/boat-<boat>.webp` (800×500, the interface hidden,
+  midday, clear sky, from ahead and to the left; it needs `cwebp`).
 - **CI** (`.github/workflows/ci.yml`) runs the lint, the unit tests and the build on every push and pull
   request to `main`; the smoke test stays local.
 

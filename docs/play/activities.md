@@ -43,7 +43,9 @@ The water taxi's radio fetches fares from anywhere. The gondola's serenade doubl
 
 ## Deliveries
 
-The loading docks have crates to take across the city. Bigger boats carry more, and hard knocks break the
+The loading docks (a pontoon with a cargo boat tied up, marked by a brown crate on the minimap) have crates to
+take across the city. They're fairly rare, so a dock is worth turning for. Don't mix them up with the vaporetto
+stops, a yellow pontoon with a **V** sign on the map. Bigger boats carry more, and hard knocks break the
 goods (a tenth of the load each). Smash every crate and the delivery is off. The topo is built for this.
 
 ## Parking

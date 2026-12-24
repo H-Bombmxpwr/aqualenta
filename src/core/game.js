@@ -1516,6 +1516,11 @@ export class Game {
         if (!(now - (this._flT || 0) < 120)) { this._flT = now; this.ui.setFlight(sp.instruments(this.player)); }
       } else if (this._flShown) this.ui.setFlight(null);
       this._flShown = !!(sp && sp.instruments);
+      // ...and the dive panel in a submarine
+      const sub = this.started && this.abilities.special && this.abilities.special.ping && this.abilities.special.instruments ? this.abilities.special : null;
+      if (sub) { if (!(now - (this._dvT || 0) < 120)) { this._dvT = now; this.ui.setDive(sub.instruments(this.player)); } }
+      else if (this._dvShown) this.ui.setDive(null);
+      this._dvShown = !!sub;
     }
     // sailboat wind panel (only while sailing)
     const sailing = this.started && !!this.player.spec.sail;

@@ -186,6 +186,7 @@ export const mapMethods = {
     for (const m of this._markers()) { const k = m.kind === 'lionArea' || m.kind === 'lionArrow' ? 'lion' : m.kind; if (MARKER_NAMES[k]) counts[k] = (counts[k] || 0) + 1; }
     const boats = this.traffic.boats.length, fl = this._fliers().length;
     const rows = Object.entries(counts).map(([k, n]) => `<li><b class="lg lg-${k}"></b>${MARKER_NAMES[k]} <em>${n}</em></li>`);
+    if (this.minimap.stopsShown) rows.push(`<li><b class="lg lg-stop"></b>Vaporetto stops <em>${this.minimap.stopsShown}</em></li>`);
     rows.push(`<li><b class="lg lg-boat"></b>Boats about <em>${boats}</em></li>`);
     if (fl) rows.push(`<li><b class="lg lg-plane"></b>In the air <em>${fl}</em></li>`);
     rows.push(`<li class="hint">Tap the map to drop a pin · double-tap a marker to go there${this.mapPin ? ' · tap the pin to clear it' : ''}</li>`);

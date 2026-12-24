@@ -319,7 +319,7 @@ body.menu-open #trial,
 body.menu-open #wind { visibility: hidden; }
 
 /* seaplane flight panel: bottom left, over the speed */
-#flight {
+#flight, #dive {
   position: fixed;
   left: max(1rem, env(safe-area-inset-left));
   bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 7.6rem);
@@ -342,8 +342,18 @@ body.menu-open #wind { visibility: hidden; }
 .fl-below { font-size: 0.72rem; opacity: 0.85; }
 .fl-status { font-size: 0.75rem; font-style: italic; color: #ffd27a; }
 #flight.warn .fl-status { color: #ff8a6a; }
-body.menu-open #flight, body.photo-mode #flight { visibility: hidden; }
-body.touch #flight { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 3.6rem); }
+body.menu-open #flight, body.photo-mode #flight, body.menu-open #dive, body.photo-mode #dive { visibility: hidden; }
+/* the dive panel: a gauge of the water column (surface at the left, the bottom at the right) with the hull in it */
+.dv-gauge { position: relative; height: 8px; margin: 0.4rem 0 0.15rem; border-radius: 3px; overflow: hidden; background: linear-gradient(90deg, rgba(120, 200, 230, 0.35), rgba(20, 60, 90, 0.7)); box-shadow: inset -3px 0 0 #8a6a3a; }
+#dv-hull { position: absolute; top: 1px; bottom: 1px; border-radius: 3px; background: #ffd27a; transition: left 0.3s, width 0.3s; }
+.dv-water { font-size: 0.68rem; opacity: 0.75; text-align: right; }
+.dv-light { display: flex; align-items: center; gap: 0.4rem; font-size: 0.76rem; margin: 0.25rem 0 0.15rem; }
+.dv-light i { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #666; }
+.dv-light.go i { background: #4cd964; box-shadow: 0 0 6px #4cd964; }
+.dv-light.mid i { background: #ffb020; box-shadow: 0 0 6px #ffb020; }
+.dv-light.stop i { background: #ff4a3a; box-shadow: 0 0 6px #ff4a3a; }
+#dive.warn .fl-status { color: #ff8a6a; }
+body.touch #flight, body.touch #dive { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 3.6rem); }
 
 /* sailboat wind panel */
 /* the fruit boat's hold: crates aboard and the next one being packed, above the speedometer */
@@ -477,7 +487,7 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
 #bigmap-legend em { margin-left: auto; font-style: normal; color: #e6c98e; font-variant-numeric: tabular-nums; }
 #bigmap-legend .hint { opacity: 0.7; font-size: 0.72rem; font-style: italic; display: block; margin-top: 0.2rem; }
 #bigmap-legend .lg { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #ccc; border: 1px solid rgba(30, 22, 16, 0.7); }
-.lg-taxi { background: #ffd24a !important; } .lg-dest { background: #ff9a55 !important; } .lg-dock { background: #b07a3e !important; border-radius: 2px !important; }
+.lg-taxi { background: #ffd24a !important; } .lg-dest { background: #ff9a55 !important; } .lg-dock { background: #b07a3e !important; border-radius: 2px !important; } .lg-stop { background: #1e3e4e !important; border: 1.5px solid #f2c14e; border-radius: 2px !important; }
 .lg-fire { background: #ff5a2a !important; } .lg-debris { background: #9fb3b8 !important; } .lg-bottle { background: #7fe3a0 !important; }
 .lg-view { background: transparent !important; border: 2px solid #ff9a55 !important; } .lg-lion { background: #e6c98e !important; }
 .lg-player { background: #ffb347 !important; border: 1.5px solid #fff6e0 !important; border-radius: 50%; } /* other players in a shared world */
@@ -1174,7 +1184,7 @@ body.touch #wind { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) +
 
 /* H: the screen to yourself (menus, the big map and the touch controls stay usable) */
 body.hud-off #topbar, body.hud-off #minimap, body.hud-off #where, body.hud-off #lion-badge, body.hud-off #purse,
-body.hud-off #hold, body.hud-off #wind, body.hud-off #flight, body.hud-off #trial, body.hud-off #prompt,
+body.hud-off #hold, body.hud-off #wind, body.hud-off #flight, body.hud-off #dive, body.hud-off #trial, body.hud-off #prompt,
 body.hud-off #job, body.hud-off #lead, body.hud-off #radio, body.hud-off #row-meter, body.hud-off #fishing,
 body.hud-off #toast, body.hud-off #chase, body.hud-off #captions, body.hud-off #tut-arrow, body.hud-off #trophy-pop { visibility: hidden !important; }
 
@@ -1308,7 +1318,7 @@ body.touch #touch-row { right: calc(var(--t-r) + 86px); bottom: var(--t-b); widt
 
 /* the panels and big overlays move clear of the dock and the map */
 body.touch #trial, body.touch #job { top: var(--t-t); max-width: min(40vw, 360px); transform: translateX(-50%) scale(0.88); transform-origin: top center; }
-body.touch #flight, body.touch #wind, body.touch #hold { top: calc(var(--t-t) + 58px); left: var(--t-l); right: auto; transform: scale(0.88); transform-origin: top left; }
+body.touch #flight, body.touch #dive, body.touch #wind, body.touch #hold { top: calc(var(--t-t) + 58px); left: var(--t-l); right: auto; transform: scale(0.88); transform-origin: top left; }
 body.touch #row-meter, body.touch #fishing { bottom: calc(var(--t-b) + 130px); }
 body.touch #rescue { bottom: calc(var(--t-b) + 120px); }
 
@@ -1389,7 +1399,7 @@ body.touch .panel > .t-x {
   body.touch #toast { top: calc(var(--t-t) + 58px); max-width: calc(100vw - var(--t-map) - 40px); left: calc(50% - var(--t-map) / 2 - 6px); }
 }
 /* touch: panels with buttons sit over the stick's zone, so their buttons take the tap */
-body.touch #wind, body.touch #flight, body.touch #hold, body.touch #trial, body.touch #job, body.touch #fishing, body.touch #row-meter, body.touch #rescue { z-index: 17; }
+body.touch #wind, body.touch #flight, body.touch #dive, body.touch #hold, body.touch #trial, body.touch #job, body.touch #fishing, body.touch #row-meter, body.touch #rescue { z-index: 17; }
 /* touch: every panel full width, whatever its own width */
 body.touch .menu-panel > .panel, body.touch #menu > .panel { width: 100vw !important; max-width: none !important; }
 /* the title on a short landscape phone: tighter */

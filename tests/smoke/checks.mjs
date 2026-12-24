@@ -92,6 +92,11 @@ export const CHECKS = [
     await sleep(800);
     let s = await sub();
     ok(s.allowed === 2, `a lake should be deep enough to dive: ${j(s)}`);
+    // the dive panel over the speedometer: green on a lake
+    const dive = () => page.ev(`(() => { const e = document.getElementById('dive'); return { shown: !e.classList.contains('hidden'), light: document.getElementById('dv-light').className, under: +document.getElementById('dv-under').textContent }; })()`);
+    await sleep(400);
+    let d = await dive();
+    ok(d.shown && /\bgo\b/.test(d.light) && d.under > 5, `the dive panel isn't green over a lake: ${j(d)}`);
     await E();
     await sleep(3000);
     s = await sub();
@@ -131,10 +136,14 @@ export const CHECKS = [
     await E(); // (asks for deep: a canal can't, so it goes back up instead)
     s = await sub();
     ok(s.allowed <= 1, `a canal let it dive deep: ${j(s)}`);
+    d = await dive();
+    ok(d.shown && /\b(mid|stop)\b/.test(d.light), `the dive panel is green in a canal: ${j(d)}`);
     await sleep(6000);
     s = await sub();
     ok(s.lift > -3, `went deeper than periscope depth in a canal: ${j(s)}`);
     await reset(page);
+    await sleep(500);
+    ok(!(await dive()).shown, 'the dive panel stayed up out of the sub');
   }],
 
   ['a submerged sub passes under a taxi but hits a cruise ship', async (page) => {

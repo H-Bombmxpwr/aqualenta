@@ -154,6 +154,23 @@
       <div class="fl-status" id="fl-status">Taxi</div>
     </div>
 
+    <!-- submarines only: the dive panel (speed, depth, water under the keel, and whether it can dive here) -->
+    <div id="dive" class="hidden">
+      <div class="fl-title" id="dv-title">Surfaced</div>
+      <div class="fl-grid">
+        <span>Speed</span><b id="dv-kn">0</b><small>kn</small>
+        <span>Depth</span><b id="dv-depth">0</b><small>m</small>
+        <span>Under keel</span><b id="dv-under">0</b><small>m</small>
+        <span>Heading</span><b id="dv-hdg">000</b><small>°</small>
+      </div>
+      <div class="dv-gauge"><div id="dv-hull"></div></div>
+      <div class="dv-water" id="dv-water"></div>
+      <div class="dv-light" id="dv-light"><i></i><span id="dv-light-t"></span></div>
+      <div class="fl-below" id="dv-where"></div>
+      <div class="fl-below" id="dv-sonar"></div>
+      <div class="fl-status" id="dv-status"></div>
+    </div>
+
     <div id="trial" class="hidden">
       <div class="trial-name" id="trial-name">Sprint</div>
       <div class="trial-time" id="trial-time">0:00.0</div>
