@@ -133,10 +133,17 @@ Barrier beach (after the Lido)
 Walled shipyard (after the Arsenale)
 : A rectangle of brick walls and long sheds round an inner basin. You enter through a water gate between two
   crenellated towers. Inside, big three-masted ships are fitting out at the quay, hulls stand in their ribs
-  on the slipways, and there's a dry dock and a crane. Down the middle of the basin, lengthwise, lies one
-  giant old ship of the line, three gun decks high, its masts towering over the sheds; steer round it. Each
-  ship has its own paint (oxblood, navy, bottle green, ochre, teal, plum or tar black, with gilt, cream or
-  red-ochre bands), and their sterns are closed transoms with rows of lit windows.
+  on the slipways, and there's a dry dock and a crane. Each ship at the quay has its own paint (oxblood,
+  navy, bottle green, ochre, teal, plum or tar black, with gilt, cream or red-ochre bands), and their sterns
+  are closed transoms with rows of lit windows.
+  Down the middle of the basin, lengthwise, lies the giant: an old three-decker 170 m long, left to rot,
+  its bow and gilded winged-lion figurehead toward the water gate. Its tar-black sides and faded ochre gun
+  decks are streaked with rust, some ports with their guns run out and others with their lids shut,
+  hanging or gone. Its masts stand over 100 m high: the fore topgallant has snapped, its sails hang in
+  tatters, and some of its ropes have parted or hang slack. At the stern are three tiers of galleries
+  under a carved taffrail, where one of the three great lanterns is still lit. Low on one side, a breach
+  has rotted through the hull at the waterline. A small boat can steer in through it to the flooded hold,
+  which is dim and planked, with daylight through the gaps and barrels adrift.
 
 Mainland port
 : A long industrial waterfront with deep docks. Gantry cranes stand over stacks of containers, with oil

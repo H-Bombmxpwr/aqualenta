@@ -119,6 +119,10 @@ The rules that keep it deterministic:
 
 Generation code works in grid space. The `MeshBuilder` applies the warp when it emits vertices. Physics,
 the camera and the boats live in world space. `toGrid` inverts the warp with six fixed-point iterations.
+Over a short span the warp is close to a straight move, but across a long single model it bends visibly.
+So the shipyard's 170 m giant (`world/regions/arsenale.js`) is built with the builder's warp switched off
+(`b.warped = false`, world coordinates from `toWorld` of its middle). Its collision shape goes through
+`toWorld` the same way, so the boats bump the hull they see.
 
 ## Talking between modules
 

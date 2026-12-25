@@ -177,7 +177,7 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
   - About one passenger in seven tells you a rumour as they leave ("maybe 400 m to the north-east…").
   - Now and then (about one radio item in fifteen) a listener phones in a lion sighting.
   - Each clue comes with a **Follow** button. Click the message (or the radio line) to follow it:
-    the arrow up top points the way, and a rumour's area (wider than a chart's) is circled on your
+    the arrow up top points the way, and a rumour's area (a wide circle, about 1 km in radius) is circled on your
     maps. Missed it? The **Recent** list (the bell) keeps the button.
   - **One trail at a time.** While you're following a lion, no new rumours or bottle charts turn up, and an
     old clue's Follow won't pull you off your trail; drop it first with the ✕ by the arrow. A chart you buy

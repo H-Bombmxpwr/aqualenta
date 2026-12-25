@@ -399,7 +399,7 @@ export class Submarine {
     p.wallSdf = this.walled ? this.wall : null;
     if (this.walled && p.wallPen > 0 && !(this.wallHint > 0)) {
       this.wallHint = 10;
-      g.ui.toast('🧱 The trench wall: rise (E) to climb out', 2600);
+      g.ui.toast('The trench wall: rise (E) to climb out', 2600);
     }
     this.wallHint = (this.wallHint || 0) - dt;
     const max = this._room(p);

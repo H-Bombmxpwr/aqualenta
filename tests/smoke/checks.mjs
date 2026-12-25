@@ -629,6 +629,30 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['the shipyard giant: a boat steers in through the breach in its side, into the flooded hold', async (page) => {
+    await reset(page);
+    await page.ev(`(${G}.setBoat('dinghy'), 1)`);
+    await teleport(page, 'arsenale');
+    // the giant's frame, as arsenale.js works it out (rigid in world space, across the basin at v = 15)
+    const F = JSON.parse(await page.ev(`(async () => { const { toGrid, toWorld } = await import('/src/world/layout.js'); const R = await import('/src/world/regions/index.js');
+      const p = ${G}.player, [gx, gz] = toGrid(p.x, p.z), r = R.regionsNear(gx, gz).filter((q) => q.kind === 'arsenale').sort((a, b) => Math.hypot(a.cx - gx, a.cz - gz) - Math.hypot(b.cx - gx, b.cz - gz))[0];
+      const at = (u) => toWorld(...r.f.grid(u, 15)), [cx, cz] = at(0), a = at(-30), c = at(30), yaw = Math.atan2(a[0] - c[0], a[1] - c[1]);
+      return JSON.stringify({ cx, cz, c: Math.cos(yaw), s: Math.sin(yaw), side: r.h(61) < 0.5 ? -1 : 1 }); })()`));
+    const local = async () => JSON.parse(await page.ev(`(() => { const p = ${G}.player, dx = p.x - ${F.cx}, dz = p.z - ${F.cz};
+      return JSON.stringify({ x: dx * ${F.c} - dz * ${F.s}, z: dx * ${F.s} + dz * ${F.c} }); })()`));
+    // 45 m off the breach, bow on to it
+    const x0 = F.cx + F.side * 45 * F.c - 13.7 * F.s, z0 = F.cz - F.side * 45 * F.s - 13.7 * F.c;
+    const head = Math.atan2(-F.side * F.c, F.side * F.s);
+    await page.ev(`(${G}.player.place(${x0}, ${z0}, ${head}), 1)`);
+    await sleep(800);
+    await throttle(page, 0.6);
+    await sleep(9000);
+    await throttle(page, 0);
+    const p = await local();
+    ok(F.side * p.x < 15 && Math.abs(p.z + 13.7) < 9, `the dinghy should be inside the hold (past the hull at 17.5 m from the middle): ${j(p)}`);
+    await reset(page);
+  }],
+
   ['multiplayer races: asked to race, lined up in the starter’s boat, locked in it, out and back; starting one asks the others', async (page) => {
     await reset(page);
     await teleport(page, 'grand');

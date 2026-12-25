@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setSeed } from '../../src/core/rng.js';
-import { findStart, sdfWorld, cellOpen, slab, resetLayoutCache } from '../../src/world/layout.js';
+import { findStart, sdfWorld, cellOpen, slab, resetLayoutCache, toWorld } from '../../src/world/layout.js';
 import { regionAt, resetRegions, KINDS } from '../../src/world/regions/index.js';
 import { shades } from '../../src/world/meshbuilder.js';
 
@@ -64,6 +64,25 @@ test('regions: the same kind never turns up in two blocks side by side (or corne
         assert.equal(twice.length, 0, `${twice} at ${I},${J} and ${I + di},${J + dj}`);
       }
     }
+  }
+});
+
+test('the shipyard giant: a solid hull, its breach open on one side only, water in the hold behind it', () => {
+  for (const s of SEEDS) {
+    reset(s);
+    let r = null;
+    for (let I = -12; I < 12 && !r; I++) for (let J = -12; J < 12 && !r; J++) r = regionAt(I, J).find((q) => q.kind === 'arsenale') || null;
+    assert.ok(r, 'a walled shipyard nearby');
+    // the giant's own frame, rigid in world space: across the basin at v = 15, its bow toward the water gate (-u)
+    const at = (u) => toWorld(...r.f.grid(u, 15)), [cx, cz] = at(0), a = at(-30), c = at(30);
+    const yaw = Math.atan2(a[0] - c[0], a[1] - c[1]), C = Math.cos(yaw), S = Math.sin(yaw);
+    const sdf = (x, z) => sdfWorld(cx + x * C + z * S, cz - x * S + z * C);
+    assert.ok(sdf(0, 40) < -10, 'solid amidships, forward of the hold');
+    assert.ok(sdf(30, 40) > 3 && sdf(-30, 40) > 3, 'water alongside');
+    assert.ok(sdf(0, 92) > 2, 'water off the bow');
+    assert.ok(sdf(0, -14) > 10, 'water in the hold');
+    const mouths = [sdf(19, -13.7), sdf(-19, -13.7)].sort((p, q) => p - q);
+    assert.ok(mouths[0] < 0 && mouths[1] > 2, `one side's breach open (${mouths})`);
   }
 });
 

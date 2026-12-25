@@ -233,7 +233,7 @@ const RAFT_DECK = 0.35; // a canal lion's raft: its deck over the water
 const RAFT_R = 1.6; // what you bump into round it
 const LION_S = 1.4; // lions are a little larger than life, to be seen
 const COLUMN_H = 44; // m: over the rooftops (canal fronts reach ~32 m)
-const LEAD_R = 260; // a rumour's circle, m
+const LEAD_R = 1040; // a rumour's circle, m (wide: a rumour's only a rough steer)
 const CLUE_QUIET_MS = 120000; // no new clue for this long after a lion's found or a trail's dropped
 const CHART = { rough: 160 }; // a rough chart's circle, m (and the light shows within 350 m)
 
