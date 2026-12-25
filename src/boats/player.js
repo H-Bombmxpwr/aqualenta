@@ -706,7 +706,7 @@ export class PlayerBoat {
     this.root.position.set(sync ? this.rx : this.x, TIDE.h + this.lift, sync ? this.rz : this.z);
     this.root.rotation.y = sync ? this.rh : this.heading;
     this.tilt.position.y = this.heave + 0.02 + this.air;
-    this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll, 'YXZ');
+    this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll + (this.flip || 0), 'YXZ'); // (flip: the black galleon rolled right over)
     if (this.crew) danceCrew(this.crew, this.time);
     if (this.decor) this.decor.userData.update(dt, this.speed);
     if (this.prop) {

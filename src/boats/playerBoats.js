@@ -18,6 +18,7 @@ import { modelMiniSub, modelTouristSub, modelMilitarySub, modelYellowSub } from 
 import { modelGarbageBarge } from './garbageBarge.js';
 import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelLiner, LINER, linerGlow } from './liner.js';
+import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
@@ -393,18 +394,35 @@ PLAYER_BOATS.yacht = {
   engineSound: { pitch: 0.5, tone: 0.45, gain: 1.6, rumble: 0.7 },
 };
 
-// hidden (L, then 3): the yellow submarine, with its own song while you're aboard. Dives as the other subs do.
+// hidden (L, then 3): the submarine that is yellow, with its own song while you're aboard. Dives as the other subs do.
 // Not in BOAT_ORDER or the menu.
 PLAYER_BOATS.yellowsub = {
-  figurehead: { at: [0, 3.3, 1.45], s: 0.4 }, // (on the conning tower's top, forward of its four periscopes)
+  figurehead: { at: [0, 3.7, -0.9], s: 0.4 }, // (on the tower's top, aft of its rail and periscopes)
   name: 'A submarine that is yellow',
   blurb: '',
   model: (b) => modelYellowSub(b),
   // ~22 kn on the surface, a little less under
   thrust: 2.2, linDrag: 0.045, quadDrag: dragFor(11.3, 2.2, 0.045), spool: 0.6, latDrag: 2, turn: 0.8, response: 1.8,
-  hull: hullPts(6.5, 1.7), halfBeam: 1.7, length: 13, camDist: 18, camHeight: 6, build: 1.3, hidden: true,
+  hull: hullPts(7, 1.55), halfBeam: 1.55, length: 14, camDist: 19, camHeight: 6, build: 1.3, hidden: true,
   pitchHz: 0.6, rollHz: 0.55, damp: 0.55, trim: 0.1, bank: 0.2,
   engineSound: { pitch: 0.5, tone: 0.4, gain: 0.9 },
+};
+
+// hidden (L, then 4, on open water): the black galleon, after the films' pirate ship, life-size (51 m with its
+// bowsprit); E rolls it right over (easter/galleon.js). Not in BOAT_ORDER or the menu.
+PLAYER_BOATS.galleon = {
+  lampMode: 'roof', // (the searchlight goes up on the quarterdeck)
+  name: 'Black galleon',
+  blurb: '',
+  model: (b) => modelGalleon(b),
+  glow: galleonGlow, // the stern windows and lanterns after dark
+  // ~20 kn flat out under its rags of sail, slow to get going and to turn; no engine to hear
+  thrust: 1.1, linDrag: 0.01, quadDrag: dragFor(10.3, 1.1, 0.01), latDrag: 0.35, turn: 0.17, response: 0.35,
+  spool: 0.3, coastDrag: 0.03, reverse: 0.4, noEngine: true,
+  hull: boxPts(GALLEON.L / 2, GALLEON.beam / 2), halfBeam: GALLEON.beam / 2, length: GALLEON.L, camDist: 72, camHeight: 24, build: 1.4,
+  heavy: true, openWaterOnly: true, hidden: true,
+  pitchHz: 0.25, rollHz: 0.3, damp: 0.6, trim: 0.1, bank: 0.15,
+  wake: { life: 22, spread: 0.32, scale: 4, churn: 0.6 },
 };
 
 // collision mass (kg) and yaw inertia from each hull's size (see physics/mass.js)

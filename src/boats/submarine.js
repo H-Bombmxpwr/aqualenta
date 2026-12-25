@@ -31,8 +31,8 @@ export const SUBS = {
   // the big one (a big ship: B cycles it on a lake): only the lakes are deep enough even for periscope depth
   // (clear: it keeps 6 m under its keel down deep; with only 2 it looked to be dragging along the bottom)
   military: { peri: 11.2, keel: 6.5, maxDeep: 45, under: 0.95, sail: 11.7, periScale: 3, rate: 10.5, clear: 6 },
-  // the hidden yellow one (L): the top of its conning tower and its periscopes stay out at periscope depth
-  yellowsub: { peri: 3.1, keel: 1.4, maxDeep: 26, under: 0.7, sail: 3.3, rate: 3.9 },
+  // the hidden yellow one (L): the top of its tower and its curling periscopes stay out at periscope depth
+  yellowsub: { peri: 3.5, keel: 1.1, maxDeep: 26, under: 0.7, sail: 3.7, rate: 3.9 },
 };
 
 /** how deep the floor must be (m of water) for a sub of this type walled into a deep trench to go there: deeper than
@@ -40,7 +40,7 @@ export const SUBS = {
 export const trenchWall = (type) => { const c = SUBS[type]; return Math.max(LAKE_MAX + 2, c.maxDeep + 2 + c.keel + (c.clear || DEEP_CLEAR)); };
 
 // how deep the big ships' hulls reach (m): a sub whose tower top is shallower than this hits them
-export const DRAFT = { barge: 5, garbage: 5, cruise: 8, liner: 9 };
+export const DRAFT = { barge: 5, garbage: 5, cruise: 8, liner: 9, galleon: 4 };
 
 /** a submerged sub slips under boat b: anything small, and a big ship once it's deeper than its keel */
 export function passesUnder(p, b) {
@@ -172,69 +172,172 @@ export function modelMilitarySub(b) {
 }
 const glassy = () => col('#1e2c3a');
 
-/** the hidden yellow submarine, 13 m, nose +z, a cartoon of a sub: a fat sunny hull with a red nose and
- * bands, four big white-rimmed portholes a side, a conning tower with four periscopes on it, swept
- * fishtail fins and a big propeller */
+const norm3 = (v) => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross3 = (a, c) => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
+/** two unit vectors square to n (and to each other), for building round things that face any way */
+const basis = (n) => { const u = norm3(cross3(n, Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])); return [u, cross3(n, u)]; };
+
+/** the hidden submarine that is yellow, 14 m, nose +z, after the cartoon film's: a bulbous orange belly with an
+ * up-turned nose, a yellow tail sweeping up into a cream fishtail, a cream stepped conning tower with a sunburst
+ * rainbow on each side, a red seam where the two meet, two rows of red-rimmed portholes, lemon doors, a red rail
+ * on the tower round four curling periscopes with red-and-white eyes, and a little red propeller under the tail */
 export function modelYellowSub(b) {
-  const yellow = col('#f6c41c'), red = col('#d8322a'), orange = col('#f08a1c');
-  const glass = col('#9fd0e0'), dark = col('#222428'), steel = col('#8a8f96'), white = col('#f4f1ea');
-  const yc = 0.3, R = 1.7, top = yc + R;
-  const prof = [[-6.5, 0.35], [-5.6, 0.9], [-4.2, 1.35], [-2, 1.65], [0.5, R], [2.8, 1.68], [4.4, 1.45], [5.5, 1.05]];
-  lathe(b, prof, yc, yellow, 14);
-  lathe(b, [[5.5, 1.05], [6.2, 0.55], [6.5, 0.15]], yc, red, 14); // the red nose
-  // bands round it, standing just proud: red amidships, orange and red toward the tail
-  lathe(b, [[1.0, R + 0.04], [1.6, R + 0.04]], yc, red, 14);
-  lathe(b, [[-3.3, 1.55], [-2.9, 1.6]], yc, orange, 14);
-  lathe(b, [[-4.0, 1.46], [-3.6, 1.5]], yc, red, 14);
-  // the hull's radius at z (to set the portholes on its skin)
-  const rAt = (z) => {
-    for (let i = 0; i < prof.length - 1; i++) {
-      const [z0, r0] = prof[i], [z1, r1] = prof[i + 1];
-      if (z <= z1) return r0 + ((r1 - r0) * (z - z0)) / (z1 - z0);
+  const yel = col('#ffe414'), org = col('#f2a012'), cream = col('#fff3dc'), red = col('#e0301e'), lemon = col('#fff47a');
+  const port = col('#4a2a20'), white = col('#fbf7ee'), pink = col('#e58cc6'), blue = col('#2a64c4'), purple = col('#7b3d9a');
+  const TOP = 3.7; // the tower's top, above the surfaced waterline
+
+  // the hull, belly and tail in one: its half-width w and its bottom and top yb, yt at z
+  const shape = (z) => {
+    if (z > 3.5) { // the nose: a blunt round bulb, turned up a little
+      const f = Math.min(1, (z - 3.5) / 3.55);
+      const q = Math.sqrt(Math.max(0, 1 - f ** 2.5)), ym = 0.4 + 0.5 * f * f;
+      return { w: 1.55 * q, yb: ym - 1.5 * q, yt: ym + 1.5 * q };
     }
-    return 1.05;
+    if (z > -1.2) return { w: 1.55, yb: -1.1, yt: 1.9 };
+    if (z > -2.6) { const g = (-1.2 - z) / 1.4; return { w: 1.55 - 0.35 * g ** 1.5, yb: -1.1 + 0.2 * g * g, yt: 1.9 }; }
+    const h = Math.min(1, (-2.6 - z) / 3.15); // the tail: narrower and rising toward the fishtail
+    return { w: 1.2 - 0.78 * h, yb: -0.9 + 1.15 * h ** 1.1, yt: 1.9 + 0.8 * h };
   };
-  // a flat round window facing out to side sg: an octagon of radius r centred at (x, y, z)
-  const disc = (sg, x, y, z, r, c) => {
-    for (let k = 0; k < 8; k++) {
-      const a0 = (k / 8) * Math.PI * 2, a1 = ((k + 1) / 8) * Math.PI * 2;
-      b.tri([x, y, z], [x, y + Math.sin(a0) * r, z + Math.cos(a0) * r], [x, y + Math.sin(a1) * r, z + Math.cos(a1) * r], c, [sg, 0, 0]);
+  // a point on a section (n: 2 an ellipse, higher squarer) at angle a round it (0 out to +x, PI/2 the top)
+  const sec = (s, n, a, out = 0) => {
+    const c = Math.cos(a), sn = Math.sin(a), e = 2 / n;
+    const ym = (s.yb + s.yt) / 2, hh = (s.yt - s.yb) / 2;
+    return [Math.sign(c) * Math.abs(c) ** e * (s.w + out), ym + Math.sign(sn) * Math.abs(sn) ** e * (hh + out), s.z];
+  };
+  // a body lofted through stations [{ z, w, yb, yt }], each facet painted paint(z, a)
+  const loft = (st, n, seg, paint) => {
+    for (let i = 0; i < st.length - 1; i++) {
+      const A = st[i], B = st[i + 1], zm = (A.z + B.z) / 2;
+      for (let k = 0; k < seg; k++) {
+        const a0 = (k / seg) * Math.PI * 2 - Math.PI / 2, a1 = ((k + 1) / seg) * Math.PI * 2 - Math.PI / 2, am = (a0 + a1) / 2;
+        b.quad(sec(A, n, a0), sec(A, n, a1), sec(B, n, a1), sec(B, n, a0), paint(zm, am), [Math.cos(am), Math.sin(am), 0]);
+      }
+    }
+    for (const [s, nz] of [[st[0], -1], [st[st.length - 1], 1]]) {
+      const c = [0, (s.yb + s.yt) / 2, s.z];
+      for (let k = 0; k < seg; k++) {
+        const a0 = (k / seg) * Math.PI * 2 - Math.PI / 2, a1 = ((k + 1) / seg) * Math.PI * 2 - Math.PI / 2;
+        b.tri(c, sec(s, n, a0), sec(s, n, a1), paint(s.z, a0), [0, 0, nz]);
+      }
     }
   };
-  // four big portholes down each side, high on the hull, one for each of the crew
-  for (const sg of [-1, 1])
-    for (const z of [-1.9, -0.4, 2.1, 3.5]) {
-      const x = Math.sqrt(rAt(z) ** 2 - 0.6 ** 2) * sg;
-      disc(sg, x + sg * 0.03, yc + 0.6, z, 0.5, white);
-      disc(sg, x + sg * 0.07, yc + 0.6, z, 0.38, glass);
+  // a flat round (or oval: ru across, rv up) thing centred at c, facing n
+  const disc = (c, n, ru, rv, color, k = 14) => {
+    const [u, v] = basis(norm3(n));
+    const p = (a) => [0, 1, 2].map((i) => c[i] + u[i] * Math.cos(a) * ru + v[i] * Math.sin(a) * rv);
+    for (let i = 0; i < k; i++) b.tri(c, p((i / k) * Math.PI * 2), p(((i + 1) / k) * Math.PI * 2), color, n);
+  };
+  // a round tube through points pts, radius rs[i] at each
+  const tube = (pts, rs, color, k = 8) => {
+    const ring = (i) => {
+      const t = norm3(pts[Math.min(pts.length - 1, i + 1)].map((q, j) => q - pts[Math.max(0, i - 1)][j]));
+      const [u, v] = basis(t);
+      return Array.from({ length: k }, (_, m) => { const a = (m / k) * Math.PI * 2; return [0, 1, 2].map((j) => pts[i][j] + (u[j] * Math.cos(a) + v[j] * Math.sin(a)) * rs[i]); });
+    };
+    let R0 = ring(0);
+    for (let i = 1; i < pts.length; i++) {
+      const R1 = ring(i);
+      for (let m = 0; m < k; m++) b.quad(R0[m], R0[(m + 1) % k], R1[(m + 1) % k], R1[m], color, norm3(R0[m].map((q, j) => q - pts[i - 1][j])));
+      R0 = R1;
     }
-  // a strip of deck along the top, the conning tower standing up out of it
-  b.box(-0.6, top - 0.2, -2.6, 0.6, top + 0.05, 3.2, yellow, { top: shade(yellow, 1.08) });
-  const fz = 1.2, tt = top + 1.3; // (the tower's top)
-  b.cyl(0, fz, top - 0.2, tt, 0.75, 0.68, 12, yellow);
-  b.cyl(0, fz, tt - 0.12, tt, 0.72, 0.72, 12, white); // its white rim
-  b.cyl(0, fz, top + 0.45, top + 0.7, 0.75, 0.74, 12, red); // and a red band round it
-  // four periscopes rising from it in a row across its back half, each with a crook and a head facing forward
-  for (const [x, h] of [[-0.45, 0.7], [-0.15, 1.0], [0.15, 0.85], [0.45, 0.6]]) {
-    const z = fz - 0.4;
-    b.rod([x, tt, z], [x, tt + h, z], 0.05, yellow);
-    b.rod([x, tt + h, z], [x, tt + h, z + 0.25], 0.05, yellow);
-    b.box(x - 0.09, tt + h - 0.1, z + 0.22, x + 0.09, tt + h + 0.1, z + 0.4, steel);
-  }
-  // the swept fishtail fins: up and down, red planes out to the sides, and little orange ones at the bow
-  b.quad([0, yc + 1.0, -4.6], [0, yc + 2.6, -5.8], [0, yc + 2.6, -6.6], [0, yc + 0.4, -6.3], yellow, [1, 0, 0]);
-  b.quad([0, yc - 0.4, -6.3], [0, yc - 1.6, -6.5], [0, yc - 1.6, -6.0], [0, yc - 1.0, -4.8], yellow, [1, 0, 0]);
+  };
+
+  // the hull: orange belly forward of a red line down its side, yellow tail aft; across its top under the
+  // tower, cream, edged in red, the red edge curving down over the nose
+  const zs = [];
+  for (let z = -5.75; z < 6.6; z += 0.2) zs.push(+z.toFixed(2));
+  zs.push(-1.95, -1.75, 5.3, 5.45, 6.7, 6.8, 6.88, 6.95, 7.0, 7.05);
+  const hull = [...new Set(zs)].sort((p, q) => p - q).map((z) => ({ z, ...shape(z) }));
+  loft(hull, 2, 28, (z, a) => {
+    const off = Math.abs(a - Math.PI / 2);
+    if (z < -1.95) return yel;
+    if (z < -1.75) return red;
+    if (z < 5.3 && off < 0.62) return cream;
+    if ((z < 5.3 && off < 0.72) || (z < 5.45 && off < 0.72)) return red;
+    return org;
+  });
+  // on its skin at z, height y, side sg: the point (a hair proud) and the way it faces
+  const skin = (z, y, sg, out = 0.03) => {
+    const s = { z, ...shape(z) }, ym = (s.yb + s.yt) / 2, hh = (s.yt - s.yb) / 2;
+    const a0 = Math.asin(Math.max(-1, Math.min(1, (y - ym) / hh))), a = sg > 0 ? a0 : Math.PI - a0;
+    return { p: sec(s, 2, a, out), n: [Math.cos(a), Math.sin(a), 0] };
+  };
   for (const sg of [-1, 1]) {
-    b.quad([sg * 1.2, yc, -4.4], [sg * 2.6, yc, -5.6], [sg * 2.6, yc, -6.3], [sg * 0.5, yc, -6.2], red, [0, 1, 0]);
-    b.quad([sg * 1.35, yc + 0.2, 4.2], [sg * 2.3, yc + 0.2, 3.6], [sg * 2.3, yc + 0.2, 3.0], [sg * 1.5, yc + 0.2, 3.0], orange, [0, 1, 0]);
+    // two rows of four portholes, the upper forward, the lower aft
+    for (const [z, y] of [[2.0, 1.38], [2.65, 1.38], [3.3, 1.38], [3.95, 1.38], [-0.95, 0.46], [-0.3, 0.46], [0.4, 0.46], [1.05, 0.46]]) {
+      const s = skin(z, y, sg), s2 = skin(z, y, sg, 0.06);
+      disc(s.p, s.n, 0.3, 0.3, red);
+      disc(s2.p, s2.n, 0.21, 0.21, port);
+    }
+    // the doors (lemon panels): a tall one forward, a low hatch amidships
+    for (const [z0, z1, y0, y1] of [[3.2, 4.9, -0.9, 0.72], [0.0, 2.0, -1.0, -0.55]])
+      for (let i = 0; i < 4; i++) {
+        const za = z0 + ((z1 - z0) * i) / 4, zb = z0 + ((z1 - z0) * (i + 1)) / 4;
+        for (let j = 0; j < 4; j++) {
+          const ya = y0 + ((y1 - y0) * j) / 4, yb = y0 + ((y1 - y0) * (j + 1)) / 4;
+          const p = [skin(za, ya, sg), skin(zb, ya, sg), skin(zb, yb, sg), skin(za, yb, sg)];
+          b.quad(p[0].p, p[1].p, p[2].p, p[3].p, lemon, p[0].n);
+        }
+      }
+    // the orange oval on the nose, and an orange patch on the tail
+    const nose = skin(5.95, 1.55, sg, 0.03);
+    disc(nose.p, norm3([nose.n[0], nose.n[1], 0.7]), 0.36, 0.15, org);
+    for (let i = 0; i < 4; i++) {
+      const za = -3.95 + i * 0.33, zb = za + 0.33, p = [skin(za, 1.15, sg), skin(zb, 1.15, sg), skin(zb, 1.65, sg), skin(za, 1.65, sg)];
+      b.quad(p[0].p, p[1].p, p[2].p, p[3].p, org, p[0].n);
+    }
   }
-  b.rod([0, yc, -6.5], [0, yc, -6.9], 0.2, dark); // the shaft and hub
+  // the fishtail: a flat cream fin standing at the end of the tail, scalloped down its back edge
+  const fin = [[-5.65, 0.62], [-6.6, 0.5], [-6.98, 0.66], [-6.86, 1.05], [-7.02, 1.45], [-6.86, 1.85], [-7.02, 2.25], [-6.86, 2.6], [-6.95, 2.85], [-6.6, 2.95], [-5.65, 2.85]];
+  const FT = 0.09;
+  for (const sg of [-1, 1]) for (let i = 0; i < fin.length; i++) {
+    const [z0, y0] = fin[i], [z1, y1] = fin[(i + 1) % fin.length];
+    b.tri([sg * FT, 1.7, -6.3], [sg * FT, y0, z0], [sg * FT, y1, z1], cream, [sg, 0, 0]);
+    if (sg > 0) b.quad([-FT, y0, z0], [FT, y0, z0], [FT, y1, z1], [-FT, y1, z1], cream, norm3([0, z1 - z0, -(y1 - y0)]));
+  }
+
+  // the conning tower, cream: rounded aft, stepping down in front, then sloping on down to the nose
+  const tower = [[-1.8, 0.35, 3.25], [-1.7, 0.7, 3.5], [-1.5, 0.88, 3.65], [-1.25, 0.95, TOP], [1.45, 0.95, TOP], [1.5, 0.93, 3.2], [3.3, 0.9, 3.15], [4.2, 0.86, 2.6], [5.0, 0.7, 2.0], [5.15, 0.4, 1.85]]
+    .map(([z, w, yt]) => ({ z, w, yb: 1.3, yt }));
+  loft(tower, 5, 24, () => cream);
+  // the sunburst rainbow on each side of it: red rays round red, pink, purple and blue arches
+  for (const sg of [-1, 1]) {
+    const x = sg * 0.962, cz = 0.35, cy = 2.2;
+    const P = (r, a) => [x, cy + Math.sin(a) * r, cz + Math.cos(a) * r];
+    for (const [r0, r1, c] of [[0.5, 0.62, red], [0.4, 0.5, pink], [0.3, 0.4, purple], [0.18, 0.3, blue]])
+      for (let k = 0; k < 12; k++) {
+        const a0 = (k / 12) * Math.PI, a1 = ((k + 1) / 12) * Math.PI;
+        b.quad(P(r0, a0), P(r1, a0), P(r1, a1), P(r0, a1), c, [sg, 0, 0]);
+      }
+    for (let k = 0; k < 9; k++) {
+      const a = ((k + 0.5) / 9) * Math.PI;
+      b.tri(P(0.6, a - 0.12), P(0.74, a), P(0.6, a + 0.12), red, [sg, 0, 0]);
+    }
+  }
+  // a red rail round the front of the tower's top
+  const RX = 0.72, RZ0 = -0.4, RZ1 = 1.35, RH = 0.4;
+  for (let z = RZ0; z <= RZ1 + 0.01; z += 0.35) for (const sg of [-1, 1]) b.rod([sg * RX, TOP, z], [sg * RX, TOP + RH, z], 0.025, red);
+  for (let x = -RX; x <= RX + 0.01; x += 0.36) b.rod([x, TOP, RZ1], [x, TOP + RH, RZ1], 0.025, red);
+  for (const sg of [-1, 1]) b.rod([sg * RX, TOP + RH, RZ0], [sg * RX, TOP + RH, RZ1], 0.03, red);
+  b.rod([-RX, TOP + RH, RZ1], [RX, TOP + RH, RZ1], 0.03, red);
+  // the four periscopes: yellow tubes up out of the tower, each curling over at the top into a trumpet that
+  // ends in an eye (white, with a red middle)
+  for (const [x, z, h, s] of [[-0.15, 0.4, 1.55, -1], [0.1, 0.75, 2.3, 1], [0.3, 1.05, 1.2, 1], [-0.3, 0.15, 0.95, -1]]) {
+    const R = 0.42, pts = [[x, TOP - 0.1, z], [x, TOP + h * 0.5, z], [x, TOP + h, z]];
+    for (let k = 1; k <= 5; k++) { const a = (k / 5) * (Math.PI / 2); pts.push([x, TOP + h + R * Math.sin(a), z + s * R * (1 - Math.cos(a))]); }
+    const end = pts[pts.length - 1];
+    tube(pts, pts.map((_, i) => (i < pts.length - 3 ? 0.11 : 0.11 + (i - pts.length + 4) * 0.05)), yel);
+    disc([end[0], end[1], end[2] + s * 0.01], [0, 0, s], 0.27, 0.27, white);
+    disc([end[0], end[1], end[2] + s * 0.03], [0, 0, s], 0.16, 0.16, red);
+  }
+  // the propeller's shaft, out from under the tail (the propeller itself spins: Submarine.prop)
+  b.rod([0, 0.15, -4.9], [0, 0.15, -5.55], 0.07, red);
   return {
-    sternZ: -6.5, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
-    sidePlate: [-1.72, yc - 0.3, -1.4],
-    driver: [0, tt, fz], passenger: [0, top + 0.05, -1.2], eye: [0, tt + 1.4, fz + 1.8], deckY: top + 0.05, // (eye: a metre and more out in front of the tower)
-    periscope: [-0.4, tt, fz + 0.35], searchlight: [0, tt + 0.02, fz + 0.62], // (the Q lamp: on the tower's top, forward)
-    prop: [0, yc, -6.95], propR: 0.8,
+    sternZ: -7, gunwale: 1.9, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
+    sidePlate: [-1.57, -0.15, -0.2],
+    driver: [0, TOP, 0.2], passenger: [0, 3.17, 2.6], eye: [0, TOP + 0.9, 3.2], deckY: 3.17, // (eye: out in front of the tower, over its lower step)
+    periscope: [-0.5, TOP, 1.2], searchlight: [0, 3.18, 3.2], // (the Q lamp: on the tower's lower step, forward)
+    prop: [0, 0.15, -5.6], propR: 0.38, propColor: '#e0301e',
   };
 }
 
@@ -260,7 +363,9 @@ function propGeo(R) {
   PROP_GEO.set(R, g);
   return g;
 }
-const PROP_MAT = new THREE.MeshLambertMaterial({ color: 0xb08a4a });
+const PROP_MATS = new Map();
+/** the propeller's material: bronze, or the model's own colour (the yellow one's is red) */
+const propMat = (c = '#b08a4a') => PROP_MATS.get(c) || PROP_MATS.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c);
 
 export class Submarine {
   constructor(g, p, prev = null) {
@@ -294,7 +399,7 @@ export class Submarine {
     this.nest = p.info && p.info.eye ? new THREE.Vector3(...p.info.eye) : p.headLocal.clone();
     // the propeller, turning with the throttle, and the bubbles it leaves under water
     const info = p.info || {};
-    this.prop = new THREE.Mesh(propGeo(info.propR || 0.5), PROP_MAT);
+    this.prop = new THREE.Mesh(propGeo(info.propR || 0.5), propMat(info.propColor));
     this.prop.userData.shared = true;
     this.prop.position.set(...(info.prop || [0, 0, -(p.spec.length || 8) / 2]));
     p.tilt.add(this.prop);

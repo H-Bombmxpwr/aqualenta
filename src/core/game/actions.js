@@ -71,13 +71,13 @@ export const actionsMethods = {
         }
         break;
       case 'party': {
-        // hidden: a card of the hidden boats (L again closes it): 1 the party yacht, 2 the ocean liner (each out
-        // where it has room), 3 the yellow submarine; aboard one, 4 takes you back to your boat. Never announced.
+        // hidden: a card of the hidden boats (L again closes it): 1 the party yacht, 2 the ocean liner, 4 the black galleon (each out
+        // where it has room), 3 the yellow submarine; aboard one, 5 takes you back to your boat. Never announced.
         if (!this.started) break;
         if (this.ui.shipPickOpen) { this.ui.closeShipPick(); break; }
         const p = this.player, up = p.lift > 2, under = p.submerged, home = PLAYER_BOATS[this.homeBoat];
         const big = (t) => (up ? 'land first' : under ? 'surface first' : this.roomFor(t) ? '' : 'no room here');
-        const ships = ['yacht', 'liner', 'yellowsub'].map((t) => {
+        const ships = ['yacht', 'liner', 'yellowsub', 'galleon'].map((t) => {
           const why = t === p.type ? '' : t === 'yellowsub' ? (up ? 'land first' : this.boatFits(t) ? '' : 'no room here') : big(t);
           return { type: t, name: PLAYER_BOATS[t].name, cur: t === p.type, ok: !why, why };
         });
@@ -87,7 +87,7 @@ export const actionsMethods = {
           if (t === 'yellowsub') { this.setBoat(t); this.ui.toast(`${PLAYER_BOATS[t].name} · ${QUIRKS[t].name} (E)`); return; }
           if (this._bigShip(t) && t === 'liner') this.crashMusic.preload();
         }, { title: 'Hidden boats', key: 'L' });
-        this.subMusic.preload(); // (the sub's song loads while you choose)
+        this.subMusic.preload(); this.pirateMusic.preload(); // (their songs load while you choose)
         break;
       }
       case 'cycleBoat': {

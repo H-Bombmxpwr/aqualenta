@@ -160,6 +160,7 @@ export class Game {
     this.hull = new HullSounds(this.audio);
     this.partyMusic = new PartyMusic(this.audio);
     this.subMusic = new PartyMusic(this.audio, { clip: '/easter/boat-beatle.mp3' }); // (the yellow sub's song)
+    this.pirateMusic = new PartyMusic(this.audio, { clip: '/easter/boat-pirate.mp3' }); // (the black galleon's)
     // the liner's movie scene: public/easter/boat-crash.mp3, from 3:23 in
     this.crashMusic = new PartyMusic(this.audio, { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false });
     // the background playlist; a quiet note names each track as it starts
@@ -1004,7 +1005,7 @@ export class Game {
       }
       return;
     }
-    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.crashMusic.el].filter(Boolean);
+    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.crashMusic.el].filter(Boolean);
     if (hidden) {
       const p = this.player;
       if (p && !(p.lift > 2)) { // (a seaplane in the air keeps flying: stopping dead would drop it)
@@ -1575,6 +1576,7 @@ export class Game {
     this.underwater.update(paused ? 0 : dt, this.camera, this.player, this.atmosphere, this.water, this.atmosphere.night || 0);
     this.partyMusic.update(dt);
     this.subMusic.update(dt);
+    this.pirateMusic.update(dt);
     if (this.bigMap) this._drawBigMap(dt);
 
     const [gx, gz] = toGrid(this.player.x, this.player.z);

@@ -199,7 +199,7 @@ export const CHECKS = [
     await page.ev(`(${G}.setBoat('dinghy'), 1)`);
     await page.ev(`(${G}.action('party'), 1)`);
     let c = await card();
-    ok(c.open && c.title === 'Hidden boats' && c.b.length === 3 && /Yacht/.test(c.b[0]) && /Ocean liner/.test(c.b[1]) && /A submarine that is yellow/.test(c.b[2]), `L should open the hidden boats: ${j(c)}`);
+    ok(c.open && c.title === 'Hidden boats' && c.b.length === 4 && /Yacht/.test(c.b[0]) && /Ocean liner/.test(c.b[1]) && /A submarine that is yellow/.test(c.b[2]) && /Black galleon/.test(c.b[3]), `L should open the hidden boats: ${j(c)}`);
     await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit3' })), 1)`);
     await sleep(600);
     let s = await st();
@@ -207,7 +207,7 @@ export const CHECKS = [
     // aboard it, the card offers the way back; L again closes it
     await page.ev(`(${G}.action('party'), 1)`);
     c = await card();
-    ok(c.b.length === 4 && /Back to the/.test(c.b[3]) && /aboard/.test(c.b[2]), `aboard a hidden boat, the card should offer the way back: ${j(c)}`);
+    ok(c.b.length === 5 && /Back to the/.test(c.b[4]) && /aboard/.test(c.b[2]), `aboard a hidden boat, the card should offer the way back: ${j(c)}`);
     await page.ev(`(${G}.action('party'), 1)`);
     ok(!(await card()).open, 'L again should close the card');
     // E, E: periscope depth, then deep, as the other subs; V down there swaps to a small sub, still under
@@ -222,6 +222,41 @@ export const CHECKS = [
     s = await st();
     ok(['minisub', 'tourist'].includes(s.type) && s.sub && !s.song, `V under water should swap to a small sub, the song stopped: ${j(s)}`);
     await reset(page);
+  }],
+
+  ['L then 4: the black galleon, its song on; E rolls it over and the camera rolls with it, under the water', async (page) => {
+    const st = () => page.ev(`(async () => { const { TIDE } = await import('/src/environment/tide.js'); const g = ${G}, p = g.player, c = g.camera;
+      return JSON.stringify({ type: p.type, flip: +(p.flip || 0).toFixed(2), song: g.pirateMusic.playing, kn: +(p.forwardSpeed * 1.944).toFixed(1), camUnder: c.position.y < TIDE.h, upY: +c.up.y.toFixed(2), murk: g.underwater.under }); })()`).then(JSON.parse);
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.setBoat('dinghy'), 1)`);
+    await page.ev(`(${G}.action('party'), 1)`);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit4' })), 1)`);
+    await sleep(1500);
+    let s = await st();
+    ok(s.type === 'galleon' && s.song && s.flip === 0 && !s.camUnder, `4 should give the black galleon, its song on: ${j(s)}`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(4500);
+    s = await st();
+    ok(s.flip > 3.1 && s.camUnder && s.murk && s.upY < -0.9, `E should roll it right over, the chase camera rolled with it under the water: ${j(s)}`);
+    // it drives just the same upside down
+    await throttle(page, 1);
+    await sleep(6000);
+    s = await st();
+    ok(s.kn > 6 && s.flip > 3.1, `upside down it should still drive: ${j(s)}`);
+    await throttle(page, 0);
+    // the cinematic camera's shots go under the water too
+    await page.ev(`(${G}.rig.setMode('cinematic'), 1)`);
+    await sleep(1500);
+    s = await st();
+    ok(s.camUnder && s.upY < -0.9, `cinematic shots should roll over under the water with it: ${j(s)}`);
+    await page.ev(`(${G}.rig.setMode('chase'), 1)`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(4500);
+    s = await st();
+    ok(s.flip === 0 && !s.camUnder && s.upY > 0.99, `E again should roll it back up, the camera too: ${j(s)}`);
+    await reset(page);
+    s = await st();
+    ok(!s.song && s.flip === 0, `out of the galleon its song stops: ${j(s)}`);
   }],
 
   ['a submerged sub passes under a taxi but hits a cruise ship', async (page) => {
@@ -276,17 +311,22 @@ export const CHECKS = [
   }],
 
   ['the fireboat’s cannons: the water stops at a house front in its way, and flies clear over open water', async (page) => {
+    await teleport(page, 'grand'); // (the city's main canal, houses along it: wherever the last check left off)
     await page.ev(`(${G}.switchBoat('fireboat'), 1)`); await sleep(800);
-    // a spot on the water with a wall 12-22 m dead ahead (want 'wall'), or 45 m of clear water ahead ('open')
+    // a spot on the water with a wall 12-22 m dead ahead (want 'wall'), or 45 m of clear water ahead ('open').
+    // (a wall that stands up at the monitor's height, as the cannon's own ray test sees it: a bare quay edge
+    // with the house set back lets the water arc on over it, which is right, but no test of a wall)
     const place = (want) => page.ev(`(async () => {
-      const { sdfWorld } = await import('/src/world/layout.js');
-      const p = ${G}.player, x0 = p.x, z0 = p.z;
+      const { sdfWorld } = await import('/src/world/layout.js'); const { hitAhead } = await import('/src/boats/seaplane.js');
+      const { TIDE } = await import('/src/environment/tide.js');
+      const g = ${G}, p = g.player, x0 = p.x, z0 = p.z;
       for (let r = 0; r < 600; r += 20) for (let a = 0; a < 6.28; a += 0.4) {
         const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
         if (sdfWorld(x, z) < 6) continue;
         for (let h = 0; h < 6.28; h += 0.2) {
           let d = 0; for (; d < 45; d++) if (sdfWorld(x + Math.sin(h) * d, z + Math.cos(h) * d) < 0) break;
-          if ('${want}' === 'wall' ? d > 12 && d < 22 : d >= 45 && sdfWorld(x - Math.sin(h) * 30, z - Math.cos(h) * 30) > 8) { p.place(x, z, h); return d; }
+          const wall = () => { const w = hitAhead(g.world, x, TIDE.h + 4, z, Math.sin(h), 0, Math.cos(h), 30); return w && w.distance < d + 2; };
+          if ('${want}' === 'wall' ? d > 12 && d < 22 && wall() : d >= 45 && sdfWorld(x - Math.sin(h) * 30, z - Math.cos(h) * 30) > 8) { p.place(x, z, h); return d; }
         }
       }
       return null;

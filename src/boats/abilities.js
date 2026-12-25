@@ -16,11 +16,12 @@ import { Seaplane } from './seaplane.js';
 import { SeaHeli } from './seaHeli.js';
 import { CruiseHeli } from './cruiseHeli.js';
 import { Submarine } from './submarine.js';
+import { GalleonFlip } from '../easter/galleon.js';
 import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -54,6 +55,7 @@ export const QUIRKS = {
   liner: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. Switch to the cinematic camera for something special. L: the hidden boats, or back to your boat.' },
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
   yacht: { name: 'Party', text: 'The music and the dancers come with it. L: the hidden boats, or back to your boat.' },
+  galleon: { name: 'Up is down', key: 'flip', text: 'E: it rolls right over and sails on upside down, masts under the water and keel to the sky, the view rolling with it; E again rolls it back. Its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
   yellowsub: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up, as the other subs do; its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
 };
 

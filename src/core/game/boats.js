@@ -33,9 +33,9 @@ export const boatsMethods = {
     this.abilities.onBoat(this.player);
     this.player.updateVisual(0);
     this._configureWakes(PLAYER_BOATS[type]);
-    // the yacht's song (or the yellow sub's) replaces whatever is playing, right away, and loops until you leave
-    const song = { yacht: this.partyMusic, yellowsub: this.subMusic }[type];
-    for (const m of [this.partyMusic, this.subMusic]) if (m !== song) m.stop();
+    // the yacht's song (or the yellow sub's, or the galleon's) replaces whatever is playing, right away, and loops until you leave
+    const song = { yacht: this.partyMusic, yellowsub: this.subMusic, galleon: this.pirateMusic }[type];
+    for (const m of [this.partyMusic, this.subMusic, this.pirateMusic]) if (m !== song) m.stop();
     if (song) { this.music.duck(0); this.score.duck(0); song.start(); song.setLevel(0.9); }
     else { this.music.duck(1); this.score.duck(1); }
     // a menu holds the camera still: put it straight where it goes for the new boat (much bigger or smaller), so

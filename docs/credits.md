@@ -88,6 +88,18 @@ The song and the film's design are copyrighted and are **not** part of Acqua Len
 either. The game plays a clip at `public/easter/boat-beatle.mp3`; without the file, the submarine is silent.
 :::
 
+## The black galleon
+
+The hidden *black galleon* is a fan homage to the pirate ship of the film
+[*Pirates of the Caribbean: The Curse of the Black Pearl*](https://en.wikipedia.org/wiki/Black_Pearl) (2003) and
+its sequels, rolling over to sail upside down as the ship does in *At World's End* (2007). While you're aboard it
+plays **"He's a Pirate"** by Klaus Badelt, from the film's soundtrack (2003).
+
+:::{note}
+The music and the film's ship are copyrighted and are **not** part of Acqua Lenta, which claims no rights in
+either. The game plays a clip at `public/easter/boat-pirate.mp3`; without the file, the galleon is silent.
+:::
+
 ## Places
 
 The region kinds are inspired by real places in and around the Venetian lagoon. Only the ideas are borrowed:

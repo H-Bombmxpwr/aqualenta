@@ -3,8 +3,10 @@
 import * as THREE from 'three';
 import { sdfWorld } from '../world/layout.js';
 import { TIDE } from '../environment/tide.js';
+import { seabedDepth } from '../world/below/seabed.js';
 
 const SHOTS = ['side', 'drone', 'fixed', 'front', 'low'];
+const UP = new THREE.Vector3(0, 1, 0), _axis = new THREE.Vector3(), _pivot = new THREE.Vector3(), _look = new THREE.Vector3();
 
 // Camera framing scale for a boat: 1 for the dinghy, growing with hull length
 // (a 104 m barge gets shots about 13x further out, the 228 m liner about 27x).
@@ -64,9 +66,11 @@ export class CameraRig {
       this.orbitYaw -= this.orbitYaw * k;
       this.orbitPitch -= this.orbitPitch * k;
     }
+    this.camera.up.copy(UP);
     if (this.mode === 'chase') this._chase(dt, boat, snap);
     else if (this.mode === 'cockpit') this._cockpit(dt, boat);
     else this._cinematic(dt, boat, path, snap);
+    if (boat.flip) this._rollOver(boat);
 
     // sense of speed: widen the view as you go faster / boost
     const baseFov = this.mode === 'cockpit' ? 72 : 60;
@@ -128,6 +132,30 @@ export class CameraRig {
     this.look.y += (1.0 + lift - this.look.y) * kl;
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.look);
+  }
+
+  /** the black galleon rolled over (boat.flip, radians): the view rolls with it about its keel line at the
+   *  waterline, so the ship stays upright on screen under an upside-down sea. Chase and cinematic shots alike end
+   *  up under the water on its masts' side (never down in the seabed); in the cockpit the eye is already carried
+   *  over with the hull, and the view just turns with it */
+  _rollOver(boat) {
+    const a = boat.flip, cam = this.camera;
+    if (this.mode === 'cockpit') { cam.rotateZ(-a); return; }
+    _axis.set(Math.sin(boat.heading), 0, Math.cos(boat.heading));
+    _pivot.set(boat.x, TIDE.h, boat.z);
+    const x0 = cam.position.x, y0 = cam.position.y, z0 = cam.position.z;
+    cam.position.sub(_pivot).applyAxisAngle(_axis, a).add(_pivot);
+    // rolled over, a shot from one side ends up on the other, over a quay or the shallows maybe: then mirror it
+    // straight down instead, under the water it was over, and keep it off the floor
+    const p = cam.position, room = (x, z) => sdfWorld(x, z) > 1 && -seabedDepth(x, z) + 2 < TIDE.h - 1;
+    if (a > 2.6 && !(room(p.x, p.z) && p.y > -seabedDepth(p.x, p.z) + 2)) {
+      p.set(x0, 2 * TIDE.h - y0, z0);
+      p.y = Math.min(TIDE.h - 1, Math.max(p.y, -seabedDepth(x0, z0) + 1.5));
+    }
+    p.y = Math.max(p.y, -seabedDepth(p.x, p.z) + 1.5);
+    _look.copy(this.look).sub(_pivot).applyAxisAngle(_axis, a).add(_pivot);
+    cam.up.copy(UP).applyAxisAngle(_axis, a);
+    cam.lookAt(_look);
   }
 
   _carry(boat, dt) {
