@@ -644,6 +644,29 @@ export const CHECKS = [
       await sleep(600);
       const log = await page.ev(`document.querySelector('#chat .ch-log').textContent`);
       ok(/Bot ★★★★, nice boat/.test(log) && /ahoy there/.test(log), `the chat box shows: ${j(log)}`);
+      // what the bot's E shows is drawn on its boat: rolled over, lights flashing and a siren, two police boats after it
+      say({ t: 'fx', fx: { f: 3.1, s: 2, j: [0.2, -0.2], k: [p0.x, p0.z - 8, 0, 0], p: [[p0.x + 25, p0.z, 0], [p0.x - 25, p0.z, 0]] } });
+      await sleep(700);
+      const fx = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copVis: F.cops.every((c) => c.b.root.parent === ${G}.scene), copSiren: !!F.copSiren, skier: !!(F.skier && F.skier.mesh.parent) }); })()`));
+      ok(Math.abs(fx.flip - 3.1) < 0.01 && fx.lights > 0 && fx.siren && fx.cops === 2 && fx.copVis && fx.copSiren && fx.skier, `the other boat's E (flip, siren, skier, police after it) isn't shown: ${j(fx)}`);
+      say({ t: 'fx', fx: {} });
+      await sleep(500);
+      const fx0 = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copSiren: !!F.copSiren, skier: !!F.skier }); })()`));
+      ok(!fx0.flip && !fx0.lights && !fx0.siren && !fx0.cops && !fx0.copSiren && !fx0.skier, `the other boat's E stayed after it stopped: ${j(fx0)}`);
+      // and yours reaches the bot: a siren on, a horn
+      await page.ev(`(${G}.abilities._sirenOn(${G}.player), ${G}.mp.event('horn'), 1)`);
+      await sleep(600);
+      await page.ev(`(${G}.abilities._sirenOff(), 1)`);
+      ok(got.some((m) => m.t === 'fx' && m.fx.s === 3) && got.some((m) => m.t === 'ev' && m.e === 'horn'), `the bot never saw your siren or heard your horn: ${j(got.filter((m) => m.t === 'fx' || m.t === 'ev').slice(-4))}`);
+      // a paid jump to the bot from somewhere else: the button in the Worlds panel, then the jump itself
+      await page.ev(`(${G}.jobs.earned = 400, ${G}.lobby.render(), 1)`);
+      const btn = await page.ev(`(() => { const b = document.querySelector('#wd-here button[data-do="tp"]'); return b ? b.textContent + (b.disabled ? ' (off)' : '') : ''; })()`);
+      ok(btn === 'Teleport · €150', `no teleport button by the other player: ${j(btn)}`);
+      await teleport(page, 'lake');
+      await page.ev(`(document.querySelector('#wd-here button[data-do="tp"]').click(), 1)`);
+      await sleep(300);
+      const tp = JSON.parse(await page.ev(`(() => { const g = ${G}, r = [...g.mp.others.values()][0]; return JSON.stringify({ d: Math.hypot(r.x - g.player.x, r.z - g.player.z), eur: g.jobs.earned }); })()`));
+      ok(tp.d < 80 && tp.eur === 250, `the paid jump to the other player didn't land by them for €150: ${j(tp)}`);
       // leave: the other boat goes, the sky is yours again
       await page.ev(`(${G}.mp.leave(), 1)`);
       await sleep(800);

@@ -383,8 +383,8 @@ export class AudioEngine {
   }
 
   // ---- boat quirks ----
-  // horn: deep = the barge's foghorn, else the vaporetto's toot
-  horn(deep) {
+  // horn: deep = the barge's foghorn, else the vaporetto's toot; level: how loud (another player's, far off, is quieter)
+  horn(deep, level = 1) {
     if (!this.ctx) return;
     this._cap('myhorn', deep ? 'your horn: a long blast' : 'your horn', null, 1);
     const ctx = this.ctx, t0 = ctx.currentTime, dur = deep ? 2.6 : 0.9;
@@ -392,8 +392,8 @@ export class AudioEngine {
     lp.type = 'lowpass'; lp.frequency.value = deep ? 420 : 1100;
     const e = ctx.createGain();
     e.gain.setValueAtTime(0, t0);
-    e.gain.linearRampToValueAtTime(deep ? 0.5 : 0.3, t0 + 0.12);
-    e.gain.setValueAtTime(deep ? 0.5 : 0.3, t0 + dur - 0.3);
+    e.gain.linearRampToValueAtTime((deep ? 0.5 : 0.3) * level, t0 + 0.12);
+    e.gain.setValueAtTime((deep ? 0.5 : 0.3) * level, t0 + dur - 0.3);
     e.gain.linearRampToValueAtTime(0, t0 + dur);
     lp.connect(e); e.connect(this.master); e.connect(this.reverb);
     for (const f of deep ? [73, 110, 146.5] : [233, 294]) {

@@ -9,6 +9,9 @@ Open the **Worlds** panel (the two little sails in the top bar).
 
 - **Open my world** puts your world on the list. Anyone on the same seed can sail in it with you, up to 16
   at once. **Leave** takes you back to sailing alone.
+- **Who's here** lists the others in your world. **Teleport · €150** jumps you to them (just astern, on water
+  with room for your boat), for the same fee as any teleport; it's greyed out if you can't afford it, and not
+  allowed mid-race. **Mute** hides their chat; the world's opener can also **Remove** someone.
 - **Copy invite link** copies a link to your world. Whoever opens it lands straight in it with you.
 - **Open worlds** lists the worlds people have opened: who opened it, how many are there, where they are, and
   the weather and time there. **Join** takes you there (the page reloads into that world).
@@ -23,6 +26,10 @@ played, alone.
 
 - **Each other's boats:** everyone is drawn as the boat they're really in, in their own paint, skipper and
   figurehead, with their name over it. Other players are orange dots on the minimap, named on the big map.
+- **What your E does:** what everyone else sees too: the black galleon rolled over, police and ambulance
+  lights and sirens (louder the closer you are), the fireboat's cannons, the water-skier, the topo's cargo, the
+  gondolier's song (heard close by), the cruise ship's helicopter out on its lap, and horns. Rammed a police
+  boat? The police boats after you are drawn chasing you on everyone's screen, sirens and all.
 - **Bumps:** boats knock into each other just as they do with the traffic: by weight and speed, so a dinghy
   glances off a barge, a barge shoulders a dinghy aside, and an off-centre hit sets both spinning.
 - **The sky, the weather and the tide:** they follow whoever opened the world, so you all watch the same sunset

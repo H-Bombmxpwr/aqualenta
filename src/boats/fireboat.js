@@ -11,8 +11,8 @@ import { sdfWorld } from '../world/layout.js';
 
 const L = 11;
 const REACH = 46; // m: how far the cannons throw
-const NOZZLE = [0, 3.1, 1.6]; // the forward monitor (model space)
-const AFT = [0, 3.05, -2.75]; // the aft monitor, pointing astern
+export const NOZZLE = [0, 3.1, 1.6]; // the forward monitor (model space)
+export const AFT = [0, 3.05, -2.75]; // the aft monitor, pointing astern
 
 export function modelFireboat(b) {
   const red = col('#b3221c'), white = col('#efece4'), brass = col('#c49a3c'), dark = col('#1f2326'), glass = col('#1d2328');

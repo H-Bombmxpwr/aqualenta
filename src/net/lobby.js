@@ -1,8 +1,9 @@
 // The Worlds panel: open your world to others (or leave), your name, an invite link, who's here with you
-// (mute anyone; the world's opener can also remove someone), and the open worlds to join. Joining another
+// (teleport to them, for the usual fee; mute anyone; the world's opener can also remove someone), and the open worlds to join. Joining another
 // world loads its seed with ?mp in the address, so the game connects as soon as it's built.
 import { settings, IS_TOUCH } from '../core/settings.js';
 import { seedFromHash } from '../core/rng.js';
+import { TELEPORT_FEE } from '../core/game/travel.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -24,13 +25,14 @@ export class Lobby {
     mp.onNeedName = () => { this.g.ui.openMenu('worlds-menu'); this.needName(); };
     $('wd-link').addEventListener('click', () => this.copyLink());
     $('wd-refresh').addEventListener('click', () => this.refresh());
-    // who's here: mute and remove
+    // who's here: teleport to them (paid), mute, and remove
     $('wd-here').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-id]');
       if (!b) return;
       const id = Number(b.dataset.id);
       if (b.dataset.do === 'mute') mp.mute(id, !mp.muted.has(id));
       else if (b.dataset.do === 'kick') mp.kick(id);
+      else if (b.dataset.do === 'tp') { this.g.teleportToPlayer(id); this.g.ui.closeMenu(); }
     });
     // the open worlds: join
     $('wd-list').addEventListener('click', (e) => {
@@ -94,8 +96,10 @@ export class Lobby {
     // who's here
     const here = [...mp.others.values()];
     $('wd-here-box').classList.toggle('hidden', !mp.on);
+    const short = this.g.jobs.earned < TELEPORT_FEE;
     $('wd-here').innerHTML = !here.length ? '<div class="hint">Nobody else yet: send them the invite link.</div>' : here.map((r) => `
       <div class="wd-row"><b>${esc(r.nick)}</b><small>${esc(r.look ? r.look.type : '')}${mp.host === r.id ? ' · opened it' : ''}</small>
+        <button data-id="${r.id}" data-do="tp"${short ? ' disabled' : ''} title="${short ? `You have €${Math.floor(this.g.jobs.earned)}` : `Jump to ${esc(r.nick)}`}">Teleport · €${TELEPORT_FEE}</button>
         <button data-id="${r.id}" data-do="mute">${mp.muted.has(r.id) ? 'Unmute' : 'Mute'}</button>
         ${mp.isHost ? `<button data-id="${r.id}" data-do="kick">Remove</button>` : ''}</div>`).join('');
     // the open worlds

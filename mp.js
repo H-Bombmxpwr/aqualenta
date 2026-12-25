@@ -15,7 +15,7 @@ import { cleanChat, cleanNick, cleanBoatName } from './src/net/filter.js';
 export const ROOM_MAX = 16; // players in one world
 const ROOMS_MAX = 300; // worlds open at once on this server
 const MSG_MAX = 2048; // bytes in one message
-const RATE = 30; // messages a second a client may send (it sends ~12): past this they're dropped
+const RATE = 30; // messages a second a client may send (it sends ~12, ~22 while its E shows something moving): past this they're dropped
 const CHAT_GAP = 2000; // ms between one player's chat lines
 const NICK_GAP = 5000; // ms between one player's name changes
 const PING = 25000; // ms between heartbeats: a socket that misses one is closed
@@ -57,6 +57,18 @@ function cleanSky(s) {
   if (!(clock >= 0 && clock < 24)) return null;
   return { clock, cycle: !!s.cycle, dm: dm >= 2 && dm <= 240 ? dm : 30, wx: WEATHERS.has(s.wx) ? s.wx : 'clear', tide: TIDES.has(s.tide) ? s.tide : 'auto', at: Date.now() };
 }
+// what a boat's E shows (src/net/fx.js): only its known keys, each a number or a short list of numbers (or of
+// lists of numbers: the police boats after it), anything else dropped
+const FX_KEYS = new Set(['f', 's', 'j', 'k', 'c', 'g', 'h', 'p']);
+const fxNum = (v) => Number.isFinite(v) && Math.abs(v) < 1e6;
+const fxVal = (v, deep) => fxNum(v) || (Array.isArray(v) && v.length <= 8 && v.every((q) => fxNum(q) || (deep && fxVal(q, false))));
+function cleanFx(f) {
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(f)) if (FX_KEYS.has(k) && fxVal(v, k === 'p')) out[k] = v;
+  return out;
+}
+const EVENTS = new Set(['horn', 'fog']);
 const cleanWhere = (w) => String(w ?? '').replace(/[^\p{L}\p{N} ,'·-]/gu, '').slice(0, 32);
 
 // a shared race (src/net/race.js): the starter invites the players near them, those who join are sent the course
@@ -119,6 +131,14 @@ function onMessage(room, p, raw) {
       broadcast(room, { t: 'look', id: p.id, look }, p);
       break;
     }
+    case 'fx': {
+      const fx = cleanFx(m.fx);
+      if (fx) broadcast(room, { t: 'fx', id: p.id, fx }, p);
+      break;
+    }
+    case 'ev':
+      if (EVENTS.has(m.e)) broadcast(room, { t: 'ev', id: p.id, e: m.e }, p);
+      break;
     case 'nick':
       if (now - p.nickT < NICK_GAP) return; // (a finished name now and then, not a stream of them)
       p.nickT = now;

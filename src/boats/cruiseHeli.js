@@ -39,7 +39,8 @@ export function modelRotor(b, r, w) {
 }
 
 let GEO = null;
-function geos() {
+/** the helicopter's body and rotors, built once and shared (another player's ship flies one too: net/fx.js) */
+export function geos() {
   if (GEO) return GEO;
   const hb = new MeshBuilder(false); modelHeli(hb);
   const mb = new MeshBuilder(false); modelRotor(mb, 5.4, 0.16);
@@ -99,7 +100,7 @@ export class CruiseHeli {
     const g = this.g;
     if (this.phase >= 0) {
       // already up: the horn, as before
-      g.audio.horn(true);
+      g.audio.horn(true); g.mp.event('fog');
       g.traffic.clearWay(p, { radius: 330, cone: true, hold: 9, shift: 7 });
       return g.ui.toast('BWAAAH');
     }

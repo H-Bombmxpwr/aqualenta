@@ -11,11 +11,13 @@ import { paintFor } from '../boats/paint.js';
 import { getSeed, seedToHex } from '../core/rng.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { collidePair } from '../physics/collide.js';
+import { localFx, moving, RemoteFx } from './fx.js';
 
 const SEND_HZ = 10;
 const LOOK_EVERY = 1; // s between checks for a changed boat or paint
 const SKY_EVERY = 3; // s between the opener's sky updates
 const WHERE_EVERY = 8; // s between "where I am" for the lobby
+const FX_EVERY = 2; // s between repeats of unchanged extras (a siren left on), for anyone who missed them
 const RETRIES = 5; // reconnects after a drop, backing off, before giving up
 
 export class Multiplayer {
@@ -31,7 +33,8 @@ export class Multiplayer {
     this.muted = new Set(); // ids whose chat you've hidden
     this.max = 16;
     this.tries = 0;
-    this.sendT = 0; this.lookT = 0; this.skyT = 0; this.whereT = 0;
+    this.sendT = 0; this.lookT = 0; this.skyT = 0; this.whereT = 0; this.fxT = 0;
+    this.fxKey = '';
     this.lookKey = '';
     this.listeners = new Set(); // the Worlds panel and the chat, told when anything changes
     this.onChat = null;
@@ -89,6 +92,8 @@ export class Multiplayer {
 
   /** a shared race's message (src/net/race.js), to the players it names */
   race(m) { if (this.on) this._send({ t: 'race', ...m }); }
+  /** a one-off sound from your boat for the others nearby to hear: 'horn' or 'fog' (fx.js) */
+  event(e) { if (this.on) this._send({ t: 'ev', e }); }
 
   mute(id, on) { if (on) this.muted.add(id); else this.muted.delete(id); this._changed(); }
 
@@ -153,11 +158,12 @@ export class Multiplayer {
         this.max = m.max || 16;
         for (const p of m.players) this._add(p);
         if (m.sky && m.host !== m.id) this._takeSky(m.sky);
-        this.lookKey = ''; this.skyT = 0; this.whereT = 0;
+        this.lookKey = ''; this.skyT = 0; this.whereT = 0; this.fxKey = '';
         this.g.ui.toast(m.players.length ? `In ${m.players.length === 1 ? m.players[0].nick + "'s" : 'a shared'} world · ${m.players.length + 1} here · ${IS_TOUCH ? 'the 💬 button to chat' : 'Enter to chat'}` : 'Your world is open: anyone on this seed can join (Worlds panel)', 4000);
         break;
       case 'join':
         this._add(m);
+        this.fxKey = ''; // (they need to see your siren, your skier... too)
         this.g.ui.toast(`${m.nick} joined`, 2500);
         break;
       case 'leave': {
@@ -168,6 +174,8 @@ export class Multiplayer {
       }
       case 's': { const r = this.others.get(m.id); if (r) r.push(now, m.d); return; } // (no panel refresh ten times a second)
       case 'look': { const r = this.others.get(m.id); if (r) r.setLook(m.look); break; }
+      case 'fx': { const r = this.others.get(m.id); if (r) r.fx.set(m.fx); return; }
+      case 'ev': { const r = this.others.get(m.id); if (r) r.fx.event(m.e, this.g.camera.position); return; }
       case 'nick': { const r = this.others.get(m.id); if (r) r.setNick(m.nick); break; }
       case 'host':
         this.host = m.id;
@@ -191,7 +199,9 @@ export class Multiplayer {
 
   _add(p) {
     if (this.others.has(p.id)) return;
-    this.others.set(p.id, new RemoteBoat(this.g.scene, this.g.boatMat, p));
+    const r = new RemoteBoat(this.g.scene, this.g.boatMat, p);
+    r.fx = new RemoteFx(this.g, r); // (what its E shows: fx.js)
+    this.others.set(p.id, r);
   }
 
   /** keep ?mp in the address while you're in a world, so a reload (or joining another) brings you back in */
@@ -241,6 +251,10 @@ export class Multiplayer {
       this.sendT = 1 / SEND_HZ;
       const flags = p.submerged ? 1 : 0;
       this._send({ t: 's', d: [p.x, p.z, p.heading, p.lift || 0, p.speed || 0, p.throttle || 0, flags] });
+      // what your E shows: with each packet while something in it moves, else when it changes (and now and then)
+      const fx = localFx(g), key = JSON.stringify(fx);
+      this.fxT -= 1 / SEND_HZ;
+      if (moving(fx) || key !== this.fxKey || (key !== '{}' && this.fxT <= 0)) { this.fxKey = key; this.fxT = FX_EVERY; this._send({ t: 'fx', fx }); }
     }
     this.lookT -= dt;
     if (this.lookT <= 0) {
@@ -262,7 +276,7 @@ export class Multiplayer {
     const R = g.water.mesh;
     if (R && R.getReflectionCamera) R.getReflectionCamera(g.camera).layers.disable(TAG_LAYER);
     const night = !!p.navOn, cam = g.camera.position;
-    for (const r of this.others.values()) r.update(dt, now, night, cam);
+    for (const r of this.others.values()) { r.update(dt, now, night, cam); r.fx.update(dt, cam); }
   }
 
   /** after your boat's physics step: another player's boat is a body like any traffic boat (physics/collide.js),

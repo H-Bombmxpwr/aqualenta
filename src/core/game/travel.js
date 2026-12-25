@@ -100,6 +100,36 @@ export const travelMethods = {
       if (spot) break;
     }
     if (!spot) return this.ui.toast('No open water near it to set you down: try another boat', 3000);
+    this._jumpTo(spot[0], spot[1], Math.atan2(tx - spot[0], tz - spot[1]));
+    this.guide.goal = null; // (route afresh from here)
+    this._paid(fee, `Teleported: about ${(Math.hypot(tx - spot[0], tz - spot[1]) / 1000).toFixed(1)} km to go. Follow the arrow`, 3000);
+  },
+
+  /** multiplayer: jump to another player in your world, onto water with room just astern of them (or beside) */
+  teleportToPlayer(id, fee = TELEPORT_FEE) {
+    const r = this.mp.others.get(id);
+    if (!this.started || !r || !r.snaps.length) return;
+    if (this.boatLocked()) return this.ui.toast('Not during a race');
+    if (!this._canPay(fee)) return;
+    const p = this.player;
+    const need = p.spec.openWaterOnly ? Math.max(30, p.spec.halfBeam * 2.5) : Math.max(3, (p.spec.halfBeam || 1) * 2 + 1.5);
+    const back = (r.boat.spec.length || 8) * 0.5 + (p.spec.length || 6) * 0.5 + 8;
+    let spot = null;
+    // astern first, then round them, a little further out each time
+    for (let R = back; R < back + 400 && !spot; R += 15)
+      for (let k = 0; k <= 12 && !spot; k++) {
+        const a = r.heading + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6);
+        const x = r.x + Math.sin(a) * R, z = r.z + Math.cos(a) * R;
+        if (sdfWorld(x, z) > need) spot = [x, z];
+      }
+    if (!spot) return this.ui.toast(`No water with room for your boat near ${r.nick}`, 3000);
+    this._jumpTo(spot[0], spot[1], r.heading);
+    this._paid(fee, `Teleported to ${r.nick}`, 2600);
+  },
+
+  /** set the boat down at (x, z), facing `heading`: out of whatever it was doing (a chase, a trial, flying) */
+  _jumpTo(x, z, heading) {
+    const p = this.player;
     this._fpsGrace = 5;
     this.input.resetLever();
     this.pursuit.end(null);
@@ -111,17 +141,15 @@ export const travelMethods = {
       S.flying = S.landing = S.onLand = false; S.alt = S.climb = 0;
       p.lift = 0; p.noWalls = false; p.fixedAttitude = false; p.camExtra = 0; p.pitch = p.roll = 0;
     }
-    p.place(spot[0], spot[1], Math.atan2(tx - spot[0], tz - spot[1]));
+    p.place(x, z, heading);
     this._musicJump();
     this.abilities._skierOff();
     p.throttle = 0;
     p.updateVisual(0);
     this.wakes.forEach((w) => w.clear());
     this.spray.clear();
-    this.world.buildAllNow(spot[0], spot[1]);
+    this.world.buildAllNow(x, z);
     this.rig.snap(p);
-    this.guide.goal = null; // (route afresh from here)
-    this._paid(fee, `Teleported: about ${(Math.hypot(tx - spot[0], tz - spot[1]) / 1000).toFixed(1)} km to go. Follow the arrow`, 3000);
   },
 
   // sailing into one of the regions (world/regions/): its name, once on the way in

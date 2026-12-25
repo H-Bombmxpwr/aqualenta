@@ -217,6 +217,7 @@ export class Abilities {
       }
       case 'horn':
         g.audio.horn(false);
+        g.mp.event('horn');
         g.traffic.clearWay(p, { radius: 70, hold: 3, shift: 1.5 });
         if (this.line && Math.hypot(this.line.st.water[0] - p.x, this.line.st.water[1] - p.z) < 180) { this.line.horned = true; ui.toast(`📯 Toot! They’ve heard you at ${this.line.name}: more riders are coming down to the stop`, 2400); }
         else ui.toast('📯 Toot!', 1200);
@@ -225,6 +226,7 @@ export class Abilities {
         if (this.clearCool > 0) return;
         this.clearCool = 2.5;
         g.audio.horn(true);
+        g.mp.event('fog');
         g.traffic.clearWay(p, { radius: 330, cone: true, hold: 9, shift: 7 });
         ui.toast('BWAAAH');
         return;

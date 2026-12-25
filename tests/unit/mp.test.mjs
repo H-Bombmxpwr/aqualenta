@@ -95,6 +95,25 @@ test('two players on one seed see each other; another seed is another world', as
   await Promise.all([a.close(), c.close()]);
 });
 
+test('what a boat’s E shows (and a horn) reaches the others; unknown keys and bad values are dropped', async () => {
+  resetRooms();
+  const a = client('fafa', 'Ana'), wa = await a.next('welcome');
+  const b = client('fafa', 'Bo'); await b.next('welcome');
+  a.send({ t: 'fx', fx: { f: 3.14, s: 2, p: [[1, 2, 0.5], [3, 4, 1]], evil: 'x', k: ['no'] } });
+  const got = await b.next('fx');
+  assert.equal(got.id, wa.id);
+  assert.deepEqual(got.fx, { f: 3.14, s: 2, p: [[1, 2, 0.5], [3, 4, 1]] }, 'only the known keys, with numbers in them');
+  a.send({ t: 'fx', fx: { p: [[[1]]] } }); // (too deep)
+  assert.deepEqual((await b.next('fx')).fx, {});
+  a.send({ t: 'fx', fx: 'nope' });
+  assert.ok(await b.none('fx'), 'a malformed fx went through');
+  a.send({ t: 'ev', e: 'horn' });
+  assert.equal((await b.next('ev')).e, 'horn');
+  a.send({ t: 'ev', e: 'boom' });
+  assert.ok(await b.none('ev'), 'an unknown event went through');
+  await Promise.all([a.close(), b.close()]);
+});
+
 test('chat is filtered, echoed to the sender and rate limited', async () => {
   resetRooms();
   const a = client('aaaa', 'Ana'); await a.next('welcome');

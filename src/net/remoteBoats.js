@@ -157,5 +157,6 @@ export class RemoteBoat {
   dispose() {
     this._drop();
     if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); }
+    if (this.fx) this.fx.dispose();
   }
 }
