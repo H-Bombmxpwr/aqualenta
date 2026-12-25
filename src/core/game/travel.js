@@ -4,9 +4,25 @@ import { sdfWorld, toGrid } from '../../world/layout.js';
 import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal, nearestRegion } from '../../world/finder.js';
 import { KINDS as REGION_KINDS, regionAtPoint } from '../../world/regions/index.js';
 
+// what a teleport you choose costs (the Teleport menu, the jump towards what you're following); the tutorial's
+// jumps and the game's own moves (a big ship sent to open water) are free
+export const TELEPORT_FEE = 150;
+
 export const travelMethods = {
-  teleport(kind) {
-    if (!this.started) return;
+  /** a fee to pay for a jump: false (and says so) if the purse can't cover it */
+  _canPay(fee) {
+    if (!fee || this.jobs.earned >= fee) return true;
+    this.ui.toast(`Not enough money: a teleport costs €${fee} (you have €${Math.floor(this.jobs.earned)})`, 3000);
+    return false;
+  },
+  /** the jump is made: take the fee, and add it to what the toast says */
+  _paid(fee, msg, ms) {
+    if (fee) this.jobs.spend(fee);
+    return this.ui.toast(fee ? `${msg} · −€${fee}` : msg, ms);
+  },
+
+  teleport(kind, fee = 0) {
+    if (!this.started || !this._canPay(fee)) return;
     this._fpsGrace = 5;
     this.dailyRun = null;
     this.input.resetLever();
@@ -50,8 +66,8 @@ export const travelMethods = {
     this.spray.clear();
     this.world.buildAllNow(spot.x, spot.z);
     this.rig.snap(p);
-    if (spot.name) { this._regionHere = spot.region && spot.region.id; return this.ui.toast(REGION_KINDS[kind].label, 2600); }
-    this.ui.toast({ lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
+    if (spot.name) { this._regionHere = spot.region && spot.region.id; return this._paid(fee, REGION_KINDS[kind].label, 2600); }
+    this._paid(fee, { lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
   },
 
   /** a long way from what you're following: jump to open water about 1.5 km short of it, facing it */
@@ -61,8 +77,8 @@ export const travelMethods = {
     this.score.jumped = true;
   },
 
-  teleportNear(tx, tz) {
-    if (!this.started) return;
+  teleportNear(tx, tz, fee = 0) {
+    if (!this.started || !this._canPay(fee)) return;
     const p = this.player;
     // room the boat needs (a big ship wants proper open water)
     const need = p.spec.openWaterOnly ? Math.max(30, p.spec.halfBeam * 2.5) : Math.max(3, (p.spec.halfBeam || 1) * 2 + 1.5);
@@ -105,7 +121,7 @@ export const travelMethods = {
     this.world.buildAllNow(spot[0], spot[1]);
     this.rig.snap(p);
     this.guide.goal = null; // (route afresh from here)
-    this.ui.toast(`Teleported: about ${(Math.hypot(tx - spot[0], tz - spot[1]) / 1000).toFixed(1)} km to go. Follow the arrow`, 3000);
+    this._paid(fee, `Teleported: about ${(Math.hypot(tx - spot[0], tz - spot[1]) / 1000).toFixed(1)} km to go. Follow the arrow`, 3000);
   },
 
   // sailing into one of the regions (world/regions/): its name, once on the way in

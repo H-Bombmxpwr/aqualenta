@@ -288,7 +288,7 @@ export class Trials {
     this.ui.trialHide();
     this.audio.fanfare(!!medal);
     this.ui.trialResult({
-      name: this.def.name, type: this.type, time: this.time, medal, record, best: this.bests[key],
+      name: this.under ? `Underwater ${this.def.name}` : this.def.name, type: this.type, time: this.time, medal, record, best: this.bests[key],
       detail: `${(len / 1000).toFixed(2)} km at ${(avg * 1.94384).toFixed(1)} kn average`,
       targets: marks.map(([m, v]) => `${m} ${fmtTime(len / v)}`).join(' · '),
     });
@@ -311,7 +311,7 @@ export class Trials {
     this.audio.fanfare(place === 1);
     const ord = ['1st', '2nd', '3rd', '4th'][place - 1] || `${place}th`;
     this.ui.trialResult({
-      name: `Regatta: ${ord} place`, type: this.type, time: this.time, medal, record, best: this.bests[key],
+      name: `${this.under ? 'Underwater regatta' : 'Regatta'}: ${ord} place`, type: this.type, time: this.time, medal, record, best: this.bests[key],
       detail: place === 1 ? 'You won the regatta!' : `${place - 1} crew${place > 2 ? 's' : ''} beat you to the line`,
       targets: 'Win for gold · 2nd silver · 3rd bronze',
     });

@@ -33,6 +33,10 @@ export const SUBS = {
   military: { peri: 11.2, keel: 6.5, maxDeep: 45, under: 0.95, sail: 11.7, periScale: 3, rate: 10.5, clear: 6 },
 };
 
+/** how deep the floor must be (m of water) for a sub of this type walled into a deep trench to go there: deeper than
+ * the lakes ever get, or deeper still for a hull whose own limit needs more (see Submarine.walled) */
+export const trenchWall = (type) => { const c = SUBS[type]; return Math.max(LAKE_MAX + 2, c.maxDeep + 2 + c.keel + (c.clear || DEEP_CLEAR)); };
+
 // how deep the big ships' hulls reach (m): a sub whose tower top is shallower than this hits them
 export const DRAFT = { barge: 5, garbage: 5, cruise: 8, liner: 9 };
 
@@ -202,6 +206,13 @@ export class Submarine {
     this.why = '';
     this.scan = 0;
     this.inLocks = false;
+    // walled in a deep trench: deeper than it could ever be outside it, the trench's sides are a wall to bump (not a
+    // slope to be lifted over). It may go where the floor is deeper than `wallAt` (the lakes' deepest, or deeper for
+    // a big hull that holds its usual limit a little further in); E to rise lets it out
+    this.walled = false; // (worked out again each frame in update)
+    this.wallAt = trenchWall(p.type);
+    // (as a distance field: m of floor to spare, over the cliff's steepest slope, so a hull stops about at it)
+    this.wall = (x, z) => Math.min(sdfWorld(x, z), (seabedDepth(x, z) + TIDE.h - this.wallAt) / 1.3);
     this.peri = new THREE.Mesh(periscopeGeo(), g.boatMat);
     this.peri.userData.shared = true;
     const at = p.info && p.info.periscope;
@@ -240,8 +251,10 @@ export class Submarine {
     const L = (p.spec.length || 8) / 2;
     let allowed = DEEP, water = Infinity, why = '';
     // (the stern too: a 100 m hull reaches a long way back up a slope it has just come down)
-    // (and further ahead down in a trench, where the rim's cliff comes up a long way at once)
-    for (const d of [-L, 0, L + 4, L + 4 + Math.max(0, p.forwardSpeed) * (this.depth > c.maxDeep ? 5 : 3)]) {
+    // (walled in a trench, only the water under its own hull: the wall keeps it off the rim, so the floor ahead
+    // rising is no reason to come up)
+    const at = this.walled ? [-L, 0, L] : [-L, 0, L + 4, L + 4 + Math.max(0, p.forwardSpeed) * 3];
+    for (const d of at) {
       const x = p.x + fx * d, z = p.z + fz * d, sdf = sdfWorld(x, z), bed = seabedDepth(x, z);
       const lim = limitFor(sdf, TIDE.h, bed);
       const w = bed + TIDE.h;
@@ -379,6 +392,16 @@ export class Submarine {
       const [gx, gz] = toGrid(p.x, p.z), r = regionAtPoint(gx, gz);
       this.inLocks = !!(r && r.K.kind === 'riverLocks');
     }
+    // walled in: once down past its usual limit well inside the trench; out again once it has risen back up to it
+    const deepest = this.cfg.maxDeep;
+    if (!this.walled && this.depth > deepest + 1 && seabedDepth(p.x, p.z) + TIDE.h > this.wallAt + 2) this.walled = true;
+    else if (this.walled && this.level !== DEEP && this.depth < deepest + 0.5) this.walled = false;
+    p.wallSdf = this.walled ? this.wall : null;
+    if (this.walled && p.wallPen > 0 && !(this.wallHint > 0)) {
+      this.wallHint = 10;
+      g.ui.toast('🧱 The trench wall: rise (E) to climb out', 2600);
+    }
+    this.wallHint = (this.wallHint || 0) - dt;
     const max = this._room(p);
     if (this.level > max) {
       this.level = max;
@@ -440,6 +463,7 @@ export class Submarine {
     p.lift = 0;
     p.submerged = false;
     p.subTop = 0;
+    p.wallSdf = null;
     if (p.passenger) p.passenger.visible = !!p.hasPassenger;
     p.fixedAttitude = false;
     p.pitch = p.roll = 0;

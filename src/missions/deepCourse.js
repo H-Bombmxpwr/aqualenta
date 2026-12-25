@@ -4,6 +4,7 @@
 // (deepFor), wandering a little, so the gates (14 m wide) keep clear of the shallows; started in a deep trench, it
 // stays inside the trench.
 import { deepFor } from '../boats/deepSubs.js';
+import { trenchWall } from '../boats/submarine.js';
 import { seabedDepth, MAX as LAKE_MAX } from '../world/below/seabed.js';
 import { TIDE } from '../environment/tide.js';
 
@@ -11,9 +12,9 @@ const STEP = 10; // m between waypoints
 const HW = 8; // half the room the gates want
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** deep enough here for a sub of this type to be down deep (in a trench: deeper than any lake) */
+/** deep enough here for a sub of this type to be down deep (in a trench: well inside the wall that keeps it in) */
 export function deepEnough(type, x, z, trench) {
-  return deepFor(type, x, z) > 0 && (!trench || seabedDepth(x, z) + TIDE.h > LAKE_MAX + 4);
+  return deepFor(type, x, z) > 0 && (!trench || seabedDepth(x, z) + TIDE.h > trenchWall(type) + 8);
 }
 
 /** over a deep trench here (water deeper than any lake)? */

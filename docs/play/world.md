@@ -110,8 +110,9 @@ Deep trench
   rides over it: a tarred timber raft with a tiled deck house, a timber derrick swinging a bronze diving bell, a
   hand-cranked air pump, oil lamps and a red flag. It floats on one anchor chain that runs all the way down.
   - **In a submarine:** inside the rim every sub dives on past its usual limit, at its usual speed,
-    and slips under the station. Head out over the rim and the floor coming up lifts it back to its
-    ordinary depth, the way the bottom near an island does.
+    and slips under the station. Down there the trench's side is a wall: drive at it and you bump off, still deep.
+    To leave, rise with {kbd}`E`: once you're back up to your sub's usual depth the wall lets you go, and you can
+    head out over the rim.
   - **At the bottom:** the water turns clear and dark blue. Old wooden wrecks lie there (a long galley broken
     open to its ribs, a tubby cog with its castle and mast still up, a barge of amphorae), with algae glowing
     blue-green on their timbers, cannons, ballast stones and a burst chest with a glint of gold. Sea pens glow
@@ -161,7 +162,9 @@ The *Teleport* panel (top bar, left) jumps to the nearest place of any kind. It'
 - **Lagoon:** open water, lighthouse, salt marsh, fish farms, abandoned islands.
 - **Shores:** big island, barrier beach, walled shipyard, mainland port, river & locks.
 
-Each place has a picture. Pressing the same place again goes to the next one along.
+Each place has a picture. Pressing the same place again goes to the next one along. A jump costs **€150** from your
+purse (the same for **Teleport within 1.5 km** on a chart's guide panel); with less than that in your purse it says so
+and stays put. The tutorial's "take me there" jumps are free.
 
 ## Time, weather and tides
 

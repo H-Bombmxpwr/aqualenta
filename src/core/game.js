@@ -81,7 +81,7 @@ import { QUALITY_PRESETS } from './settings.js';
 import { mapMethods } from './game/map.js';
 import { actionsMethods } from './game/actions.js';
 import { boatsMethods } from './game/boats.js';
-import { travelMethods } from './game/travel.js';
+import { travelMethods, TELEPORT_FEE } from './game/travel.js';
 import { lionsMethods } from './game/lions.js';
 import { hudMethods } from './game/hud.js';
 import { passesUnder, SUBS } from '../boats/submarine.js';
@@ -243,7 +243,7 @@ export class Game {
       onTrial: (t) => this.startTrial(t),
       onGhostRace: () => this.raceGhost(),
       onChallenge: () => this.copyChallenge(),
-      onTeleport: (k) => this.teleport(k),
+      onTeleport: (k) => this.teleport(k, TELEPORT_FEE),
       onMenuOpen: (id) => {
         if (id === 'album-menu') { this.ui.renderAlbum(this.album.cards, (at) => { this.album.remove(at); this.ui.renderAlbum(this.album.cards); }); this.ui.renderCatch(this.fishing.entries); }
         if (id === 'daily-menu') this._renderDaily();
@@ -366,7 +366,7 @@ export class Game {
     box.addEventListener('keyup', (e) => e.stopPropagation());
     document.getElementById('lead-tp').addEventListener('click', () => {
       const t = this.marketLead || this.lions.lead;
-      if (t) this.teleportNear(t.x, t.z);
+      if (t) this.teleportNear(t.x, t.z, TELEPORT_FEE);
     });
     document.getElementById('lead-x').addEventListener('click', () => { if (this.marketLead) this.marketLead = null; else this.lions.stopFollowing(); this.ui.toast('Stopped following'); });
     this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)

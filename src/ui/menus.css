@@ -193,10 +193,11 @@
 }
 #teleport-menu h2 {
   /* a ticket */
-  width: fit-content; margin: 0 auto 1rem; padding: 0.3rem 2rem; font-style: normal; text-transform: uppercase; letter-spacing: 0.2em; font-size: 1.2rem; color: #6a2416;
+  width: fit-content; margin: 0 auto 0.4rem; padding: 0.3rem 2rem; font-style: normal; text-transform: uppercase; letter-spacing: 0.2em; font-size: 1.2rem; color: #6a2416;
   background: radial-gradient(circle at 0 50%, transparent 8px, #f3e3bd 8.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 8px, #f3e3bd 8.5px) right / 51% 100% no-repeat;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
 }
+#teleport-menu .tp-fee { margin: 0 0 0.8rem; text-align: center; font-size: 0.85rem; color: #e9d7a8; opacity: 0.85; }
 #teleport-menu .tp-sections h3 {
   /* luggage labels */
   justify-self: start; width: fit-content; padding: 0.15rem 0.8rem 0.15rem 1.3rem; opacity: 1; color: #3a2408; font-style: normal; font-weight: 700;

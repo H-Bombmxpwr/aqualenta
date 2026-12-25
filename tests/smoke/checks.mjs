@@ -297,6 +297,28 @@ export const CHECKS = [
     await throttle(page, 1); await sleep(6000); await throttle(page, 0);
     const x = await page.ev(`${G}.player.x`);
     ok(x < at.st[0] - 4, `the sub didn't pass under the station: x ${x.toFixed(1)} (station at ${at.st[0].toFixed(1)})`);
+    // down there the trench's side is a wall: driven at it, the sub bumps and stays deep (it used to be lifted up
+    // over the rim, and lost the gates of a trial down there); risen (E) back to its usual limit, it's let out
+    const wall = await page.ev(`(async () => {
+      const { seabedDepth } = await import('/src/world/below/seabed.js'); const { TIDE } = await import('/src/environment/tide.js');
+      const g = ${G}, p = g.player, s = g.abilities.special, ox = ${at.st[0]}, oz = ${at.st[1]};
+      // out from the station to 20 m of floor short of the wall, facing it
+      for (let r = 0; r < 2000; r += 2) {
+        const x = ox + r, z = oz;
+        if (seabedDepth(x, z) + TIDE.h < s.wallAt + 20) { p.place(x - 12, z, Math.PI / 2); return { x, wallAt: s.wallAt }; }
+      }
+      return null; })()`);
+    ok(wall, 'no trench wall east of the station');
+    await sleep(1500);
+    await throttle(page, 1); await sleep(10000); await throttle(page, 0);
+    const held = await page.ev(`(async () => { const { seabedDepth } = await import('/src/world/below/seabed.js'); const { TIDE } = await import('/src/environment/tide.js');
+      const p = ${G}.player, s = ${G}.abilities.special; return { walled: s.walled, depth: s.depth, max: s.cfg.maxDeep, water: seabedDepth(p.x, p.z) + TIDE.h, x: p.x }; })()`);
+    ok(held.walled && held.depth > held.max + 10 && held.water > wall.wallAt, `driven at the trench wall the sub didn't stay deep inside it: ${j(held)}`);
+    await page.ev(`(${G}.action('ability'), 1)`); await sleep(9000);
+    await throttle(page, 1); await sleep(12000); await throttle(page, 0);
+    const out = await page.ev(`(async () => { const { seabedDepth } = await import('/src/world/below/seabed.js'); const { TIDE } = await import('/src/environment/tide.js');
+      const p = ${G}.player, s = ${G}.abilities.special; return { walled: s.walled, depth: s.depth, water: seabedDepth(p.x, p.z) + TIDE.h, x: p.x }; })()`);
+    ok(!out.walled && out.x > wall.x + 5, `risen with E, the sub wasn't let out of the trench: ${j(out)}`);
     await reset(page);
   }],
 
@@ -583,12 +605,27 @@ export const CHECKS = [
         p.lift = lift; p.submerged = true;
         return JSON.stringify({ surf, dived: through() }); })()`));
       ok(pass.surf === 0 && pass.dived === 1, `an underwater gate counted on the surface, or not dived: ${j(pass)}`);
+      // (no ghost being raced: no "behind the ghost" at the gates. It used to call your whole time the gap)
+      ok(await page.ev(`${G}.ghosts.split(0, 12) === null`), 'a trial with no ghost calls out a gap to one');
       await page.ev(`(${G}.trials.cancel(null), 1)`);
       await page.ev(`(${G}.startTrial('regatta'), 1)`); await sleep(1500);
       const r = JSON.parse(await page.ev(`JSON.stringify(${G}.regatta.rivals.map((r) => [r.sub, r.b.lift]))`));
       ok(r.length >= 2 && r.every(([s, l]) => s && l < -5) && r.some(([s]) => s !== 'minisub'), `the regatta's rivals aren't other subs, dived: ${j(r)}`);
       await page.ev(`(${G}.trials.cancel(null), 1)`);
     }
+    await reset(page);
+  }],
+
+  ['a teleport from the menu costs €150: paid and said so, refused when the purse is short', async (page) => {
+    await reset(page);
+    const tp = (n) => page.ev(`(() => { const g = ${G}; g.jobs.earned = ${n}; const x = g.player.x;
+      document.querySelector('#teleport-menu [data-tp="lake"]').click();
+      return JSON.stringify({ left: g.jobs.earned, moved: Math.abs(g.player.x - x) > 1, said: document.getElementById('toast').textContent }); })()`);
+    const paid = JSON.parse(await tp(200));
+    ok(paid.moved && paid.left === 50 && /−€150/.test(paid.said), `a €150 teleport with €200: ${j(paid)}`);
+    const short = JSON.parse(await tp(100));
+    ok(!short.moved && short.left === 100 && /Not enough money/.test(short.said), `a teleport with €100 should be refused: ${j(short)}`);
+    await page.ev(`(${G}.jobs.earned = 0, 1)`);
     await reset(page);
   }],
 

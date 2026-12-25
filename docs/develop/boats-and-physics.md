@@ -78,8 +78,11 @@ heading against its own keel and periscope depth (`SUBS` in `submarine.js`), ste
 {kbd}`E`, and rises by itself when the room shrinks. The river-locks region is surface only. Each sub's
 `rate` is how fast it sinks (the small ones 3.9 m/s, the military one 10.5 m/s, the same in any water). Where the water is deeper than any lake (`MAX`, 55 m:
 only a deep trench) `maxDeep` eases away over the next 12 m of depth so the sub follows the trench's floor (`trench`);
-over the rim the floor coming up lifts it back, as any
-rising bottom does. The periscope is up only at periscope depth, and the
+once it is down past `maxDeep` well inside, it is `walled`: the trench's side becomes a wall (`p.wallSdf`, the floor
+to spare over `trenchWall(type)` turned into a distance, so `_collide` bumps it like a quay) and only the water
+under its own hull sets its depth, so the cliff ahead never lifts it. Risen ({kbd}`E`) back to `maxDeep` it is let
+out, and crossing the rim lifts it the way any rising bottom does. Underwater trial courses keep 8 m of floor
+inside that wall (`deepEnough` in `missions/deepCourse.js`). The periscope is up only at periscope depth, and the
 cockpit eye (`headLocal`) moves to its head there and back to the model's `eye` atop the sail otherwise. Deep
 down the sub sets `camUnder`, and the chase camera (`cameraRig.js`) keeps under the surface, closer in; following
 a sub it hops across the waterline instead of easing through it.

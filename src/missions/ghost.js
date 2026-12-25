@@ -201,7 +201,9 @@ export class Ghosts {
 
   /** at gate i (0-based, just passed) at time t: seconds ahead (-) or behind (+) the ghost */
   split(i, t) {
-    const s = this.ghost && this.ghost.splits[i];
-    return s === undefined ? null : t - s;
+    // (no ghost being raced: nothing to call out. `this.ghost && …` gave null there, which slipped past the check
+    // below and called every gate "your whole time behind the ghost")
+    const s = this.ghost ? this.ghost.splits[i] : undefined;
+    return typeof s === 'number' ? t - s : null;
   }
 }
