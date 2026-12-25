@@ -20,7 +20,7 @@ import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -51,9 +51,10 @@ export const QUIRKS = {
   military: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up. Only the lakes are deep enough even for periscope depth; out in the deepest water it goes right down, under the cruise ship’s keel. G: sonar ping. B (surfaced): the big ships; V: back to your boat.' },
   garbage: { name: 'Crane', key: 'crane', text: 'Stop beside floating junk (on the minimap) and press E: the crane grabs it and drops it in the hold. Paid by weight. B: the next big ship; V: back to your boat.' },
   cruise: { name: 'Helicopter', key: 'heli', text: 'E: the helicopter on the foredeck lifts off, flies a lap round the ship and lands again. E while it’s up: the ship’s horn, and everything ahead gets out of the way. B: the next big ship; V: back to your boat.' },
-  liner: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. Switch to the cinematic camera for something special. O or V: back to your boat.' },
+  liner: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. Switch to the cinematic camera for something special. L: the hidden boats, or back to your boat.' },
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
-  yacht: { name: 'Party', text: 'The music and the dancers come with it. L: back to your boat.' },
+  yacht: { name: 'Party', text: 'The music and the dancers come with it. L: the hidden boats, or back to your boat.' },
+  yellowsub: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up, as the other subs do; its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
 };
 
 const RESTOCK = 20; // s: the fruit boat packs another crate

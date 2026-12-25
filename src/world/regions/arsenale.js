@@ -65,6 +65,13 @@ export default {
       { g: r.f.grid(-r.A + T + 60, 0), look: r.f.grid(0, 0) }, // just inside
     ];
   },
+  /** the lion (bronze, or a world's silver one): its boat moored in the giant's flooded hold, in sight of the
+   *  breach as you nose in, clear of the barrels along the far wall */
+  lionAfloat: true, // (its lion still rides a boat, only not off the shore)
+  lionSpot(r) {
+    const F = giantFrame(r), x = -F.side * 6, z = HOLD.z;
+    return { g: toGrid(F.cx + x * F.c + z * F.s, F.cz - x * F.s + z * F.c), yaw: F.yaw };
+  },
 };
 
 function plan(r) {

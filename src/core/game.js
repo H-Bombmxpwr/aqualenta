@@ -159,6 +159,7 @@ export class Game {
     this.audio.onCaption = (text, pan) => this.ui && this.ui.caption(text, pan);
     this.hull = new HullSounds(this.audio);
     this.partyMusic = new PartyMusic(this.audio);
+    this.subMusic = new PartyMusic(this.audio, { clip: '/easter/boat-beatle.mp3' }); // (the yellow sub's song)
     // the liner's movie scene: public/easter/boat-crash.mp3, from 3:23 in
     this.crashMusic = new PartyMusic(this.audio, { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false });
     // the background playlist; a quiet note names each track as it starts
@@ -249,6 +250,7 @@ export class Game {
         if (id === 'daily-menu') this._renderDaily();
         if (id === 'boats-menu') this.ui.renderPaint(this.player.type, this.lions.count);
         if (id === 'tides-menu') this._renderTides();
+        if (id === 'teleport-menu') this.ui.renderTeleportFees(TELEPORT_FEE, this.jobs.earned);
         if (id === 'cabinet-menu') this._renderCabinet();
         if (id === 'boats-menu') this.ui.renderSkipper(() => this.player.restyleDriver());
         if (id === 'news-menu') this.ui.renderNews();
@@ -1002,7 +1004,7 @@ export class Game {
       }
       return;
     }
-    const els = [this.music.el, this.partyMusic.el, this.crashMusic.el].filter(Boolean);
+    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.crashMusic.el].filter(Boolean);
     if (hidden) {
       const p = this.player;
       if (p && !(p.lift > 2)) { // (a seaplane in the air keeps flying: stopping dead would drop it)
@@ -1572,6 +1574,7 @@ export class Game {
     this.water.update(paused ? 0 : dt, this.camera.position, Math.min(1, this.player.sea + this.player.chop * 0.9), Math.min(1, (this.player.chop || 0) * 1.3));
     this.underwater.update(paused ? 0 : dt, this.camera, this.player, this.atmosphere, this.water, this.atmosphere.night || 0);
     this.partyMusic.update(dt);
+    this.subMusic.update(dt);
     if (this.bigMap) this._drawBigMap(dt);
 
     const [gx, gz] = toGrid(this.player.x, this.player.z);

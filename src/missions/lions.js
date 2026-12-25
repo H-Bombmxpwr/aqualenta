@@ -53,6 +53,7 @@ export const SILVER_HOW = {
   island: 'up the slope of an island: drive ashore in the duck boat',
   rio: 'up a narrow canal of a far-off city: it shows itself only to a gondolier',
   deepTrench: 'at the bottom of a far-off deep trench, 70 m down by its diving station’s anchor: dive to it in a submarine',
+  arsenale: 'aboard a little gilded boat in the flooded hold of the giant old ship in a far-off walled shipyard: steer in through the breach in its side',
 };
 /** where a world's silver lion is, by its kind: any of the bronze lions' kinds (a region's: on a gilded boat off one) */
 export const silverHow = (kind) => SILVER_HOW[kind] || (REGIONS[kind] ? `aboard a little gilded boat moored off a far-off ${REGIONS[kind].label.toLowerCase()}` : SILVER_HOW.raft);
@@ -212,7 +213,7 @@ export const CORE = [
   { id: 'fishingTown', name: 'Fishing-town lion', region: 'fishingTown' },
   { id: 'paintedVillage', name: 'Painted-village lion', region: 'paintedVillage' },
   { id: 'lido', name: 'Beach lion', region: 'lido' },
-  { id: 'arsenale', name: 'Shipyard lion', region: 'arsenale' },
+  { id: 'arsenale', name: 'Shipyard lion', region: 'arsenale', how: 'aboard a little gilded boat in the flooded hold of the giant old ship in the nearest walled shipyard: steer in through the breach in its side' },
   { id: 'ruins', name: 'Ruins lion', region: 'ruins' },
   { id: 'fishFarms', name: 'Fish-farm lion', region: 'fishFarms' },
   { id: 'port', name: 'Harbour lion', region: 'port' },
@@ -521,10 +522,12 @@ export class Lions {
     const [gx, gz] = toGrid(sx, sz);
     for (const reg of regs || regionSpots(kind, gx, gz).slice(0, 3)) {
       if (reg.K.lionSpot) {
-        // (a place with no shore, the deep trench: its lion stands on the floor far down, on a pedestal, and
-        // only a submarine reaches it; the arrow and the charts lead to the spot over it, by the diving station)
+        // a place's own spot: afloat (the shipyard giant's flooded hold, in through the breach), the boat moored
+        // there; or, in a place with no shore (the deep trench), on the floor far down on a pedestal, which only
+        // a submarine reaches, the arrow and the charts leading to the spot over it, by the diving station
         const m = reg.K.lionSpot(reg), [x, z] = toWorld(m.g[0], m.g[1]);
         if (avoid && Math.hypot(x - avoid.x, z - avoid.z) < avoid.r) continue;
+        if (reg.K.lionAfloat) return { x, z, yaw: m.yaw, where: reg.name };
         return { x, z, y: -seabedDepth(x, z) - 0.2, yaw: hash(x | 0, z | 0, 9147) * 6.28, deep: true, where: reg.name };
       }
       const cands = reg.K.spots(reg).slice();

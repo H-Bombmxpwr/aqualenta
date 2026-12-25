@@ -24,7 +24,7 @@ export const actionsMethods = {
       if (a === 'cycleBoat') this.voyage.finish();
       if (!['menu', 'pause', 'fullscreen', 'mute', 'cycleBoat'].includes(a)) return;
     }
-    if (['cycleBoat', 'favBoat', 'barge', 'party', 'ocean'].includes(a) && this.boatLocked()) return;
+    if (['cycleBoat', 'favBoat', 'barge', 'party'].includes(a) && this.boatLocked()) return;
     switch (a) {
       case 'accept':
       case 'decline':
@@ -70,19 +70,26 @@ export const actionsMethods = {
           this.ui.toast(wind.storm >= 0.35 ? `${L.name} · ${L.kn} kn: the storm sets the wind` : `${L.name} · ${L.kn} kn`);
         }
         break;
-      case 'party':
-        // hidden: become the party yacht out on open water; L again to go back.
-        // Never announced anywhere.
+      case 'party': {
+        // hidden: a card of the hidden boats (L again closes it): 1 the party yacht, 2 the ocean liner (each out
+        // where it has room), 3 the yellow submarine; aboard one, 4 takes you back to your boat. Never announced.
         if (!this.started) break;
-        if (this.player.type === 'yacht') this.setBoat(this.homeBoat);
-        else this._bigShip('yacht');
+        if (this.ui.shipPickOpen) { this.ui.closeShipPick(); break; }
+        const p = this.player, up = p.lift > 2, under = p.submerged, home = PLAYER_BOATS[this.homeBoat];
+        const big = (t) => (up ? 'land first' : under ? 'surface first' : this.roomFor(t) ? '' : 'no room here');
+        const ships = ['yacht', 'liner', 'yellowsub'].map((t) => {
+          const why = t === p.type ? '' : t === 'yellowsub' ? (up ? 'land first' : this.boatFits(t) ? '' : 'no room here') : big(t);
+          return { type: t, name: PLAYER_BOATS[t].name, cur: t === p.type, ok: !why, why };
+        });
+        if (PLAYER_BOATS[p.type].hidden) ships.push({ type: this.homeBoat, name: `Back to the ${home.name.toLowerCase()}`, ok: true });
+        this.ui.openShipPick(ships, (t) => {
+          if (t === this.homeBoat) { this.setBoat(t); return; }
+          if (t === 'yellowsub') { this.setBoat(t); this.ui.toast(`${PLAYER_BOATS[t].name} · ${QUIRKS[t].name} (E)`); return; }
+          if (this._bigShip(t) && t === 'liner') this.crashMusic.preload();
+        }, { title: 'Hidden boats', key: 'L' });
+        this.subMusic.preload(); // (the sub's song loads while you choose)
         break;
-      case 'ocean':
-        // hidden: the four-funnelled ocean liner, out on a big lake; O again to go back
-        if (!this.started || this.player.lift > 2 || this.player.submerged) break;
-        if (this.player.type === 'liner') this.setBoat(this.homeBoat);
-        else if (this._bigShip('liner')) this.crashMusic.preload();
-        break;
+      }
       case 'cycleBoat': {
         // in the air, V swaps between the two fliers, still flying
         const S = this.abilities.special, flyer = this.player.type === 'seaplane' || this.player.type === 'heli';
@@ -93,15 +100,23 @@ export const actionsMethods = {
           break;
         }
         if (this.player.submerged) {
-          // (from the military sub, V goes back to a small one, still under)
+          // (from the military or the yellow sub, V goes back to a small one, still under)
           const small = ['minisub', 'tourist'].includes(this.homeBoat) ? this.homeBoat : 'minisub';
-          const next = { minisub: 'tourist', tourist: 'minisub', military: small }[this.player.type];
+          const next = { minisub: 'tourist', tourist: 'minisub', military: small, yellowsub: small }[this.player.type];
           if (!next || !this.boatFits(next)) { this.ui.toast('Surface first: under water you can only swap between the subs'); break; }
           this.setBoat(next);
           this.ui.toast(`${PLAYER_BOATS[next].name} · ${QUIRKS[next].name} (E)`);
           break;
         }
-        if (S && S.onLand) { this.ui.toast('Lift off first: you can only switch on the water, or between fliers in the air'); break; }
+        // on land, V swaps the parked helicopter and the duck boat on its wheels (if both are in your V list)
+        const pair = this.landPair();
+        if (pair) {
+          const name = PLAYER_BOATS[pair].name.toLowerCase();
+          if ((settings.skipBoats || []).includes(pair)) this.ui.toast(`On land V only swaps to the ${name}, and it’s off in your V list`);
+          else if (!this.landFits(pair)) this.ui.toast(`No room for the ${name} here`);
+          else this._landSwap(pair);
+          break;
+        }
         if (this.player.lift > 2) { this.ui.toast('Land first'); break; }
         // in a big ship, V just takes you back to your own boat
         if (this.player.spec.openWaterOnly && this.player.type !== 'yacht') {
@@ -110,7 +125,7 @@ export const actionsMethods = {
           break;
         }
         // the next boat that fits here (skipping any that don't)
-        const cur = BOAT_ORDER.indexOf(this.player.spec.openWaterOnly ? this.homeBoat : this.player.type);
+        const cur = BOAT_ORDER.indexOf(this.player.spec.openWaterOnly || this.player.spec.hidden ? this.homeBoat : this.player.type);
         let next = null;
         for (let k = 1; k <= BOAT_ORDER.length && !next; k++) {
           const t = BOAT_ORDER[(cur + k) % BOAT_ORDER.length];

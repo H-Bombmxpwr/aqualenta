@@ -19,8 +19,8 @@ const N = '(\\d+|' + WORDS.join('|') + ')';
 const RULES = [
   { what: 'bronze lions', want: CORE.length, re: [`${N} (?:bronze|core) lions`, `collect ${N} lions`] },
   { what: 'kinds of region', want: Object.keys(KINDS).length, re: [`${N} (?:\\*\\*)?regions?\\b(?! lions)`, `${N} region kinds`, `${N} kinds of (?:\\*\\*)?(?:region|place)`] },
-  // (the lions aboard a gilded boat off a region: every kind with a shore; the trench's stands on its floor)
-  { what: 'region lions on boats', want: Object.values(KINDS).filter((k) => !k.lionSpot).length, re: [`${N} region lions`] },
+  // (the lions aboard a gilded boat: off every kind with a shore, inside the shipyard giant; the trench's stands on its floor)
+  { what: 'region lions on boats', want: Object.values(KINDS).filter((k) => !k.lionSpot || k.lionAfloat).length, re: [`${N} region lions`] },
 ];
 const MIN = 5; // (smaller numbers are about something else: "two regions side by side")
 

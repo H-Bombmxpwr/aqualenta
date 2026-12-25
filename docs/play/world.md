@@ -170,8 +170,9 @@ The *Teleport* panel (top bar, left) jumps to the nearest place of any kind. It'
 - **Shores:** big island, barrier beach, walled shipyard, mainland port, river & locks.
 
 Each place has a picture. Pressing the same place again goes to the next one along. A jump costs **€150** from your
-purse (the same for **Teleport within 1.5 km** on a chart's guide panel); with less than that in your purse it says so
-and stays put. The tutorial's "take me there" jumps are free.
+purse (the same for **Teleport within 1.5 km** on a chart's guide panel). Every picture carries its price tag,
+and the line under the title shows what's in your purse. With less than €150 the pictures are greyed out, and
+the guide panel's button says you're short and stays put. The tutorial's "take me there" jumps are free.
 
 ## Time, weather and tides
 

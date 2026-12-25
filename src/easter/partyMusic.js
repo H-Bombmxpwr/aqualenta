@@ -1,5 +1,5 @@
-// Yacht party music: public/easter/boat-party.mp3, a clip you supply, played on
-// repeat for as long as you are the yacht. Without the file the party is
+// Easter egg music: public/easter/boat-party.mp3 (or the yellow sub's boat-beatle.mp3), a clip you supply, played on
+// repeat for as long as you are that boat. Without the file the party is
 // silent. The clip is kept out of deploys by .railwayignore.
 //
 // One <audio> element is created once and reused: play() is called straight

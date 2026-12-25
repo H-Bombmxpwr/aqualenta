@@ -304,10 +304,13 @@ export class UI {
     document.body.classList.remove('sheet-open');
   }
 
-  /** B: the big-ship picker. ships: [{ type, name, ok, cur }]; pick(type) on 1-4, a click or a tap */
-  openShipPick(ships, pick) {
+  /** a card of boats to pick from (B: the big ships; L: the hidden ones). ships: [{ type, name, ok, cur, why }];
+   *  pick(type) on its number key, a click or a tap. title and key: its heading, and the key that closes it */
+  openShipPick(ships, pick, { title = 'Big ships · open water', key = 'B' } = {}) {
     const el = $('ship-pick'), row = el.querySelector('.sp-row');
-    row.innerHTML = ships.map((s, i) => `<button data-v="${s.type}"${s.ok ? '' : ' disabled'} class="${s.cur ? 'on' : ''}"><kbd class="desktop-only">${i + 1}</kbd> ${s.name}<em>${s.cur ? 'aboard' : s.ok ? '' : 'no room here'}</em></button>`).join('');
+    el.querySelector('small').textContent = title;
+    el.querySelector('p').innerHTML = `<kbd>1</kbd>–<kbd>${ships.length}</kbd> or click · <kbd>${key}</kbd> or <kbd>Esc</kbd> to close`;
+    row.innerHTML = ships.map((s, i) => `<button data-v="${s.type}"${s.ok ? '' : ' disabled'} class="${s.cur ? 'on' : ''}"><kbd class="desktop-only">${i + 1}</kbd> ${s.name}<em>${s.cur ? 'aboard' : s.ok ? '' : s.why || 'no room here'}</em></button>`).join('');
     const choose = (s) => { if (s && s.ok && !s.cur) { this.closeShipPick(); pick(s.type); } };
     row.querySelectorAll('button').forEach((b, i) => this._press(b, () => choose(ships[i])));
     // while it's up, 1-4 choose (Esc, the menu key, closes it: game/actions.js)
@@ -606,6 +609,21 @@ export class UI {
     // trial and guidance panels, the radio, toasts and the boats' own panels (menus and the big map still open)
     document.body.classList.toggle('hud-off', this.hudHidden);
     return this.hudHidden;
+  }
+
+  /** the Teleport menu: the price on every card, and every card greyed out while the purse can't pay it */
+  renderTeleportFees(fee, purse) {
+    const short = purse < fee, have = `€${Math.floor(purse).toLocaleString()}`;
+    $('tp-fee').innerHTML = short
+      ? `Each teleport costs <b>€${fee}</b>. You have ${have}: earn the rest to teleport`
+      : `Each teleport costs <b>€${fee}</b> from your purse (you have ${have})`;
+    $('tp-fee').classList.toggle('short', short);
+    document.querySelectorAll('#teleport-menu [data-tp]').forEach((b) => {
+      b.disabled = short;
+      let tag = b.querySelector('.tp-price');
+      if (!tag) { tag = document.createElement('i'); tag.className = 'tp-price'; b.prepend(tag); }
+      tag.textContent = `€${fee}`;
+    });
   }
 
   /** open one of the panels: 'menu' (settings), 'boats-menu', 'teleport-menu', 'time-menu' */

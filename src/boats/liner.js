@@ -1,5 +1,5 @@
 // The ocean liner: a 228 m four-funnelled steamer of the old school, a hidden
-// boat (O on a big lake, like the party yacht's L), with its own movie scene
+// boat (L then 2 on a big lake; 1 is the party yacht), with its own movie scene
 // (easter/maidenVoyage.js). Built life-size: a
 // black hull over red, a white band at the sheer, a white superstructure of
 // promenade decks with rows of windows, a boat deck lined with lifeboats under

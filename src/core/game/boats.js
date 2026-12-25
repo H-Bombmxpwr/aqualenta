@@ -2,6 +2,8 @@
 // Methods of Game (core/game.js), mixed into its prototype.
 import { settings, saveSettings } from '../settings.js';
 import { sdfWorld } from '../../world/layout.js';
+import { groundAt, duckSdf } from '../../boats/duckboat.js';
+import { TIDE } from '../../environment/tide.js';
 import { wakeFor } from '../../boats/player.js';
 import { PLAYER_BOATS, BIG_SHIPS } from '../../boats/playerBoats.js';
 import { QUIRKS } from '../../boats/abilities.js';
@@ -20,7 +22,7 @@ export const boatsMethods = {
     if (!PLAYER_BOATS[type]) return;
     if (this.fishing) this.fishing.cancel(null);
     if (this.deliveries.job && type !== this.player.type) this.deliveries.cancel('Delivery cancelled: the crates stay with the old boat');
-    if (!PLAYER_BOATS[type].openWaterOnly) {
+    if (!PLAYER_BOATS[type].openWaterOnly && !PLAYER_BOATS[type].hidden) { // (a hidden boat is never your own boat)
       settings.boat = type;
       this.homeBoat = type;
       saveSettings();
@@ -31,9 +33,11 @@ export const boatsMethods = {
     this.abilities.onBoat(this.player);
     this.player.updateVisual(0);
     this._configureWakes(PLAYER_BOATS[type]);
-    // the yacht's song replaces whatever is playing, right away, and loops until you leave it
-    if (type === 'yacht') { this.music.duck(0); this.score.duck(0); this.partyMusic.start(); this.partyMusic.setLevel(0.9); }
-    else { this.partyMusic.stop(); this.music.duck(1); this.score.duck(1); }
+    // the yacht's song (or the yellow sub's) replaces whatever is playing, right away, and loops until you leave
+    const song = { yacht: this.partyMusic, yellowsub: this.subMusic }[type];
+    for (const m of [this.partyMusic, this.subMusic]) if (m !== song) m.stop();
+    if (song) { this.music.duck(0); this.score.duck(0); song.start(); song.setLevel(0.9); }
+    else { this.music.duck(1); this.score.duck(1); }
     // a menu holds the camera still: put it straight where it goes for the new boat (much bigger or smaller), so
     // the view behind the menu is right, not left at the old boat's distance until the menu closes
     if (this.ui.menuOpen && !this._shared) this.rig.snap(this.player);
@@ -52,10 +56,59 @@ export const boatsMethods = {
     return true;
   },
 
+  /** on land (the helicopter set down on the ground, the duck boat up on its wheels): the other of the two, the
+   *  only boat that can take over there; null afloat or in the air */
+  landPair() {
+    const S = this.abilities.special, t = this.player.type;
+    if (t === 'heli' && S && S.onLand) return 'duck';
+    if (t === 'duck' && S && S.ashore) return 'heli';
+    return null;
+  },
+
+  /** room on land here for the other land boat: the duck boat needs the ground itself under its hull (not a roof
+   *  or a quay) clear of houses and steep slopes; the helicopter the same, out to its rotor's swing */
+  landFits(type) {
+    const p = this.player, ground = groundAt(p.x, p.z) - TIDE.h, S = this.abilities.special;
+    if (type === 'duck' && !(S && Math.abs(S.alt - ground) < 1)) return false;
+    if (!this._hullClear(PLAYER_BOATS[type].hull, duckSdf)) return false;
+    if (type === 'heli') for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      if (duckSdf(p.x + Math.cos(a) * 6, p.z + Math.sin(a) * 6) < 0) return false;
+    }
+    return true;
+  },
+
+  /** swap the land boats over where they stand: the helicopter parked on the ground, the duck boat on its wheels */
+  _landSwap(type) {
+    const p = this.player, ground = Math.max(0, groundAt(p.x, p.z) - TIDE.h);
+    this.setBoat(type);
+    const S = this.abilities.special;
+    if (type === 'heli') {
+      S.onLand = true;
+      S.alt = p.lift = ground;
+      p.noWalls = p.fixedAttitude = true;
+      p.vx = p.vz = 0;
+    } else {
+      S.ashore = S.told = true;
+      p.lift = ground + 0.8; // (on its tyres)
+    }
+    this.ui.toast(type === 'heli' ? 'The helicopter, parked here: E to take off' : 'The duck boat, wheels down: drive on', 2400);
+  },
+
   /** a player-chosen switch (menu, V, R): only if there's room */
   switchBoat(type) {
     if (type === this.player.type) return true;
     if (this.boatLocked()) { this.ui.setSeg('m-boat', this.player.type); return false; }
+    const pair = this.landPair();
+    if (pair) {
+      const ok = type === pair && this.landFits(type);
+      if (ok) this._landSwap(type);
+      else {
+        this.ui.toast(type === pair ? `No room for the ${PLAYER_BOATS[type].name.toLowerCase()} here` : 'On land you can only switch between the helicopter and the duck boat');
+        this.ui.setSeg('m-boat', this.player.type);
+      }
+      return ok;
+    }
     if (this.player.lift > 2 || this.player.submerged) {
       this.ui.toast(this.player.submerged ? 'Surface first' : 'Land first');
       this.ui.setSeg('m-boat', this.player.type);
@@ -77,15 +130,25 @@ export const boatsMethods = {
     return true;
   },
 
+  /** would boat `type` fit where the player is now? Afloat, its hull clear of quay walls, moorings and other boats;
+   *  on land, only the other land boat, where landFits says */
   boatFits(type) {
     const spec = PLAYER_BOATS[type];
     if (!spec) return false;
     if (spec.openWaterOnly) return false; // the barge / yacht have their own keys
+    const pair = this.landPair();
+    if (pair) return type === pair && this.landFits(type);
+    return this._hullClear(spec.hull, sdfWorld);
+  },
+
+  /** a hull outline (plus the midpoints between its points, for long boats) set where the player is: clear of
+   *  walls by `sdf`, of moorings and of other boats */
+  _hullClear(hull, sdf) {
     const p = this.player;
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
-    const pts = [...spec.hull];
-    for (let i = 0; i < spec.hull.length; i++) {
-      const [ax, az] = spec.hull[i], [bx, bz] = spec.hull[(i + 1) % spec.hull.length];
+    const pts = [...hull];
+    for (let i = 0; i < hull.length; i++) {
+      const [ax, az] = hull[i], [bx, bz] = hull[(i + 1) % hull.length];
       pts.push([(ax + bx) / 2, (az + bz) / 2]);
     }
     const obs = [];
@@ -100,15 +163,12 @@ export const boatsMethods = {
     this.traffic.obstacles(p.x, p.z, obs);
     for (const [lx, lz] of pts) {
       const x = p.x + rx * lx + fx * lz, z = p.z + rz * lx + fz * lz;
-      if (sdfWorld(x, z) < 0.15) return false;
+      if (sdf(x, z) < 0.15) return false;
       for (const o of obs) if (Math.hypot(x - o.x, z - o.z) < o.r + 0.1) return false;
     }
     return true;
   },
 
-  /** would boat `type` fit where the player is now? Its hull outline (plus the
-   *  midpoints between hull points, for long boats) must be clear of quay walls,
-   *  moorings and other boats. */
   /**
    * Room for a big ship here? Not a matter of what region you're in, only of space: its hull must fit with a
    * margin all round and with a ship's length of clear water ahead to get going. Tries headings all the way

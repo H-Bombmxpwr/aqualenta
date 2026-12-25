@@ -31,6 +31,8 @@ export const SUBS = {
   // the big one (a big ship: B cycles it on a lake): only the lakes are deep enough even for periscope depth
   // (clear: it keeps 6 m under its keel down deep; with only 2 it looked to be dragging along the bottom)
   military: { peri: 11.2, keel: 6.5, maxDeep: 45, under: 0.95, sail: 11.7, periScale: 3, rate: 10.5, clear: 6 },
+  // the hidden yellow one (L): the top of its conning tower and its periscopes stay out at periscope depth
+  yellowsub: { peri: 3.1, keel: 1.4, maxDeep: 26, under: 0.7, sail: 3.3, rate: 3.9 },
 };
 
 /** how deep the floor must be (m of water) for a sub of this type walled into a deep trench to go there: deeper than
@@ -169,6 +171,72 @@ export function modelMilitarySub(b) {
   };
 }
 const glassy = () => col('#1e2c3a');
+
+/** the hidden yellow submarine, 13 m, nose +z, a cartoon of a sub: a fat sunny hull with a red nose and
+ * bands, four big white-rimmed portholes a side, a conning tower with four periscopes on it, swept
+ * fishtail fins and a big propeller */
+export function modelYellowSub(b) {
+  const yellow = col('#f6c41c'), red = col('#d8322a'), orange = col('#f08a1c');
+  const glass = col('#9fd0e0'), dark = col('#222428'), steel = col('#8a8f96'), white = col('#f4f1ea');
+  const yc = 0.3, R = 1.7, top = yc + R;
+  const prof = [[-6.5, 0.35], [-5.6, 0.9], [-4.2, 1.35], [-2, 1.65], [0.5, R], [2.8, 1.68], [4.4, 1.45], [5.5, 1.05]];
+  lathe(b, prof, yc, yellow, 14);
+  lathe(b, [[5.5, 1.05], [6.2, 0.55], [6.5, 0.15]], yc, red, 14); // the red nose
+  // bands round it, standing just proud: red amidships, orange and red toward the tail
+  lathe(b, [[1.0, R + 0.04], [1.6, R + 0.04]], yc, red, 14);
+  lathe(b, [[-3.3, 1.55], [-2.9, 1.6]], yc, orange, 14);
+  lathe(b, [[-4.0, 1.46], [-3.6, 1.5]], yc, red, 14);
+  // the hull's radius at z (to set the portholes on its skin)
+  const rAt = (z) => {
+    for (let i = 0; i < prof.length - 1; i++) {
+      const [z0, r0] = prof[i], [z1, r1] = prof[i + 1];
+      if (z <= z1) return r0 + ((r1 - r0) * (z - z0)) / (z1 - z0);
+    }
+    return 1.05;
+  };
+  // a flat round window facing out to side sg: an octagon of radius r centred at (x, y, z)
+  const disc = (sg, x, y, z, r, c) => {
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k / 8) * Math.PI * 2, a1 = ((k + 1) / 8) * Math.PI * 2;
+      b.tri([x, y, z], [x, y + Math.sin(a0) * r, z + Math.cos(a0) * r], [x, y + Math.sin(a1) * r, z + Math.cos(a1) * r], c, [sg, 0, 0]);
+    }
+  };
+  // four big portholes down each side, high on the hull, one for each of the crew
+  for (const sg of [-1, 1])
+    for (const z of [-1.9, -0.4, 2.1, 3.5]) {
+      const x = Math.sqrt(rAt(z) ** 2 - 0.6 ** 2) * sg;
+      disc(sg, x + sg * 0.03, yc + 0.6, z, 0.5, white);
+      disc(sg, x + sg * 0.07, yc + 0.6, z, 0.38, glass);
+    }
+  // a strip of deck along the top, the conning tower standing up out of it
+  b.box(-0.6, top - 0.2, -2.6, 0.6, top + 0.05, 3.2, yellow, { top: shade(yellow, 1.08) });
+  const fz = 1.2, tt = top + 1.3; // (the tower's top)
+  b.cyl(0, fz, top - 0.2, tt, 0.75, 0.68, 12, yellow);
+  b.cyl(0, fz, tt - 0.12, tt, 0.72, 0.72, 12, white); // its white rim
+  b.cyl(0, fz, top + 0.45, top + 0.7, 0.75, 0.74, 12, red); // and a red band round it
+  // four periscopes rising from it in a row across its back half, each with a crook and a head facing forward
+  for (const [x, h] of [[-0.45, 0.7], [-0.15, 1.0], [0.15, 0.85], [0.45, 0.6]]) {
+    const z = fz - 0.4;
+    b.rod([x, tt, z], [x, tt + h, z], 0.05, yellow);
+    b.rod([x, tt + h, z], [x, tt + h, z + 0.25], 0.05, yellow);
+    b.box(x - 0.09, tt + h - 0.1, z + 0.22, x + 0.09, tt + h + 0.1, z + 0.4, steel);
+  }
+  // the swept fishtail fins: up and down, red planes out to the sides, and little orange ones at the bow
+  b.quad([0, yc + 1.0, -4.6], [0, yc + 2.6, -5.8], [0, yc + 2.6, -6.6], [0, yc + 0.4, -6.3], yellow, [1, 0, 0]);
+  b.quad([0, yc - 0.4, -6.3], [0, yc - 1.6, -6.5], [0, yc - 1.6, -6.0], [0, yc - 1.0, -4.8], yellow, [1, 0, 0]);
+  for (const sg of [-1, 1]) {
+    b.quad([sg * 1.2, yc, -4.4], [sg * 2.6, yc, -5.6], [sg * 2.6, yc, -6.3], [sg * 0.5, yc, -6.2], red, [0, 1, 0]);
+    b.quad([sg * 1.35, yc + 0.2, 4.2], [sg * 2.3, yc + 0.2, 3.6], [sg * 2.3, yc + 0.2, 3.0], [sg * 1.5, yc + 0.2, 3.0], orange, [0, 1, 0]);
+  }
+  b.rod([0, yc, -6.5], [0, yc, -6.9], 0.2, dark); // the shaft and hub
+  return {
+    sternZ: -6.5, gunwale: top, noOutboard: true, noNavLights: true, hideDriver: true, // (the crew ride inside)
+    sidePlate: [-1.72, yc - 0.3, -1.4],
+    driver: [0, tt, fz], passenger: [0, top + 0.05, -1.2], eye: [0, tt + 1.4, fz + 1.8], deckY: top + 0.05, // (eye: a metre and more out in front of the tower)
+    periscope: [-0.4, tt, fz + 0.35], searchlight: [0, tt + 0.02, fz + 0.62], // (the Q lamp: on the tower's top, forward)
+    prop: [0, yc, -6.95], propR: 0.8,
+  };
+}
 
 let PERI_GEO = null;
 function periscopeGeo() {

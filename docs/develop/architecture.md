@@ -43,7 +43,7 @@ src/
   life/              pedestrians, birds, wildlife, quay life, dock workers, festival, radio, schedule
   audio/             synthesized sound, hull sounds, soundscape, music, the adaptive score
   camera/            the camera rig (chase, cockpit, cinematic)
-  easter/            the hidden boats' extras: the party yacht's model and music, and maidenVoyage.js, the hidden
+  easter/            the hidden boats' extras (L): the party yacht's model and music, and maidenVoyage.js, the hidden
                      liner's iceberg scene (cinematic camera in the liner, with public/easter/boat-crash.mp3); while it plays it drives the ship and the camera, and V ends it
   input/             keyboard, gamepad and touch, key bindings
   ui/                HUD, menus, minimap, photo mode, album, hints, tutorial, styles

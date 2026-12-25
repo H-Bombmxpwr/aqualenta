@@ -132,6 +132,8 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
     farms, the mainland port, the river and locks, and the grand bridge. Each rides aboard a little crimson-and-gilt boat of
     its own, with a lantern and a pennant, moored just off the nearest region of its kind, usually
     4–8 km from the start, so you'll have to go exploring (or teleport there). Steer close by.
+    The shipyard's is the exception: its boat is moored inside the giant old ship's flooded hold, so steer in
+    through the breach in its side.
   - **The hillside lion** is up the slope of the nearest big island. Only the duck boat, driving ashore,
     reaches it.
   - **The column lion** stands on top of a 44 m column above the city's rooftops. Fly the seaplane low

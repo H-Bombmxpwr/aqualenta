@@ -157,7 +157,7 @@ everyone else's, travel outwards, fold back off the quay walls, and rock whateve
 ## The V rotation and your skipper
 
 {kbd}`V` steps through the fleet. In the air it swaps between the seaplane and the sea helicopter, still
-flying; sat on a roof in the helicopter, lift off first. Under water it swaps between the mini-sub and the
+flying. On land it swaps the helicopter parked on the ground and the duck boat up on its wheels, where they stand, if there's room (the Boats menu does the same; no other boat can be put on land, and on a roof, lift off first). Under water it swaps between the mini-sub and the
 tourist sub, still submerged; for any other boat, surface first. In the Boats panel, each boat's card has an **In the V rotation**
 button: switch it off and {kbd}`V` passes that boat by (it's struck through in the list). Each group in the
 list (Small & fast, Classic, Working boats, Flying, Submarines) has its own **V on / V off** switch beside its name, which

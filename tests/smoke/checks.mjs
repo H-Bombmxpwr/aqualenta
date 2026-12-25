@@ -192,6 +192,38 @@ export const CHECKS = [
     ok(!(await dive()).shown, 'the dive panel stayed up out of the sub');
   }],
 
+  ['L: the card of hidden boats; 3 is the yellow submarine, with its song, and it dives as the other subs do', async (page) => {
+    const card = () => page.ev(`JSON.stringify({ open: ${G}.ui.shipPickOpen, title: document.querySelector('#ship-pick small').textContent, b: [...document.querySelectorAll('#ship-pick .sp-row button')].map((e) => e.textContent) })`).then(JSON.parse);
+    const st = () => page.ev(`(async () => { const { settings } = await import('/src/core/settings.js'); const p = ${G}.player, s = ${G}.abilities.special; return JSON.stringify({ type: p.type, lift: +(p.lift || 0).toFixed(1), level: s && s.level, sub: !!p.submerged, song: ${G}.subMusic.playing, party: ${G}.partyMusic.playing, home: settings.boat }); })()`).then(JSON.parse);
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.setBoat('dinghy'), 1)`);
+    await page.ev(`(${G}.action('party'), 1)`);
+    let c = await card();
+    ok(c.open && c.title === 'Hidden boats' && c.b.length === 3 && /Yacht/.test(c.b[0]) && /Ocean liner/.test(c.b[1]) && /A submarine that is yellow/.test(c.b[2]), `L should open the hidden boats: ${j(c)}`);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit3' })), 1)`);
+    await sleep(600);
+    let s = await st();
+    ok(s.type === 'yellowsub' && s.song && !s.party && s.home !== 'yellowsub' && !(await card()).open, `3 should give the yellow sub, its song on (and not your saved boat): ${j(s)}`);
+    // aboard it, the card offers the way back; L again closes it
+    await page.ev(`(${G}.action('party'), 1)`);
+    c = await card();
+    ok(c.b.length === 4 && /Back to the/.test(c.b[3]) && /aboard/.test(c.b[2]), `aboard a hidden boat, the card should offer the way back: ${j(c)}`);
+    await page.ev(`(${G}.action('party'), 1)`);
+    ok(!(await card()).open, 'L again should close the card');
+    // E, E: periscope depth, then deep, as the other subs; V down there swaps to a small sub, still under
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(3000);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(12000);
+    s = await st();
+    ok(s.type === 'yellowsub' && s.level === 2 && s.lift < -8 && s.sub, `the yellow sub should dive deep on a lake: ${j(s)}`);
+    await page.ev(`(${G}.action('cycleBoat'), 1)`);
+    await sleep(800);
+    s = await st();
+    ok(['minisub', 'tourist'].includes(s.type) && s.sub && !s.song, `V under water should swap to a small sub, the song stopped: ${j(s)}`);
+    await reset(page);
+  }],
+
   ['a submerged sub passes under a taxi but hits a cruise ship', async (page) => {
     // a real traffic boat of `type`, held still across the way `ahead` m in front
     const park = (type, ahead) => page.ev(`(() => { const g = ${G}, p = g.player, T = g.traffic; const x = p.x + Math.sin(p.heading) * ${ahead}, z = p.z + Math.cos(p.heading) * ${ahead}; const sh = T._create('${type}', [0, 0], [1, 0], 0.5, x, z); sh.heading = p.heading + Math.PI / 2; sh.pilot.update = () => ({ speed: 0, heading: sh.heading }); sh.smokeTest = true; sh.root.position.set(x, 0, z); sh.root.rotation.y = sh.heading; sh.root.updateMatrixWorld(true); return 1; })()`);
@@ -616,16 +648,60 @@ export const CHECKS = [
     await reset(page);
   }],
 
-  ['a teleport from the menu costs €150: paid and said so, refused when the purse is short', async (page) => {
+  ['a teleport from the menu costs €150: priced on every card, greyed out when the purse is short, paid and said so', async (page) => {
     await reset(page);
-    const tp = (n) => page.ev(`(() => { const g = ${G}; g.jobs.earned = ${n}; const x = g.player.x;
+    // the menu as it opens with n in the purse: the fee line, and each card's price tag and whether it can be pressed
+    const menu = (n) => page.ev(`(() => { const g = ${G}; g.jobs.earned = ${n}; g.ui.openMenu('teleport-menu');
+      const cards = [...document.querySelectorAll('#teleport-menu [data-tp]')];
+      const out = { line: document.getElementById('tp-fee').textContent, off: cards.filter((b) => b.disabled).length, n: cards.length,
+        tags: cards.filter((b) => (b.querySelector('.tp-price') || {}).textContent === '€150').length };
+      g.ui.closeMenu(); return JSON.stringify(out); })()`);
+    const short = JSON.parse(await menu(100));
+    ok(short.n > 10 && short.off === short.n && short.tags === short.n && /€150.*You have €100/.test(short.line), `with €100 every card should be greyed out, priced, the line saying why: ${j(short)}`);
+    const rich = JSON.parse(await menu(200));
+    ok(rich.off === 0 && rich.tags === rich.n && /you have €200/.test(rich.line), `with €200 every card should be open: ${j(rich)}`);
+    const paid = JSON.parse(await page.ev(`(() => { const g = ${G}, x = g.player.x;
       document.querySelector('#teleport-menu [data-tp="lake"]').click();
-      return JSON.stringify({ left: g.jobs.earned, moved: Math.abs(g.player.x - x) > 1, said: document.getElementById('toast').textContent }); })()`);
-    const paid = JSON.parse(await tp(200));
+      return JSON.stringify({ left: g.jobs.earned, moved: Math.abs(g.player.x - x) > 1, said: document.getElementById('toast').textContent }); })()`));
     ok(paid.moved && paid.left === 50 && /−€150/.test(paid.said), `a €150 teleport with €200: ${j(paid)}`);
-    const short = JSON.parse(await tp(100));
-    ok(!short.moved && short.left === 100 && /Not enough money/.test(short.said), `a teleport with €100 should be refused: ${j(short)}`);
+    // (and short of the fee by another way in, the jump itself still refuses)
+    const refused = JSON.parse(await page.ev(`(() => { const g = ${G}, x = g.player.x; g.jobs.earned = 100; g.teleport('grand', 150);
+      return JSON.stringify({ left: g.jobs.earned, moved: Math.abs(g.player.x - x) > 1, said: document.getElementById('toast').textContent }); })()`));
+    ok(!refused.moved && refused.left === 100 && /Not enough money/.test(refused.said), `a teleport with €100 should be refused: ${j(refused)}`);
     await page.ev(`(${G}.jobs.earned = 0, 1)`);
+    await reset(page);
+  }],
+
+  ['on land, the duck boat and the parked helicopter swap where they stand (V and the menu); nothing else does', async (page) => {
+    await reset(page);
+    await teleport(page, 'island');
+    // open flat ground on the island: well above the water, far from houses and slopes
+    const spot = JSON.parse(await page.ev(`(async () => { const { groundAt, duckSdf } = await import('/src/boats/duckboat.js'); const { TIDE } = await import('/src/environment/tide.js');
+      const g = ${G}, p = g.player, x0 = p.x, z0 = p.z;
+      g.setBoat('duck');
+      // (and room there for the helicopter too, as the game itself judges it: trees and sheds count)
+      for (let d = 20; d < 900; d += 10) for (let k = 0; k < 36; k++) {
+        const a = (k / 36) * Math.PI * 2, x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d;
+        if (groundAt(x, z) - TIDE.h > 1 && duckSdf(x, z) > 7) { p.place(x, z, 0); if (g.landFits('heli')) return JSON.stringify({ x, z }); }
+      }
+      return 'null'; })()`));
+    ok(spot, 'open ground on the island for the duck boat, with room for the helicopter');
+    // (both in the V list)
+    await page.ev(`(async () => { const { settings } = await import('/src/core/settings.js'); settings.skipBoats = (settings.skipBoats || []).filter((t) => t !== 'heli' && t !== 'duck'); return 1; })()`);
+    await page.ev(`(${G}.setBoat('duck'), ${G}.player.place(${spot.x}, ${spot.z}, 0), 1)`);
+    await sleep(1500);
+    const state = () => page.ev(`(() => { const g = ${G}, S = g.abilities.special; return JSON.stringify({ t: g.player.type, land: !!(S && (S.onLand || S.ashore)), lift: +g.player.lift.toFixed(2) }); })()`).then(JSON.parse);
+    const s0 = await state();
+    ok(s0.t === 'duck' && s0.land, `the duck boat should be up on its wheels: ${j(s0)}`);
+    await page.ev(`(${G}.action('cycleBoat'), 1)`); await sleep(600);
+    const s1 = await state();
+    ok(s1.t === 'heli' && s1.land && s1.lift > 0.5, `V on land should park the helicopter there: ${j(s1)} (${await page.ev("document.getElementById('toast').textContent")})`);
+    await page.ev(`(${G}.switchBoat('dinghy'), 1)`); await sleep(300);
+    const s2 = await state();
+    ok(s2.t === 'heli', `a water boat shouldn't be put on land: ${j(s2)}`);
+    await page.ev(`(${G}.switchBoat('duck'), 1)`); await sleep(1000);
+    const s3 = await state();
+    ok(s3.t === 'duck' && s3.land, `from the menu, the helicopter should swap back to the duck boat on its wheels: ${j(s3)}`);
     await reset(page);
   }],
 
@@ -650,6 +726,13 @@ export const CHECKS = [
     await throttle(page, 0);
     const p = await local();
     ok(F.side * p.x < 15 && Math.abs(p.z + 13.7) < 9, `the dinghy should be inside the hold (past the hull at 17.5 m from the middle): ${j(p)}`);
+    // the shipyard lion's boat is moored in there: in the hold of its own shipyard's giant
+    const lion = JSON.parse(await page.ev(`(async () => { const { toGrid, toWorld } = await import('/src/world/layout.js'); const R = await import('/src/world/regions/index.js');
+      const l = ${G}.lions.list.find((q) => q.id === 'arsenale'); if (!l) return 'null';
+      const [gx, gz] = toGrid(l.x, l.z), r = R.regionsNear(gx, gz).filter((q) => q.kind === 'arsenale').sort((a, b) => Math.hypot(a.cx - gx, a.cz - gz) - Math.hypot(b.cx - gx, b.cz - gz))[0];
+      const at = (u) => toWorld(...r.f.grid(u, 15)), [cx, cz] = at(0), a = at(-30), c = at(30), yaw = Math.atan2(a[0] - c[0], a[1] - c[1]), C = Math.cos(yaw), S = Math.sin(yaw);
+      const dx = l.x - cx, dz = l.z - cz; return JSON.stringify({ x: dx * C - dz * S, z: dx * S + dz * C }); })()`));
+    ok(lion && Math.abs(lion.x) < 14 && Math.abs(lion.z + 14) < 20, `the shipyard lion should be in the giant's hold: ${j(lion)}`);
     await reset(page);
   }],
 

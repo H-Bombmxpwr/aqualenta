@@ -76,6 +76,18 @@ looks for a local clip at `public/easter/boat-party.mp3`, and `.railwayignore` k
 the file, the party is silent.
 :::
 
+## A submarine that is yellow
+
+The hidden boat *a submarine that is yellow* is a fan homage to the submarine in the animated film
+[*Yellow Submarine*](https://en.wikipedia.org/wiki/Yellow_Submarine_(film)) (1968), and while you're aboard it plays
+**"Yellow Submarine"** by [The Beatles](https://en.wikipedia.org/wiki/Yellow_Submarine_(song)), from the album
+*Revolver* (1966).
+
+:::{note}
+The song and the film's design are copyrighted and are **not** part of Acqua Lenta, which claims no rights in
+either. The game plays a clip at `public/easter/boat-beatle.mp3`; without the file, the submarine is silent.
+:::
+
 ## Places
 
 The region kinds are inspired by real places in and around the Venetian lagoon. Only the ideas are borrowed:

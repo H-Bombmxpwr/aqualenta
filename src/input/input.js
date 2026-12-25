@@ -38,8 +38,7 @@ export const BINDINGS = [
   ['windRight', 'BracketRight', null, 'Sailboat: wind round right', 'sail'],
   ['windSlower', 'Minus', null, 'Sailboat: less wind', 'sail'],
   ['windFaster', 'Equal', null, 'Sailboat: more wind', 'sail'],
-  ['party', 'KeyL', null, null, 'hidden'], // the easter eggs: not listed
-  ['ocean', 'KeyO', null, null, 'hidden'],
+  ['party', 'KeyL', null, null, 'hidden'], // the easter eggs (a card of the hidden boats): not listed
 ];
 const HELD = new Set(['throttleUp', 'throttleDown', 'steerLeft', 'steerRight', 'cut', 'boost']);
 // actions that fire once (for game.js to listen to)
