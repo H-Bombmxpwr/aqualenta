@@ -1561,6 +1561,8 @@ export class Game {
       const [pgx, pgz] = toGrid(this.player.x, this.player.z);
       const base = this.atmosphere.baseFog;
       let far = nearGiant(pgx, pgz, 900) ? Math.max(base, 1500) : base;
+      // aboard the 380 m carrier the fog stands well back, or it swallows the far end of your own ship
+      if (this.player.type === 'carrier') far = Math.max(far, 1600);
       // up in the seaplane: the view opens out with height (to ~2 km at cruise), the far scenery filling in
       // the lagoons, islands and city beyond. Only in clear air, though: in fog or a storm you fly in it, blind
       const alt = this.player.noWalls ? this.player.lift || 0 : 0;

@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
-import { jetCanopy } from '../boats/jet.js';
+import { rocketTrim } from '../boats/jet.js';
 
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const HEAR = 600; // m: past this another player's siren or horn isn't heard
@@ -71,7 +71,7 @@ export class RemoteFx {
     this._cops(dt, f.p || null, cam);
     this._sing(!!f.g && d < 80);
     this._carrier(dt, f.a || null);
-    if (B.type === 'jet' && !B.canopy2) B.tilt.add((B.canopy2 = jetCanopy())); // (the see-through canopy the flight adds: jet.js)
+    if (B.type === 'jet' && !B.canopy2) B.tilt.add((B.canopy2 = rocketTrim())); // (the canopy and markings the flight adds: jet.js)
   }
 
   // the flashing pods (and the siren, louder the closer it is)

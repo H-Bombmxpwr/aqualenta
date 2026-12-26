@@ -5,19 +5,11 @@
 // far away (or gone) is first moved to open water near where you came down.
 import { PlayerBoat } from './player.js';
 import { sdfWorld } from '../world/layout.js';
-import { CARRIER, DECK_OUTLINE, carrierMovers } from './carrierModel.js';
+import { CARRIER, DECK_OUTLINE, carrierMovers, inPoly } from './carrierModel.js';
 
 const FAR = 4000; // m: a carrier further than this from a crash is moved to you
 const ROOM = 52; // m of water the carrier needs either side of its keel (the flight deck overhangs to 46)
 
-function inPoly(x, z, poly) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
-  }
-  return inside;
-}
 /** open water for the whole carrier at (x, z) heading h? */
 function fits(x, z, h) {
   const fx = Math.sin(h), fz = Math.cos(h);
@@ -125,23 +117,30 @@ export class CarrierDeck {
     g.ui.toast('On the catapult…', 1600);
   }
 
-  /** the carrier ahead of a jet, its landing deck lined up with the way it flies (any way at all for an automatic
-   *  landing, which flies its own circuit, if nowhere ahead will do): true if there was open water for it */
+  /** the carrier ahead of a jet, its landing deck lined up with the way it flies (a guided landing: dead ahead on
+   *  your heading, so you fly straight on to it; an automatic one, which flies its own circuit, anywhere near and any way
+   *  at all if nowhere ahead will do): where it went ({ D: m to the wire, left: m to the left of your way,
+   *  turn: rad its deck is turned from your heading }), or null with no open water for it */
   callAhead(p, anyWay = false) {
+    const sides = anyWay ? [0, 300, -300, 600, -600, 1000, -1000, 1500, -1500] : [0];
     const ways = [p.heading];
     if (anyWay) for (let k = 1; k < 12; k++) ways.push(p.heading + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6));
     for (const h of ways) {
       const hs = h - CARRIER.ang, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
       const [tx, tz] = CARRIER.touch, c = Math.cos(hs), s = Math.sin(hs);
       for (const D of [3200, 2700, 3800, 4500, 2200, 5200, 6000])
-        for (const o of [0, 300, -300, 600, -600, 1000, -1000, 1500, -1500]) {
-          // the wire D m ahead (o m to the side); the ship's middle set back from it
+        for (const o of sides) {
+          // the wire D m ahead (o m to port); the ship's middle set back from it
           const wx = p.x + fx * D + rx * o, wz = p.z + fz * D + rz * o;
           const cx = wx - (tx * c + tz * s), cz = wz - (-tx * s + tz * c);
-          if (fits(cx, cz, hs) && clearApproach(wx, wz, h)) { this._put(cx, cz, hs); return true; }
+          if (fits(cx, cz, hs) && clearApproach(wx, wz, h)) {
+            this._put(cx, cz, hs);
+            const dx = wx - p.x, dz = wz - p.z, f0 = Math.sin(p.heading), g0 = Math.cos(p.heading);
+            return { D: dx * f0 + dz * g0, left: dx * g0 - dz * f0, turn: h - p.heading }; // (local +x is to port)
+          }
         }
     }
-    return false;
+    return null;
   }
 
   /** open water for the carrier somewhere near (x, z), facing as near `h` as it can */
@@ -196,7 +195,7 @@ export class CarrierLaunch {
   constructor(g, p) {
     this.g = g;
     this.movers = carrierMovers(p.tilt, g.boatMat);
-    this.msg = 'E: launch a jet';
+    this.msg = 'E: launch the rocket plane';
   }
 
   trigger(p) {

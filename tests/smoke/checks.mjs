@@ -280,6 +280,10 @@ export const CHECKS = [
       const eye = await page.ev(`(async () => { const { TIDE } = await import('/src/environment/tide.js'); return +(${G}.camera.position.y - TIDE.h).toFixed(1); })()`);
       ok(eye > 33 && eye < 40, `the carrier's first-person view isn't up in its bridge: ${eye} m over the water`);
       await page.ev(`(${G}.rig.setMode('chase'), 1)`);
+      // the fog stands back from a ship this size
+      await sleep(2500);
+      const fogFar = await page.ev(`${G}.atmosphere.fogFar`);
+      ok(fogFar > 1200, `aboard the carrier the fog should stand well back: ${Math.round(fogFar)} m`);
       // E: on the catapult, then off the bow
       await page.ev(`(${G}.action('ability'), 1)`);
       await sleep(600);
@@ -288,16 +292,19 @@ export const CHECKS = [
       await sleep(4500);
       s = await st();
       ok(s.phase === 'fly' && s.lift > 21 && s.kn > 130, `the jet should be off the bow and flying: ${j(s)}`);
+      // its own sound: a rocket's roar, not the boat engine (when the page's audio is running at all)
+      const snd = JSON.parse(await page.ev(`(() => { const a = ${G}.audio; return JSON.stringify({ on: !!(a.ctx && a.ctx.state === 'running'), state: a.ctx && a.ctx.state, rocket: !!a.rocket, roar: a.rocket ? a.rocket.roarG.gain.value : 0, boat: a.eGain ? a.eGain.gain.value : 0 }); })()`));
+      ok(!snd.on || (snd.rocket && snd.roar > 0.05 && snd.boat < 0.01), `the rocket plane should roar like a rocket, not a boat engine: ${j(snd)}`);
       // full throttle: over twice the seaplane's 211 kn; Shift lights the afterburner for more
       await throttle(page, 1);
       await sleep(12000);
       s = await st();
-      ok(s.kn > 430, `at full throttle the jet should pass twice the seaplane (422 kn): ${j(s)}`);
+      ok(s.kn > 500, `at full throttle the rocket plane should be well past twice the seaplane (422 kn): ${j(s)}`);
       await key('keydown', 'ShiftLeft');
       await sleep(5000);
       const ab = await st();
       await key('keyup', 'ShiftLeft');
-      ok(ab.kn > 560 && ab.flame, `Shift should light the afterburner and go faster: ${j(ab)}`);
+      ok(ab.kn > 650 && ab.flame, `Shift should go to full burn and go faster: ${j(ab)}`);
       // the cameras: first person in the canopy, cinematic shots kept near it (not cut off as it flashes past)
       await page.ev(`(${G}.rig.setMode('cockpit'), 1)`);
       await sleep(300);

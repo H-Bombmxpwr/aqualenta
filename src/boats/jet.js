@@ -1,10 +1,11 @@
-// The carrier's jet: a single-engine fighter in the F-16's mould (a long slim fuselage over a chin intake, a bubble
-// canopy, cropped delta wings blended in with strakes, one tall fin, all-moving tailplanes and a single nozzle), in
-// plain military grey with no markings. The carrier's E flings one off the bow catapult (carrier.js); then it
-// flies like the other fliers, holding its height by itself, only much faster: about 450 kn, and Shift lights the
-// afterburner for about 650. E over water calls the carrier ahead of you, lined up, and offers the landing: 1
-// guided (you line up, it holds the glide slope and the wire catches you) or 2 automatic. Fly into anything
-// (a tower, a mountain, the water, a ship, the carrier itself) and you're put back on the carrier.
+// The carrier's rocket plane ('jet' in the code), in the X-15's mould and dark green (modelRocketPlane). The parked
+// planes on the deck are fighters in the F-16's mould (modelJet: a long slim fuselage over a chin intake, a bubble
+// canopy, cropped delta wings blended in with strakes, one tall fin), plain grey, no markings. The carrier's E flings
+// the rocket plane off the bow catapult (carrier.js); then it flies like the other fliers, holding its height by
+// itself, only much faster: about 540 kn, and Shift for full burn about 780. E over water calls the carrier ahead of
+// you and offers the landing: 1 guided (it comes up dead ahead on your heading; you hold it, it holds the glide
+// slope and the wire catches you) or 2 automatic. Fly into anything (a tower, a mountain, the water, a ship, the
+// carrier itself) and you're put back on the carrier.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { sdfWorld } from '../world/layout.js';
@@ -13,7 +14,7 @@ import { hitAhead, terrainAt } from './seaplane.js';
 
 export const JET = { L: 15, span: 9.6 };
 const CRUISE = 160; // m: cruising height
-const MIN_V = 90, CRUISE_V = 232, AB_V = 335; // m/s: slowest (175 kn), full throttle (451 kn), afterburner (651 kn)
+const MIN_V = 90, CRUISE_V = 278, AB_V = 402; // m/s: slowest (175 kn), full throttle (540 kn), full burn with Shift (781 kn)
 const APPROACH_V = 72; // m/s (140 kn) on the way in to land
 const GLIDE = Math.tan((3.5 * Math.PI) / 180); // the glide slope's gradient
 const CAT_HOLD = 1.6, CAT_A = 26; // s held in tension on the catapult; m/s² down the stroke
@@ -53,7 +54,7 @@ function loft(b, secs, c, cap = null) {
   }
 }
 
-/** the jet, nose +z, its wheels on y = 0 (gear: drawn down; folded: the outer wings folded up, parked) */
+/** a parked fighter, nose +z, its wheels on y = 0 (gear: drawn down; folded: the outer wings folded up) */
 export function modelJet(b, { gear = true, folded = false, canopy = true } = {}) {
   const grey = col('#8f969d'), belly = col('#a7adb3'), dark = col('#5c6268'), glass = col('#3b3a2c'), black = col('#18191b'), steel = col('#6d7177');
   const white = col('#e8e8e2');
@@ -95,13 +96,13 @@ export function modelJet(b, { gear = true, folded = false, canopy = true } = {})
   if (gear) modelJetGear(b);
 }
 
-/** the bubble canopy (the flying jet's is a see-through one of its own: Jet) */
-export function modelJetCanopy(b, c) {
+/** the parked fighters' bubble canopy */
+function modelJetCanopy(b, c) {
   loft(b, [{ z: 0.6, w: 0.2, yb: 2.82, yt: 2.95 }, { z: 1.6, w: 0.38, yb: 2.82, yt: 3.25 }, { z: 3.0, w: 0.45, yb: 2.8, yt: 3.4 }, { z: 4.3, w: 0.42, yb: 2.74, yt: 3.25 }, { z: 5.0, w: 0.05, yb: 2.66, yt: 2.7 }], c);
 }
 
 /** the landing gear, for a jet on the deck */
-export function modelJetGear(b) {
+function modelJetGear(b) {
   const steel = col('#b8bcc0'), tyre = col('#1c1c1e');
   b.rod([0, 0.95, 4.0], [0, 0.35, 4.0], 0.06, steel);
   b.box(-0.09, 0, 3.7, 0.09, 0.6, 4.3, tyre);
@@ -111,13 +112,68 @@ export function modelJetGear(b) {
   }
 }
 
+// a thick wedge fin standing on the plane x = 0: its leading edge sharp, its trailing edge tw m either side.
+// Corners [y, z]: the root and tip of the leading edge, then the tip and root of the trailing edge
+function wedge(b, [r0, t0, t1, r1], tw, c) {
+  const L = ([y, z]) => [0, y, z], T = ([y, z], s) => [s * tw, y, z], up = Math.sign(t0[0] - r0[0]);
+  for (const s of [-1, 1]) b.quad(L(r0), L(t0), T(t1, s), T(r1, s), shade(c, s > 0 ? 1 : 0.9), [s, 0, 0]);
+  b.quad(T(t1, 1), T(t1, -1), T(r1, -1), T(r1, 1), shade(c, 0.7), [0, 0, -1]);
+  b.tri(L(t0), T(t1, 1), T(t1, -1), c, [0, up, 0]);
+}
+
+/** the rocket plane you fly off the carrier, in the X-15's mould, nose +z and its wheels on y = 0: a long round
+ *  fuselage with flat-sided tunnels along it, a small canopy faired into a spine, short stubby wings, drooping
+ *  all-moving tailplanes, thick wedge fins above and below, and one big rocket nozzle; dark green, no markings */
+export function modelRocketPlane(b, { gear = true, canopy = true } = {}) {
+  const green = col('#3a5236'), dgreen = col('#2a3b28'), steel = col('#6d7177'), black = col('#131414'), glass = col('#2b2f24');
+  loft(b, [
+    { z: 7.5, w: 0.04, yb: 2.08, yt: 2.14 }, { z: 6.6, w: 0.3, yb: 1.85, yt: 2.4 }, { z: 5.6, w: 0.5, yb: 1.65, yt: 2.62 },
+    { z: 4.4, w: 0.62, yb: 1.52, yt: 2.78 }, { z: 2.5, w: 0.68, yb: 1.45, yt: 2.85 }, { z: -5.5, w: 0.68, yb: 1.45, yt: 2.85 },
+    { z: -6.9, w: 0.62, yb: 1.5, yt: 2.8 },
+  ], [dgreen, green, green, green, green, green]);
+  loft(b, [{ z: -6.9, w: 0.5, yb: 1.65, yt: 2.65 }, { z: NOZZLE_Z, w: 0.55, yb: 1.6, yt: 2.7 }], steel, black); // the rocket nozzle
+  // the side tunnels (the X-15's flat flanks, carrying its pipes and wiring)
+  for (const sg of [-1, 1]) {
+    b.withPlacement(sg * 0.72, 0, 0, 0, () => loft(b, [{ z: 3.6, w: 0.05, yb: 2.1, yt: 2.2 }, { z: 2.6, w: 0.28, yb: 1.9, yt: 2.42 }, { z: -6.2, w: 0.28, yb: 1.9, yt: 2.42 }, { z: -6.8, w: 0.12, yb: 2.0, yt: 2.3 }], green));
+  }
+  if (canopy) modelRocketCanopy(b, glass);
+  loft(b, [{ z: -5.6, w: 0.2, yb: 2.7, yt: 2.92 }, { z: 2.9, w: 0.3, yb: 2.75, yt: 3.08 }], dgreen); // the spine behind it
+  // short wings, mid-fuselage, and the all-moving tailplanes drooping away
+  for (const sg of [-1, 1]) {
+    const P = (x, z) => [sg * x, 2.05, z];
+    slab(b, [P(0.9, 0.8), P(3.4, -1.6), P(3.4, -2.6), P(0.9, -3.2)], [0, 0.12, 0], green);
+    slab(b, [[sg * 0.95, 1.85, -4.6], [sg * 2.9, 1.3, -6.3], [sg * 2.9, 1.3, -7.3], [sg * 0.95, 1.85, -7.2]], [0, 0.09, 0], green);
+  }
+  // the wedge fins, their tips dark: the big one above, the short one below (clear of the deck)
+  wedge(b, [[2.85, -3.8], [4.75, -6.0], [4.75, -7.3], [2.85, -7.3]], 0.32, green);
+  wedge(b, [[4.45, -5.6], [4.8, -6.05], [4.8, -7.32], [4.45, -7.32]], 0.33, dgreen);
+  wedge(b, [[1.5, -4.8], [0.75, -6.3], [0.75, -7.3], [1.5, -7.3]], 0.25, green);
+  if (gear) modelRocketGear(b);
+}
+
+/** the rocket plane's small canopy (the flying one's is a see-through one of its own: Jet) */
+function modelRocketCanopy(b, c) {
+  loft(b, [{ z: 2.9, w: 0.16, yb: 2.8, yt: 2.95 }, { z: 3.6, w: 0.4, yb: 2.78, yt: 3.3 }, { z: 4.5, w: 0.42, yb: 2.75, yt: 3.32 }, { z: 5.3, w: 0.06, yb: 2.6, yt: 2.66 }], c);
+}
+
+/** its landing gear: twin nose wheels, and the X-15's two skids aft instead of main wheels */
+function modelRocketGear(b) {
+  const steel = col('#b8bcc0'), tyre = col('#1c1c1e');
+  b.rod([0, 1.55, 5.0], [0, 0.35, 5.0], 0.06, steel);
+  for (const sg of [-1, 1]) b.box(sg * 0.2 - 0.08, 0, 4.72, sg * 0.2 + 0.08, 0.56, 5.28, tyre);
+  for (const sg of [-1, 1]) {
+    b.rod([sg * 0.75, 1.55, -5.3], [sg * 1.0, 0.12, -5.6], 0.06, steel);
+    b.box(sg * 1.0 - 0.08, 0, -6.6, sg * 1.0 + 0.08, 0.12, -4.6, steel);
+  }
+}
+
 let GEO = null;
 function geos() {
   if (GEO) return GEO;
   const gb = new MeshBuilder(false);
-  modelJetGear(gb);
+  modelRocketGear(gb);
   const cb = new MeshBuilder(false);
-  modelJetCanopy(cb, col('#ffffff'));
+  modelRocketCanopy(cb, col('#ffffff'));
   GEO = { gear: gb.build(), canopy: cb.build(), flame: new THREE.ConeGeometry(0.42, 1, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5) };
   return GEO;
 }
@@ -126,12 +182,76 @@ const FLAME_MAT = new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: tr
 const CANOPY_MAT = new THREE.MeshLambertMaterial({ color: 0x6a6648, transparent: true, opacity: 0.45, depthWrite: false });
 const CORE_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 
-/** the see-through canopy on its own (another player's jet wears one too: net/fx.js) */
-export function jetCanopy() {
-  const m = new THREE.Mesh(geos().canopy, CANOPY_MAT);
-  m.userData.shared = true;
-  m.renderOrder = 2;
-  return m;
+// the rocket plane's markings, painted on canvases once: white lettering as on the real X-15's flanks and fin, and
+// the star-and-bar insignia
+let MARKS = null;
+function marks() {
+  if (MARKS) return MARKS;
+  const paint = (wm, hm, draw) => { // a wm x hm m decal
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(wm * 128); cv.height = Math.round(hm * 128);
+    const c = cv.getContext('2d');
+    c.scale(128, 128);
+    draw(c);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    return { geo: new THREE.PlaneGeometry(wm, hm), mat };
+  };
+  const words = (wm, hm, text, size, weight = 700) => paint(wm, hm, (c) => {
+    c.fillStyle = '#f2f2ee'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `${weight} ${size}px Arial, Helvetica, sans-serif`;
+    c.fillText(text, wm / 2, hm / 2 + size * 0.04, wm * 0.98);
+  });
+  MARKS = {
+    force: words(3.4, 0.3, 'U.S. AIR FORCE', 0.24),
+    x15: words(1.3, 0.34, 'X-15', 0.3, 800),
+    nasa: words(1.5, 0.42, 'NASA', 0.38, 800),
+    serial: words(1.4, 0.26, '56-6672', 0.2),
+    star: paint(2.0, 0.66, (c) => { // a white star in a blue disc, a white bar either side with a red stripe
+      const cy = 0.33, R = 0.32;
+      c.fillStyle = '#f2f2ee'; c.fillRect(0.12, cy - 0.15, 1.76, 0.3);
+      c.fillStyle = '#b3202a'; c.fillRect(0.12, cy - 0.05, 1.76, 0.1);
+      c.fillStyle = '#1e3a7a'; c.beginPath(); c.arc(1, cy, R, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#f2f2ee'; c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? R * 0.38 : R * 0.95;
+        c.lineTo(1 + Math.cos(a) * r, cy + Math.sin(a) * r);
+      }
+      c.fill();
+    }),
+  };
+  return MARKS;
+}
+
+/** the parts the flying rocket plane adds to its model: the see-through canopy and the painted markings (another
+ *  player's wears them too: net/fx.js) */
+export function rocketTrim() {
+  const grp = new THREE.Group(), M = marks();
+  const canopy = new THREE.Mesh(geos().canopy, CANOPY_MAT);
+  canopy.renderOrder = 2;
+  grp.add(canopy);
+  // one decal: centre (x, y, z), turned to face +x (s = 1, port) or -x (s = -1), and by yaw to lie along a surface
+  // that opens out toward the tail (yaw s * -slope)
+  const put = (m, x, y, z, s, yaw = 0) => {
+    const d = new THREE.Mesh(m.geo, m.mat);
+    d.position.set(x, y, z);
+    d.rotation.y = s * Math.PI / 2 + yaw;
+    d.renderOrder = 1;
+    grp.add(d);
+  };
+  for (const s of [-1, 1]) {
+    put(M.x15, s * 0.6, 2.15, 6.0, s, s * -0.2); // on the nose, its sides already narrowing
+    put(M.force, s * 1.01, 2.17, 0.6, s); // along the side tunnels
+    put(M.star, s * 1.01, 2.17, -3.6, s);
+    // on the fin's wedge sides, just off the face they lie on (from the leading edge's root to the trailing edge:
+    // x = 0.32 (-3.8 - z) / 3.5, opening out toward the tail)
+    put(M.nasa, s * 0.275, 3.95, -6.55, s, s * -0.0914);
+    put(M.serial, s * 0.285, 3.45, -6.65, s, s * -0.0914);
+  }
+  grp.traverse((o) => { o.userData.shared = true; });
+  return grp;
 }
 
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -151,7 +271,7 @@ export class Jet {
     for (const m of [outer, core]) { m.userData.shared = true; m.renderOrder = 3; this.flame.add(m); }
     this.flame.position.set(0, 2.1, NOZZLE_Z);
     this.flame.visible = false;
-    this.canopy = jetCanopy();
+    this.canopy = rocketTrim();
     p.tilt.add(this.gear, this.flame, this.canopy);
     this.ab = 0;
     this.flying = true;
@@ -186,12 +306,21 @@ export class Jet {
   land(mode) {
     const g = this.g, p = g.player;
     if (this.phase !== 'fly') return;
-    if (!g.carrierDeck.callAhead(p, mode === 'auto')) return g.ui.toast('No open water ahead big enough for the carrier: fly out over the sea', 2800);
+    // (guided: only dead ahead on the heading you hold, so you fly straight on to the deck)
+    const at = g.carrierDeck.callAhead(p, mode === 'auto');
+    if (!at) {
+      return g.ui.toast(mode === 'auto' ? 'No open water near enough for the carrier: fly out over the sea'
+        : 'No open water dead ahead for the carrier: fly out over the sea, or turn, and try again', 3200);
+    }
     this.phase = 'land';
     this.mode = mode;
     this.out = false;
     g.audio.whoosh();
-    g.ui.toast(mode === 'auto' ? 'Automatic landing: sit back, it flies you in' : 'Guided landing: line up on the deck, it holds the glide slope. Follow the panel', 3200);
+    // where it came up: how far, and which way (the automatic one may be off to a side, or turned)
+    const km = (at.D / 1000).toFixed(1), off = Math.abs(at.left) > 150 ? (at.left > 0 ? ', off to your left' : ', off to your right') : ' dead ahead';
+    const turned = Math.abs(angle(at.turn)) > 0.2 ? ', its deck turned across your way' : ', lined up with you';
+    g.ui.toast(mode === 'auto' ? `The carrier has come up ${km} km ahead${off}${turned}. Automatic landing: sit back, it flies you in`
+      : `The carrier has come up ${km} km dead ahead, lined up with you. Guided landing: hold your heading, it holds the glide slope. Follow the panel`, 4200);
   }
 
   pre(dt, p, m) {
@@ -206,7 +335,7 @@ export class Jet {
       m.turn = 0; p.yawRate = 0;
       v = Math.max(0, v - WIRE_A * dt);
     } else {
-      // the throttle sets the speed between the slowest and full; Shift's afterburner goes past it
+      // the throttle sets the speed between the slowest and full; Shift's full burn goes past it
       let want = MIN_V + (CRUISE_V - MIN_V) * Math.max(0, p.throttle);
       if (p.boosting) want = AB_V;
       if (this.phase === 'land') {
@@ -215,7 +344,7 @@ export class Jet {
         want = this.out ? 180 : far < 4500 ? APPROACH_V : Math.min(want, 150);
         if (this.mode === 'auto') { m.turn = 0; m.response = 0; } // (it steers itself: update sets the turn rate)
       }
-      const up = p.boosting ? 30 : 20;
+      const up = p.boosting ? 36 : 24; // m/s²
       v = want > v ? Math.min(want, v + up * dt) : Math.max(want, v - 14 * dt);
     }
     p.vx = Math.sin(p.heading) * v;
@@ -228,10 +357,11 @@ export class Jet {
     p.fixedAttitude = true;
     p.heave = 0;
     p.pitchVel = p.rollVel = 0;
-    // the afterburner's flame, and the gear down only on the deck
+    // the rocket's flame: burning whenever it's under way (not held on the catapult or on the wire), long with Shift;
+    // and the gear down only on the deck
     this.ab += ((p.boosting && this.phase === 'fly' ? 1 : 0) - this.ab) * Math.min(1, dt * 5);
-    this.flame.visible = this.ab > 0.03;
-    this.flame.scale.set(0.8 + this.ab * 0.3, 0.8 + this.ab * 0.3, 1 + this.ab * 4.5 * (0.9 + Math.random() * 0.2));
+    this.flame.visible = this.phase === 'fly' || this.phase === 'land' || (this.phase === 'cat' && this.t > CAT_HOLD);
+    this.flame.scale.set(0.8 + this.ab * 0.3, 0.8 + this.ab * 0.3, (1.2 + (p.throttle > 0 ? p.throttle : 0) * 1.5 + this.ab * 4.5) * (0.9 + Math.random() * 0.2));
     this.gear.visible = this.phase === 'cat' || this.phase === 'wire' || (this.phase === 'land' && (this.toGo ?? 1e4) < 3000);
     const C = g.carrierDeck;
     if (this.phase === 'cat') return this._cat(dt, p, C);
@@ -279,7 +409,7 @@ export class Jet {
     if (this.ran >= C.stroke || p.forwardSpeed >= APPROACH_V + 7) {
       this.phase = 'fly';
       this.climb = 12;
-      g.ui.toast('Off the bow! W/S for speed, Shift for the afterburner, E over water to land', 3200);
+      g.ui.toast('Off the bow! W/S for speed, Shift for full burn, E over water to land', 3200);
     }
   }
 

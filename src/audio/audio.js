@@ -1,5 +1,5 @@
 // All sound is synthesized with the Web Audio API (no audio files):
-// a two-stroke outboard engine, water lapping and hull splash, canal reverb
+// a two-stroke outboard engine (and the carrier's rocket plane: _rocketVoice), water lapping and hull splash, canal reverb
 // that grows between close walls, distant church bells, gulls, pigeon flutter,
 // and soft bumps.
 
@@ -156,6 +156,48 @@ export class AudioEngine {
     this.ePropLFO.start(); this.ePropBuzz.start();
   }
 
+  // a rocket engine (the carrier's rocket plane: engineSound.rocket), built the first time one runs: no turbine
+  // whine, only fire. A harsh broad roar shaking with a fast ragged flutter, a deep rumble under it and a constant
+  // crackle on top, all opening up with the throttle and harder still with Shift
+  _buildRocket() {
+    const ctx = this.ctx, R = (this.rocket = {});
+    const ragged = (hz, depth, into) => { // a random wobble (low-passed noise) on a gain
+      const n = this._loop(this.white), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = hz;
+      const d = ctx.createGain(); d.gain.value = depth;
+      n.connect(lp).connect(d).connect(into.gain);
+    };
+    const roar = this._loop(this.white);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 50;
+    R.lp = ctx.createBiquadFilter(); R.lp.type = 'lowpass'; R.lp.Q.value = 0.3;
+    const shaper = ctx.createWaveShaper(), curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(x * 3); }
+    shaper.curve = curve; // (driven hard: the roar's rasp)
+    const flutter = ctx.createGain(); flutter.gain.value = 1;
+    ragged(14, 0.5, flutter);
+    R.roarG = ctx.createGain(); R.roarG.gain.value = 0;
+    roar.connect(hp).connect(shaper).connect(R.lp).connect(flutter).connect(R.roarG).connect(this.engineBus);
+    const rum = this._loop(this.brown);
+    const rlp = ctx.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 160;
+    R.rumG = ctx.createGain(); R.rumG.gain.value = 0;
+    rum.connect(rlp).connect(R.rumG).connect(this.engineBus);
+    // the crackle: band-passed noise chopped by a fast random wobble
+    const cr = this._loop(this.white);
+    const cbp = ctx.createBiquadFilter(); cbp.type = 'bandpass'; cbp.frequency.value = 2200; cbp.Q.value = 0.8;
+    const chop = ctx.createGain(); chop.gain.value = 0;
+    ragged(45, 3.5, chop);
+    R.crG = ctx.createGain(); R.crG.gain.value = 0;
+    cr.connect(cbp).connect(chop).connect(R.crG).connect(this.engineBus);
+  }
+
+  _rocketVoice(t, rpm, boost, on) {
+    if (!this.rocket) { if (!on) return; this._buildRocket(); }
+    const R = this.rocket, r = Math.max(0, Math.min(1.2, rpm));
+    R.lp.frequency.setTargetAtTime(700 + r * 2400 + boost * 1500, t, 0.25);
+    R.roarG.gain.setTargetAtTime(on ? 0.14 + r * 0.3 + boost * 0.18 : 0, t, 0.3);
+    R.rumG.gain.setTargetAtTime(on ? 0.35 + r * 0.4 + boost * 0.5 : 0, t, 0.35);
+    R.crG.gain.setTargetAtTime(on ? 0.04 + r * 0.05 + boost * 0.1 : 0, t, 0.3);
+  }
+
   _buildWater() {
     const ctx = this.ctx;
     const lap = this._loop(this.brown);
@@ -197,7 +239,9 @@ export class AudioEngine {
     this.eOsc.frequency.setTargetAtTime(f * 2, t, 0.05);
     this.eSub.frequency.setTargetAtTime(f, t, 0.05);
     this.eLP.frequency.setTargetAtTime((260 + rpm * 2600 + (boat.boosting ? 900 : 0)) * (es.tone ?? 1), t, 0.08);
-    const off = boat.spec && boat.spec.noEngine;
+    // (the rocket plane has a voice of its own instead: _rocketVoice)
+    const off = boat.spec && (boat.spec.noEngine || es.rocket);
+    this._rocketVoice(t, rpm, boat.boosting ? 1 : 0, !!es.rocket);
     this.eGain.gain.setTargetAtTime(off ? 0 : (0.1 + rpm * 0.32) * (es.gain ?? 1), t, 0.15);
     this.eRumble.frequency.setTargetAtTime(26 + rpm * 20, t, 0.1);
     this.eRumbleG.gain.setTargetAtTime(off || !es.rumble ? 0 : (0.3 + rpm * 0.4) * es.rumble, t, 0.2);
@@ -209,7 +253,8 @@ export class AudioEngine {
     }
 
     const s = boat.speed;
-    this.splashGain.gain.setTargetAtTime(Math.min(0.35, s * s * 0.006), t, 0.15);
+    // (the hull's splash only on the water: up in the air there's none)
+    this.splashGain.gain.setTargetAtTime((boat.lift || 0) > 3 ? 0 : Math.min(0.35, s * s * 0.006), t, 0.15);
     const lap = 0.22 + 0.12 * Math.sin(this.t * 0.37) * Math.sin(this.t * 0.23 + 1);
     this.lapGain.gain.setTargetAtTime(lap, t, 0.3);
 

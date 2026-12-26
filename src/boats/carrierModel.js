@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { hull } from './models.js';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { WINDOW_GLOW } from '../environment/nightLights.js';
-import { modelJet } from './jet.js';
+import { modelJet, JET } from './jet.js';
 import { modelHeli, modelRotor, ROTOR } from './cruiseHeli.js';
 
 const DECK = 21; // m: the flight deck above the waterline
@@ -29,6 +29,27 @@ export const DECK_OUTLINE = [
   [-30, -188], [28, -188], [40, -120], [46, -40], [46, 20], [40, 60], [30, 110], [26, 150], [18, 186], [-14, 190],
   [-28, 170], [-38, 120], [-41, 40], [-41, -60], [-38, -140],
 ];
+
+/** is (x, z) inside the polygon `poly` ([[x, z], ...])? */
+export function inPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** where a parked aircraft (hw m either side, hl m fore and aft, turned by yaw) can stand at (x, z) with all of it
+ *  on the deck, a metre in from the edge: slid in toward the middle as far as it takes, since the deck narrows
+ *  toward the bow and stern */
+function onDeck(x, z, yaw, hw, hl) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), W = hw + 1, H = hl + 1;
+  const fits = (px) => [[-W, -H], [W, -H], [W, H], [-W, H], [0, H], [0, -H], [W, 0], [-W, 0]]
+    .every(([u, v]) => inPoly(px + u * c + v * s, z - u * s + v * c, DECK_OUTLINE));
+  for (let k = 0; k < 60; k++, x -= Math.sign(x) * 0.5) if (fits(x)) break;
+  return x;
+}
 let WINS = null, glowGeo = null;
 
 // along the landing line: a point s m from the stern end, o m to its right (starboard)
@@ -68,11 +89,24 @@ export function modelCarrier(b) {
 
   const at = (y) => DECK + y; // heights over the deck
   const mark = (cx, cz, dx, dz, hl, hw, c, h = 0.04) => b.obox(cx, cz, dx, dz, hl, hw, DECK, DECK + h, c);
+  // a painted line kept on the deck: cut into metre lengths, only the runs lying wholly on the deck (half a metre
+  // in from its edge) drawn, since the angled landing lines cross the narrowing stern and bow
+  const onDeckAt = (x, z) => inPoly(x, z, DECK_OUTLINE);
+  const markOn = (cx, cz, dx, dz, hl, hw, c) => {
+    const n = Math.max(1, Math.ceil(hl * 2)), step = (2 * hl) / n, px = -dz, pz = dx, w = hw + 0.5;
+    const ok = (t) => [-w, w].every((u) => onDeckAt(cx + dx * t + px * u, cz + dz * t + pz * u));
+    let run = null;
+    for (let i = 0; i <= n; i++) {
+      const t0 = -hl + i * step, good = i < n && ok(t0) && ok(t0 + step);
+      if (good && run === null) run = t0;
+      if (!good && run !== null) { const m = (run + t0) / 2; mark(cx + dx * m, cz + dz * m, dx, dz, (t0 - run) / 2, hw, c); run = null; }
+    }
+  };
   const ld = [Math.sin(ANG), Math.cos(ANG)];
   // the landing deck: white edges, a dashed centreline, a red-and-white foul line to starboard, the wires
-  for (const o of [-12, 12]) { const [x, z] = LAND(118, o); mark(x, z, ld[0], ld[1], 112, 0.3, white); }
-  for (let s = 10; s < 225; s += 9) { const [x, z] = LAND(s); mark(x, z, ld[0], ld[1], 2.2, 0.25, white); }
-  for (let s = 30, k = 0; s < 215; s += 5, k++) { const [x, z] = LAND(s, -15); mark(x, z, ld[0], ld[1], 2.5, 0.25, k % 2 ? white : red); }
+  for (const o of [-12, 12]) { const [x, z] = LAND(118, o); markOn(x, z, ld[0], ld[1], 112, 0.3, white); }
+  for (let s = 10; s < 225; s += 9) { const [x, z] = LAND(s); markOn(x, z, ld[0], ld[1], 2.2, 0.25, white); }
+  for (let s = 30, k = 0; s < 215; s += 5, k++) { const [x, z] = LAND(s, -15); markOn(x, z, ld[0], ld[1], 2.5, 0.25, k % 2 ? white : red); }
   for (const s of [57, 67, 77, 87]) {
     const [x, z] = LAND(s);
     b.obox(x, z, Math.cos(ANG), -Math.sin(ANG), 13, 0.06, DECK, DECK + 0.14, steel); // a wire across the deck
@@ -153,11 +187,11 @@ export function modelCarrier(b) {
   for (let k = 0; k < 5; k++) jets.push([27, 102 + k * 15, -0.85, true]);
   jets.push([10, CARRIER.cat.z0 + 6, 0, false]);
   jets.push([-30, 112, 0.6, false], [-31, 128, 0.6, true]);
-  for (const [x, z, yaw, folded] of jets) b.withPlacement(x, DECK, z, yaw, () => modelJet(b, { folded }));
+  for (const [x, z, yaw, folded] of jets) b.withPlacement(onDeck(x, z, yaw, folded ? 3.2 : JET.span / 2, JET.L / 2), DECK, z, yaw, () => modelJet(b, { folded }));
   // the helicopters by the island (the middle one's rotor turns: carrier.js), their blades parked on the others
   const pal = { body: '#6b737a', trim: '#4b5157' };
   for (const [x, z, yaw, rotor] of [[-26, -8, 0.25, true], [...CARRIER.heli, false], [-27, -56, 0.3, true]]) {
-    b.withPlacement(x, DECK, z, yaw, () => {
+    b.withPlacement(onDeck(x, z, yaw, 1.6, 6.5), DECK, z, yaw, () => {
       modelHeli(b, pal);
       if (rotor) b.withPlacement(ROTOR[0], ROTOR[1], ROTOR[2], 0.4, () => modelRotor(b, 5.4, 0.16));
     });

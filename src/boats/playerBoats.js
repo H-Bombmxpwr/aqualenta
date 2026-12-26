@@ -20,7 +20,7 @@ import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelLiner, LINER, linerGlow } from './liner.js';
 import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
 import { modelCarrier, CARRIER, carrierGlow } from './carrierModel.js';
-import { modelJet, JET } from './jet.js';
+import { modelRocketPlane, JET } from './jet.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
@@ -445,23 +445,24 @@ PLAYER_BOATS.carrier = {
   engineSound: { pitch: 0.28, tone: 0.25, gain: 2.4, rumble: 1 },
 };
 
-// the carrier's jet (E on the carrier): never chosen, only launched; it lands back on the carrier (boats/jet.js)
+// the carrier's rocket plane (E on the carrier; 'jet' in the code): never chosen, only launched; it lands back on
+// the carrier (boats/jet.js)
 PLAYER_BOATS.jet = {
   noFigurehead: true,
-  name: 'Jet',
+  name: 'Rocket plane',
   blurb: '',
   model: (b) => {
-    modelJet(b, { gear: false, canopy: false }); // (the gear and a see-through canopy are the flight's own parts: Jet)
+    modelRocketPlane(b, { gear: false, canopy: false }); // (the gear and a see-through canopy are the flight's own parts: Jet)
     return {
       sternZ: -7.5, gunwale: 2.4, deckY: 2.4, noOutboard: true, searchlight: [0, 1.3, 5.2],
-      driver: [0, 2.3, 2.4], eye: [0, 3.5, 4.2], // (you: in the canopy, just ahead of the pilot's head, over the nose)
+      driver: [0, 1.9, 3.7], eye: [0, 3.3, 4.7], // (you: in the canopy, just ahead of the pilot's head, over the nose)
     };
   },
   thrust: 5, linDrag: 0.04, quadDrag: dragFor(60, 5, 0.04), spool: 1.2, latDrag: 1.6, turn: 0.42, response: 2.4, speedDamp: 0,
-  hull: [[0, 7.5], [1, 4], [-1, 4], [4.8, -3.6], [-4.8, -3.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 4.8, length: JET.L, camDist: 24, camHeight: 6.5, build: 0.8,
+  hull: [[0, 7.5], [1, 4], [-1, 4], [3.4, -2.6], [-3.4, -2.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 3.4, length: JET.L, camDist: 24, camHeight: 6.5, build: 0.8,
   hidden: true,
   pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
-  engineSound: { pitch: 1.6, tone: 2.2, gain: 1.6, rumble: 0.6 },
+  engineSound: { rocket: true }, // (a rocket's roar, rumble and crackle: audio.js _rocketVoice)
 };
 
 // collision mass (kg) and yaw inertia from each hull's size (see physics/mass.js)
