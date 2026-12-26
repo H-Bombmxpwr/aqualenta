@@ -11,6 +11,7 @@ import { WINDOW_GLOW } from '../environment/nightLights.js';
 import { LOOKS } from '../environment/weather.js';
 import { TIDE } from '../environment/tide.js';
 import { BoatScene, openRun } from './boatScene.js';
+import { SEAS } from '../physics/extras.js';
 
 const L = IRON.L, HB = IRON.beam / 2;
 const SPEED = 7; // m/s, ~14 kn: about her best, laden
@@ -152,6 +153,18 @@ export class IronStorm extends BoatScene {
     this.wallRoot = new THREE.Group();
     this.wallRoot.add(this.wall);
     g.scene.add(this.ship, this.seaRoot, this.wallRoot);
+    // the three sisters are real water to every other boat out there: they ride up over them (physics/extras.js SEAS),
+    // and get carried along (play). The last wave isn't: it's for her alone
+    const off = bs * 60;
+    this.seaFn = (px, pz) => {
+      const R0 = this.seaRoot;
+      if (!R0.visible) return 0;
+      const dx = px - R0.position.x, dz = pz - R0.position.z, sh = Math.sin(this.h), ch = Math.cos(this.h);
+      const u = dx * sh + dz * ch, xl = dx * ch - dz * sh + off;
+      if (u < -80 || u > 230 || Math.abs(xl) > 150) return 0;
+      return Math.max(0, ease((150 - Math.abs(xl)) / 75) * waveH(u, 0) - 0.6);
+    };
+    SEAS.push(this.seaFn);
     this.said = false; this.crashed = false; this.flash = false;
     this.along = 0; this.at = [x0, z0, bh];
   }
@@ -180,6 +193,11 @@ export class IronStorm extends BoatScene {
     this.seaRoot.position.set(x + fx * zc, y, z + fz * zc);
     this.seaRoot.rotation.y = this.h;
     this.seaRoot.visible = t > 1 && zc < L + 300;
+    // a boat caught on one (yours, watching someone else's) is shoved along with it as it lifts her, more the higher
+    if (this.watching && this.seaRoot.visible) {
+      const p = g.player, up = p.lift > 0.6 ? 0 : this.seaFn(p.x, p.z);
+      if (up > 0.5) { const k = Math.min(9, up * 0.8) * dt; p.vx += fx * k; p.vz += fz * k; }
+    }
     // the wall, off her far beam, coming on
     const [wc, wh] = rogue(t);
     this.wallRoot.position.set(x + rx * wc, y - 0.5, z + rz * wc);
@@ -266,6 +284,8 @@ export class IronStorm extends BoatScene {
   /** over (BoatScene.finish, or a watcher's stopWatching) */
   end() {
     this.g.scene.remove(this.ship, this.seaRoot, this.wallRoot);
+    const i = SEAS.indexOf(this.seaFn);
+    if (i >= 0) SEAS.splice(i, 1);
     this.g.weather.downpour = 0;
     this.ship.children[0].geometry.dispose(); // (the glow's and the heaps' geometry are shared)
     this.mat.dispose(); this.lights.dispose();

@@ -17,6 +17,7 @@ import { modelFanProp, modelFanRudder, FAN } from './fanboat.js';
 import { applyPaint, buildDecor, buildFigurehead } from './paint.js';
 import { modelLion } from '../missions/lions.js';
 import { settings } from '../core/settings.js';
+import { SEAS, seaLift } from '../physics/extras.js';
 
 const REVERSE = 0.45;
 const BOOST_THRUST = 1.6; // thrust multiplier while boosting
@@ -570,6 +571,15 @@ export class PlayerBoat {
     const hSt = swell(this.x - fx * hl, this.z - fz * hl, t) * amp;
     const hL = swell(this.x + rx * hb, this.z + rz * hb, t) * amp;
     const hR = swell(this.x - rx * hb, this.z - rz * hb, t) * amp;
+    // a raised sea (a big wave rolling through: physics/extras.js), ridden in full by every hull, however heavy
+    let lift = 0, liftRoll = 0;
+    if (SEAS.length) {
+      const eB = seaLift(this.x + fx * hl, this.z + fz * hl), eS = seaLift(this.x - fx * hl, this.z - fz * hl);
+      const eL = seaLift(this.x + rx * hb, this.z + rz * hb), eR = seaLift(this.x - rx * hb, this.z - rz * hb);
+      pitchT -= Math.atan2(eB - eS, hl * 2);
+      liftRoll = Math.atan2(eL - eR, hb * 2);
+      lift = (eB + eS + eL + eR) * 0.25;
+    }
     pitchT -= Math.atan2(hBow - hSt, hl * 2) * (1 - 0.5 * plane); // planing skims over the chop
     // turns: centripetal acceleration, inward when planing, slightly outward when slow
     const aLat = this.yawRate * vf;
@@ -577,7 +587,7 @@ export class PlayerBoat {
     let rollT = -sp.bank * Math.max(-0.32, Math.min(0.32, aLat * 0.021 * lean));
     rollT += Math.max(-0.06, Math.min(0.06, vl * 0.03)); // side-slip trips the chine
     rollT -= 0.012 * this.throttle * (1 - plane); // prop torque at low speed
-    rollT += Math.atan2(hL - hR, hb * 2) * 0.8;
+    rollT += Math.atan2(hL - hR, hb * 2) * 0.8 + liftRoll;
     // the wind heels a sailboat away from it, hardest close-hauled with the sheet in
     if (sp.sail) {
       const w = windRel(this.heading);
@@ -593,7 +603,7 @@ export class PlayerBoat {
       this.pitch += (pitchT * 0.25 - this.pitch) * k;
       this.roll += (rollT * 0.25 - this.roll) * k;
       this.pitchVel = this.rollVel = 0;
-      this.heave += ((hBow + hSt + hL + hR) * 0.25 * 0.3 - this.heave) * Math.min(1, dt * 0.8);
+      this.heave += ((hBow + hSt + hL + hR) * 0.25 * 0.3 + lift - this.heave) * Math.min(1, dt * (lift ? 3 : 0.8));
       this.buzz = 0;
       return;
     }
@@ -607,7 +617,7 @@ export class PlayerBoat {
     this.roll = Math.max(-rl, Math.min(rl, this.roll));
 
     // heave: ride the swell, lift a little when planing, buzz at speed
-    const heaveT = (hBow + hSt + hL + hR) * 0.25 + 0.05 * plane * sp.trim;
+    const heaveT = (hBow + hSt + hL + hR) * 0.25 + lift + 0.05 * plane * sp.trim;
     this.heave += (heaveT - this.heave) * Math.min(1, dt * 5);
     this.buzz = s > 7 ? Math.sin(t * 23) * 0.003 * Math.min(2, s / 10) : 0;
   }

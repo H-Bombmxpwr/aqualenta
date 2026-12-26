@@ -1237,7 +1237,8 @@ export class Game {
       for (const o of d.obstaclesW) obs.push(o);
       for (const m of d.mooredBodies) moor.push(m);
     });
-    if (!(p.lift > 2)) for (const o of EXTRA_OBSTACLES) if (Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 200) obs.push(o);
+    // (the edge of land a scene left is no wall to the duck boat: it drives up onto it)
+    if (!(p.lift > 2)) for (const o of EXTRA_OBSTACLES) if (Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 200 && !(o.land && p.type === 'duck')) obs.push(o);
     const ctrl = this.autopilot.enabled
       ? this.autopilot.drive(p, { bodies: [...this.traffic.boats, ...moor], obstacles: obs }, STEP)
       : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };

@@ -11,7 +11,7 @@ import { TIDE } from '../environment/tide.js';
 import { LOOKS } from '../environment/weather.js';
 import { sdfWorld } from '../world/layout.js';
 import { rngFrom } from '../core/rng.js';
-import { EXTRA_OBSTACLES, MAP_MARKS } from '../physics/extras.js';
+import { EXTRA_OBSTACLES, MAP_MARKS, GROUNDS } from '../physics/extras.js';
 import { BoatScene } from './boatScene.js';
 
 const R = 34; // m: the island's beach, out to the waterline
@@ -23,13 +23,10 @@ const WALK = 3.2; // s: then up the beach to their camp, to sit by the fire
 const SEE = 900; // m: watching someone else's, as close as this you're in its weather too
 const ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 
-/** the island, seeded by where it is: a green hump of palms in a ring of sand, a few rocks on the beach (three of them
- *  against the wreck's bilge, h the way she comes in; sd the side of her the castaways are on, +1 her port (local
- *  +x), -1 starboard; the rocks go on the other) */
-function islandGeometry(x, z, h, sd) {
+/** the island's lie of the land, seeded by where it is: h0(r, a) its height over the water r m out from the middle
+ *  at bearing a (atan2 of x, z from it), and the seeded rnd it goes on to place its palms and rocks with */
+function relief(x, z) {
   const rnd = rngFrom(Math.round(x), Math.round(z), 0x15e);
-  const b = new MeshBuilder(false), grass = col('#5d8a3a'), sand = col('#e2cf9c'), wet = col('#b8a679'), trunk = col('#8a6a48');
-  const frond = col('#3f7a2e'), rock = col('#7d7a72');
   const bump = [0, 1, 2, 3, 4].map(() => [rnd() * 6.28, 0.1 + rnd() * 0.2]);
   const h0 = (r, a) => {
     const n = 1 + bump.reduce((s, [p, k]) => s + Math.sin(a * 2 + p) * k * 0.5, 0);
@@ -37,6 +34,16 @@ function islandGeometry(x, z, h, sd) {
     if (r < R) return 2.2 * (1 - (r - 20) / (R - 20));
     return -2 * (r - R) / 8;
   };
+  return { rnd, h0 };
+}
+
+/** the island, seeded by where it is: a green hump of palms in a ring of sand, a few rocks on the beach (three of them
+ *  against the wreck's bilge, h the way she comes in; sd the side of her the castaways are on, +1 her port (local
+ *  +x), -1 starboard; the rocks go on the other) */
+function islandGeometry(x, z, h, sd) {
+  const { rnd, h0 } = relief(x, z);
+  const b = new MeshBuilder(false), grass = col('#5d8a3a'), sand = col('#e2cf9c'), wet = col('#b8a679'), trunk = col('#8a6a48');
+  const frond = col('#3f7a2e'), rock = col('#7d7a72');
   const RS = [0, 4, 8, 12, 16, 20, 24, 28, R, R + 8], NA = 36;
   for (let i = 0; i < RS.length - 1; i++) for (let k = 0; k < NA; k++) {
     const a0 = (k / NA) * Math.PI * 2, a1 = ((k + 1) / NA) * Math.PI * 2, r0 = RS[i], r1 = RS[i + 1];
@@ -175,8 +182,12 @@ export class IsleView {
     this.wreck.rotation.set(-0.1, h, 0.24); // (bow up the beach, heeled over on her bilge and the rocks)
     this.camp = new Camp(g, x, z, h, sd, this.mat); // (the pair by their fire)
     g.scene.add(this.island, this.wreck);
-    this.obstacle = { x, z, r: R - 3 }; // (solid: you run aground on it too)
+    this.obstacle = { x, z, r: R - 3, land: true }; // (solid: you run aground on it too; the duck boat drives up it)
     this.mark = { x, z, r: R, kind: 'isle' }; // (and on the maps)
+    // ground for the duck boat's wheels and the helicopter's skids
+    const { h0 } = relief(x, z);
+    this.ground = (px, pz) => { const dx = px - x, dz = pz - z, r = Math.hypot(dx, dz); return r < R + 4 ? TIDE.h + h0(r, Math.atan2(dx, dz)) : -Infinity; };
+    GROUNDS.push(this.ground);
     MAP_MARKS.push(this.mark);
     EXTRA_OBSTACLES.push(this.obstacle);
   }
@@ -190,6 +201,8 @@ export class IsleView {
     const i = EXTRA_OBSTACLES.indexOf(this.obstacle);
     if (i >= 0) EXTRA_OBSTACLES.splice(i, 1);
     const m = MAP_MARKS.indexOf(this.mark);
+    const gi = GROUNDS.indexOf(this.ground);
+    if (gi >= 0) GROUNDS.splice(gi, 1);
     if (m >= 0) MAP_MARKS.splice(m, 1);
   }
 }

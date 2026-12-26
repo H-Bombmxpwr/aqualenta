@@ -101,22 +101,22 @@ export function modelTourBoat(b, { wreck = false } = {}) {
 }
 
 // the two aboard (castaways to be): a lanky first mate in a red shirt and a white bucket hat, and his stout captain
-// in a blue shirt and a peaked cap. castaway(b, who, sit) builds one ('mate' or 'captain') into b at its placement,
+// in a blue shirt and a black peaked cap over white hair. castaway(b, who, sit) builds one ('mate' or 'captain') into b at its placement,
 // on his feet or sitting (hips 0.45 m up, as on a log), at the origin, facing +z; castaways(b) the pair side by
 // side, standing. castawayGeometry(who, sit) and castawaysGeometry(): the same on their own (shared, never disposed)
 const PEOPLE = {
   mate: {
-    w: 0.34, d: 0.2, leg: 0.88, body: 0.62, shirt: '#c8312b', trousers: '#ece8dc',
+    w: 0.34, d: 0.2, leg: 0.88, body: 0.62, shirt: '#c8312b', trousers: '#ece8dc', hair: '#3a2a1c',
     hat: (b, y) => { const c = col('#f2efe6'); b.box(-0.2, y, -0.2, 0.2, y + 0.04, 0.2, c); b.box(-0.13, y + 0.04, -0.13, 0.13, y + 0.16, 0.13, c); },
   },
   captain: {
-    w: 0.56, d: 0.36, leg: 0.78, body: 0.66, shirt: '#2f5f9e', trousers: '#b9a77e',
-    hat: (b, y) => { b.box(-0.14, y, -0.14, 0.14, y + 0.1, 0.14, col('#1d1d1d')); b.box(-0.16, y + 0.1, -0.16, 0.16, y + 0.16, 0.16, col('#f4f2ec')); b.box(-0.12, y, 0.12, 0.12, y + 0.03, 0.26, col('#141414')); },
+    w: 0.56, d: 0.36, leg: 0.78, body: 0.66, shirt: '#2f5f9e', trousers: '#b9a77e', hair: '#ecebe6', // (white-haired)
+    hat: (b, y) => { const k = col('#1b1b1d'); b.box(-0.14, y, -0.14, 0.14, y + 0.1, 0.14, k); b.box(-0.16, y + 0.1, -0.16, 0.16, y + 0.16, 0.16, k); b.box(-0.12, y, 0.12, 0.12, y + 0.03, 0.26, k); },
   },
 };
 export function castaway(b, who, sit = false) {
   const { w, d, leg, body, hat } = PEOPLE[who], shirt = col(PEOPLE[who].shirt), trousers = col(PEOPLE[who].trousers);
-  const skin = col('#d9a77f'), hair = col('#3a2a1c');
+  const skin = col('#d9a77f'), hair = col(PEOPLE[who].hair);
   const hip = sit ? 0.45 : leg;
   for (const sg of [-1, 1]) {
     const x = sg * w * 0.28;
@@ -140,6 +140,7 @@ export function castaway(b, who, sit = false) {
   const hy = hip + body + 0.04;
   b.box(-0.11, hy, -0.11, 0.11, hy + 0.26, 0.11, skin); // head
   b.box(-0.115, hy + 0.12, -0.115, 0.115, hy + 0.27, -0.05, hair);
+  for (const sg of [-1, 1]) b.box(sg * 0.112 - 0.012, hy + 0.1, -0.11, sg * 0.1 + 0.018, hy + 0.24, 0.03, hair); // (and over the ears, under the hat)
   hat(b, hy + 0.24);
 }
 

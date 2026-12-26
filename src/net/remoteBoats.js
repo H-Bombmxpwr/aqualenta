@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { settings } from '../core/settings.js';
+import { seaLift } from '../physics/extras.js';
 
 const DELAY = 0.15; // s behind the newest position: two packets' worth, to slide between
 const KEEP = 1.2; // s of history kept
@@ -139,7 +140,7 @@ export class RemoteBoat {
     // a little pitch and roll from speed and the swell, as your own boat has
     B.pitch = -Math.min(0.08, b.speed * 0.004) + Math.sin(B.time * 1.3 + this.id) * 0.01;
     B.roll = Math.sin(B.time * 0.9 + this.id * 2) * 0.015;
-    B.heave = Math.sin(B.time * 1.1 + this.id) * 0.04;
+    B.heave = Math.sin(B.time * 1.1 + this.id) * 0.04 + (lift > 0.6 ? 0 : seaLift(x, z)); // (and up over a big wave rolling through)
     if (B.navOn !== night) B.setNight(night);
     B.updateVisual(dt);
     // the name: hidden far off, and under water (a dived sub shows only on the map)

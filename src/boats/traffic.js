@@ -8,7 +8,7 @@
 // shoved by collisions (physics/collide.js) and they bounce off the quays.
 // Now and then one launches out of a shipyard's boatshed; they spawn and
 // despawn out of sight.
-import { EXTRA_OBSTACLES } from '../physics/extras.js';
+import { EXTRA_OBSTACLES, SEAS, seaLift } from '../physics/extras.js';
 import { TIDE } from '../environment/tide.js';
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
@@ -411,7 +411,7 @@ export class Traffic {
       const s = Math.max(0, b.speed);
       const pitch = b.spec.spray ? -Math.min(0.07, s * 0.007) : 0;
       const bl = b.rx !== undefined && Math.abs(b.rx - b.x) + Math.abs(b.rz - b.z) < 30;
-      b.root.position.set(bl ? b.rx : b.x, TIDE.h + Math.sin(b.phase * 1.4) * 0.03, bl ? b.rz : b.z);
+      b.root.position.set(bl ? b.rx : b.x, TIDE.h + Math.sin(b.phase * 1.4) * 0.03 + (SEAS.length ? seaLift(b.x, b.z) : 0), bl ? b.rz : b.z); // (up over a big wave)
       let heel = 0;
       if (b.spec.sail) {
         // sail on the side away from the wind (the rig is baked to +x), heeled over

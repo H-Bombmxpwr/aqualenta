@@ -10,6 +10,7 @@ import { toGrid, slabSdfGrid } from '../world/layout.js';
 import { islandsNear, islandHeight } from '../world/islandLayout.js';
 import { regionSdf } from '../world/regions/index.js';
 import { TIDE } from '../environment/tide.js';
+import { groundLift } from '../physics/extras.js';
 
 const L = 9.4;
 const CLIMB = 9; // m: higher ground than this is a wall
@@ -73,12 +74,12 @@ export function modelDuckboat(b) {
   };
 }
 
-/** ground height (m above the datum) under a world point: islands only; -9 off them */
+/** ground height (m above the datum) under a world point: islands (and land a scene left: physics/extras.js); -9 off them */
 export function groundAt(x, z) {
   const [gx, gz] = toGrid(x, z);
   let h = -9;
   for (const isl of islandsNear(gx, gz, 1)) h = Math.max(h, islandHeight(isl, gx, gz));
-  return h;
+  return Math.max(h, groundLift(x, z));
 }
 
 /** the duck boat's walls: the city's quays, the regions, and ground too high or steep to climb */
@@ -87,6 +88,8 @@ export function duckSdf(x, z) {
   let d = Math.min(slabSdfGrid(gx, gz), regionSdf(gx, gz));
   if (d < -2) return d;
   for (const isl of islandsNear(gx, gz, 1)) d = Math.min(d, (CLIMB - islandHeight(isl, gx, gz)) * 1.4);
+  const gl = groundLift(x, z);
+  if (gl > -9) d = Math.min(d, (CLIMB - gl) * 1.4);
   return d;
 }
 
