@@ -224,7 +224,7 @@ export const CHECKS = [
     await reset(page);
   }],
 
-  ['L then 5: the Iron Runner; the cinematic camera offers its storm: a gale, its song from 27 s, the searchlight out, it sinks and you are back in your own boat', async (page) => {
+  ['L then 5: the Iron Runner; the cinematic camera offers its storm: a gale, its song from 60 s, the searchlight out, it sinks and you are back in your own boat', async (page) => {
     const st = () => page.ev(`JSON.stringify((() => { const g = ${G}, S = g.ironStorm, m = g.ironMusic;
       return { type: g.player.type, active: S.active, storm: g.weather.kind, song: m.playing, at: m.el ? +m.el.currentTime.toFixed(1) : -1, lamp: g.searchlight.on, lit: g.searchlight.light.intensity, shown: g.player.root.visible, fish: g._canFish, t: S.t }; })())`).then(JSON.parse);
     await teleport(page, 'lake');
@@ -242,7 +242,7 @@ export const CHECKS = [
     await page.ev(`(document.querySelector('#voyage button[data-v=yes]').click(), 1)`);
     await sleep(3000);
     s = await st();
-    ok(s.active && s.storm === 'storm' && s.song && s.at >= 27 && !s.lamp && s.lit === 0 && !s.shown, `the scene should play in a storm, its song from 27 s in, the searchlight out: ${j(s)}`);
+    ok(s.active && s.storm === 'storm' && s.song && s.at >= 60 && !s.lamp && s.lit === 0 && !s.shown, `the scene should play in a storm, its song from 60 s in, the searchlight out: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 40000, 'the Iron Runner to sink');
     s = await st();
     ok(s.type === 'dinghy' && s.storm === 'clear' && !s.song && s.lamp && s.shown, `after it, back in your own boat, the weather and searchlight as they were: ${j(s)}`);

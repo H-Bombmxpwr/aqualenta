@@ -246,7 +246,7 @@ export class RemoteFx {
 const SONGS = {
   1: { clip: '/easter/boat-party.mp3' }, 2: { clip: '/easter/boat-beatle.mp3' }, 3: { clip: '/easter/boat-pirate.mp3' },
   4: { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false },
-  5: { clip: '/easter/boat-iron.mp3', startAt: 27, loop: false },
+  5: { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false },
 };
 const SONG_HEAR = 350; // m: past this another player's song isn't heard
 

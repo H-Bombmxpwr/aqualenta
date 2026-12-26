@@ -47,7 +47,7 @@ src/
   easter/            the hidden boats' extras (L): the party yacht's model, galleon.js (the black galleon and its
                      roll-over), partyMusic.js (their songs), and maidenVoyage.js, the hidden
                      liner's iceberg scene (cinematic camera in the liner, with public/easter/boat-crash.mp3), and ironStorm.js, the
-                     Iron Runner's storm (cinematic camera aboard it, with public/easter/boat-iron.mp3 from 27 s: a gale, three big
+                     Iron Runner's storm (cinematic camera aboard it, with public/easter/boat-iron.mp3 from 60 s: a gale, three big
                      waves from astern, a bow-first dive, the break, the stern keel up); while one plays (game.cutscene) it drives
                      the ship and the camera, and V ends it. Both turn the searchlight off and hide any lion while they play
   input/             keyboard, gamepad and touch, key bindings
