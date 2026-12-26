@@ -17,11 +17,13 @@ import { SeaHeli } from './seaHeli.js';
 import { CruiseHeli } from './cruiseHeli.js';
 import { Submarine } from './submarine.js';
 import { GalleonFlip } from '../easter/galleon.js';
+import { CarrierLaunch } from './carrier.js';
+import { Jet } from './jet.js';
 import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -56,6 +58,8 @@ export const QUIRKS = {
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
   yacht: { name: 'Party', text: 'The music and the dancers come with it. L: the hidden boats, or back to your boat.' },
   galleon: { name: 'Up is down', key: 'flip', text: 'E: it rolls right over and sails on upside down, masts under the water and keel to the sky, the view rolling with it; E again rolls it back. Its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
+  carrier: { name: 'Launch a jet', key: 'launch', text: 'E: a jet on the bow catapult is flung off the deck and you fly it: W/S for speed, Shift for the afterburner. E over open water brings the carrier to you, lined up to land: 1 guided (you line up, it holds the glide slope) or 2 automatic. Crash, and you are back aboard. B: the next big ship; V: back to your boat.' },
+  jet: { name: 'Carrier landing', key: 'land', text: 'Twice the seaplane and more: about 450 kn, 650 with Shift on the afterburner. It holds its height by itself. E over open water: the carrier comes to you, then 1 for a guided landing, 2 for an automatic one. Fly into anything and you are back on the carrier.' },
   yellowsub: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up, as the other subs do; its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
 };
 

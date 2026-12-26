@@ -19,6 +19,8 @@ import { modelGarbageBarge } from './garbageBarge.js';
 import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelLiner, LINER, linerGlow } from './liner.js';
 import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
+import { modelCarrier, CARRIER, carrierGlow } from './carrierModel.js';
+import { modelJet, JET } from './jet.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
@@ -359,7 +361,7 @@ PLAYER_BOATS.liner = {
   engineSound: { pitch: 0.3, tone: 0.25, gain: 2.4, rumble: 1 },
 };
 /** the big ships B cycles through on a lake */
-export const BIG_SHIPS = ['barge', 'garbage', 'cruise', 'military'];
+export const BIG_SHIPS = ['barge', 'garbage', 'cruise', 'military', 'carrier'];
 
 // from the cruise ship (B again): the military submarine. Not in BOAT_ORDER: a big ship for the lakes, and it dives
 PLAYER_BOATS.military = {
@@ -423,6 +425,43 @@ PLAYER_BOATS.galleon = {
   heavy: true, openWaterOnly: true, hidden: true,
   pitchHz: 0.25, rollHz: 0.3, damp: 0.6, trim: 0.1, bank: 0.15,
   wake: { life: 22, spread: 0.32, scale: 4, churn: 0.6 },
+};
+
+// from the big ships (B): the 380 m aircraft carrier, twice the cruise ship; E launches its jet (boats/carrier.js)
+PLAYER_BOATS.carrier = {
+  lampMode: 'roof', // (the searchlight goes up on the island)
+  noFigurehead: true,
+  name: 'Aircraft carrier',
+  blurb: 'a 380 m carrier, its deck full of jets and helicopters: E flings one off the catapult and you fly it',
+  model: (b) => modelCarrier(b),
+  glow: carrierGlow, // the island's windows after dark
+  // ~30 kn flat out, a very long time getting there; turns like an island would
+  thrust: 0.8, linDrag: 0.008, quadDrag: dragFor(15.4, 0.8, 0.008), latDrag: 0.3, turn: 0.075, response: 0.2,
+  spool: 0.12, coastDrag: 0.025, reverse: 0.45,
+  hull: boxPts(CARRIER.L / 2, CARRIER.beam / 2), halfBeam: 30, length: CARRIER.L, camDist: 400, camHeight: 140, build: 1.4,
+  heavy: true, openWaterOnly: true,
+  pitchHz: 0.14, rollHz: 0.18, damp: 0.7, trim: 0.05, bank: 0.1,
+  wake: { life: 36, spread: 0.3, scale: 9, churn: 1 },
+  engineSound: { pitch: 0.28, tone: 0.25, gain: 2.4, rumble: 1 },
+};
+
+// the carrier's jet (E on the carrier): never chosen, only launched; it lands back on the carrier (boats/jet.js)
+PLAYER_BOATS.jet = {
+  noFigurehead: true,
+  name: 'Jet',
+  blurb: '',
+  model: (b) => {
+    modelJet(b, { gear: false, canopy: false }); // (the gear and a see-through canopy are the flight's own parts: Jet)
+    return {
+      sternZ: -7.5, gunwale: 2.4, deckY: 2.4, noOutboard: true, searchlight: [0, 1.3, 5.2],
+      driver: [0, 2.3, 2.4], eye: [0, 3.5, 4.2], // (you: in the canopy, just ahead of the pilot's head, over the nose)
+    };
+  },
+  thrust: 5, linDrag: 0.04, quadDrag: dragFor(60, 5, 0.04), spool: 1.2, latDrag: 1.6, turn: 0.42, response: 2.4, speedDamp: 0,
+  hull: [[0, 7.5], [1, 4], [-1, 4], [4.8, -3.6], [-4.8, -3.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 4.8, length: JET.L, camDist: 24, camHeight: 6.5, build: 0.8,
+  hidden: true,
+  pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
+  engineSound: { pitch: 1.6, tone: 2.2, gain: 1.6, rumble: 0.6 },
 };
 
 // collision mass (kg) and yaw inertia from each hull's size (see physics/mass.js)

@@ -21,7 +21,7 @@ export const BINDINGS = [
   ['chat', 'Enter', null, 'Chat (in a shared world)', 'do'],
   ['cycleBoat', 'KeyV', null, 'Next boat (in a big ship: back to yours)', 'drive'],
   ['favBoat', 'KeyR', null, 'Your saved boat', 'drive'],
-  ['barge', 'KeyB', null, 'Big-ship picker: barge, garbage barge, cruise ship, military submarine', 'drive'],
+  ['barge', 'KeyB', null, 'Big-ship picker: barge, garbage barge, cruise ship, military submarine, aircraft carrier', 'drive'],
   ['fish', 'KeyJ', null, 'Fish: cast, strike, reel', 'do'],
   ['trial', 'KeyT', null, 'Speed trial / cancel a job', 'do'],
   ['photo', 'KeyI', null, 'Photo mode', 'do'],

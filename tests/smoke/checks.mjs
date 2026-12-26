@@ -1,6 +1,6 @@
 // The smoke checks: each drives the running game through window.__game and throws if something's wrong.
 // They run in order, in one page, on one fixed world (see SEED in run.mjs).
-import { sleep } from './browser.mjs';
+import { sleep, toOpenWater } from './browser.mjs';
 
 const G = '__game';
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
@@ -259,6 +259,91 @@ export const CHECKS = [
     ok(!s.song && s.flip === 0, `out of the galleon its song stops: ${j(s)}`);
   }],
 
+  ['the aircraft carrier: on the B card; E catapults a jet off the bow, over twice the seaplane, Shift faster; lands itself back aboard; a crash puts you back on the carrier; the cameras follow', async (page) => {
+    const st = () => page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special || {}, B = g.carrierDeck.base, c = g.camera.position;
+      return JSON.stringify({ type: p.type, phase: S.phase, mode: S.mode, kn: +(p.forwardSpeed * 1.944).toFixed(0), lift: +(p.lift || 0).toFixed(1), flame: !!(S.flame && S.flame.visible),
+        base: B ? [Math.round(B.x), Math.round(B.z)] : null, toBase: B ? Math.round(Math.hypot(B.x - p.x, B.z - p.z)) : null, cam: Math.round(Math.hypot(c.x - p.x, c.y - (p.lift || 0), c.z - p.z)), x: Math.round(p.x), z: Math.round(p.z) }); })()`).then(JSON.parse);
+    const key = (type, code) => page.ev(`(window.dispatchEvent(new KeyboardEvent('${type}', { code: '${code}' })), 1)`);
+    const at = JSON.parse(await page.ev(`JSON.stringify({ x: ${G}.player.x, z: ${G}.player.z, h: ${G}.player.heading, tp: JSON.stringify(${G}._tpHistory || {}) })`));
+    try {
+      await teleport(page, 'lake');
+      await toOpenWater(page, 120);
+      await page.ev(`(${G}.action('barge'), 1)`);
+      const card = await page.ev(`[...document.querySelectorAll('#ship-pick button')].map((b) => b.dataset.v).join(',')`);
+      ok(/carrier/.test(card), `the B card has no carrier: ${j(card)}`);
+      await page.ev(`(${G}.ui.closeShipPick(), 1)`);
+      ok(await page.ev(`${G}.switchBoat('carrier')`), 'no room for the carrier on open water');
+      await sleep(800);
+      // first person: up in the bridge on the island, well over the deck
+      await page.ev(`(${G}.rig.setMode('cockpit'), 1)`);
+      await sleep(400);
+      const eye = await page.ev(`(async () => { const { TIDE } = await import('/src/environment/tide.js'); return +(${G}.camera.position.y - TIDE.h).toFixed(1); })()`);
+      ok(eye > 33 && eye < 40, `the carrier's first-person view isn't up in its bridge: ${eye} m over the water`);
+      await page.ev(`(${G}.rig.setMode('chase'), 1)`);
+      // E: on the catapult, then off the bow
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await sleep(600);
+      let s = await st();
+      ok(s.type === 'jet' && s.phase === 'cat' && Math.abs(s.lift - 21) < 0.5 && s.base, `E should put a jet on the catapult, the carrier left where it was: ${j(s)}`);
+      await sleep(4500);
+      s = await st();
+      ok(s.phase === 'fly' && s.lift > 21 && s.kn > 130, `the jet should be off the bow and flying: ${j(s)}`);
+      // full throttle: over twice the seaplane's 211 kn; Shift lights the afterburner for more
+      await throttle(page, 1);
+      await sleep(12000);
+      s = await st();
+      ok(s.kn > 430, `at full throttle the jet should pass twice the seaplane (422 kn): ${j(s)}`);
+      await key('keydown', 'ShiftLeft');
+      await sleep(5000);
+      const ab = await st();
+      await key('keyup', 'ShiftLeft');
+      ok(ab.kn > 560 && ab.flame, `Shift should light the afterburner and go faster: ${j(ab)}`);
+      // the cameras: first person in the canopy, cinematic shots kept near it (not cut off as it flashes past)
+      await page.ev(`(${G}.rig.setMode('cockpit'), 1)`);
+      await sleep(300);
+      s = await st();
+      ok(s.cam < 8, `the jet's first-person view isn't in its cockpit: ${j(s)}`);
+      await page.ev(`(${G}.rig.setMode('cinematic'), 1)`);
+      let far = 0;
+      for (let i = 0; i < 6; i++) { await sleep(500); far = Math.max(far, (await st()).cam); }
+      ok(far < 2500, `cinematic shots of the jet lose it: ${far} m away`);
+      await page.ev(`(${G}.rig.setMode('chase'), 1)`);
+      // E over open water: the card, 2 for the automatic landing; the carrier comes ahead and it lands itself on the wire
+      await throttle(page, 0);
+      await toOpenWater(page, 400);
+      let called = false;
+      for (let k = 0; k < 8 && !called; k++) {
+        await page.ev(`(${G}.player.heading = ${k} * Math.PI / 4, ${G}.action('ability'), 1)`);
+        await sleep(200);
+        await key('keydown', 'Digit2');
+        await sleep(300);
+        called = (await st()).phase === 'land';
+        if (!called) await page.ev(`(${G}.ui.closeShipPick(), 1)`);
+      }
+      s = await st();
+      ok(called && s.mode === 'auto' && s.toBase < 7000, `E then 2 should call the carrier ahead and start an automatic landing: ${j(s)}`);
+      const landAt = s.base;
+      const jetState = () => page.ev(`(() => { const S = ${G}.abilities.special; return JSON.stringify(S && { out: S.out, toGo: Math.round(S.toGo), msg: S.msg2, alt: Math.round(S.alt) }); })()`);
+      try { await page.waitFor(async () => (await st()).type === 'carrier', 180000, 'landing'); } catch { ok(false, `the automatic landing never put it down on the carrier: ${j(await st())} ${await jetState()}`); }
+      s = await st();
+      ok(s.type === 'carrier' && !s.base && Math.hypot(s.x - landAt[0], s.z - landAt[1]) < 2, `after the landing you should be driving the carrier, where it was: ${j(s)}`);
+      // a crash: back on the carrier
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await sleep(5500);
+      await page.ev(`(${G}.abilities.special.alt = 0.2, 1)`);
+      await sleep(600);
+      s = await st();
+      ok(s.type === 'carrier' && !s.base, `a crash should put you back on the carrier: ${j(s)}`);
+    } finally {
+      await key('keyup', 'ShiftLeft');
+      await throttle(page, 0);
+      await page.ev(`(${G}.ui.closeShipPick(), ${G}.rig.setMode('chase'), 1)`);
+      await reset(page);
+      // (back where it started, the teleports' memory too: the checks after this one go on from the same place as before)
+      await page.ev(`(() => { const g = ${G}, p = g.player; p.place(${at.x}, ${at.z}, ${at.h}); g._tpHistory = ${at.tp}; g.world.buildAllNow(p.x, p.z); g.rig.snap(p); return 1; })()`);
+    }
+  }],
+
   ['a submerged sub passes under a taxi but hits a cruise ship', async (page) => {
     // a real traffic boat of `type`, held still across the way `ahead` m in front
     const park = (type, ahead) => page.ev(`(() => { const g = ${G}, p = g.player, T = g.traffic; const x = p.x + Math.sin(p.heading) * ${ahead}, z = p.z + Math.cos(p.heading) * ${ahead}; const sh = T._create('${type}', [0, 0], [1, 0], 0.5, x, z); sh.heading = p.heading + Math.PI / 2; sh.pilot.update = () => ({ speed: 0, heading: sh.heading }); sh.smokeTest = true; sh.root.position.set(x, 0, z); sh.root.rotation.y = sh.heading; sh.root.updateMatrixWorld(true); return 1; })()`);
@@ -462,7 +547,7 @@ export const CHECKS = [
     await sleep(300);
     ok(await page.ev(`${G}.ui.shipPickOpen`), 'B did not open the big-ship picker');
     const n = await page.ev(`document.querySelectorAll('#ship-pick button').length`);
-    ok(n === 4, `the picker lists ${n} ships`);
+    ok(n === 5, `the picker lists ${n} ships`);
     await key('Digit1');
     await sleep(500);
     let s = await boatState(page);
@@ -645,14 +730,14 @@ export const CHECKS = [
       const log = await page.ev(`document.querySelector('#chat .ch-log').textContent`);
       ok(/Bot ★★★★, nice boat/.test(log) && /ahoy there/.test(log), `the chat box shows: ${j(log)}`);
       // what the bot's E shows is drawn on its boat: rolled over, lights flashing and a siren, two police boats after it
-      say({ t: 'fx', fx: { f: 3.1, s: 2, j: [0.2, -0.2], k: [p0.x, p0.z - 8, 0, 0], p: [[p0.x + 25, p0.z, 0], [p0.x - 25, p0.z, 0]] } });
+      say({ t: 'fx', fx: { f: 3.1, s: 2, j: [0.2, -0.2], k: [p0.x, p0.z - 8, 0, 0], a: [p0.x + 600, p0.z, 0], p: [[p0.x + 25, p0.z, 0], [p0.x - 25, p0.z, 0]] } });
       await sleep(700);
-      const fx = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copVis: F.cops.every((c) => c.b.root.parent === ${G}.scene), copSiren: !!F.copSiren, skier: !!(F.skier && F.skier.mesh.parent) }); })()`));
-      ok(Math.abs(fx.flip - 3.1) < 0.01 && fx.lights > 0 && fx.siren && fx.cops === 2 && fx.copVis && fx.copSiren && fx.skier, `the other boat's E (flip, siren, skier, police after it) isn't shown: ${j(fx)}`);
+      const fx = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copVis: F.cops.every((c) => c.b.root.parent === ${G}.scene), copSiren: !!F.copSiren, skier: !!(F.skier && F.skier.mesh.parent), carrier: !!(F.carrier && F.carrier.root.parent) }); })()`));
+      ok(Math.abs(fx.flip - 3.1) < 0.01 && fx.lights > 0 && fx.siren && fx.cops === 2 && fx.copVis && fx.copSiren && fx.skier && fx.carrier, `the other boat's E (flip, siren, skier, its carrier, police after it) isn't shown: ${j(fx)}`);
       say({ t: 'fx', fx: {} });
       await sleep(500);
-      const fx0 = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copSiren: !!F.copSiren, skier: !!F.skier }); })()`));
-      ok(!fx0.flip && !fx0.lights && !fx0.siren && !fx0.cops && !fx0.copSiren && !fx0.skier, `the other boat's E stayed after it stopped: ${j(fx0)}`);
+      const fx0 = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copSiren: !!F.copSiren, skier: !!F.skier, carrier: !!F.carrier }); })()`));
+      ok(!fx0.flip && !fx0.lights && !fx0.siren && !fx0.cops && !fx0.copSiren && !fx0.skier && !fx0.carrier, `the other boat's E stayed after it stopped: ${j(fx0)}`);
       // and yours reaches the bot: a siren on, a horn
       await page.ev(`(${G}.abilities._sirenOn(${G}.player), ${G}.mp.event('horn'), 1)`);
       await sleep(600);

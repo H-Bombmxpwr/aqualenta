@@ -31,7 +31,8 @@ src/
   world/regions/     the twelve region kinds, one file each, plus kit.js, index.js and riverWorks.js
   boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint, funnel smoke,
                      and one file each for the boats with a mechanism of their own (hydrofoil,
-                     fireboat, duckboat, seaplane, seaHeli, garbageBarge, submarine) plus the cruise ship's and the
+                     fireboat, duckboat, seaplane, seaHeli, garbageBarge, submarine; the carrier: carrierModel,
+                     carrier (launch, the parked carrier, landings, crashes) and jet) plus the cruise ship's and the
                      hidden ocean liner's models
   navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot,
                      the minimap's guide line (guide.js: A* over the canal junctions)

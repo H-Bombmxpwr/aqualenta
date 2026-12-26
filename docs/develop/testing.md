@@ -22,10 +22,10 @@ npm run shots -- minisub tourist   # pictures of boats from set angles, to look 
 - **The smoke test** (`tests/smoke/`) starts the Vite dev server and a muted headless Chrome on spare ports,
   loads one fixed world and runs each check in `checks.mjs` through `window.__game`: every boat, every
   teleport, the seaplane and helicopter flights, the submarines (diving, the canal limit, passing under a taxi but
-  not a cruise ship, the underwater view and the military sub, its chase camera following it down and its sonar ping), crashing into a ship, the big-ship picker, the 5 km map, a map pin with
+  not a cruise ship, the underwater view and the military sub, its chase camera following it down and its sonar ping), crashing into a ship, the big-ship picker, the aircraft carrier (the jet off the catapult, past twice the seaplane, the afterburner, an automatic landing on the wire, a crash back aboard, its cameras), the 5 km map, a map pin with
   the autopilot following it (in the city and on open water), an air job (a ring race), a town job (the
   market, shut and then open), multiplayer (a scripted second player on a WebSocket: joining, its sky, its
-  boat drawn alongside, a bump, chat both ways, leaving) and the guided voyage (last, as it reloads the page into the practice world and
+  boat drawn alongside, a bump, chat both ways, what its E shows and the police after it, your siren and horn, the paid jump to it, leaving) and the guided voyage (last, as it reloads the page into the practice world and
   back). Any uncaught
   error or `console.error`, while the game starts or during a check, fails it. A failed check saves a
   screenshot to `tests/smoke/out/`. A check that leaves the menu, the big map, the big-ship card or photo mode

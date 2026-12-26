@@ -1,0 +1,370 @@
+// The carrier's jet: a single-engine fighter in the F-16's mould (a long slim fuselage over a chin intake, a bubble
+// canopy, cropped delta wings blended in with strakes, one tall fin, all-moving tailplanes and a single nozzle), in
+// plain military grey with no markings. The carrier's E flings one off the bow catapult (carrier.js); then it
+// flies like the other fliers, holding its height by itself, only much faster: about 450 kn, and Shift lights the
+// afterburner for about 650. E over water calls the carrier ahead of you, lined up, and offers the landing: 1
+// guided (you line up, it holds the glide slope and the wire catches you) or 2 automatic. Fly into anything
+// (a tower, a mountain, the water, a ship, the carrier itself) and you're put back on the carrier.
+import * as THREE from 'three';
+import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
+import { sdfWorld } from '../world/layout.js';
+import { whereAmI } from '../world/whereAmI.js';
+import { hitAhead, terrainAt } from './seaplane.js';
+
+export const JET = { L: 15, span: 9.6 };
+const CRUISE = 160; // m: cruising height
+const MIN_V = 90, CRUISE_V = 232, AB_V = 335; // m/s: slowest (175 kn), full throttle (451 kn), afterburner (651 kn)
+const APPROACH_V = 72; // m/s (140 kn) on the way in to land
+const GLIDE = Math.tan((3.5 * Math.PI) / 180); // the glide slope's gradient
+const CAT_HOLD = 1.6, CAT_A = 26; // s held in tension on the catapult; m/s² down the stroke
+const WIRE_A = 30; // m/s²: the arrestor wire's pull
+const NOZZLE_Z = -7.5;
+
+// a slab: a flat convex outline `pts` (3D points, in order) given thickness along `off`
+function slab(b, pts, off, c) {
+  const lo = pts.map((p) => [p[0] - off[0], p[1] - off[1], p[2] - off[2]]);
+  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length, cz = pts.reduce((s, p) => s + p[2], 0) / pts.length;
+  for (let i = 1; i < pts.length - 1; i++) {
+    b.tri(pts[0], pts[i], pts[i + 1], c, off);
+    b.tri(lo[0], lo[i], lo[i + 1], shade(c, 0.8), [-off[0], -off[1], -off[2]]);
+  }
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], d = pts[(i + 1) % pts.length], al = lo[i], dl = lo[(i + 1) % pts.length];
+    b.quad(a, d, dl, al, shade(c, 0.9), [(a[0] + d[0]) / 2 - cx, (a[1] + d[1]) / 2 - cy, (a[2] + d[2]) / 2 - cz]);
+  }
+}
+
+// a body lofted through six-sided sections { z, w: half width, yb, yt } (nose last or first, either way)
+function loft(b, secs, c, cap = null) {
+  const ring = (s) => {
+    const ym = (s.yb + s.yt) / 2;
+    return [[0.6 * s.w, s.yb], [s.w, ym], [0.6 * s.w, s.yt], [-0.6 * s.w, s.yt], [-s.w, ym], [-0.6 * s.w, s.yb]].map(([x, y]) => [x, y, s.z]);
+  };
+  for (let i = 0; i < secs.length - 1; i++) {
+    const A = ring(secs[i]), B = ring(secs[i + 1]), cc = Array.isArray(c[0]) ? c[i] : c; // (one colour, or one per segment)
+    for (let k = 0; k < 6; k++) {
+      const k1 = (k + 1) % 6, mx = (A[k][0] + A[k1][0]) / 2, my = (A[k][1] + A[k1][1]) / 2 - (secs[i].yb + secs[i].yt) / 2;
+      b.quad(A[k], A[k1], B[k1], B[k], cc, [mx, my, 0]);
+    }
+  }
+  if (cap) {
+    const s = secs[secs.length - 1], R = ring(s), dir = Math.sign(s.z - secs[secs.length - 2].z);
+    for (let k = 1; k < 5; k++) b.tri(R[0], R[k], R[k + 1], cap, [0, 0, dir]);
+  }
+}
+
+/** the jet, nose +z, its wheels on y = 0 (gear: drawn down; folded: the outer wings folded up, parked) */
+export function modelJet(b, { gear = true, folded = false, canopy = true } = {}) {
+  const grey = col('#8f969d'), belly = col('#a7adb3'), dark = col('#5c6268'), glass = col('#3b3a2c'), black = col('#18191b'), steel = col('#6d7177');
+  const white = col('#e8e8e2');
+  // the fuselage, the radome darker
+  const F = [
+    { z: 7.5, w: 0.05, yb: 2.05, yt: 2.15 }, { z: 6.3, w: 0.36, yb: 1.75, yt: 2.45 }, { z: 5.0, w: 0.56, yb: 1.55, yt: 2.7 },
+    { z: 3.8, w: 0.63, yb: 1.5, yt: 2.85 }, { z: 2.0, w: 0.72, yb: 1.45, yt: 2.9 }, { z: 0, w: 0.86, yb: 1.4, yt: 2.85 },
+    { z: -3, w: 0.9, yb: 1.45, yt: 2.75 }, { z: -5.6, w: 0.76, yb: 1.6, yt: 2.6 }, { z: -6.6, w: 0.6, yb: 1.7, yt: 2.5 },
+  ];
+  loft(b, F, [dark, dark, grey, grey, grey, grey, grey, grey]);
+  loft(b, [{ z: -6.6, w: 0.58, yb: 1.72, yt: 2.48 }, { z: NOZZLE_Z, w: 0.5, yb: 1.78, yt: 2.42 }], steel, black); // the nozzle
+  // the chin intake, its mouth black
+  loft(b, [{ z: -1.5, w: 0.3, yb: 1.3, yt: 1.5 }, { z: 0, w: 0.6, yb: 1.0, yt: 1.5 }, { z: 4.3, w: 0.56, yb: 0.92, yt: 1.56 }], belly, black);
+  // the canopy, and the spine behind it
+  if (canopy) modelJetCanopy(b, glass);
+  loft(b, [{ z: -4.2, w: 0.3, yb: 2.6, yt: 2.85 }, { z: 0.6, w: 0.36, yb: 2.78, yt: 3.0 }], grey);
+  // the wings with their strakes, missiles on the tips; folded, the outer halves stand up
+  const Y = 2.05, T = [0, 0.12, 0];
+  for (const sg of [-1, 1]) {
+    const P = (x, z) => [sg * x, Y, z];
+    if (!folded) slab(b, [P(0.7, 3.8), P(1.4, 1.2), P(4.7, -2.6), P(4.7, -3.6), P(0.85, -3.9)], T, grey);
+    else {
+      slab(b, [P(0.7, 3.8), P(1.4, 1.2), P(2.6, -0.2), P(2.6, -3.75), P(0.85, -3.9)], T, grey);
+      const U = (x, z) => [sg * 2.65, Y + (x - 2.6), z];
+      slab(b, [U(2.6, -0.2), U(4.7, -2.6), U(4.7, -3.6), U(2.6, -3.75)], [sg * 0.12, 0, 0], grey);
+    }
+    const tip = folded ? [sg * 2.75, Y + 2.1] : [sg * 4.78, Y];
+    b.rod([tip[0], tip[1], -3.8], [tip[0], tip[1], -0.6], 0.09, white); // the wingtip missile
+    b.rod([tip[0], tip[1], -0.6], [tip[0], tip[1], 0.1], 0.05, dark);
+    // the all-moving tailplanes
+    slab(b, [[sg * 0.6, 1.98, -5.0], [sg * 2.85, 1.9, -6.7], [sg * 2.85, 1.9, -7.4], [sg * 0.6, 1.98, -7.3]], [0, 0.09, 0], grey);
+    // a ventral fin under each side of the tail
+    slab(b, [[sg * 0.55, 1.5, -4.6], [sg * 0.62, 1.05, -5.3], [sg * 0.6, 1.05, -5.8], [sg * 0.55, 1.5, -5.6]], [sg * 0.05, 0, 0], dark);
+  }
+  // the fin, with a darker tip and the brake housing at its root
+  slab(b, [[0.05, 2.8, -3.6], [0.05, 5.4, -6.4], [0.05, 5.4, -7.2], [0.05, 2.6, -7.1]], [0.1, 0, 0], grey);
+  slab(b, [[0.06, 5.0, -5.95], [0.06, 5.42, -6.42], [0.06, 5.42, -7.2], [0.06, 5.0, -7.17]], [0.12, 0, 0], dark);
+  b.box(-0.35, 2.35, -7.4, 0.35, 2.7, -6.4, dark);
+  if (gear) modelJetGear(b);
+}
+
+/** the bubble canopy (the flying jet's is a see-through one of its own: Jet) */
+export function modelJetCanopy(b, c) {
+  loft(b, [{ z: 0.6, w: 0.2, yb: 2.82, yt: 2.95 }, { z: 1.6, w: 0.38, yb: 2.82, yt: 3.25 }, { z: 3.0, w: 0.45, yb: 2.8, yt: 3.4 }, { z: 4.3, w: 0.42, yb: 2.74, yt: 3.25 }, { z: 5.0, w: 0.05, yb: 2.66, yt: 2.7 }], c);
+}
+
+/** the landing gear, for a jet on the deck */
+export function modelJetGear(b) {
+  const steel = col('#b8bcc0'), tyre = col('#1c1c1e');
+  b.rod([0, 0.95, 4.0], [0, 0.35, 4.0], 0.06, steel);
+  b.box(-0.09, 0, 3.7, 0.09, 0.6, 4.3, tyre);
+  for (const sg of [-1, 1]) {
+    b.rod([sg * 0.7, 1.45, -1.2], [sg * 1.15, 0.35, -1.2], 0.07, steel);
+    b.box(sg * 1.15 - 0.14, 0, -1.6, sg * 1.15 + 0.14, 0.8, -0.8, tyre);
+  }
+}
+
+let GEO = null;
+function geos() {
+  if (GEO) return GEO;
+  const gb = new MeshBuilder(false);
+  modelJetGear(gb);
+  const cb = new MeshBuilder(false);
+  modelJetCanopy(cb, col('#ffffff'));
+  GEO = { gear: gb.build(), canopy: cb.build(), flame: new THREE.ConeGeometry(0.42, 1, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5) };
+  return GEO;
+}
+const FLAME_MAT = new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+// (one-sided: from inside, in the cockpit view, it isn't there and you see out)
+const CANOPY_MAT = new THREE.MeshLambertMaterial({ color: 0x6a6648, transparent: true, opacity: 0.45, depthWrite: false });
+const CORE_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+
+/** the see-through canopy on its own (another player's jet wears one too: net/fx.js) */
+export function jetCanopy() {
+  const m = new THREE.Mesh(geos().canopy, CANOPY_MAT);
+  m.userData.shared = true;
+  m.renderOrder = 2;
+  return m;
+}
+
+const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** the jet's own behaviour (see abilities.js): phase cat (on the catapult) -> fly -> land -> wire -> back aboard */
+export class Jet {
+  static flier = true;
+
+  constructor(g, p) {
+    this.g = g;
+    const G = geos();
+    this.gear = new THREE.Mesh(G.gear, g.boatMat);
+    this.gear.userData.shared = true;
+    this.flame = new THREE.Group();
+    const outer = new THREE.Mesh(G.flame, FLAME_MAT), core = new THREE.Mesh(G.flame, CORE_MAT);
+    core.scale.set(0.55, 0.55, 0.6);
+    for (const m of [outer, core]) { m.userData.shared = true; m.renderOrder = 3; this.flame.add(m); }
+    this.flame.position.set(0, 2.1, NOZZLE_Z);
+    this.flame.visible = false;
+    this.canopy = jetCanopy();
+    p.tilt.add(this.gear, this.flame, this.canopy);
+    this.ab = 0;
+    this.flying = true;
+    this.climb = 0;
+    this.nose = this.bank = 0;
+    const L = g._jetLaunch;
+    g._jetLaunch = null;
+    if (L) { this.phase = 'cat'; this.t = 0; this.v = 0; this.ran = 0; this.alt = L.deckY; this.heading = L.heading; }
+    else { this.phase = 'fly'; this.alt = Math.max(CRUISE, p.lift || 0); }
+    p.lift = this.alt;
+    p.noWalls = true;
+    p.fixedAttitude = true;
+  }
+
+  get msg() {
+    return this.phase === 'fly' ? 'E: land on the carrier' : this.phase === 'land' ? 'E: call off the landing' : null;
+  }
+
+  trigger(p) {
+    const g = this.g;
+    if (g.ui.shipPickOpen) return g.ui.closeShipPick();
+    if (this.phase === 'land') { this.phase = 'fly'; return g.ui.toast('Landing called off', 1800); }
+    if (this.phase !== 'fly') return;
+    if (sdfWorld(p.x, p.z) < 40) return g.ui.toast('Over open water to call the carrier', 2200);
+    g.ui.openShipPick([
+      { type: 'guided', name: 'Guided landing', ok: true },
+      { type: 'auto', name: 'Automatic landing', ok: true },
+    ], (mode) => this.land(mode), { title: 'Landing · the carrier comes to you', key: 'E' });
+  }
+
+  /** call the carrier ahead, lined up with the landing deck, and come in: 'guided' or 'auto' */
+  land(mode) {
+    const g = this.g, p = g.player;
+    if (this.phase !== 'fly') return;
+    if (!g.carrierDeck.callAhead(p, mode === 'auto')) return g.ui.toast('No open water ahead big enough for the carrier: fly out over the sea', 2800);
+    this.phase = 'land';
+    this.mode = mode;
+    this.out = false;
+    g.audio.whoosh();
+    g.ui.toast(mode === 'auto' ? 'Automatic landing: sit back, it flies you in' : 'Guided landing: line up on the deck, it holds the glide slope. Follow the panel', 3200);
+  }
+
+  pre(dt, p, m) {
+    m.drag = 0;
+    m.latDrag *= 3;
+    let v = Math.max(0, p.forwardSpeed);
+    if (this.phase === 'cat') {
+      // held, then flung down the stroke: straight along the deck, no steering
+      m.turn = 0; p.yawRate = 0; p.heading = this.heading;
+      if (this.t > CAT_HOLD) v = Math.min(APPROACH_V + 8, v + CAT_A * dt); else v = 0;
+    } else if (this.phase === 'wire') {
+      m.turn = 0; p.yawRate = 0;
+      v = Math.max(0, v - WIRE_A * dt);
+    } else {
+      // the throttle sets the speed between the slowest and full; Shift's afterburner goes past it
+      let want = MIN_V + (CRUISE_V - MIN_V) * Math.max(0, p.throttle);
+      if (p.boosting) want = AB_V;
+      if (this.phase === 'land') {
+        const far = this.toGo ?? 1e4;
+        // (slowed for the way in; but flying out round a circuit to line up, it goes at a good lick)
+        want = this.out ? 180 : far < 4500 ? APPROACH_V : Math.min(want, 150);
+        if (this.mode === 'auto') { m.turn = 0; m.response = 0; } // (it steers itself: update sets the turn rate)
+      }
+      const up = p.boosting ? 30 : 20;
+      v = want > v ? Math.min(want, v + up * dt) : Math.max(want, v - 14 * dt);
+    }
+    p.vx = Math.sin(p.heading) * v;
+    p.vz = Math.cos(p.heading) * v;
+  }
+
+  update(dt, p) {
+    const g = this.g;
+    p.noWalls = true;
+    p.fixedAttitude = true;
+    p.heave = 0;
+    p.pitchVel = p.rollVel = 0;
+    // the afterburner's flame, and the gear down only on the deck
+    this.ab += ((p.boosting && this.phase === 'fly' ? 1 : 0) - this.ab) * Math.min(1, dt * 5);
+    this.flame.visible = this.ab > 0.03;
+    this.flame.scale.set(0.8 + this.ab * 0.3, 0.8 + this.ab * 0.3, 1 + this.ab * 4.5 * (0.9 + Math.random() * 0.2));
+    this.gear.visible = this.phase === 'cat' || this.phase === 'wire' || (this.phase === 'land' && (this.toGo ?? 1e4) < 3000);
+    const C = g.carrierDeck;
+    if (this.phase === 'cat') return this._cat(dt, p, C);
+    if (this.phase === 'wire') return this._wire(dt, p, C);
+    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), v = Math.max(1, p.forwardSpeed);
+    // the height it holds: cruising, well clear of the ground ahead (looking further the faster it goes)
+    let ground = 0;
+    const la = Math.max(1, v / 25);
+    for (const d of [0, 60, 140, 260]) ground = Math.max(ground, terrainAt(p.x + fx * d * la, p.z + fz * d * la));
+    let target = Math.max(CRUISE, ground + 60);
+    this.msg2 = null;
+    if (this.phase === 'land') target = this._approach(dt, p, C, ground) ?? target;
+    // into a tower, a palazzo, a mountainside, a ship or the carrier?
+    const len = v * dt * 1.5 + 8;
+    if (hitAhead(g.world, p.x, this.alt + 1.5, p.z, fx * v, this.climb, fz * v, len, g.traffic)) return C.crash(p, 'Crash! You flew straight into it');
+    if (C.base && C.base.hits(p.x, this.alt, p.z)) return C.crash(p, 'Crash! Straight into the carrier');
+    if (this.alt < terrainAt(p.x, p.z) + 0.5 || this.alt < 0.5) return C.crash(p, 'Crash! Into the water');
+    const was = this.alt;
+    const rate = target > this.alt ? 30 : this.phase === 'land' ? 25 : 15;
+    this.alt += Math.max(-rate * dt, Math.min(rate * dt, target - this.alt));
+    this.climb = (this.alt - was) / Math.max(1e-4, dt);
+    p.lift = this.alt;
+    p.camExtra = Math.min(16, this.alt * 0.1);
+    // banked hard into the turns, nose up in the climb
+    const k = Math.min(1, dt * 3);
+    this.bank += (Math.max(-1.2, Math.min(1.2, -p.yawRate * 2.4)) - this.bank) * k;
+    this.nose += (-this.climb * 0.012 - this.nose) * k;
+    p.pitch = this.nose; p.roll = this.bank;
+    this.ground = ground;
+  }
+
+  // on the catapult: tension, then down the stroke and off the bow
+  _cat(dt, p, C) {
+    const g = this.g;
+    this.t += dt;
+    p.lift = this.alt;
+    p.pitch = p.roll = 0;
+    p.throttle = Math.max(p.throttle, 1);
+    if (this.t < CAT_HOLD) {
+      if (Math.random() < dt * 14) g.spray.spawn(p.x, this.alt + 0.2, p.z, (Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3, 0.8, 0.6); // (steam from the track)
+      return;
+    }
+    if (!this.fired) { this.fired = true; g.audio.whoosh(); g.rig.addShake(0.5); }
+    this.ran += Math.max(0, p.forwardSpeed) * dt;
+    if (this.ran >= C.stroke || p.forwardSpeed >= APPROACH_V + 7) {
+      this.phase = 'fly';
+      this.climb = 12;
+      g.ui.toast('Off the bow! W/S for speed, Shift for the afterburner, E over water to land', 3200);
+    }
+  }
+
+  // caught by the wire: pulled up short, then back aboard the carrier
+  _wire(dt, p, C) {
+    p.lift = this.alt;
+    p.pitch = p.roll = 0;
+    if (p.forwardSpeed < 0.5) C.home(p, 'landed');
+  }
+
+  // on the way in: steer (automatic) or guide (guided) onto the landing deck's centreline; down the glide slope;
+  // caught by the wire, or waved off. Returns the height to hold
+  _approach(dt, p, C, ground) {
+    const g = this.g, B = C.base;
+    if (!B) { this.phase = 'fly'; return null; }
+    const T = B.touch(), dx = Math.sin(T.h), dz = Math.cos(T.h);
+    const rx = p.x - T.x, rz = p.z - T.z;
+    const s = rx * dx + rz * dz, lat = rx * dz - rz * dx; // along the landing line (negative before the wire), and to its right
+    this.toGo = -s;
+    if (this.mode === 'auto') {
+      // fly out first if it's past the carrier or well off to one side; then follow a point running ahead on the line
+      // (out: past the carrier, or coming at it from too far off to one side; never once it's on its final approach)
+      if (!this.out && (s > 60 || (s < -1500 ? Math.abs(lat) > -s * 0.6 : Math.abs(lat) > 250))) this.out = true;
+      if (this.out && s < -4000 && Math.abs(lat) < 900) this.out = false;
+      const goal = this.out
+        ? [T.x - dx * 5200 + dz * 1400 * Math.sign(lat || 1), T.z - dz * 5200 - dx * 1400 * Math.sign(lat || 1)]
+        : [T.x + dx * Math.min(s + 700, 400), T.z + dz * Math.min(s + 700, 400)];
+      const want = Math.atan2(goal[0] - p.x, goal[1] - p.z);
+      p.yawRate = Math.max(-0.45, Math.min(0.45, angle(want - p.heading) * (this.out ? 1 : 1.6)));
+      if (!this.out && s > -600) {
+        // on short final: eased onto the centreline and the deck's heading, so it always comes down on the wire
+        const k = Math.min(1, dt * 1.5);
+        p.x -= dz * lat * k; p.z += dx * lat * k;
+        p.heading += angle(T.h - p.heading) * Math.min(1, dt * 2); p.yawRate = 0;
+      }
+    }
+    // the guide on the panel
+    const side = Math.abs(lat) < 6 ? 'on the centreline' : `come ${lat > 0 ? 'left' : 'right'} ${Math.round(Math.abs(lat))} m`;
+    this.msg2 = s > 0 ? 'Over the deck' : `${(-s / 1000).toFixed(1)} km · ${side}`;
+    // the wire: crossing it low and lined up
+    if (s > -3 && s < 40 && this.alt < B.deckY + 4) {
+      if (Math.abs(lat) < 12 && Math.abs(angle(p.heading - T.h)) < 0.25) { // (between the landing deck's edge lines)
+        this.phase = 'wire';
+        this.alt = B.deckY;
+        p.lift = this.alt;
+        p.heading = T.h;
+        g.audio.bump(2.5);
+        g.rig.addShake(0.6);
+        g.ui.toast('Trapped! Caught the wire', 2200);
+        return null;
+      }
+    }
+    if (!this.out && (s > 40 || (s > -3 && Math.abs(lat) > 30))) {
+      // past the wires, or alongside the ship: round again (by itself in an automatic landing; E again if guided)
+      const why = Math.abs(lat) < 25 ? 'Bolter! Missed the wires' : 'Waved off: not lined up';
+      if (this.mode === 'auto') { this.out = true; g.ui.toast(`${why}: going round`, 2600); }
+      else { this.phase = 'fly'; g.ui.toast(`${why}. E to try again`, 3000); return null; }
+    }
+    // the glide slope down to the deck (out at cruising height, or over whatever's in the way)
+    const out = this.mode === 'auto' && this.out;
+    // (land under the approach keeps it 40 m clear; over the water it's the glide slope alone)
+    return out ? Math.max(CRUISE, ground + 60) : Math.max(B.deckY, Math.min(CRUISE * 1.5, B.deckY + Math.max(0, -s) * GLIDE), ground > 0.5 ? ground + 40 : 0);
+  }
+
+  /** for the flight panel (game._flightPanel) */
+  instruments(p) {
+    const kn = Math.max(0, p.forwardSpeed) * 1.944;
+    let status;
+    if (this.phase === 'cat') status = this.t < CAT_HOLD ? 'On the catapult' : 'Launch!';
+    else if (this.phase === 'wire') status = 'Trapped: on the wire';
+    else if (this.phase === 'land') status = `${this.mode === 'auto' ? 'Auto landing' : 'Guided landing'}${this.msg2 ? ' · ' + this.msg2 : ''}`;
+    else status = this.ab > 0.5 ? 'Afterburner' : this.climb > 1 ? 'Climbing' : this.climb < -1 ? 'Descending' : 'Cruising';
+    return {
+      kn, alt: this.alt, agl: Math.max(0, this.alt - (this.ground || 0)),
+      climb: this.climb, heading: ((p.heading * 180) / Math.PI + 360) % 360, flying: true, status,
+      below: whereAmI(p.x, p.z).label, warn: this.phase === 'land' && this.mode === 'guided' && /come/.test(this.msg2 || '') && (this.toGo ?? 1e4) < 1500,
+    };
+  }
+
+  dispose(p) {
+    p.tilt.remove(this.gear, this.flame, this.canopy);
+    p.fixedAttitude = false;
+    p.noWalls = false;
+    p.camExtra = 0;
+    p.lift = 0;
+    p.pitch = p.roll = 0;
+  }
+}

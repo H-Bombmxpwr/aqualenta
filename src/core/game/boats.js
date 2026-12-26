@@ -15,6 +15,7 @@ const SHIP_TIPS = {
   garbage: 'The garbage barge: stop by floating junk and press E to work the crane',
   cruise: 'The cruise ship: E for the helicopter',
   military: 'The military submarine: E to dive, G for the sonar',
+  carrier: 'The aircraft carrier: E to launch a jet',
 };
 
 export const boatsMethods = {

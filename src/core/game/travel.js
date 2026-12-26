@@ -23,6 +23,7 @@ export const travelMethods = {
 
   teleport(kind, fee = 0) {
     if (!this.started || !this._canPay(fee)) return;
+    if (this.player.type === 'jet') this.carrierDeck.home(this.player, 'teleport'); // (out of the jet: you go with its carrier)
     this._fpsGrace = 5;
     this.dailyRun = null;
     this.input.resetLever();
@@ -129,6 +130,7 @@ export const travelMethods = {
 
   /** set the boat down at (x, z), facing `heading`: out of whatever it was doing (a chase, a trial, flying) */
   _jumpTo(x, z, heading) {
+    if (this.player.type === 'jet') this.carrierDeck.home(this.player, 'teleport');
     const p = this.player;
     this._fpsGrace = 5;
     this.input.resetLever();

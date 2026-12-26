@@ -182,7 +182,11 @@ export class CameraRig {
     const shot = { type, side: Math.random() < 0.5 ? -1 : 1, t: 0, dur: 8 + Math.random() * 5 };
     if (type === 'fixed') {
       const m = shotScale(boat);
-      const p = path ? path.pointAhead(boat.x, boat.z, 45 * m) : { x: boat.x + Math.sin(boat.heading) * 40 * m, z: boat.z + Math.cos(boat.heading) * 40 * m };
+      // (far enough ahead for a fast boat, or the jet, to take a few seconds getting there; a flier passes it off to one side)
+      const ahead = Math.max(45 * m, Math.abs(boat.forwardSpeed || 0) * 2), off = boat.noWalls ? shot.side * Math.max(12 * m, ahead * 0.08) : 0;
+      const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
+      const p = path && !boat.noWalls ? path.pointAhead(boat.x, boat.z, ahead) : { x: boat.x + fx * ahead + fz * off, z: boat.z + fz * ahead - fx * off };
+      shot.lim = Math.max(60 * m, ahead * 1.4);
       shot.x = p.x; shot.z = p.z; shot.y = (1.2 + Math.random() * 3) * m + (boat.lift || 0);
       if (sdfWorld(p.x, p.z) < 1 && !boat.noWalls) shot.type = 'drone';
     }
@@ -260,7 +264,7 @@ export class CameraRig {
         break;
       case 'fixed':
         tx = s.x; ty = s.y; tz = s.z; k = 1;
-        if (Math.hypot(boat.x - s.x, boat.z - s.z) > 60 * m || ((boat.x - s.x) * fx + (boat.z - s.z) * fz > 25 * m)) s.t = s.dur + 1;
+        if (Math.hypot(boat.x - s.x, boat.z - s.z) > (s.lim || 60 * m) || ((boat.x - s.x) * fx + (boat.z - s.z) * fz > 25 * m)) s.t = s.dur + 1;
         break;
       case 'front':
         tx = boat.x + fx * 9 * m; tz = boat.z + fz * 9 * m; ty = 1.6 * m;

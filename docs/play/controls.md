@@ -15,7 +15,7 @@
 | Searchlight (after dark): a lamp rises on the bow, sized to the boat (on a submarine's tower) | {kbd}`Q` | LB | lamp button, over the quirk |
 | Next boat (in a big ship: back to your own; under water: the other small sub) | {kbd}`V` | | Menu → Boats |
 | Your saved boat | {kbd}`R` | | |
-| Big ships: a card of the four (barge, garbage barge, cruise ship, military submarine), {kbd}`1`–{kbd}`4` to pick | {kbd}`B` | | Menu → Boats → Big ships |
+| Big ships: a card of the five (barge, garbage barge, cruise ship, military submarine, aircraft carrier), {kbd}`1`–{kbd}`5` to pick | {kbd}`B` | | Menu → Boats → Big ships |
 | Submarine sonar ping | {kbd}`G` | | the sonar button (in a sub) |
 | Chat (in a shared world): Enter sends, Esc closes | {kbd}`Enter` | | the 💬 button (in a shared world) |
 

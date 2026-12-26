@@ -34,6 +34,7 @@ import { Salvage } from '../missions/salvage.js';
 import { Spray } from '../boats/spray.js';
 import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../boats/playerBoats.js';
 import { Abilities } from '../boats/abilities.js';
+import { CarrierDeck } from '../boats/carrier.js';
 import { Trials, TRIALS, TRIAL_ORDER } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
@@ -495,6 +496,7 @@ export class Game {
     this.funnelSmoke = new FunnelSmoke(this.scene); // the big ships' funnels
     this.voyage = new MaidenVoyage(this); // the liner's movie scene (cinematic camera, in the liner)
     this.abilities = new Abilities(this);
+    this.carrierDeck = new CarrierDeck(this); // (the carrier left behind while you fly its jet)
     this.abilities.onBoat(this.player);
     this.homeBoat = settings.boat;
     this.ui.setReady(false);
@@ -1423,6 +1425,7 @@ export class Game {
       this.traffic.update(dt, this.player);
       this.air.update(dt, this.player, this.atmosphere.sunDir);
       this.heliEscorts.update(dt, this.player, this.abilities.special && this.abilities.special.flying, this.atmosphere.night || 0);
+      this.carrierDeck.update(dt);
       {
         // wakes reaching the moored boats, the traffic and you
         const P = this.player, src = (this._waveSrc ||= []);
@@ -1592,9 +1595,9 @@ export class Game {
     const seaT = Math.min(1, 0.12 + openN / 9);
     this.player.sea += ((nearOpen ? seaT : 0.12) - this.player.sea) * Math.min(1, dt * 0.5);
     if (this.started && !paused) { this._prompts(dt); this._watchStuck(dt); }
-    // seaplane flight panel (only in the seaplane), a few times a second
+    // the flight panel (in the seaplane, the helicopter and the jet), a few times a second
     {
-      const sp = this.started && (this.player.type === 'seaplane' || this.player.type === 'heli') && this.abilities.special;
+      const sp = this.started && ['seaplane', 'heli', 'jet'].includes(this.player.type) && this.abilities.special;
       const now = performance.now();
       if (sp && sp.instruments) {
         if (!(now - (this._flT || 0) < 120)) { this._flT = now; this.ui.setFlight(sp.instruments(this.player)); }

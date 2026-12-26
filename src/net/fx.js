@@ -7,10 +7,12 @@
 //   j  the fireboat's cannons on: each one's aim  k  the water-skier: [x, z, heading, y]
 //   c  the topo's cargo aboard (0 / 1)            h  the cruise ship's helicopter, in the ship's frame: [x, y, z, pitch, yaw, roll, rotor]
 //   g  the gondolier singing (heard within 80 m)  p  the police boats after you: [[x, z, heading], ...]
+//   a  the aircraft carrier left behind while its jet flies: [x, z, heading] (the jet itself is their boat)
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
+import { jetCanopy } from '../boats/jet.js';
 
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const HEAR = 600; // m: past this another player's siren or horn isn't heard
@@ -29,6 +31,8 @@ export function localFx(g) {
   if (p.type === 'cruise' && S && S.phase >= 0) { const q = S.pos, o = S.root.rotation; f.h = [r1(q.x), r1(q.y), r1(q.z), r2(o.x), r2(o.y), r2(o.z), r2(S.spin)]; }
   const cops = g.pursuit && g.pursuit.cops;
   if (cops && cops.length) f.p = cops.slice(0, 7).map((c) => [r1(c.b.x), r1(c.b.z), r2(c.b.heading)]);
+  const cb = g.carrierDeck && g.carrierDeck.base;
+  if (cb) f.a = [r1(cb.x), r1(cb.z), r2(cb.h)];
   return f;
 }
 /** whether these extras move from packet to packet (then they're sent every packet, not just on a change) */
@@ -47,6 +51,7 @@ export class RemoteFx {
     this.heli = null;
     this.cops = []; // { b: PlayerBoat, lights: [sprite, sprite] }
     this.copSiren = null;
+    this.carrier = null; // (a PlayerBoat: their parked carrier)
     this.t = 0;
   }
 
@@ -65,6 +70,8 @@ export class RemoteFx {
     this._heli(dt, B, near && f.h);
     this._cops(dt, f.p || null, cam);
     this._sing(!!f.g && d < 80);
+    this._carrier(dt, f.a || null);
+    if (B.type === 'jet' && !B.canopy2) B.tilt.add((B.canopy2 = jetCanopy())); // (the see-through canopy the flight adds: jet.js)
   }
 
   // the flashing pods (and the siren, louder the closer it is)
@@ -191,6 +198,17 @@ export class RemoteFx {
     g.audio.serenade(on);
   }
 
+  // their carrier, parked while they fly its jet (drawn at any distance: it's 380 m long)
+  _carrier(dt, a) {
+    const g = this.g;
+    if (!a) { if (this.carrier) { g.scene.remove(this.carrier.root); this.carrier.root.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); }); this.carrier = null; } return; }
+    if (!this.carrier) { this.carrier = new PlayerBoat(g.scene, g.boatMat, 'carrier'); this.carrier.isPlayer = false; }
+    const b = this.carrier;
+    Object.assign(b, { x: a[0], z: a[1], heading: a[2], vx: 0, vz: 0, throttle: 0, rpm: 0.1 });
+    b.time = (b.time || 0) + dt;
+    b.updateVisual(dt);
+  }
+
   /** a one-off sound from their boat: a horn, or a foghorn's long blast */
   event(e, cam) {
     const d = Math.hypot(cam.x - this.r.x, cam.z - this.r.z);
@@ -208,5 +226,6 @@ export class RemoteFx {
     this._heli(0, null, null);
     this._cops(0, null, { x: 0, z: 0 });
     this._sing(false);
+    this._carrier(0, null);
   }
 }
