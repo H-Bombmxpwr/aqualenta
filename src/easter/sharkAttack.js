@@ -39,6 +39,8 @@ export class SharkAttack extends BoatScene {
   type = 'sharkboat';
   END = END;
   DONE = 'They needed a bigger boat';
+  /** seen through to the end, not cut short with V: its trophy (missions/achievements.js) */
+  done(played) { if (played) this.g.achievements.unlock('hidShark'); }
   cardHtml = '<div class="tut-t">Go after the shark?</div><div class="tut-x">Out after a big one, the barrels ready on deck… or just the usual cinematic camera.</div>'
     + '<div class="tut-b"><button data-v="yes" class="primary">Take her out</button><button data-v="no">No, just watch</button></div>';
   get music() { return this.g.jawsMusic; }

@@ -115,6 +115,8 @@ export class IronStorm extends BoatScene {
   type = 'iron';
   END = END;
   DONE = 'She went down with all hands, and never sent a call for help';
+  /** seen through to the end, not cut short with V: its trophy (missions/achievements.js) */
+  done(played) { if (played) this.g.achievements.unlock('hidIron'); }
   cardHtml = '<div class="tut-t">Ride out the gale?</div><div class="tut-x">A November storm, laden deep with iron ore, and the seas building astern… or just the usual cinematic camera.</div>'
     + '<div class="tut-b"><button data-v="yes" class="primary">Into the storm</button><button data-v="no">No, just watch</button></div>';
   get music() { return this.g.ironMusic; }

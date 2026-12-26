@@ -27,6 +27,8 @@ import { Garbage, RubbishCrane } from './garbageBarge.js';
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
 const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet, iron: OreDump, sharkboat: SharkBait, tourboat: FlareFire };
+// the hidden boats with no cinematic scene: using their E wins their trophy
+const E_TROPHY = { yellowsub: 'hidSub', galleon: 'hidGalleon' };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -153,6 +155,7 @@ export class Abilities {
 
   trigger(p) {
     const g = this.g, ui = g.ui, q = QUIRKS[p.type];
+    if (E_TROPHY[p.type]) g.achievements.unlock(E_TROPHY[p.type]); // (a hidden boat's E: missions/achievements.js)
     if (this.special && this.special.trigger) return this.special.trigger(p);
     switch (q && q.key) {
       case 'hop':

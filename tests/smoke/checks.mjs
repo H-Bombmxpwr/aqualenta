@@ -213,6 +213,7 @@ export const CHECKS = [
     // E, E: periscope depth, then deep, as the other subs; V down there swaps to a small sub, still under
     await page.ev(`(${G}.action('ability'), 1)`);
     await sleep(3000);
+    ok(await page.ev(`!!${G}.achievements.got.hidSub`), 'diving the yellow sub should win its trophy');
     await page.ev(`(${G}.action('ability'), 1)`);
     await sleep(12000);
     s = await st();
@@ -254,6 +255,7 @@ export const CHECKS = [
     s = await st();
     ok(s.active && s.storm === 'storm' && s.rain === 1 && s.song && s.at >= 60 && !s.lamp && s.lit === 0 && !s.shown && s.q && s.q[0] === 2, `the scene should play in a storm, pouring, its song from 60 s in, the searchlight out, sent to others: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 40000, 'the Iron Runner to sink');
+    ok(await page.ev(`!!${G}.achievements.got.hidIron`), 'the storm seen through should win its trophy');
     s = await st();
     ok(s.type === 'dinghy' && s.storm === 'clear' && !s.rain && !s.song && s.lamp && s.shown, `after it, back in your own boat, the weather and searchlight as they were: ${j(s)}`);
     await page.ev(`(${G}.setCamera('chase'), 1)`);
@@ -291,6 +293,7 @@ export const CHECKS = [
     s = await st();
     ok(s.active && s.song && s.at >= 25 && !s.shown && !s.shark, `the scene should play with its song (from 25 s in), the boat's own shark put away: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 35000, 'the fishing boat to sink');
+    ok(await page.ev(`!!${G}.achievements.got.hidShark`), 'the shark scene seen through should win its trophy');
     s = await st();
     ok(s.type === 'dinghy' && !s.song && s.shown, `after it, back in your own boat: ${j(s)}`);
     await page.ev(`(${G}.setCamera('chase'), 1)`);
@@ -364,6 +367,7 @@ export const CHECKS = [
     s = await st();
     ok(s.active && s.song && s.at >= 21 && !s.shown && s.q && s.q[0] === 4, `the scene should play with its song (from 21 s in), shared: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 30000, 'the tour boat to run aground');
+    ok(await page.ev(`!!${G}.achievements.got.hidTour`), 'the tour seen through should win its trophy');
     s = await st();
     ok(s.type === 'dinghy' && !s.song && s.shown && s.isle && s.saved && s.i && s.i.length === 4 && s.solid === solid0 + 1 && s.mapped && s.crew, `after it, back in your own boat, the island and wreck there (the pair by their fire), saved, solid, shared and on the map: ${j(s)}`);
     // a reload of the world keeps it; playing the scene again takes it away for the new one
@@ -397,6 +401,7 @@ export const CHECKS = [
     await sleep(4500);
     s = await st();
     ok(s.flip > 3.1 && s.camUnder && s.murk && s.upY < -0.9, `E should roll it right over, the chase camera rolled with it under the water: ${j(s)}`);
+    ok(await page.ev(`!!${G}.achievements.got.hidGalleon`), 'rolling the galleon over should win its trophy');
     // it drives just the same upside down
     await throttle(page, 1);
     await sleep(6000);

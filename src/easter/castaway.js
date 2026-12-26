@@ -217,6 +217,8 @@ export class CastawayScene extends BoatScene {
   type = 'tourboat';
   END = END;
   DONE = 'Stranded. It was only meant to be a three-hour tour';
+  /** seen through to the end, not cut short with V: its trophy (missions/achievements.js) */
+  done(played) { if (played) this.g.achievements.unlock('hidTour'); }
   cardHtml = '<div class="tut-t">Take the tour?</div><div class="tut-x">A pleasant little cruise, the weather fine… for now. Or just the usual cinematic camera.</div>'
     + '<div class="tut-b"><button data-v="yes" class="primary">Set sail</button><button data-v="no">No, just watch</button></div>';
   get music() { return this.g.minnowMusic; }

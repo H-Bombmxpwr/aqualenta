@@ -40,6 +40,13 @@ export const TROPHIES = [
   { id: 'paint', name: 'Bottega', text: 'Paint a boat your own colours and give it a name', tier: 'bronze', icon: 'brush', test: (c) => c.painted && c.named },
   { id: 'titanic', name: '???', real: 'Inaffondabile', text: 'The biggest ship has a story to tell…', realText: 'Recreate the movie at the liner’s helm (the cinematic camera)', tier: 'gold', icon: 'anchor', secret: true },
   { id: 'yacht', name: '???', real: 'La festa in barca', text: 'Some boats aren’t on the list…', realText: 'Find the party yacht', tier: 'gold', icon: 'spark', secret: true, test: (c) => c.boat === 'yacht' },
+  // one for each of the other hidden boats, as secret as the yacht's: its cinematic scene seen through (easter/:
+  // the scene's done), or for those without one its E (boats/abilities.js); the liner's is the one above
+  { id: 'hidSub', name: '???', real: 'Sottomarino giallo', text: 'Some boats aren’t on the list…', realText: 'Dive in the submarine that is yellow', tier: 'gold', icon: 'wave', secret: true },
+  { id: 'hidGalleon', name: '???', real: 'Bandiera nera', text: 'Some boats aren’t on the list…', realText: 'Roll the black galleon right over', tier: 'gold', icon: 'flag', secret: true },
+  { id: 'hidIron', name: '???', real: 'Carico di ferro', text: 'Some boats aren’t on the list…', realText: 'Ride out the Iron Runner’s last storm (the cinematic camera)', tier: 'gold', icon: 'crate', secret: true },
+  { id: 'hidShark', name: '???', real: 'Una barca più grande', text: 'Some boats aren’t on the list…', realText: 'Go after the shark in the fishing boat (the cinematic camera)', tier: 'gold', icon: 'fish', secret: true },
+  { id: 'hidTour', name: '???', real: 'Gita di tre ore', text: 'Some boats aren’t on the list…', realText: 'Take the tour boat on its three-hour tour (the cinematic camera)', tier: 'gold', icon: 'map', secret: true },
 ];
 
 export class Achievements {
