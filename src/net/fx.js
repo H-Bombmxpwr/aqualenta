@@ -6,7 +6,7 @@
 //   f  the galleon rolled over (radians)          s  lights: 1 beacons (the fireboat's), 2 police siren, 3 ambulance
 //   j  the fireboat's cannons on: each one's aim  k  the water-skier: [x, z, heading, y]
 //   c  the topo's cargo aboard (0 / 1)            h  the cruise ship's helicopter, in the ship's frame: [x, y, z, pitch, yaw, roll, rotor]
-//   g  the gondolier singing (heard within 80 m)  p  the police boats after you: [[x, z, heading], ...]
+//   g  the gondolier singing (heard within 130 m)  p  the police boats after you: [[x, z, heading], ...]
 //   a  the aircraft carrier left behind while its jet flies: [x, z, heading] (the jet itself is their boat)
 //   m  an easter-egg song playing: [song, seconds into it] (SONGS; SongMix decides which one each player hears)
 //   o  the Iron Runner's ore: [holds empty, hold pouring + 1 (0: none)]
@@ -15,6 +15,7 @@
 //      side, seconds in]; everyone near plays a copy of it there, in step, their boat hidden meanwhile
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
+import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
 import { rocketTrim, fighterTrim } from '../boats/jet.js';
@@ -99,7 +100,7 @@ export class RemoteFx {
     this._skier(dt, B, near && f.k);
     this._heli(dt, B, near && f.h);
     this._cops(dt, f.p || null, cam);
-    this._sing(!!f.g && d < 80);
+    this._sing(!!f.g && d < 130);
     this._carrier(dt, f.a || null);
     this._ore(dt, B, near && f.o);
     if (B && B.type === 'sharkboat' && this.hunterOn !== B) { seatHunter(B.tilt, B.material); this.hunterOn = B; } // (its old hand aft)
@@ -112,7 +113,7 @@ export class RemoteFx {
     if ((B.type === 'jet' || B.type === 'rocket') && !B.canopy2) B.tilt.add((B.canopy2 = B.type === 'rocket' ? rocketTrim() : fighterTrim()));
   }
 
-  // the flashing pods (and the siren, louder the closer it is)
+  // the flashing pods (and the siren)
   _lights(B, kind, d) {
     if (!kind) { this._lightsOff(); return; }
     if (!this.lights.length) {
@@ -124,10 +125,9 @@ export class RemoteFx {
     const want = kind >= 2 && d < HEAR ? kind : 0;
     if (want !== this.sirenKind) {
       if (this.siren) this.siren.stop();
-      this.siren = want ? this.g.audio.siren(want === 2 ? 'wail' : 'hilo') : null;
+      this.siren = want ? this.g.audio.siren(want === 2 ? 'wail' : 'hilo', this.r) : null;
       this.sirenKind = want;
     }
-    if (this.siren && this.siren.setLevel) this.siren.setLevel(Math.max(0.05, Math.min(1, 35 / Math.max(10, d))));
   }
 
   _lightsOff() {
@@ -139,6 +139,7 @@ export class RemoteFx {
 
   // the fireboat's two jets: the same arcs as on its own screen (spray.js), aimed as it says, unstopped by walls
   _jets(dt, B, aims) {
+    this._hiss(!!aims);
     if (!aims) return;
     const sp = this.g.spray, bx = Math.sin(B.heading), bz = Math.cos(B.heading);
     [NOZZLE, AFT].forEach((at, i) => {
@@ -151,6 +152,13 @@ export class RemoteFx {
       for (let n = Math.round(dt * (i ? 70 : 90) + Math.random() * 0.5); n > 0; n--)
         sp.spawn(nx, ny, nz, ax * vh + B.vx, vy, az * vh + B.vz, T + 0.25, 0.45 + Math.random() * 0.4);
     });
+  }
+
+  // the roar of those jets, from their boat
+  _hiss(on) {
+    const a = this.g.audio;
+    if (on && !this.roar && a.ctx) { const src = a.space.source({ follow: this.r, ref: 20, max: 400, bus: 'engine' }); this.roar = { src, g: a.jet(src.in) }; this.roar.g.gain.value = 0.16; }
+    else if (!on && this.roar) { this.roar.src.level = 0; this.roar.src.end(); this.roar.g.disconnect(); this.roar = null; }
   }
 
   // the water-skier behind the speedboat, and the tow line
@@ -184,7 +192,7 @@ export class RemoteFx {
       for (const m of [body, main, tail]) m.userData.shared = true;
       main.position.set(...ROTOR); tail.position.set(...TAIL);
       root.add(body, main, tail);
-      this.heli = { root, main, tail };
+      this.heli = { root, main, tail, sound: { at: new THREE.Vector3(), spec: PLAYER_BOATS.heli } }; // (sound: audio/engineVoice.js)
     }
     const H = this.heli;
     if (H.root.parent !== B.tilt) B.tilt.add(H.root);
@@ -192,6 +200,8 @@ export class RemoteFx {
     H.root.rotation.set(h[3], h[4], h[5], 'YXZ');
     H.main.rotation.y += dt * 28 * h[6];
     H.tail.rotation.x += dt * 60 * h[6];
+    H.root.getWorldPosition(H.sound.at);
+    Object.assign(H.sound, { x: H.sound.at.x, y: H.sound.at.y, z: H.sound.at.z, rpm: 0.8 * h[6] });
   }
 
   // the police boats chasing them: lit up, and their siren heard if you're near
@@ -202,7 +212,7 @@ export class RemoteFx {
       g.scene.remove(c.b.root);
       c.b.root.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); });
     }
-    let nearest = Infinity;
+    let nearest = Infinity, by = null;
     for (let i = 0; i < want; i++) {
       const [x, z, h] = list[i];
       let c = this.cops[i];
@@ -222,20 +232,21 @@ export class RemoteFx {
       b.updateVisual(dt);
       const ph = (Math.floor(this.t * 6) + i) % 2;
       c.lights[0].visible = ph === 0; c.lights[1].visible = ph === 1;
-      nearest = Math.min(nearest, Math.hypot(cam.x - b.x, cam.z - b.z));
+      const far = Math.hypot(cam.x - b.x, cam.z - b.z);
+      if (far < nearest) { nearest = far; by = b; }
     }
     const hear = want && nearest < HEAR;
-    if (hear && !this.copSiren) this.copSiren = g.audio.siren('wail');
+    if (hear && !this.copSiren) this.copSiren = g.audio.siren('wail', by);
+    if (hear) this.copSiren.at(by);
     if (!hear && this.copSiren) { this.copSiren.stop(); this.copSiren = null; }
-    if (this.copSiren && this.copSiren.setLevel) this.copSiren.setLevel(Math.max(0.05, Math.min(1, 35 / Math.max(10, nearest))));
   }
 
-  // their gondolier's song (unless yours is already singing it)
+  // their gondolier's song, from their boat
   _sing(on) {
-    const g = this.g;
-    if (on === !!this.singing || g.abilities.singing) return;
-    this.singing = on;
-    g.audio.serenade(on);
+    const a = this.g.audio;
+    if (on && !this.song1 && a.ctx) { const src = a.space.source({ follow: this.r, ref: 14, max: 130 }); this.song1 = { src, tune: a.singer(src.in) }; }
+    else if (!on && this.song1) { this.song1.src.end(1); this.song1 = null; }
+    if (this.song1) a.serenadeTick(this.song1.tune);
   }
 
   // their carrier, parked while they fly its jet (drawn at any distance: it's 380 m long)
@@ -329,10 +340,11 @@ export class RemoteFx {
     } else if (this.barrel) { this.barrel.removeFromParent(); this.barrel = null; }
   }
 
-  /** a one-off sound from their boat: a horn, or a foghorn's long blast */
+  /** a one-off sound from their boat: a horn, a foghorn's long blast, a big splash */
   event(e, cam) {
     const d = Math.hypot(cam.x - this.r.x, cam.z - this.r.z);
-    if (d < HEAR && (e === 'horn' || e === 'fog')) this.g.audio.horn(e === 'fog', Math.max(0.08, Math.min(1, 60 / Math.max(20, d))));
+    if (d > 1500) return;
+    if (e === 'splash') this.g.audio.splash(0, this.r); else if (e === 'horn' || e === 'fog') this.g.audio.horn(e === 'fog', this.r);
   }
 
   _clearBoat() {
@@ -345,7 +357,7 @@ export class RemoteFx {
     this._skier(0, null, null);
     this._heli(0, null, null);
     this._cops(0, null, { x: 0, z: 0 });
-    this._sing(false);
+    this._sing(false); this._hiss(false);
     this._carrier(0, null);
     if (this.scene) { this.scene.stopWatching(); this.scene = null; }
     this._ore(0, null, null);
@@ -400,16 +412,16 @@ export class SongMix {
     let pick = mine ? null : near.find(([r]) => r === this.src && r.fx.song.id === this.id);
     if (!mine && !pick) pick = near.sort((a, b) => a[0].songSince - b[0].songSince)[0];
     if (!pick) return this._quiet();
-    const [r, d] = pick, s = r.fx.song;
+    const [r] = pick, s = r.fx.song;
     if (r !== this.src || s.id !== this.id) this._quiet();
     this.src = r; this.id = s.id;
-    const P = this.players[s.id] || (this.players[s.id] = new PartyMusic(this.g.audio, SONGS[s.id]));
+    const P = this.players[s.id] || (this.players[s.id] = new PartyMusic(this.g.audio, SONGS[s.id], true));
     const pos = s.pos + (now - s.at) / 1000; // (where they are in it by now)
     const was = P.playing;
     if (!was) P.start();
     if (!P.el) return;
     if (!was || Math.abs(P.el.currentTime - pos) > 1.5) P.el.currentTime = pos; // (in step with them)
-    P.setLevel(0.9 * Math.min(1, Math.max(0, 1 - (d - 25) / (SONG_HEAR - 25))) ** 1.4);
+    P.src.follow = r; // (from their boat, as loud as it is near: audio/space.js)
   }
 
   _quiet() {

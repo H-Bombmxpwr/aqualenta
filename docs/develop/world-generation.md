@@ -167,7 +167,7 @@ There are two families of region:
 The bricole aren't scattered at random. `channels.js` puts **waypoints** on a jittered 560 m lattice, keeping
 only those well out in open water. It joins neighbours with straight **channels** wherever the whole run stays
 clear of land. Each channel is marked on both sides by bricole, a pair every 40 m and 22 m apart, with a lamp
-on every third pair. A lit five-pile dolphin stands wherever two or more channels meet.
+on every third pair (over deep water they are buoys, a pair every 60 m). A lit five-pile dolphin stands wherever two or more channels meet.
 
 ## Lighthouses
 
@@ -180,12 +180,15 @@ its hash is the lowest of every candidate within nine cells, so two lighthouses 
 `World` (`world.js`) keeps the cells within a radius of the boat built. The radius is 3 to 6 cells,
 depending on the quality preset.
 
-- **Look-ahead.** It centres on where the boat will be 2.6 seconds from now (up to 160 m ahead), so at speed
-  the city ahead is built before you get there.
-- **Priority.** Missing cells are queued nearest-first. Cells to upgrade to more detail come next, and cells
-  to downgrade come last.
-- **Time budget.** Building runs within a time budget per frame, about 5 ms. The budget is raised when
-  something close by is still missing.
+- **Look-ahead.** The radius is measured from the whole stretch between the boat and where it will be 2.6 seconds
+  from now (up to 160 m ahead, further in the air), so at speed the city ahead is built before you get there.
+- **Priority.** Missing cells and cells to upgrade to more detail are queued nearest-first; cells to downgrade
+  come last.
+- **In a worker.** `cellWorker.js` builds the cells off the page's thread (`cellParts` in `cell.js`) and hands back
+  finished arrays. The page puts at most two in the scene per frame. A jump (a teleport, a new world) builds its
+  surroundings in the page at once, by the same code. So does a browser without the worker, within about 5 ms a
+  frame, or longer when something close by is still missing. What a cell builds must depend only on the seed and
+  hold nothing but plain data, as `tests/unit/world.test.mjs` checks.
 - **Detail rings.** Within about 2.9 cells cells are built in full detail. Beyond that they're plain: no
   facade relief, window frames or balconies. Once detailed, a cell keeps its detail until it's 1.3 cells
   further out, so cells on the edge don't flip back and forth.

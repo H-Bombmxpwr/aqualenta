@@ -70,6 +70,7 @@ export class CameraRig {
     if (this.mode === 'chase') this._chase(dt, boat, snap);
     else if (this.mode === 'cockpit') this._cockpit(dt, boat);
     else this._cinematic(dt, boat, path, snap);
+    this._from = { x: boat.x, z: boat.z };
     if (boat.flip) this._rollOver(boat);
 
     // sense of speed: widen the view as you go faster / boost
@@ -113,10 +114,11 @@ export class CameraRig {
     }
     this.dist += (want - this.dist) * Math.min(1, snap ? 1 : dt * (want < this.dist ? 6 : 1.5));
     const tx = boat.x + dx * this.dist, tz = boat.z + dz * this.dist;
-    const k = snap ? 1 : Math.min(1, dt * 4);
+    // (eased by the time gone by, so the camera moves the same at any frame rate and over a late frame)
+    const k = snap ? 1 : 1 - Math.exp(-dt * 4);
     // carried along with the boat first, then eased onto the spot: at 200 kn a
     // pure ease would trail tens of metres and lurch in every turn
-    if (!snap) this._carry(boat, dt);
+    if (!snap) this._carry(boat, dt, true);
     this.pos.x += (tx - this.pos.x) * k;
     this.pos.z += (tz - this.pos.z) * k;
     this.pos.y += (h - this.pos.y) * k;
@@ -125,8 +127,7 @@ export class CameraRig {
     if (lift < -0.5 && Math.abs(this.pos.y - TIDE.h) < 0.8) this.pos.y = TIDE.h + (h < TIDE.h ? -0.8 : 0.8);
     const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
     const lx = boat.x + fx * 3, lz = boat.z + fz * 3;
-    const kl = snap ? 1 : Math.min(1, dt * 6);
-    if (!snap) { this.look.x += (boat.vx || 0) * dt; this.look.z += (boat.vz || 0) * dt; }
+    const kl = snap ? 1 : 1 - Math.exp(-dt * 6);
     this.look.x += (lx - this.look.x) * kl;
     this.look.z += (lz - this.look.z) * kl;
     this.look.y += (1.0 + lift - this.look.y) * kl;
@@ -158,9 +159,16 @@ export class CameraRig {
     cam.lookAt(_look);
   }
 
-  _carry(boat, dt) {
-    this.pos.x += (boat.vx || 0) * dt;
-    this.pos.z += (boat.vz || 0) * dt;
+  /** along with the boat, by exactly as far as it was drawn to move since the last frame (its speed times the frame's
+   *  time isn't quite that: it's drawn between physics steps, and the difference shook the boat on the screen).
+   *  look: the point looked at goes along too */
+  _carry(boat, dt, look = false) {
+    const f = this._from;
+    let mx = f ? boat.x - f.x : 0, mz = f ? boat.z - f.z : 0;
+    // (a jump, or another subject: not a move to follow)
+    if (Math.hypot(mx, mz) > 30) { mx = (boat.vx || 0) * dt; mz = (boat.vz || 0) * dt; }
+    this.pos.x += mx; this.pos.z += mz;
+    if (look) { this.look.x += mx; this.look.z += mz; }
   }
 
   _cockpit(dt, boat) {

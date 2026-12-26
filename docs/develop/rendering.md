@@ -80,7 +80,7 @@ It's built in chunks of 8 × 8 cells, a chunk or two per frame. Where the full-d
 a hole, so the two never overlap.
 
 In the planes (the rocket plane about 780 kn on full burn, a cell every fifth of a second) the full detail is only
-built 3 cells round it (`World.cap`, so `World.reach`; set in `core/game.js`), so the builder keeps up, and the fog
+built 3 cells to each side of its path (`World.cap`, so `World.reach`; set in `core/game.js`), so the builder keeps up, and the fog
 stands back to 2.8 km (just inside the camera's 3 km) for the far scenery's houses out to the horizon.
 
 ## Instancing
@@ -107,8 +107,11 @@ preset isn't touched.
 
 Some habits keep it fast:
 - **No per-frame allocation in hot loops.** Reuse vectors (`_v`, `_q`) and arrays.
-- **Build within the budget.** Cells build within the world's time budget per frame. Heavy planning (a
-  region's layout, a giant island's rivers) is cached per region or island.
+- **Build off the page.** A worker builds the cells ({doc}`world-generation`). Heavy planning (a region's layout, a
+  giant island's rivers) is cached per region or island.
+- **Move by the screen's clock.** `frame(t)` takes the time of the frame from the browser, not from when the code
+  ran, and the camera is carried along by exactly as far as the boat was drawn to move. At 400 kn, a clock 3 ms out
+  is a step 60 cm wrong, and it shows as a shake.
 - **Sample the distance field sparingly.** It's cheap but not free. The minimap caches its region outlines in
   tiles, and the AI casts a few rays, not many.
 

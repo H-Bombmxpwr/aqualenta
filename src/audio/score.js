@@ -1,5 +1,4 @@
 // The adaptive score: synthesized music in layers that fade in and out with
-import { SCORE_TRIM } from './audio.js';
 // what's happening, all locked to one clock so they always fit together.
 //   strings   a soft pad, always there (thinner in a chase)
 //   accordion a lazy waltzing tune when you're idling or drifting
@@ -168,7 +167,7 @@ export class Score {
 
   apply(tc = 0.5) {
     if (!this.bus) return;
-    const v = (this.audio.vol.music ?? 0.45) * this.level * 0.9 * SCORE_TRIM;
+    const v = (this.audio.vol.music ?? 0.45) * this.level * 2.9; // (level with the engine and the city: see audio.js's trims)
     const t = this.audio.ctx.currentTime;
     this.bus.gain.cancelScheduledValues(t);
     this.bus.gain.setTargetAtTime(this.on ? v : 0, t, tc);

@@ -26,6 +26,13 @@ export const PLANES = ['jet', 'rocket'];
 const APPROACH_V = 80; // m/s (155 kn) over the wire
 const SLOW_K = 0.07; // 1/s: on the way in, m/s of speed kept per m still to go (flat out from about 3.3 km off)
 const GLIDE = Math.tan((3.5 * Math.PI) / 180); // the glide slope's gradient
+// the automatic landing's circuit, sized to each plane's speed: how far out behind the wire it aims to line up from
+// (out) and how far off the line (off), where it may turn in (gate: m out, within `wide` of the line), and the
+// speed it flies round at. The fighter is slower and turns tighter, so its circuit stays close to the deck
+const CIRCUIT = {
+  jet: { out: 1900, off: 330, gate: 1350, wide: 700, v: 150 },
+  rocket: { out: 5200, off: 600, gate: 3800, wide: 900, v: 260 },
+};
 export const HOME = 6000; // m: your own carrier (or for the rocket plane a fortress) this near, E lands you on it where it is
 const ROLL_A = 12, ROLL_V = 92; // the rocket plane's take-off run: m/s² down the runway, and m/s it lifts off at
 const STOP_A = 12; // m/s²: braking down a runway after touching down
@@ -292,6 +299,7 @@ export class Jet {
     this.g = g;
     this.rocket = p.type === 'rocket';
     this.V = SPEEDS[this.rocket ? 'rocket' : 'jet'];
+    this.circuit = CIRCUIT[this.rocket ? 'rocket' : 'jet'];
     const G = geos(), parts = this.rocket ? G.rocket : G.jet;
     this.gear = new THREE.Mesh(parts.gear, g.boatMat);
     this.gear.userData.shared = true;
@@ -354,7 +362,7 @@ export class Jet {
     this.phase = 'land';
     this.mode = 'auto';
     // (already well out on its approach and headed in: straight in; anything else: out and round first)
-    this.out = !(s < -2500 && Math.abs(lat) < 400 && Math.abs(angle(p.heading - T.h)) < 0.6);
+    this.out = !(s < -this.circuit.gate && Math.abs(lat) < 400 && Math.abs(angle(p.heading - T.h)) < 0.6);
     g.audio.whoosh();
     const km = (Math.hypot(B.x - p.x, B.z - p.z) / 1000).toFixed(1), what = B.label || 'Your carrier';
     g.ui.toast(this.out ? `${what}, ${km} km off. Automatic landing: out and round onto its approach, then in`
@@ -404,7 +412,7 @@ export class Jet {
         // (in fast, faster than any real approach: flat out until a few km off, then slowing in step with the
         // distance left, so it's at its landing speed only for the last few hundred metres; flying out round a
         // circuit to line up, near flat out too)
-        want = this.out ? Math.min(260, V.cruise) : Math.min(V.cruise, APPROACH_V + Math.max(0, far - 400) * SLOW_K);
+        want = this.out ? Math.min(this.circuit.v, V.cruise) : Math.min(V.cruise, APPROACH_V + Math.max(0, far - 400) * SLOW_K);
         if (this.mode === 'auto') { m.turn = 0; m.response = 0; } // (it steers itself: update sets the turn rate)
       }
       const up = p.boosting ? 36 : 24; // m/s²
@@ -514,13 +522,15 @@ export class Jet {
     const over = B.runway ? RUNWAY_OVER : 40; // (how far past the touchdown point it may still come down)
     this.toGo = -s;
     if (this.mode === 'auto') {
+      const K = this.circuit;
       // fly out first if it's past the carrier or well off to one side; then follow a point running ahead on the line
       // (out: past the carrier, or coming at it from too far off to one side; never once it's on its final approach)
-      if (!this.out && (s > 60 || (s < -1500 ? Math.abs(lat) > -s * 0.6 : Math.abs(lat) > 250))) this.out = true;
-      // (it swings out to a point 600 m off the line, well inside the 900 m it turns in from, so it always comes round)
-      if (this.out && s < -3800 && Math.abs(lat) < 900) this.out = false;
+      if (!this.out && (s > 60 || Math.abs(lat) > Math.max(250, (-s / K.gate) * K.wide + 100))) this.out = true;
+      // (it swings out to a point off to the side it's on, well inside the width it turns in from, so it always comes round)
+      if (this.out && s < -K.gate && Math.abs(lat) < K.wide) this.out = false;
+      const side = K.off * Math.sign(lat || 1);
       const goal = this.out
-        ? [T.x - dx * 5200 + dz * 600 * Math.sign(lat || 1), T.z - dz * 5200 - dx * 600 * Math.sign(lat || 1)]
+        ? [T.x - dx * K.out + dz * side, T.z - dz * K.out - dx * side]
         : [T.x + dx * Math.min(s + 700, 400), T.z + dz * Math.min(s + 700, 400)];
       const want = Math.atan2(goal[0] - p.x, goal[1] - p.z);
       p.yawRate = Math.max(-0.45, Math.min(0.45, angle(want - p.heading) * (this.out ? 1 : 1.6)));

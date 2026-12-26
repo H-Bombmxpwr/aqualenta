@@ -63,6 +63,9 @@ short fade-in.
 The *Adaptive* music style (accordion, strings, pulse, drums, the festa tarantella) is synthesized live in
 `audio/score.js` and `audio/music.js`. No recordings are used.
 
+The way sounds reach you round corners and off walls (`audio/paths.js`) was inspired by Zuofu Cheng and Lippold
+Haken's work on real-time room acoustics, *J. Acoust. Soc. Am.* 128, 2410 (2010). The code is the game's own.
+
 ## Places
 
 The region kinds are inspired by real places in and around the Venetian lagoon. Only the ideas are borrowed:

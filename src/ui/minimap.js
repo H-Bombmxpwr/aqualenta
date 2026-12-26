@@ -692,17 +692,18 @@ export class Minimap {
     }
     // taxi destination: diamond, pinned to the rim when off the map
     for (const m of markers || []) {
-      if (m.kind !== 'dest' && m.kind !== 'fire' && m.kind !== 'lionArrow') continue;
+      if (m.kind !== 'dest' && m.kind !== 'fire' && m.kind !== 'lionArrow' && m.kind !== 'carrier') continue;
       let [x, y] = tx(m.x, m.z);
       const dx = x - R, dy = y - R, l = Math.hypot(dx, dy);
       const lim = o.round ? R - 8 : (R - 8) / Math.max(Math.abs(dx), Math.abs(dy), 1e-6) * l;
       if (l > lim) { x = R + (dx / l) * lim; y = R + (dy / l) * lim; }
-      if (m.kind === 'lionArrow') {
-        // nine lions found: a gold arrowhead on the rim, toward the nearest one left
-        if (l <= lim) continue; // on the map already: its glint is enough
-        const ux = dx / l, uy = dy / l;
-        g.fillStyle = m.gold ? '#e6edf7' : '#e0a838'; g.strokeStyle = '#3a2408'; g.lineWidth = 1.4;
-        g.beginPath(); g.moveTo(x + ux * 6, y + uy * 6); g.lineTo(x - ux * 4 - uy * 5, y - uy * 4 + ux * 5); g.lineTo(x - ux * 4 + uy * 5, y - uy * 4 - ux * 5); g.closePath(); g.fill(); g.stroke();
+      if (m.kind === 'lionArrow' || m.kind === 'carrier') {
+        // nine lions found: a gold arrowhead on the rim, toward the nearest one left; and flying a plane, a smaller
+        // slate one toward the carrier you left (only that: the arrow up top is for what you're following)
+        if (l <= lim) continue; // on the map already: its glint (or the carrier's own mark) is enough
+        const ship = m.kind === 'carrier', ux = dx / l, uy = dy / l, s = ship ? 0.8 : 1;
+        g.fillStyle = ship ? '#56636c' : m.gold ? '#e6edf7' : '#e0a838'; g.strokeStyle = ship ? '#f4f1ea' : '#3a2408'; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(x + ux * 6 * s, y + uy * 6 * s); g.lineTo(x - (ux * 4 + uy * 5) * s, y - (uy * 4 - ux * 5) * s); g.lineTo(x - (ux * 4 - uy * 5) * s, y - (uy * 4 + ux * 5) * s); g.closePath(); g.fill(); g.stroke();
         continue;
       }
       if (m.kind === 'fire') {

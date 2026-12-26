@@ -1,8 +1,8 @@
 // The festa band: a tarantella played from the fireworks barge's loudspeakers for as long as the festa
 // lasts. All of it is synthesized here (an oom-pah bass, accordion chords, a running lead, tambourine
 // and claps), so there's nothing to license. It sounds from the barge: loud alongside, fading and
-// muffling with distance (silent past ~450 m), and panned to where the barge is from you.
-// Routed through the master bus, so the volume and mute apply.
+// muffling with distance (silent past ~450 m), and from where the barge is (space.js).
+// It follows the master volume and mute.
 
 const MIDI = (n) => 440 * Math.pow(2, (n - 69) / 12);
 const BPM = 132, STEP = 60 / BPM / 4; // 16th notes
@@ -41,14 +41,10 @@ export class FestaBand {
     if (!ctx || this.out) return !!this.out;
     this.out = ctx.createGain();
     this.out.gain.value = 0;
-    this.tone = ctx.createBiquadFilter(); // far off: only the low end carries over the water
-    this.tone.type = 'lowpass';
-    this.tone.frequency.value = 12000;
-    this.pan = ctx.createStereoPanner();
     this.mix = ctx.createGain();
     this.mix.gain.value = 0.9;
-    this.mix.connect(this.tone).connect(this.pan).connect(this.out).connect(this.audio.master);
-    if (this.audio.reverb) { const send = ctx.createGain(); send.gain.value = 0.25; this.out.connect(send).connect(this.audio.reverb); }
+    this.src = this.audio.space.source({ ref: 70, max: FAR + 50, y: 4, bus: 'fx' });
+    this.mix.connect(this.out).connect(this.src.in);
     // a second of noise for the tambourine and the claps
     const n = ctx.sampleRate;
     this.noise = ctx.createBuffer(1, n, n);
@@ -127,12 +123,10 @@ export class FestaBand {
     if (on && at && me) {
       const dx = at.x - me.x, dz = at.z - me.z, d = Math.hypot(dx, dz);
       want = Math.pow(Math.max(0, Math.min(1, 1 - (d - NEAR) / (FAR - NEAR))), 1.6);
-      const rel = Math.atan2(dx, dz) - me.heading;
-      this.pan.pan.setTargetAtTime(-Math.sin(rel) * 0.75 * Math.min(1, d / 25), ctx.currentTime, 0.15);
-      this.tone.frequency.setTargetAtTime(1200 + 10800 * want, ctx.currentTime, 0.3);
+      this.src.move(at.x, at.z);
     }
     this.vol += (want - this.vol) * Math.min(1, dt * 1.5);
-    this.out.gain.setTargetAtTime(this.vol * 0.6, ctx.currentTime, 0.1);
+    this.out.gain.setTargetAtTime(on && this.vol > 0.005 ? 0.6 : 0, ctx.currentTime, 0.1);
     // the band plays on whether you hear it or not (so it's mid-tune when you arrive), but only notes worth hearing are scheduled
     if (this.on) {
       if (this.next < ctx.currentTime - 0.5) this.next = ctx.currentTime + 0.05; // (back from a hidden tab)

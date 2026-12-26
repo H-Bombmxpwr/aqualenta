@@ -109,7 +109,7 @@ export class Pursuit {
     this.pending = []; // boats still to bring in (tried every second until there's a spot)
     this.spawnT = 0;
     this._enlist(cop, 'chase');
-    this.siren = this.h.audio.siren('wail');
+    this.siren = this.h.audio.siren('wail', cop);
     this.h.ui.setChase(true);
     this.h.ui.toast(`🚨 ${why} Get ${ESCAPE} m from the nearest police boat to lose them`, 3500);
   }
@@ -323,7 +323,7 @@ export class Pursuit {
     this.lamp.color.setHex(ph ? 0xff2a2a : 0x2f6bff);
     this.lamp.intensity = 40;
     this.lamp.position.set(near.b.x, 2.6, near.b.z);
-    if (this.siren && this.siren.setLevel) this.siren.setLevel(Math.max(0.08, Math.min(1, 35 / Math.max(10, d))));
+    this.siren?.at(near.b);
     this.h.ui.chaseUpdate(d, ESCAPE, this.stars);
     if (d > ESCAPE && !this.pending.length) return this._escaped('You got away!');
     // pulled over: one's right on you and you've stopped

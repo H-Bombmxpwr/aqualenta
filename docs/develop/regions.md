@@ -15,7 +15,9 @@ src/world/regions/
   lido.js            arsenale.js         port.js   riverLocks.js   grandBridge.js
   deepTrench.js      no land: a floor far down (bed), an afloat dive station; its wrecks in world/below/wrecks.js
   seaFortress.js     brick walls and bastions round a harbour (its carrier moored inside) and an airfield; what moves
-                     there (the carrier, the flights, the flag, the searchlights) is life/fortressLife.js
+                     there (the carrier, the flights, the flag, the searchlights) is life/fortressLife.js, and
+                     the marching squad and the watch towers' lights life/fortressGuard.js
+  fortressYard.js    the fortress's vehicles, soldiers, barracks, watch towers and the marked flight-line berth
   riverWorks.js      the working lock gates and swing bridges
 ```
 

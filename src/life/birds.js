@@ -102,7 +102,7 @@ export class Birds {
       const dp = Math.hypot(f.spot.x - player.x, f.spot.z - player.z);
       if (!f.flying && dp < 13 && player.speed > 0.5) {
         f.flying = true;
-        if (this.onTakeoff) this.onTakeoff(dp);
+        if (this.onTakeoff) this.onTakeoff(f.spot);
         for (const b of f.birds) {
           const ax = b.x - player.x, az = b.z - player.z, l = Math.hypot(ax, az) || 1;
           const sp = 3 + Math.random() * 3;

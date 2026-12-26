@@ -630,19 +630,23 @@ export class Lions {
 
   /** the nearest lion still to find here (optionally: one with no chart of the given kind yet) */
   // the one charts, hints, rumours and the rim arrow lead to: the nearest bronze lion still to find, and only when
-  // the bronze are all done (or all charted), this world's silver one. Gold lions aren't led to: they're luck
+  // the bronze are all found (charted isn't found), this world's silver one. Gold lions aren't led to: they're luck
   _nearest(px, pz, skip = null) {
+    const left = this.list.filter((l) => !this._got(l)), bronze = left.filter((l) => !l.gold);
     let best = null;
-    for (const pass of [false, true]) {
-      for (const l of this.list) {
-        if (!!l.gold !== pass || this._got(l)) continue;
-        if (skip && skip(l)) continue;
-        const d = Math.hypot(l.x - px, l.z - pz);
-        if (!best || d < best.d) best = { d, l };
-      }
-      if (best) return best;
+    for (const l of bronze.length ? bronze : left) {
+      if (skip && skip(l)) continue;
+      const d = Math.hypot(l.x - px, l.z - pz);
+      if (!best || d < best.d) best = { d, l };
     }
     return best;
+  }
+
+  /** the charted lion to go back to: the nearest of those whose turn it is (bronze first, as _nearest), with no new
+   *  chart to buy, when you aren't on its trail already (a trail ends with a reload or its ✕, the chart stays) */
+  chartedLead(px, pz) {
+    const b = this._nearest(px, pz, (l) => !(this.charts && this.charts[l.id]));
+    return b && !(this.lead && this.lead.id === b.l.id) ? this.chartLead(b.l, this.charts[b.l.id]) : null;
   }
 
   /** a hint: how far and which way to the nearest one not yet found */

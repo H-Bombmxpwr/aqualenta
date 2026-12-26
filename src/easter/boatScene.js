@@ -130,9 +130,10 @@ export class BoatScene {
   /** what others need to play it along with you (net/fx.js): [x, z, heading, side, seconds in] */
   get fx() { const [x, z, h, s] = this.pose; return [r1(x), r1(z), r3(h), s, r1(this.t)]; }
 
-  // the scene's knocks and bangs, and what it says: yours, not a watcher's
+  // the scene's knocks, and what it says: yours, not a watcher's
   shake(a) { if (!this.watching) this.g.rig.addShake(a); }
-  sfx(name, ...args) { if (!this.watching) this.g.audio[name](...args); }
+  // (its sounds are heard by a watcher too, from where it is)
+  sfx(name, k) { const [x, z] = this.at || this.pose; this.g.audio[name](k, this.watching ? { x, z } : null); }
   say(text, ms) { if (!this.watching) this.g.ui.toast(text, ms); }
   /** whether the camera is close enough to be in it (a watcher's weather) */
   near(d) { const c = this.g.camera.position, [x, z] = this.at || this.pose; return !this.watching || Math.hypot(c.x - x, c.z - z) < d; }

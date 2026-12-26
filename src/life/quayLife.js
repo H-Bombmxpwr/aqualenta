@@ -274,7 +274,7 @@ export class QuayLife {
           k.state = 'swim'; k.t = 0;
           this.h.spray.burst(k.px, k.pz, fx, fz, 3.2);
           this.h.spray.burst(k.px, k.pz, -fx, -fz, 2.2);
-          if (Math.hypot(k.px - player.x, k.pz - player.z) < 70) this.h.audio.splash(Math.hypot(k.px - player.x, k.pz - player.z));
+          if (Math.hypot(k.px - player.x, k.pz - player.z) < 70) this.h.audio.splash(0, { x: k.px, z: k.pz });
         }
       } else if (k.state === 'swim') {
         // under, then the head pops up and swims back to the steps

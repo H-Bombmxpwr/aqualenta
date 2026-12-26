@@ -30,7 +30,7 @@ JSON over one socket, `ws(s)://<host>/mp?seed=<hex>&nick=<name>`.
 | `s` `{ d: [x, z, heading, lift, speed, throttle, flags] }` | your boat, 10 a second (`flags & 1`: dived) | checked, relayed |
 | `look` `{ look: { type, paint, fig, skipper } }` | when your boat or paint changes | cleaned (colours; the flag; the boat's name filtered like a nickname, a rude one dropped), kept, relayed |
 | `fx` `{ fx: { ... } }` | what your E shows (fx.js: lights and siren, the fireboat's jets, the skier, the cargo, singing, the cruise ship's helicopter, the police boats after you, the carrier left behind while you fly its rocket plane, and a few more), and `m`, the song you're playing and where in it (`[number, seconds]`, which `SongMix` turns into the one song each player hears: none while their own plays, else the first one they came near): every packet while something in it moves, else on a change and every 2 s | only those keys, numbers or short lists of numbers, relayed |
-| `ev` `{ e }` | a one-off sound: `horn`, `fog` | only those, relayed |
+| `ev` `{ e }` | a one-off sound: `horn`, `fog`, `splash`, heard from your boat | only those, relayed |
 | `sky` `{ sky: { clock, cycle, dm, wx, tide } }` | every 3 s, from the opener only | kept for joiners, relayed |
 | `chat` `{ text }` | a line | filtered, one per 2 s, sent to everyone (sender too) |
 | `where`, `nick`, `kick` | for the lobby; a new name; the opener removing someone | a name at most every 5 s |

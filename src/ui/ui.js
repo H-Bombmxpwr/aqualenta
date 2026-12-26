@@ -877,7 +877,9 @@ export class UI {
       ''+
       (lions.hint ? ` The nearest one you haven’t found is about ${lions.hint.d >= 1500 ? `${(lions.hint.d / 1000).toFixed(1)} km` : `${Math.round(lions.hint.d / 50) * 50} m`} to the ${lions.hint.dir}.` : '');
     $('cab-money').innerHTML = `<div class="pl"><small>Your purse</small><span>Earned from fares, deliveries, salvage and lions</span></div><b>€${Math.floor(lions.money).toLocaleString()}</b>`;
-    $('cab-charts').innerHTML = lions.charts.map((c) =>
+    $('cab-charts').innerHTML = (lions.follow
+      ? `<button class="chart-buy" data-k="follow"><b>Follow your chart · free</b><span>Back on the trail of ${lions.follow.label}, which you already have a chart to</span></button>` : '')
+      + lions.charts.map((c) =>
       `<button class="chart-buy" data-k="${c.kind}"${c.any ? '' : ' disabled'}><b>${c.kind === 'rough' ? 'Rough chart' : 'Exact chart'} · €${c.price}</b><span>${c.kind === 'rough' ? 'A circle on your maps that the nearest uncharted lion is somewhere inside' : 'A pin on your maps, right on the nearest lion'}</span></button>`).join('');
     for (const b of $('cab-charts').querySelectorAll('button')) b.onclick = () => onChart && onChart(b.dataset.k);
   }

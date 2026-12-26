@@ -8,14 +8,16 @@
 const CLIP = '/easter/boat-party.mp3';
 
 export class PartyMusic {
-  /** clip: the file; startAt: where in it to start (s); loop: round again at the end */
-  constructor(audio, { clip = CLIP, startAt = 0, loop = true } = {}) {
+  /** clip: the file; startAt: where in it to start (s); loop: round again at the end; there: another player's, heard
+   *  from where `src` is (moved by net/fx.js SongMix) */
+  constructor(audio, { clip = CLIP, startAt = 0, loop = true } = {}, there = false) {
     this.audio = audio;
     this.clip = clip;
     this.startAt = startAt;
     this.loopIt = loop;
     this.el = null;
     this.out = null;
+    this.there = there; this.src = null;
     this.playing = false;
     this.level = 0.9;
     this._stopTimer = 0;
@@ -38,7 +40,8 @@ export class PartyMusic {
       this.out = ctx.createGain();
       this.out.gain.value = 0;
       ctx.createMediaElementSource(this.el).connect(this.out);
-      this.out.connect(this.audio.master); // follows the master volume and mute
+      if (this.there) this.src = this.audio.space.source({ ref: 40, max: 350, bus: 'fx' });
+      this.out.connect(this.src ? this.src.in : this.audio.master); // follows the master volume and mute
     }
     return true;
   }
@@ -58,6 +61,7 @@ export class PartyMusic {
   start() {
     if (!this._ensure()) return;
     clearTimeout(this._stopTimer);
+    if (this.src) this.src.level = 1;
     if (!this.playing) this.el.currentTime = this.startAt;
     this.playing = true;
     this.el.loop = this.loopIt;
@@ -72,7 +76,7 @@ export class PartyMusic {
     if (!this.out) return;
     this.out.gain.setTargetAtTime(0, this.audio.ctx.currentTime, 0.4);
     clearTimeout(this._stopTimer);
-    this._stopTimer = setTimeout(() => { if (!this.playing) this.el.pause(); }, 2500);
+    this._stopTimer = setTimeout(() => { if (!this.playing) { this.el.pause(); if (this.src) this.src.level = 0; } }, 2500);
   }
 
   /** 0..1 */

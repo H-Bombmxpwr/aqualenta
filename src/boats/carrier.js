@@ -128,22 +128,22 @@ export class CarrierDeck {
     // (automatic: wider and further out too, if need be, since it flies itself there)
     const sides = anyWay ? [0, 300, -300, 600, -600, 1000, -1000, 1500, -1500, 2500, -2500, 3500, -3500] : [0];
     const dists = anyWay ? [3200, 2700, 3800, 4500, 2200, 5200, 6000, 7000, 8500, 10000] : [3200, 2700, 3800, 4500, 2200, 5200, 6000];
-    const ways = [p.heading];
-    if (anyWay) for (let k = 1; k < 12; k++) ways.push(p.heading + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6));
-    for (const h of ways) {
-      const hs = h - CARRIER.ang, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
+    const ways = [0];
+    if (anyWay) for (let k = 1; k < 12; k++) ways.push((k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6));
+    // every place it might come up, the least flying first (automatic: a near one across your way beats one far
+    // ahead; a turn costs about what flying round it does). Guided: in the order given, dead ahead
+    const tries = ways.flatMap((turn) => dists.flatMap((D) => sides.map((o) => ({ turn, D, o, far: Math.hypot(D, o * 1.5) + 900 * Math.abs(turn) }))));
+    if (anyWay) tries.sort((a, b) => a.far - b.far);
+    for (const { turn, D, o } of tries) {
+      const h = p.heading + turn, hs = h - CARRIER.ang, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
       const [tx, tz] = CARRIER.touch, c = Math.cos(hs), s = Math.sin(hs);
-      for (const D of dists)
-        for (const o of sides) {
-          // the wire D m ahead (o m to port); the ship's middle set back from it
-          const wx = p.x + fx * D + rx * o, wz = p.z + fz * D + rz * o;
-          const cx = wx - (tx * c + tz * s), cz = wz - (-tx * s + tz * c);
-          if (fits(cx, cz, hs) && clearApproach(wx, wz, h)) {
-            this._put(cx, cz, hs);
-            const dx = wx - p.x, dz = wz - p.z, f0 = Math.sin(p.heading), g0 = Math.cos(p.heading);
-            return { D: dx * f0 + dz * g0, left: dx * g0 - dz * f0, turn: h - p.heading }; // (local +x is to port)
-          }
-        }
+      // the wire D m ahead (o m to port); the ship's middle set back from it
+      const wx = p.x + fx * D + rx * o, wz = p.z + fz * D + rz * o;
+      const cx = wx - (tx * c + tz * s), cz = wz - (-tx * s + tz * c);
+      if (!fits(cx, cz, hs) || !clearApproach(wx, wz, h)) continue;
+      this._put(cx, cz, hs);
+      const dx = wx - p.x, dz = wz - p.z, f0 = Math.sin(p.heading), g0 = Math.cos(p.heading);
+      return { D: dx * f0 + dz * g0, left: dx * g0 - dz * f0, turn }; // (local +x is to port)
     }
     return null;
   }

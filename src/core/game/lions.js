@@ -73,7 +73,13 @@ export const lionsMethods = {
       count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, silverKind: L.silverKind, silverHow: L.silverHow, luck: L.luckCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
       hint: L.hint(p.x, p.z), money: this.jobs.earned,
       charts: ['rough', 'exact'].map((k) => ({ kind: k, price: L.price(k), any: !!L.chartTarget(k, p.x, p.z) })),
+      follow: L.chartedLead(p.x, p.z), // (one you have a chart to already: back on its trail, free)
     }, (kind) => {
+      if (kind === 'follow') {
+        const lead = L.chartedLead(p.x, p.z);
+        if (lead && L.follow(lead, true)) this.ui.toast(`Following: ${lead.label}. The arrow up top points the way`, 3500);
+        return this._renderCabinet();
+      }
       const price = L.price(kind);
       if (!L.chartTarget(kind, p.x, p.z)) return this.ui.toast('Nothing left to chart in this world');
       if (!this.jobs.spend(price)) return this.ui.toast(`Not enough money: a chart costs €${price} (you have €${Math.floor(this.jobs.earned)})`);

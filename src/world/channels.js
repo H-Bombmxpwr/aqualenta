@@ -3,7 +3,8 @@
 // lattice well out in open water, joined by straight channels where the
 // whole run stays clear of land. Each channel is marked on both sides by
 // bricole (three piles lashed together), a pair every 40 m, with a lamp on
-// every third pair, and a lit three-pile dolphin where channels meet.
+// every third pair, and a lit three-pile dolphin where channels meet. Over
+// deep water they are buoys, a pair every 60 m.
 // Pure functions of the seed: every cell agrees on where the lines run.
 import { hash, rngFrom } from '../core/rng.js';
 import { S, cellOpen } from './layout.js';
@@ -13,7 +14,7 @@ import { col, shade } from './meshbuilder.js';
 import { postFits, buoy } from './below/buoys.js';
 
 const WG = 560; // waypoint lattice (m)
-const STEP = 40, HALF = 11; // posts: spacing along a channel, offset either side
+const STEP = 40, DEEP_STEP = 60, HALF = 11; // posts: spacing along a channel (wider where it's marked by buoys: any more and open water looks littered), offset either side
 const WOOD = col('#6b4a30'), IRON = col('#2b2b2b'), LAMP = col('#ffcf7a');
 
 const memo = new Map();
@@ -106,10 +107,11 @@ export function buildChannelMarkers(out, ci, cj) {
         const [ax, az, bx, bz] = c;
         if (Math.max(ax, bx) < x0 - HALF || Math.min(ax, bx) > x1 + HALF || Math.max(az, bz) < z0 - HALF || Math.min(az, bz) > z1 + HALF) continue;
         const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-        const n = Math.floor((len - 60) / STEP);
-        const start = (len - n * STEP) / 2;
+        const step = postFits((ax + bx) / 2, (az + bz) / 2) ? STEP : DEEP_STEP;
+        const n = Math.floor((len - 60) / step);
+        const start = (len - n * step) / 2;
         for (let k = 0; k <= n; k++) {
-          const t = start + k * STEP;
+          const t = start + k * step;
           for (const sg of [-1, 1]) {
             const x = ax + ux * t - uz * sg * HALF, z = az + uz * t + ux * sg * HALF;
             if (inCell(x, z)) bricola(out, x, z, k % 3 === 0, (I * 31 + J) * 977 + l * 131 + k * 2 + (sg > 0 ? 1 : 0));

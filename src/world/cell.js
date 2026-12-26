@@ -17,6 +17,7 @@ import { buildGiants } from './giantIslands.js';
 import { buildRegions, regionStyle, inRegionLagoon } from './regions/index.js';
 import { buildChannelMarkers } from './channels.js';
 import { postFits, buoy, BUOY } from './below/buoys.js';
+import { groundFootings } from './below/footings.js';
 
 const WALL_COLORS = shades([
   '#d9a55b', '#c8603f', '#e08f6a', '#e3a6a0', '#efdcb5', '#b5523b',
@@ -118,7 +119,32 @@ export function bridgePoint(b, a, w) {
 
 // ---------------------------------------------------------------------------
 
-export function buildCell(ci, cj, quality) {
+/**
+ * One cell worked out in full, its geometry as plain arrays ready for the GPU:
+ * { data: its gameplay data, parts: [{ key, attrs: { name: [array, itemSize] }, sphere: [x, y, z, r] }] }.
+ * It touches nothing on the page, so the same code runs there and in the worker (cellWorker.js).
+ */
+export function cellParts(ci, cj, detail) {
+  const data = buildCell(ci, cj, detail), parts = [];
+  for (const key of ['facade', 'plain', 'glow', 'terrain', 'cloth', 'afloat']) {
+    const b = data[key];
+    delete data[key]; // (the builder's own lists are done with: only the finished arrays go on)
+    if (!b || b.empty) continue;
+    const geo = b.build();
+    if (key === 'plain' || key === 'facade') groundFootings(geo); // (what stands in the water reaches the seabed)
+    const attrs = {};
+    for (const [name, a] of Object.entries(geo.attributes)) attrs[name] = [a.array, a.itemSize];
+    // the washing's phase and hang, and what holds a pontoon fast, were put in the uvs (see out, below)
+    const uv = attrs.uv[0], of = (k) => Float32Array.from({ length: uv.length / 2 }, (_, i) => uv[i * 2 + k]);
+    if (key === 'cloth') { attrs.aPh = [of(0), 1]; attrs.aHang = [of(1), 1]; }
+    if (key === 'afloat') attrs.aHeld = [of(1), 1];
+    const { center: c, radius } = geo.boundingSphere;
+    parts.push({ key, attrs, sphere: [c.x, c.y, c.z, radius] });
+  }
+  return { data, parts };
+}
+
+function buildCell(ci, cj, quality) {
   const facade = new MeshBuilder();
   const plain = new MeshBuilder();
   const glow = new MeshBuilder();

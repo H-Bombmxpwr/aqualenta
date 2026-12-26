@@ -78,8 +78,9 @@ export async function startBrowser({ root, args = [] }) {
     const chrome = findChrome();
     if (!chrome) throw new Error('no Chrome found: set CHROME=/path/to/chrome');
     const gl = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+    // (--autoplay-policy: the page's sound runs without a click, silently, so the checks can look at it)
     // (--use-mock-keychain / --password-store=basic: never ask macOS for the keychain's "Chromium Safe Storage")
-    const ch = spawn(chrome, ['--headless=new', `--remote-debugging-port=${cdpPort}`, '--mute-audio', '--use-mock-keychain', '--password-store=basic', '--no-first-run', '--no-default-browser-check', ...gl, ...args, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true });
+    const ch = spawn(chrome, ['--headless=new', `--remote-debugging-port=${cdpPort}`, '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--use-mock-keychain', '--password-store=basic', '--no-first-run', '--no-default-browser-check', ...gl, ...args, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true });
     procs.push(ch);
     const base = `http://localhost:${vitePort}`;
     await waitFor(async () => (await fetch(base)).ok, 30000, 'the Vite dev server');

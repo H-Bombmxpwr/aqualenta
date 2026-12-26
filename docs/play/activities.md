@@ -174,6 +174,10 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
     of it, facing it), and an exact chart also draws the gold route line on the minimap (by the canals, across
     the open water, round headlands, out to the farthest lions; a far one takes a second or two to work out). The ✕ on the panel
     stops it.
+  - Charts, clues and hints lead to bronze lions first. Only once you have every bronze lion do they lead to
+    this world's silver one.
+  - A chart keeps. If you dropped the trail, or came back another day, *Follow your chart* in the cabinet puts
+    you back on it, free.
   - Each chart you buy in a world raises the next one's price (+€10 rough, +€25 exact).
 - **Free clues:**
   - About one message bottle in ten holds a torn piece of a chart: a free rough chart.

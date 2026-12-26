@@ -458,7 +458,7 @@ export const CHECKS = [
       s = await st();
       ok(s.phase === 'fly' && s.lift > 21 && s.kn > 130, `the fighter should be off the bow and flying: ${j(s)}`);
       // its own sound: a rocket's roar, not the boat engine (when the page's audio is running at all)
-      const snd = JSON.parse(await page.ev(`(() => { const a = ${G}.audio; return JSON.stringify({ on: !!(a.ctx && a.ctx.state === 'running'), state: a.ctx && a.ctx.state, rocket: !!a.rocket, roar: a.rocket ? a.rocket.roarG.gain.value : 0, boat: a.eGain ? a.eGain.gain.value : 0 }); })()`));
+      const snd = JSON.parse(await page.ev(`(() => { const a = ${G}.audio; return JSON.stringify({ on: !!(a.ctx && a.ctx.state === 'running'), state: a.ctx && a.ctx.state, rocket: !!a.own?.rocket, roar: a.own?.rocket ? a.own.rocket.roarG.gain.value : 0, boat: a.own ? a.own.gain.gain.value : 0 }); })()`));
       ok(!snd.on || (snd.rocket && snd.roar > 0.05 && snd.boat < 0.01), `the fighter should roar, not a boat engine: ${j(snd)}`);
       // full throttle: the fighter's 400 kn (the rocket plane's 540 is the fortresses'); Shift lights the afterburner for more
       await throttle(page, 1);
@@ -506,10 +506,17 @@ export const CHECKS = [
         return JSON.stringify({ base: [Math.round(B.x), Math.round(B.z)], best: Math.round(best), type: p.type }); })()`);
       ok(away === 1, `no open water 7 km or more from the carrier to try the call from: ${away}`);
       await sleep(500);
-      // the carrier you left: on the map, and (well off the minimap) the arrow up top points back to it
-      const home = JSON.parse(await page.ev(`(() => { const g = ${G}, $ = (id) => document.getElementById(id), B = g.carrierDeck.base;
-        return JSON.stringify({ mark: g._markers().some((m) => m.kind === 'carrier' && m.x === B.x && m.z === B.z), lead: !$('lead').classList.contains('hidden'), title: $('lead-title').textContent, sub: $('lead-sub').textContent }); })()`));
-      ok(home.mark && home.lead && home.title === 'Your carrier' && /within 6 km/.test(home.sub), `flying the jet, the carrier should be on the map with the arrow pointing back to it: ${j(home)}`);
+      // the carrier you left is on the map only (a pointer on the minimap's rim): the arrow up top stays with the
+      // lion you follow, and with nothing followed there's no arrow
+      const home = JSON.parse(await page.ev(`(async () => { const g = ${G}, $ = (id) => document.getElementById(id), B = g.carrierDeck.base, L = g.lions, was = L.lead;
+        const wait = () => new Promise((r) => setTimeout(r, 700)), arrow = () => ($('lead').classList.contains('hidden') ? null : $('lead-title').textContent);
+        L.lead = null; await wait();
+        const none = arrow(), l = L.list.find((q) => !q.gold);
+        L.follow(L.chartLead(l, 'exact'), true); await wait();
+        const lion = arrow(), kept = !!L.lead && L.lead.id === l.id, label = L.lead && L.lead.label;
+        L.lead = was;
+        return JSON.stringify({ mark: g._markers().some((m) => m.kind === 'carrier' && m.x === B.x && m.z === B.z), none, lion, label, kept }); })()`));
+      ok(home.mark && home.none === null && home.kept && home.lion === home.label, `flying the jet, the carrier should be on the map only, the arrow staying with the lion you follow: ${j(home)}`);
       let called = false;
       for (let k = 0; k < 8 && !called; k++) {
         await page.ev(`(${G}.player.heading = ${k} * Math.PI / 4, ${G}.action('ability'), 1)`);
@@ -1213,13 +1220,73 @@ export const CHECKS = [
     await sleep(800);
     s = JSON.parse(await st());
     ok(s.type === 'dinghy' && s.berth < 3, `V in the rocket plane should take you back to your boat at the berth: ${j(s)}`);
-    // after dark: the searchlights sweep, and the flag is down
-    await page.ev(`(${G}.clock = 23, 1)`);
-    await sleep(2500);
+    // the garrison is about, the berth marked; and a charted lion can be followed again from the cabinet
+    const y = JSON.parse(await page.ev(`(() => { const g = ${G}, A = g.fortress.at, L = g.lions, was = [L.charts, L.lead]; L.charts = { seaFortress: 'exact' }; L.lead = null;
+      g._renderCabinet(); const b = document.querySelector('[data-k="follow"]'); if (b) b.click();
+      const r = { men: A.guard.men.length, seen: A.guard.body.visible, mark: A.mark.visible, follow: L.lead && L.lead.id }; [L.charts, L.lead] = was; return JSON.stringify(r); })()`));
+    ok(y.men > 20 && y.seen && y.mark, `the garrison should be about, and the berth marked: ${j(y)}`);
+    ok(y.follow === 'seaFortress', `the cabinet should put you back on the trail of a lion you have a chart to: ${j(y)}`);
+    // after dark, inside in a small boat: the watch towers' lights swing on to you, with one call on the radio
+    await page.ev(`(() => { const g = ${G}, P = g.fortress.at.P, [x, z] = P.local(-150, P.VQ - 130); g.player.place(x, z, 0); g.clock = 23; window.__said = [];
+      const t = g.ui.toast; g.ui.toast = function (m, ...a) { window.__said.push(m); return t.call(this, m, ...a); }; window.__unsay = () => { g.ui.toast = t; }; return 1; })()`);
+    await sleep(9000);
+    const w = JSON.parse(await page.ev(`(() => { const g = ${G}; window.__unsay(); return JSON.stringify({ lit: g.fortress.at.guard.lit, spot: !!g.lamps.spot, calls: window.__said.filter((m) => /in our lights/.test(m)).length }); })()`));
+    ok(w.lit > 0 && w.spot && w.calls === 1, `at night in the harbour the towers should light you up and call you once: ${j(w)}`);
+    // and the big searchlights sweep outside, the flag down
     const n = JSON.parse(await page.ev(`(() => { const A = ${G}.fortress.at; return JSON.stringify({ lights: A.lights.filter((L) => L.mesh.visible).length, flagUp: A.flagUp, night: +(${G}.atmosphere.night || 0).toFixed(2) }); })()`));
     ok(n.lights > 3 && n.flagUp === 0, `at night the searchlights should be on and the flag coming down: ${j(n)}`);
     await page.ev(`(${G}.clock = 11, 1)`);
     await reset(page);
+  }],
+
+  ['heard in 3D: another player’s engine and siren from the side they’re on, dulled round the back of the houses, gone when they leave', async (page) => {
+    await reset(page);
+    await teleport(page, 'grand');
+    const origin = await page.ev('location.origin'), seed = await page.ev(`${G}.mp.seedHex`);
+    const bot = new WebSocket(`${origin.replace(/^http/, 'ws')}/mp?seed=${seed}&nick=Bot`);
+    await new Promise((r, x) => { bot.addEventListener('open', r); bot.addEventListener('error', x); });
+    const say = (m) => bot.send(JSON.stringify(m));
+    try {
+      await page.ev(`(${G}.mp.setNick('Tester'), ${G}.mp.open(), ${G}.rig.setMode('chase'), 1)`);
+      await page.waitFor(() => page.ev(`${G}.mp.on`), 15000, 'the game to join the world');
+      const at = async (x, z, ms = 1800) => { for (let t = 0; t < ms; t += 100) { say({ t: 's', d: [x, z, 0, 0, 0, 0.8, 0] }); await sleep(100); } };
+      // what's heard of them: each source's voice, the side it's on, and the side their boat is on the screen
+      const heard = () => page.ev(`(() => { const g = ${G}, r = [...g.mp.others.values()][0], S = g.audio.space, v = g.camera.position.clone().set(r.x, 1, r.z).project(g.camera);
+        const all = [...S.sources].filter((s) => s.follow === r);
+        return JSON.stringify({ on: g.audio.ctx?.state, n: all.length, voiced: all.filter((s) => s.voice).length, side: Math.sign(v.x), ears: all[0]?.voice?.pan.positionX.value, gain: all[0]?.voice?.g.gain.value, cut: all[0]?.voice?.air.frequency.value, via: all[0]?.way?.via }); })()`).then(JSON.parse);
+      const spots = JSON.parse(await page.ev(`(async () => { const { sdfWorld } = await import('/src/world/layout.js'); const g = ${G}, S = g.audio.space, p = g.player, d = g.camera.getWorldDirection(g.camera.position.clone());
+        if (!S) return '{}';
+        const open = [], shut = [];
+        for (let a = -60; a <= 60; a += 3) for (let b = -60; b <= 60; b += 3) {
+          const x = p.x + a, z = p.z + b, D = Math.hypot(a, b); if (D < 14 || D > 80 || sdfWorld(x, z) < 1) continue;
+          const s = { x, y: 1.5, z }; S._solve(s); const f = (a * d.x + b * d.z) / D;
+          if (s.way.via === 'direct') { if (f > 0.3 && f < 0.95) open.push([x, z, D, Math.sign(S.pan(x, z))]); } else shut.push([x, z, D]);
+        }
+        const pick = (l) => l.sort((q, r) => q[2] - r[2])[0];
+        return JSON.stringify({ left: pick(open.filter((q) => q[3] < 0)), right: pick(open.filter((q) => q[3] > 0)), shut: pick(shut) }); })()`));
+      say({ t: 'look', look: { type: 'police' } });
+      say({ t: 'fx', fx: { s: 2 } });
+      for (const side of ['left', 'right']) {
+        if (!spots[side]) continue;
+        await at(spots[side][0], spots[side][1]);
+        const h = await heard();
+        if (h.on !== 'running') return; // (no audio in this browser: nothing to hear)
+        ok(h.n === 2 && h.voiced === 2, `their engine and siren should both be heard: ${j(h)}`);
+        ok(Math.sign(h.ears) === h.side && h.via === 'direct' && h.gain > 0.05, `a boat on the ${side} should be heard there: ${j(h)}`);
+      }
+      ok(spots.shut && (spots.left || spots.right), `no spots to try from here: ${j(spots)}`);
+      const clear = await heard();
+      await at(spots.shut[0], spots.shut[1]);
+      const h = await heard();
+      ok(h.via !== 'direct' && h.cut < clear.cut * 0.7, `behind the houses they should sound duller: ${j({ clear, h })}`);
+      bot.close();
+      await sleep(1500);
+      ok(await page.ev(`${G}.audio.engines.on.size === 0 || ![...${G}.audio.engines.on.keys()].some((b) => b.boat)`), 'their engine should stop when they leave');
+    } finally {
+      try { bot.close(); } catch { /* gone */ }
+      await page.ev(`(${G}.mp.leave ? ${G}.mp.leave() : 0, 1)`);
+      await reset(page);
+    }
   }],
 
   ['multiplayer races: asked to race, lined up in the starter’s boat, locked in it, out and back; starting one asks the others', async (page) => {

@@ -25,8 +25,8 @@ import { CameraRig } from '../camera/cameraRig.js';
 import { Input, KEYMAP_ACTIONS, keyFor, keyName } from '../input/input.js';
 import { AudioEngine } from '../audio/audio.js';
 import { UI, fmtTime } from '../ui/ui.js';
-import { Minimap, RANGE as MINI_RANGE } from '../ui/minimap.js';
-import { HOME, PLANES } from '../boats/jet.js';
+import { Minimap } from '../ui/minimap.js';
+import { PLANES } from '../boats/jet.js';
 import { Fires } from '../missions/fires.js';
 import { AirJobs } from '../missions/airJobs.js';
 import { EXTRA_OBSTACLES } from '../physics/extras.js';
@@ -520,7 +520,8 @@ export class Game {
 
     // every key action (and the gamepad's) goes through action()
     for (const a of new Set([...KEYMAP_ACTIONS, 'party', 'map'])) this.input.on(a, () => this.action(a));
-    this.birds.onTakeoff = (d) => this.audio.flutter(d);
+    this.birds.onTakeoff = (at) => this.audio.flutter(at);
+    this.audio.onSplash = () => { if (!this.cutscene) this.mp.event('splash'); }; // (the others near you hear it; a scene has its own, played on their side)
 
     this.started = false;
     this.distance = 0;
@@ -549,7 +550,7 @@ export class Game {
     window.__game = this; // handy for debugging in the console
     this.debug = { toGrid, cellOpen };
     this.layout = layout;
-    this.renderer.setAnimationLoop(() => this.frame());
+    this.renderer.setAnimationLoop((t) => this.frame(t));
   }
 
   _writeHash() {
@@ -983,12 +984,6 @@ export class Game {
       if (d < 16) this.marketLead = null;
       else return this.ui.leadUpdate({ at: [M.x, M.z], title: M.label, dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: 'Follow the gold line, then E to sell' });
     }
-    // flying a plane with your carrier off the minimap: the arrow points the way back to it (E there lands you on it)
-    const cb = PLANES.includes(p.type) && this.carrierDeck.base;
-    if (cb) {
-      const dx = cb.x - p.x, dz = cb.z - p.z, d = Math.hypot(dx, dz);
-      if (d > MINI_RANGE) return this.ui.leadUpdate({ at: [cb.x, cb.z], title: 'Your carrier', dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: d < HOME ? 'E: land on it, flown in' : `Fly back: within ${HOME / 1000} km, E lands you on it` });
-    }
     const n = this.lions.nav(this.player.x, this.player.z, this.player.heading);
     this.ui.leadUpdate(n && {
       title: n.label, at: [n.x, n.z], // (an area: its circle's centre, not the lion)
@@ -1400,6 +1395,18 @@ export class Game {
   }
 
   // 0 in open water, 1 squeezed between close walls (drives reverb)
+  /** everything heard from somewhere (audio/space.js): your ears are at your boat, facing the way the camera looks
+   *  (in the cinematic shots, whose camera is off somewhere, the way the boat goes) */
+  _listen(dt) {
+    const S = this.audio.space, p = this.player;
+    if (!S || this.audio.ctx.state !== 'running') return;
+    const d = this.camera.getWorldDirection(this._facing ||= new THREE.Vector3()), l = Math.hypot(d.x, d.z);
+    const own = this.rig.mode === 'cinematic' || !!this.cutscene || l < 0.05;
+    S.update(dt, { x: p.x, y: TIDE.h + 1.5 + (p.lift || 0), z: p.z, fx: own ? Math.sin(p.heading) : d.x / l, fz: own ? Math.cos(p.heading) : d.z / l, under: !!p.submerged });
+    const others = this.mp.on ? [...this.mp.others.values()] : [];
+    this.audio.engines.update(dt, others, this.started ? this.traffic.boats : [], [...this.fortress.engines, ...others.flatMap((r) => (r.fx?.heli ? [r.fx.heli.sound] : []))]);
+  }
+
   _enclosure() {
     const b = this.player;
     const rx = Math.cos(b.heading), rz = -Math.sin(b.heading);
@@ -1414,9 +1421,11 @@ export class Game {
     return Math.max(0, Math.min(1, 1 - (total - 6) / 22));
   }
 
-  frame() {
-    const now = performance.now();
-    const rawDt = (now - this.last) / 1000;
+  /** t: the screen's own time for this frame. Not when the code got round to it: after a busy frame that runs late by
+   *  a few ms, and at a plane's speed a few ms is a metre or two too far on this frame and too short on the next */
+  frame(t = performance.now()) {
+    const now = t;
+    const rawDt = Math.max(0, now - this.last) / 1000;
     const dt = Math.min(0.05, rawDt);
     this.last = now;
     const paused = !this._shared && (this.ui.menuOpen || this.photo.active); // (a shared world never stops)
@@ -1571,8 +1580,7 @@ export class Game {
             const v = this.traffic.boats.filter((b) => b.type === 'vaporetto' || b.type === 'barge' || b.type === 'cruise').map((b) => [Math.hypot(b.x - P.x, b.z - P.z), b]).sort((a, b) => a[0] - b[0])[0];
             const [d, b] = v || [180 + Math.random() * 250, null];
             const bx = b ? b.x : P.x + Math.cos(Math.random() * 6.3) * d, bz = b ? b.z : P.z + Math.sin(Math.random() * 6.3) * d;
-            const rel = Math.atan2(bx - P.x, bz - P.z) - P.heading;
-            this.audio.fogHorn(d, -Math.max(-1, Math.min(1, Math.sin(rel))) * 0.8);
+            this.audio.fogHorn(b || { x: bx, z: bz });
           }
         }
         // the first time it gets properly dark, a word about the searchlight
@@ -1592,8 +1600,8 @@ export class Game {
       }
     }
 
-    // flying at 200 kn the city goes by a cell every two thirds of a second:
-    // give the builder double time so it keeps up
+    // without the city's worker the cells are built here, so many ms a frame. Flying at 200 kn the city goes by a
+    // cell every two thirds of a second: double time, so it keeps up
     const fast = this.player.speed > 45 ? 2 : 1;
     // a plane goes by a cell in a fifth of a second: the full detail only close round it, so the builder
     // keeps up, and the far scenery's blocks of houses carry the city out to the fog (pushed well back, below)
@@ -1712,6 +1720,7 @@ export class Game {
     this._windShown = sailing;
     const encl = this._enclosure();
     this.audio.update(dt, this.player, encl, nearOpen);
+    this._listen(dt);
     if (this.started && !paused) this.hull.update(dt, this.player, { rain: this.weather.lv.rain, sea: this.player.sea });
     if (this.started) {
       this._scapeT = (this._scapeT || 0) - dt;

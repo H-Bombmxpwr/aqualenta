@@ -111,8 +111,8 @@ export class HullSounds {
     if (this.lookT <= 0) {
       this.lookT = 0.15;
       const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-      this.wr = reach(p.x, p.z, fz, -fx);
-      this.wl = reach(p.x, p.z, -fz, fx);
+      this.wr = reach(p.x, p.z, -fz, fx); // (right of the bow)
+      this.wl = reach(p.x, p.z, fz, -fx);
       this.bridge = bridgeOver(p.x, p.z);
       this.quay = Math.min(this.wl, this.wr, sdfWorld(p.x, p.z) + 1);
     }

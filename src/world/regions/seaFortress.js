@@ -10,6 +10,7 @@
 // aircraft (the carrier itself, the parked and flying planes and helicopters, the searchlights, the flag and the
 // flight line) is life/fortressLife.js, near the fortress only, placed from fortressPlaces() below.
 import { frame, boxSdf, polySdf, buildPlanned, quaySlab, col, shade, GLOW, STONE, BRICK, IRON } from './kit.js';
+import { planYard, WATCH } from './fortressYard.js';
 import { toWorld, toGrid } from '../layout.js';
 
 const A = 340, B = 250; // the fortress's rectangle: half length (u) and half width (v), m
@@ -152,6 +153,9 @@ export function fortressPlaces(r) {
     berth: at(BERTH[0], BERTH[1], -1, 0), // (along the quay, bow to the gate: you drive straight out)
     tower: { ...at(0, 40, 0, 1), top: y0 + 33, pole: y0 + 44 },
     lights: POINTS.map(([u, v, du, dv]) => ({ ...at(u, v, du, dv), y: WY + 3 })),
+    // the corner watch towers' lamps, and the hangars they look over (life/fortressGuard.js)
+    watch: [[-A, -B], [A, -B], [-A, B], [A, B]].map(([u, v]) => ({ ...at(u, v, 0, -Math.sign(v)), y: WY + WATCH.lamp })),
+    hangars: HANGARS.map((u) => ({ u, v: HV, hw: HW, hd: HD })),
     // the fortress's own (u, v) frame, for the flights (fortressLife works out their paths in it)
     local: (u, v) => W(u, v), uv: (x, z) => f.local(...toGrid(x, z)),
     RV, RL, A, B, VQ,
@@ -391,10 +395,8 @@ function plan(r) {
     });
   }
 
-  // people: along the quay, and across the apron in front of the hangars
-  push(0, VQ + 6, (out) => {
-    out.walkPaths.push({ type: 'line', a: f.grid(-A + T + 20, VQ + 6), b: f.grid(A - T - 20, VQ + 6), y: QY });
-    out.walkPaths.push({ type: 'line', a: f.grid(-RL, 70), b: f.grid(RL, 70), y: QY });
-  });
+  // the garrison's things and people, the watch towers, the berth's gantry and buoys (those on the move:
+  // life/fortressGuard.js; no townspeople stroll in here)
+  planYard(push, { f, A, B, VQ, QY, WY, PAVE: QY + PAVE_Y, RV, RW, BERTH, HANGARS, yawU, yawV });
   return S;
 }

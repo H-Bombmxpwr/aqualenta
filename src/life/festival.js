@@ -247,7 +247,7 @@ export class Festival {
       r.z += r.vz * dt;
       r.vy -= 9.8 * dt;
       if (this.sp.length < MAXP) this.sp.push({ x: r.x, y: r.y, z: r.z, vx: 0, vy: -2, vz: 0, c: new THREE.Color(1, 0.8, 0.5), life: 0, max: 0.4 });
-      if (r.y >= r.top || r.vy < 5) { this._burst(r, camera.position); this.rockets.splice(i, 1); }
+      if (r.y >= r.top || r.vy < 5) { this._burst(r); this.rockets.splice(i, 1); }
     }
     let n = 0;
     for (let i = this.sp.length - 1; i >= 0; i--) {
@@ -280,7 +280,7 @@ export class Festival {
     this.flash.material.opacity = 1;
   }
 
-  _burst(r, camPos) {
+  _burst(r) {
     const n = 90 + Math.floor(Math.random() * 90), sp = 14 + Math.random() * 10;
     const two = Math.random() < 0.3 ? new THREE.Color(COLORS[Math.floor(Math.random() * COLORS.length)]) : null;
     for (let i = 0; i < n && this.sp.length < MAXP; i++) {
@@ -289,8 +289,7 @@ export class Festival {
       const v = sp * (0.85 + Math.random() * 0.3);
       this.sp.push({ x: r.x, y: r.y, z: r.z, vx: q * Math.cos(a) * v, vy: u * v, vz: q * Math.sin(a) * v, c: two && i % 2 ? two : r.c, life: 0, max: 1.6 + Math.random() * 0.9 });
     }
-    const d = Math.hypot(r.x - camPos.x, r.y - camPos.y, r.z - camPos.z);
-    this.h.audio.firework(d / 343, 1);
+    this.h.audio.firework({ x: r.x, y: r.y, z: r.z });
   }
 
   /** returns a prompt line for the procession, or null */

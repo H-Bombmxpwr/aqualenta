@@ -37,7 +37,7 @@ Graphics
 
 Sound
 : - **Volumes:** master, engine, ambience and music. The defaults are balanced so the music sits just under
-    the engine at full throttle.
+    the engine at full throttle. What's around you is heard in 3D, at its best on headphones.
   - **Music style:**
     - *Adaptive:* a synthesized score that writes new tunes as you go, in the style of where you are: an
       accordion waltz in the city, a flute on the open lagoon, bells in the air, a jig in a fishing town, a

@@ -42,8 +42,9 @@ src/
                      cartographer's charts, rumours for the radio and passengers), trophies, daily challenge, leaderboard client
   environment/       sky and atmosphere, time of day, weather, wind, tides, water, night lights, underwater view
   life/              pedestrians, birds, wildlife, quay life, dock workers, festival, radio, schedule,
-                     the sea fortress's flights and flight line
-  audio/             synthesized sound, hull sounds, soundscape, music, the adaptive score
+                     the sea fortress's flights and flight line, its garrison and watch towers
+  audio/             synthesized sound, sounds in their place (3D), engines, hull sounds, soundscape, music,
+                     the adaptive score
   camera/            the camera rig (chase, cockpit, cinematic)
   input/             keyboard, gamepad and touch, key bindings
   ui/                HUD, menus, minimap, photo mode, album, hints, tutorial, styles
@@ -78,14 +79,14 @@ Each animation frame runs `frame()`, which runs these steps in order:
 2. **Time and weather**: advance the clock (`_timeOfDay`), weather, wind and tide.
 3. **Physics**: fixed steps (`_physicsStep`). Player thrust and steering, wall collisions against the
    distance field, boat-on-boat impulses and moored bodies.
-4. **The world**: `world.update(x, z, budget, vx, vz)` streams cells in and out ahead of the boat, then
-   culls cells lost in the fog. Above 45 m/s (the seaplane) the budget doubles and the lead point looks
-   further ahead (2.4 s of travel). In the air the fog is pushed back with height, and the far scenery
+4. **The world**: `world.update(x, z, budget, vx, vz)` streams cells in and out ahead of the boat (a worker
+   builds them; the budget is for browsers without it), then culls cells lost in the fog. Above 45 m/s (the
+   seaplane) the lead point looks further ahead (2.4 s of travel). In the air the fog is pushed back with height, and the far scenery
    (`world/farLod.js`) fills in the distance.
 5. **Everything alive**: traffic, quay life, wildlife, the river works (locks and swing bridges), missions,
    the police, and the festival.
 6. **Camera, audio and HUD**: the camera rig, engine and ambience, prompts, the minimap, and the seaplane's
-   flight panel. The rig is carried along with the boat's velocity before easing, so it doesn't trail at
+   flight panel. The rig is carried along with the boat before easing, so it doesn't trail or shake at
    speed, and its cinematic shots are framed from the boat's height (`lift`), not the water's.
 7. **Render**: one `renderer.render(scene, camera)`, or photo mode's own pipeline.
 

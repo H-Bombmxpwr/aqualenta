@@ -6,6 +6,7 @@ import { setSeed } from '../../src/core/rng.js';
 import { findStart, sdfWorld, cellOpen, slab, resetLayoutCache, toWorld } from '../../src/world/layout.js';
 import { regionAt, resetRegions, KINDS } from '../../src/world/regions/index.js';
 import { shades } from '../../src/world/meshbuilder.js';
+import { cellParts } from '../../src/world/cell.js';
 
 const SEEDS = [0x715b8c74, 0x12345678, 0xdeadbeef];
 const reset = (s) => { setSeed(s); resetLayoutCache(); resetRegions(); };
@@ -18,6 +19,16 @@ test('the same seed always makes the same world', () => {
     reset(s);
     const b = [findStart(), sdfWorld(130, -410), sdfWorld(-2200, 900), cellOpen(7, -3), JSON.stringify(slab(4, 5))];
     assert.deepEqual(b, a, `seed ${s.toString(16)}`);
+  }
+});
+
+test('a cell survives the trip from the worker, and comes out the same whatever was built before it', () => {
+  const make = (s, a, b, detail) => { reset(s); return cellParts(a, b, detail); };
+  for (const s of SEEDS) for (const [a, b] of [[0, 0], [7, -3], [-20, 14], [31, 9]]) for (const detail of [0, 2]) {
+    const cell = make(s, a, b, detail), sent = structuredClone(cell); // (throws on anything that can't be posted)
+    assert.deepEqual(sent, cell);
+    make(0x1, b, a, detail); // another world in between, as when the seed changes
+    assert.deepEqual(make(s, a, b, detail), sent, `cell ${a},${b} of ${s.toString(16)}`);
   }
 });
 

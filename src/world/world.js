@@ -1,9 +1,9 @@
-// Streams grid cells in and out around the player, building their merged
-// geometry within a per-frame time budget so driving never hitches.
+// Streams grid cells in and out around the player. A worker works each cell out (cellWorker.js) and the page only
+// puts finished ones in the scene, a couple a frame, so driving (or flying) never hitches.
 import * as THREE from 'three';
 import { S, toGrid, toWorld } from './layout.js';
-import { buildCell } from './cell.js';
-import { groundFootings } from './below/footings.js';
+import { getSeed } from '../core/rng.js';
+import { cellParts } from './cell.js';
 import { makeFacadeTextures } from './textures.js';
 import { cellGameplay } from './cellGameplay.js';
 import { MooredFleet } from '../boats/moored.js';
@@ -23,6 +23,11 @@ const LOD_KEEP = 1.3;
 const LEAD_T = 2.6, LEAD_MAX = 2.2 * 72;
 // a cell this much past the fog's far edge (m) is drawn as solid fog colour anyway: skip it
 const FOG_SLACK = 25;
+// cells asked of the worker at once: enough that it's never left waiting for the page's next frame, few enough that a
+// turn's new cells don't wait behind a line of old ones
+const ASKED = 3;
+// finished cells put in the scene in one frame: each one's arrays go to the GPU in the draw that follows
+const PLACED = 2;
 
 export class World {
   constructor(scene, renderer) {
@@ -44,6 +49,10 @@ export class World {
     this.wind = 0.3; // 0 still .. 1 a gale (set by the game from the weather)
     this.center = [Infinity, Infinity];
     this.queue = [];
+    this.asked = new Set(); // cells the worker is on
+    this.done = []; // ...and those it has finished, waiting to be put in the scene
+    this.gen = 0; // (goes up with every reset: what was asked for before it is thrown away)
+    this._startWorker();
     this._initBeams();
     this.workers = new DockWorkers(scene);
     // moored boats: pushable bodies drawn as instances (not baked into the cells)
@@ -237,8 +246,30 @@ export class World {
     for (const c of this.cells.values()) this._dispose(c);
     this.cells.clear();
     this._wide = null;
-    this.center = [Infinity, Infinity];
     this.queue = [];
+    this._forget();
+  }
+
+  _startWorker() {
+    // no worker after all (an old browser, a blocked file): the cells are built in the page, a few ms a frame
+    const without = (why) => {
+      console.warn('no city worker:', why);
+      this.worker = null;
+      this._forget();
+    };
+    try {
+      const w = (this.worker = new Worker(new URL('./cellWorker.js', import.meta.url), { type: 'module' }));
+      w.onmessage = ({ data: m }) => { if (m.gen === this.gen) this.done.push(m); };
+      w.onerror = (e) => { w.terminate(); without(e.message); };
+    } catch (e) { without(e.message); }
+  }
+
+  /** drop whatever the worker was asked for, and queue the city round you again */
+  _forget() {
+    this.gen++;
+    this.asked.clear();
+    this.done.length = 0;
+    this.center = [Infinity, Infinity];
   }
 
   _dispose(c) {
@@ -259,29 +290,22 @@ export class World {
     }
   }
 
-  /** the detail a cell at (a, b) cells from the centre should have */
+  /** the detail a cell this far off (see _off) should have */
   _detailAt(d) {
-    return d <= LOD_R ? this.quality : 0;
+    // (capped, as in a plane, all of it: a cell comes into reach and is gone again in a couple of seconds, no time to
+    // build it plain first and then once more)
+    return d <= LOD_R || this.cap < Infinity ? this.quality : 0;
   }
 
-  _build(ci, cj, detail = this.quality) {
-    const data = buildCell(ci, cj, detail);
+  /** put a worked-out cell (cellParts) in the scene, in place of the one that stood there */
+  _place(ci, cj, detail, { data, parts }) {
+    const k = `${ci},${cj}`, old = this.cells.get(k);
+    if (old) this._dispose(old);
     const meshes = [];
-    for (const [key, b] of [['facade', data.facade], ['plain', data.plain], ['glow', data.glow], ['terrain', data.terrain], ['cloth', data.cloth], ['afloat', data.afloat]]) {
-      if (!b || b.empty) continue;
-      const geo = b.build();
-      if (key === 'plain' || key === 'facade') groundFootings(geo); // (what stands in the water reaches the seabed)
-      if (key === 'cloth') {
-        const uv = geo.attributes.uv.array, n = uv.length / 2, hang = new Float32Array(n), ph = new Float32Array(n);
-        for (let i = 0; i < n; i++) { ph[i] = uv[i * 2]; hang[i] = uv[i * 2 + 1]; }
-        geo.setAttribute('aHang', new THREE.BufferAttribute(hang, 1));
-        geo.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
-      }
-      if (key === 'afloat') {
-        const uv = geo.attributes.uv.array, n = uv.length / 2, held = new Float32Array(n);
-        for (let i = 0; i < n; i++) held[i] = uv[i * 2 + 1];
-        geo.setAttribute('aHeld', new THREE.BufferAttribute(held, 1));
-      }
+    for (const { key, attrs, sphere: [x, y, z, r] } of parts) {
+      const geo = new THREE.BufferGeometry();
+      for (const [name, [array, size]] of Object.entries(attrs)) geo.setAttribute(name, new THREE.BufferAttribute(array, size));
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r);
       const m = new THREE.Mesh(geo, this.mats[key]);
       m.castShadow = this.shadows && key !== 'glow';
       m.receiveShadow = this.shadows && key !== 'glow';
@@ -332,7 +356,8 @@ export class World {
     // built hidden if it's past the fog: at speed the city ahead is built out there, and shown until the next
     // cull its buildings stand as flat fog-coloured shapes against the sky, then vanish, then come back (a blink)
     if (this._fog && !this._inSight(c, false)) this._setShown(c, false);
-    return c;
+    this.cells.set(k, c);
+    this._wide = null;
   }
 
   // Build everything within radius immediately (used at start / after reset).
@@ -355,7 +380,7 @@ export class World {
       this.center = [ci, cj];
       // unload cells far from both the boat and where it's heading
       for (const [k, c] of this.cells) {
-        if (Math.hypot(c.ci - ci, c.cj - cj) > R + 1.5 && Math.hypot(c.ci - pc[0], c.cj - pc[1]) > R + 1.5) {
+        if (this._gone(c.ci, c.cj)) {
           this._dispose(c);
           this.cells.delete(k);
           this._wide = null;
@@ -363,58 +388,66 @@ export class World {
       }
       // queue missing cells, nearest first; then cells to rebuild at another
       // level of detail (coming closer: more; going away: less, after the rest)
-      const q = [];
-      for (let a = -R; a <= R; a++)
-        for (let b = -R; b <= R; b++) {
-          const d = Math.hypot(a, b);
-          if (d > R + 0.5) continue;
-          // (cells round the lead point; those round the boat itself are queued below)
-          const k = `${ci + a},${cj + b}`;
-          const c = this.cells.get(k), want = this._want(ci + a, cj + b, c);
-          // order: by distance from the lead point, the boat's own surroundings first
-          const pd = Math.min(d, Math.hypot(ci + a - pc[0], cj + b - pc[1]));
-          if (!c) q.push([pd, ci + a, cj + b]);
-          else if (c.detail < want) q.push([pd + 0.25, ci + a, cj + b]);
-          else if (c.detail > want) q.push([pd + 100, ci + a, cj + b]);
-        }
-      // ...and round the boat itself: at speed the lead point runs well ahead, and without these the city to
-      // the sides and behind (still in plain view, inside the fog) would be dropped and pop back as you turn
-      const bi = Math.round(pc[0]), bj = Math.round(pc[1]);
-      for (let a = -R; a <= R; a++)
-        for (let b = -R; b <= R; b++) {
-          const ai = bi + a, bj2 = bj + b;
-          if (Math.hypot(ai - pc[0], bj2 - pc[1]) > R + 0.5 || Math.hypot(ai - ci, bj2 - cj) <= R + 0.5) continue;
-          const k = `${ai},${bj2}`, c = this.cells.get(k), want = this._want(ai, bj2, c);
-          const pd = Math.hypot(ai - pc[0], bj2 - pc[1]);
-          if (!c) q.push([pd + 0.5, ai, bj2]);
-          else if (c.detail < want) q.push([pd + 0.75, ai, bj2]);
-          else if (c.detail > want) q.push([pd + 100, ai, bj2]);
+      const q = [], bi = Math.round(pc[0]), bj = Math.round(pc[1]);
+      for (let a = Math.min(bi, ci) - R; a <= Math.max(bi, ci) + R; a++)
+        for (let b = Math.min(bj, cj) - R; b <= Math.max(bj, cj) + R; b++) {
+          if (this._off(a, b) > R + 0.5) continue;
+          const c = this.cells.get(`${a},${b}`), want = this._want(a, b, c), d = Math.hypot(a - pc[0], b - pc[1]);
+          if (!c) q.push([d, a, b]);
+          else if (c.detail < want) q.push([d + 0.25, a, b]);
+          else if (c.detail > want) q.push([d + 100, a, b]);
         }
       q.sort((p, r) => p[0] - r[0]);
       this.queue = q;
     }
+    if (this.worker && budgetMs < Infinity) return this._stream();
+    // a jump, or no worker: built here and now.
     // more time when something close by is still missing or plain: better a
     // slightly longer frame than a street popping in in front of the bow
     const urgent = this.queue.length && this.queue[0][0] < 2.2;
     const budget = urgent ? budgetMs * 2.4 : budgetMs;
     const t0 = performance.now();
     while (this.queue.length && performance.now() - t0 < budget) {
-      const [, a, b] = this.queue.shift();
-      const k = `${a},${b}`;
-      const old = this.cells.get(k);
-      const want = this._want(a, b, old);
+      const [, a, b] = this.queue.shift(), old = this.cells.get(`${a},${b}`), want = this._want(a, b, old);
       if (old && old.detail === want) continue;
-      if (old) this._dispose(old);
-      const c = this._build(a, b, want);
-      this.cells.set(k, c);
-      this._wide = null;
+      this._place(a, b, want, cellParts(a, b, want));
     }
+  }
+
+  /** the worker's finished cells into the scene, and the next few asked for */
+  _stream() {
+    for (let n = 0; this.done.length && n < PLACED;) {
+      const { a, b, detail, cell } = this.done.shift(), k = `${a},${b}`, old = this.cells.get(k);
+      this.asked.delete(k);
+      if ((old && old.detail === this._want(a, b, old)) || this._gone(a, b)) continue; // (built meanwhile by a jump, or left behind)
+      this._place(a, b, detail, cell);
+      if (this._want(a, b, this.cells.get(k)) !== detail) this.queue.push([0, a, b]); // (you came closer meanwhile)
+      n++;
+    }
+    while (this.queue.length && this.asked.size < ASKED) {
+      const [, a, b] = this.queue.shift(), k = `${a},${b}`, old = this.cells.get(k), detail = this._want(a, b, old);
+      if (this.asked.has(k) || (old && old.detail === detail) || this._gone(a, b)) continue;
+      this.asked.add(k);
+      this.worker.postMessage({ seed: getSeed(), gen: this.gen, a, b, detail });
+    }
+  }
+
+  /** how far (cells) cell (a, b) is from the stretch between the boat and where it's heading. (The whole stretch: a
+   *  plane's lead runs ten cells ahead, and a circle round each end left a band of the plain far city between them) */
+  _off(a, b) {
+    const [x, z] = this._pc, dx = this._lc[0] - x, dz = this._lc[1] - z, L = dx * dx + dz * dz;
+    const t = L ? Math.max(0, Math.min(1, ((a - x) * dx + (b - z) * dz) / L)) : 0;
+    return Math.hypot(a - x - dx * t, b - z - dz * t);
+  }
+
+  /** is cell (a, b) too far to keep? */
+  _gone(a, b) {
+    return this._off(a, b) > this.reach + 1.5;
   }
 
   /** the detail cell (a, b) should have: full near the boat or where it's heading */
   _want(a, b, c) {
-    const pc = this._pc || this.center, lc = this._lc || this.center;
-    const d = Math.min(Math.hypot(a - pc[0], b - pc[1]), Math.hypot(a - lc[0], b - lc[1]));
+    const d = this._off(a, b);
     if (c && c.detail > 0 && d <= LOD_R + LOD_KEEP) return c.detail; // keep what it has
     return this._detailAt(d);
   }
@@ -441,7 +474,7 @@ export class World {
   }
 
   get loading() {
-    return this.queue.length;
+    return this.queue.length + this.asked.size;
   }
 
   // Gather data from cells near a world point

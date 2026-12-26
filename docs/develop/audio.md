@@ -12,8 +12,35 @@ user gesture. The graph has four buses:
 - ambience
 - music
 
-Each bus has its own gain, driven by the settings sliders. A **canal reverb** (a convolver with a generated impulse) grows between close walls, and
-sounds are panned left or right by where they are.
+Each bus has its own gain, driven by the settings sliders. A **canal reverb** (a convolver with a generated impulse)
+grows between close walls.
+
+## Sounds in their place
+
+Anything that isn't your own boat is heard from where it is, in 3D for headphones (an HRTF panner each: what each
+ear would hear). Your ears are at your boat and face the way the camera looks.
+
+`audio/space.js` (`Space`)
+: Gives a sound a place. `source({ x, y, z, ref, max, level, bus, follow })` is a lasting one, which can follow a
+  boat, and `once(seconds, …)` a single one; play into what they give you. Each is served by a voice from a pool,
+  the most audible first. A voice has:
+  - a delay as long as the sound takes to arrive, so a horn far off comes late and a passing boat drops in pitch
+  - a low-pass for the air and whatever stands in the way
+  - the panner, two echoes off the walls, and a share of the reverb
+
+`audio/paths.js`
+: Works out how a sound reaches you: straight, round a corner of the block (heard from that corner, duller), or
+  through it. It sends rays from the listener and walks each one in strides as long as the distance field says are
+  clear, so they're cheap. Each sound is solved again a few times a second and glides to the new answer. These are
+  pure functions, tested in `tests/unit/paths.test.mjs`. The approach follows Cheng and Haken's work on real-time
+  room acoustics (see {doc}`../credits`).
+
+`audio/engineVoice.js`
+: One engine's sound from its boat's `engineSound`: yours, played straight, and with `Engines` the five
+  loudest-placed of the other players' and three of the traffic's, played through `Space`.
+
+To check a sound's place, `npm run smoke -- "heard in 3D"` puts another player to each side of you and then behind
+the houses.
 
 ## Sound effects
 

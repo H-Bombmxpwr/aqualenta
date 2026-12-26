@@ -31,6 +31,8 @@ played, alone.
   gondolier's song (heard close by), the cruise ship's helicopter out on its lap, and horns. Rammed a police
   boat? The police boats after you are drawn chasing you on everyone's screen, sirens and all, and they're solid
   for everyone: anyone can bump into them, and they knock other players' boats about as they chase you.
+- **What you hear:** everyone's engine, horn, siren, song and splashes, from where they are. On headphones you can
+  tell which side a boat is coming from, and whether it's still round the corner behind the houses.
 - **Bumps:** boats knock into each other just as they do with the traffic: by weight and speed, so a dinghy
   glances off a barge, a barge shoulders a dinghy aside, and an off-centre hit sets both spinning.
 - **The sky, the weather and the tide:** they follow whoever opened the world, so you all watch the same sunset

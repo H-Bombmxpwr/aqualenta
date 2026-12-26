@@ -511,7 +511,7 @@ PLAYER_BOATS.jet = {
   hull: [[0, 7.5], [1, 4], [-1, 4], [4.8, -2.6], [-4.8, -2.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 4.8, length: JET.L, camDist: 24, camHeight: 6.5, build: 0.8,
   hidden: true,
   pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
-  engineSound: { rocket: true }, // (a roar, rumble and crackle: audio.js _rocketVoice)
+  engineSound: { rocket: true }, // (a roar, rumble and crackle: audio/engineVoice.js)
 };
 
 // the sea fortresses' rocket plane (E in a fortress's flight-line berth: life/fortressLife.js): never chosen; it takes
@@ -528,7 +528,7 @@ PLAYER_BOATS.rocket = {
   },
   turn: 0.42, response: 2.4,
   hull: [[0, 7.5], [1, 4], [-1, 4], [3.4, -2.6], [-3.4, -2.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 3.4,
-  engineSound: { rocket: true }, // (a rocket's roar, rumble and crackle: audio.js _rocketVoice)
+  engineSound: { rocket: true }, // (a rocket's roar, rumble and crackle: audio/engineVoice.js)
 };
 
 // collision mass (kg) and yaw inertia from each hull's size (see physics/mass.js)

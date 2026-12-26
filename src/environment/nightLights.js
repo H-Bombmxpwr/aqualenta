@@ -195,7 +195,18 @@ export class LampPool {
 
   /** focus: {x, z, heading}; lamps: [{x, y, z}] around it; night 0..1 */
   update(dt, focus, lamps, night) {
-    const L = this.lights.slice(0, this.active);
+    // (a light on something that moves, while there is one: spot { x, y, z, k: brightness }, the fortress's towers on you)
+    const spot = this.active ? this.lights[0] : null, held = !!(spot && (this.spot || spot.userData.held));
+    if (held) {
+      const u = spot.userData, want = this.spot ? this.spot.k : 0;
+      if (!u.held) { u.held = true; u.lamp = u.want = null; u.k = 0; }
+      if (this.spot) spot.position.set(this.spot.x, this.spot.y, this.spot.z);
+      u.k += (want - u.k) * Math.min(1, dt * 4);
+      spot.color.setHex(0xf0f4ff);
+      spot.intensity = 100 * u.k;
+      if (!this.spot && u.k < 0.02) { u.held = false; u.k = 0; spot.color.setHex(0xffb86a); }
+    }
+    const L = this.lights.slice(held ? 1 : 0, this.active);
     const on = Math.max(0, Math.min(1, (night - 0.2) / 0.5));
     this.t -= dt;
     if (this.t <= 0 && lamps) {

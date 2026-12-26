@@ -1,6 +1,6 @@
 // The aircraft carrier: 380 m (twice the cruise ship), a grey hull under a flight deck that overhangs it far out
 // on both sides, the landing deck angled 9° off to port, two bow catapults, the island on the starboard edge
-// (bridge, flight control, a lattice mast with a radar that turns: carrier.js), deck-edge elevators (one half way
+// (bridge, flight control, a lattice mast with a radar that turns: carrier.js), a deck-edge elevator (half way
 // down with a jet on it), and the deck crowded the way a working one is: F-16-style jets parked along the
 // starboard side and on the bow (some with their wings folded), grey helicopters by the island, tow tractors,
 // and crew in coloured jerseys. No markings, no number: an invented navy's ship.
@@ -139,8 +139,7 @@ export function modelCarrier(b) {
     const [ax, az] = O[i], [cx, cz] = O[(i + 1) % N], l = Math.hypot(cx - ax, cz - az);
     mark((ax + cx) / 2, (az + cz) / 2, (cx - ax) / l, (cz - az) / l, l / 2, 0.25, yellow);
   }
-  // the deck-edge elevators: one up flush forward of the island, one half way down aft of it with a jet on it
-  b.box(-56, DECK - 0.6, 66, -41, DECK, 92, deckC, { bottom: true });
+  // the deck-edge elevator aft of the island, half way down with a jet on it
   b.box(-56, at(-4.6), -42, -40.3, at(-4.0), -18, deckC, { bottom: true });
   b.box(-56.2, at(-4.6), -42.2, -55.8, at(-3.3), -17.8, yellow);
   b.withPlacement(-48, at(-4.0), -30, 0, () => modelJet(b, { folded: true }));

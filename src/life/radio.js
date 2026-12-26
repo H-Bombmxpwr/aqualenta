@@ -154,8 +154,6 @@ export class Radio {
     for (const b of traffic.boats) {
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
       if (d > 60) { this.heads.delete(b); continue; }
-      // stereo: + to the right of the camera's forward
-      const pan = Math.max(-0.9, Math.min(0.9, (dx * fz - dz * fx) / Math.max(8, d)));
       if (b.type === 'gondola') {
         // turning a corner (the heading swinging round) or meeting you head-on in a narrow canal
         let h = this.heads.get(b);
@@ -166,7 +164,7 @@ export class Radio {
         const bf = [Math.sin(b.heading), Math.cos(b.heading)];
         const headOn = d < 30 && -(dx * bf[0] + dz * bf[1]) / d > 0.85 && (dx * fx + dz * fz) / d > 0.85;
         if ((turn > 0.3 || headOn) && d < 50 && this.hailT <= 0 && !this.cool.has(b)) {
-          this.h.audio.hail(d, pan, headOn);
+          this.h.audio.hail(b, headOn);
           this.cool.set(b, 30);
           this.hailT = 5;
         }
@@ -177,7 +175,7 @@ export class Radio {
         const blockT = ahead > 0.8 && b.speed < 1.2 && p.speed < 1.5 ? (b.blockT || 0) + dt : 0;
         b.blockT = blockT;
         if (blockT > 2.5) {
-          this.h.audio.hornAt(d, pan);
+          this.h.audio.hornAt(b);
           this.cool.set(b, 9);
           b.blockT = 0;
         }

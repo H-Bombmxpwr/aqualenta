@@ -171,9 +171,17 @@ Sea fortress
     the runway while one is taking off or landing and the tower warns you off.
   - **Flag and searchlights:** the flag on the tower comes down at dusk and goes up at dawn, with a bugle call
     if you're near. After dark, searchlights sweep out from the bastions.
-  - **The rocket plane:** stop in the flight-line berth on the quay by the gate (yellow and black, and on the
-    maps) and {kbd}`E` takes out the fortress's rocket plane: dark green, long and slim with stubby wings, it
-    runs down the runway and takes off. It flies at about 540 kn, and {kbd}`Shift` for full burn takes it to
+  - **The garrison:** olive-drab jeeps, canvas-topped lorries, fuel bowsers and armoured cars stand along the
+    hangars, sentries keep the gate and walk their beats, a squad marches round the quay, ground crews see to the
+    fighters, and there are brick barracks and old guns in sandbag rings beyond the runway.
+  - **The watch towers:** a small tower stands on each corner bastion. Come into the inner harbour after dark in a
+    small boat and their lights swing on to you and follow you, and the tower calls you up on the radio. That's
+    all they do. Behind the moored carrier they lose sight of you.
+  - **The rocket plane:** stop in the flight-line berth on the quay, on your right as you come in by the gate, and
+    {kbd}`E` takes out the rocket plane. You can't miss the berth: a tall gantry striped yellow and black with a
+    plane on its sign, a line of yellow buoys leading over to it, a gold ring on the water and a column of light
+    over it (it's on the maps too). Dark green, long and slim with stubby wings,
+    it runs down the runway and takes off. It flies at about 540 kn, and {kbd}`Shift` for full burn takes it to
     about 780. Within 6 km of any sea fortress, {kbd}`E` flies you in to its runway, and once down and stopped
     you're back in your boat at the berth. Further out, {kbd}`E` calls a carrier to land on, and then you drive
     the carrier. A crash, or {kbd}`V`, puts you back in your boat at the berth.

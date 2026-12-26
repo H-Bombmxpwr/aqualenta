@@ -1,7 +1,10 @@
 // All sound is synthesized with the Web Audio API (no audio files):
-// a two-stroke outboard engine (and the planes: _rocketVoice), water lapping and hull splash, canal reverb
+// your engine (engineVoice.js), water lapping and hull splash, canal reverb
 // that grows between close walls, distant church bells, gulls, pigeon flutter,
-// and soft bumps.
+// and soft bumps. A sound made somewhere else (at: { x, z }, or a boat to follow) is heard from there: space.js.
+
+import { EngineVoice, Engines } from './engineVoice.js';
+import { Space } from './space.js';
 
 function noiseBuffer(ctx, seconds, brown = false) {
   const len = Math.floor(ctx.sampleRate * seconds);
@@ -28,7 +31,7 @@ function impulse(ctx, seconds, decay) {
   return buf;
 }
 
-export const ENGINE_TRIM = 0.55, AMB_TRIM = 0.85, SCORE_TRIM = 3.2, PLAYLIST_TRIM = 1.25;
+export const ENGINE_TRIM = 0.55, AMB_TRIM = 0.85, PLAYLIST_TRIM = 1.25;
 
 export class AudioEngine {
   constructor() {
@@ -88,7 +91,9 @@ export class AudioEngine {
     this.ambSend.gain.value = 0.6;
     this.ambBus.connect(this.ambSend).connect(this.reverb);
 
-    this._buildEngine();
+    this.own = new EngineVoice(this, this.engineBus); // (your own engine: right there with you, so not placed)
+    this.space = new Space(this); // (everything else, heard from where it is)
+    this.engines = new Engines(this);
     this._buildWater();
     this.applyVolumes();
   }
@@ -99,103 +104,6 @@ export class AudioEngine {
     s.loop = true;
     s.start();
     return s;
-  }
-
-  _buildEngine() {
-    const ctx = this.ctx;
-    this.eOsc = ctx.createOscillator();
-    this.eOsc.type = 'sawtooth';
-    this.eSub = ctx.createOscillator();
-    this.eSub.type = 'square';
-    const oscG = ctx.createGain(); oscG.gain.value = 0.25;
-    const subG = ctx.createGain(); subG.gain.value = 0.35;
-
-    // pulsed noise: noise amplitude-modulated at the firing frequency
-    const n = this._loop(this.white);
-    const nbp = ctx.createBiquadFilter();
-    nbp.type = 'bandpass'; nbp.frequency.value = 900; nbp.Q.value = 0.8;
-    this.eAM = ctx.createGain(); this.eAM.gain.value = 0.25;
-    const amDepth = ctx.createGain(); amDepth.gain.value = 0.25;
-    this.eSub.connect(amDepth).connect(this.eAM.gain);
-    n.connect(nbp).connect(this.eAM);
-
-    const shaper = ctx.createWaveShaper();
-    const curve = new Float32Array(1024);
-    for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(x * 2.2); }
-    shaper.curve = curve;
-
-    this.eLP = ctx.createBiquadFilter();
-    this.eLP.type = 'lowpass'; this.eLP.Q.value = 1.2;
-    this.eGain = ctx.createGain(); this.eGain.gain.value = 0;
-
-    this.eOsc.connect(oscG).connect(shaper);
-    this.eSub.connect(subG).connect(shaper);
-    this.eAM.connect(shaper);
-    shaper.connect(this.eLP).connect(this.eGain).connect(this.engineBus);
-    // sub-bass rumble for big diesels (silent unless the boat asks for it)
-    this.eRumble = ctx.createOscillator();
-    this.eRumble.type = 'triangle';
-    const rlp = ctx.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 140;
-    this.eRumbleG = ctx.createGain(); this.eRumbleG.gain.value = 0;
-    this.eRumble.connect(rlp).connect(this.eRumbleG).connect(this.engineBus);
-    this.eOsc.start(); this.eSub.start(); this.eRumble.start();
-    // an open propeller (the fan boat): a broad whoosh chopped at the blade rate, plus its buzz
-    const pn = this._loop(this.white);
-    const pbp = ctx.createBiquadFilter(); pbp.type = 'bandpass'; pbp.frequency.value = 700; pbp.Q.value = 0.6;
-    this.ePropAM = ctx.createGain(); this.ePropAM.gain.value = 0.5;
-    this.ePropLFO = ctx.createOscillator(); this.ePropLFO.type = 'sine'; this.ePropLFO.frequency.value = 20;
-    const lfoDepth = ctx.createGain(); lfoDepth.gain.value = 0.5;
-    this.ePropLFO.connect(lfoDepth).connect(this.ePropAM.gain);
-    this.ePropBuzz = ctx.createOscillator(); this.ePropBuzz.type = 'sawtooth';
-    const bz = ctx.createGain(); bz.gain.value = 0.12;
-    const blp = ctx.createBiquadFilter(); blp.type = 'lowpass'; blp.frequency.value = 900;
-    this.ePropG = ctx.createGain(); this.ePropG.gain.value = 0;
-    pn.connect(pbp).connect(this.ePropAM).connect(this.ePropG);
-    this.ePropBuzz.connect(blp).connect(bz).connect(this.ePropG);
-    this.ePropG.connect(this.engineBus);
-    this.ePropLFO.start(); this.ePropBuzz.start();
-  }
-
-  // a rocket engine (the planes: engineSound.rocket), built the first time one runs: no turbine
-  // whine, only fire. A harsh broad roar shaking with a fast ragged flutter, a deep rumble under it and a constant
-  // crackle on top, all opening up with the throttle and harder still with Shift
-  _buildRocket() {
-    const ctx = this.ctx, R = (this.rocket = {});
-    const ragged = (hz, depth, into) => { // a random wobble (low-passed noise) on a gain
-      const n = this._loop(this.white), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = hz;
-      const d = ctx.createGain(); d.gain.value = depth;
-      n.connect(lp).connect(d).connect(into.gain);
-    };
-    const roar = this._loop(this.white);
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 50;
-    R.lp = ctx.createBiquadFilter(); R.lp.type = 'lowpass'; R.lp.Q.value = 0.3;
-    const shaper = ctx.createWaveShaper(), curve = new Float32Array(1024);
-    for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(x * 3); }
-    shaper.curve = curve; // (driven hard: the roar's rasp)
-    const flutter = ctx.createGain(); flutter.gain.value = 1;
-    ragged(14, 0.5, flutter);
-    R.roarG = ctx.createGain(); R.roarG.gain.value = 0;
-    roar.connect(hp).connect(shaper).connect(R.lp).connect(flutter).connect(R.roarG).connect(this.engineBus);
-    const rum = this._loop(this.brown);
-    const rlp = ctx.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 160;
-    R.rumG = ctx.createGain(); R.rumG.gain.value = 0;
-    rum.connect(rlp).connect(R.rumG).connect(this.engineBus);
-    // the crackle: band-passed noise chopped by a fast random wobble
-    const cr = this._loop(this.white);
-    const cbp = ctx.createBiquadFilter(); cbp.type = 'bandpass'; cbp.frequency.value = 2200; cbp.Q.value = 0.8;
-    const chop = ctx.createGain(); chop.gain.value = 0;
-    ragged(45, 3.5, chop);
-    R.crG = ctx.createGain(); R.crG.gain.value = 0;
-    cr.connect(cbp).connect(chop).connect(R.crG).connect(this.engineBus);
-  }
-
-  _rocketVoice(t, rpm, boost, on) {
-    if (!this.rocket) { if (!on) return; this._buildRocket(); }
-    const R = this.rocket, r = Math.max(0, Math.min(1.2, rpm));
-    R.lp.frequency.setTargetAtTime(700 + r * 2400 + boost * 1500, t, 0.25);
-    R.roarG.gain.setTargetAtTime(on ? 0.14 + r * 0.3 + boost * 0.18 : 0, t, 0.3);
-    R.rumG.gain.setTargetAtTime(on ? 0.35 + r * 0.4 + boost * 0.5 : 0, t, 0.35);
-    R.crG.gain.setTargetAtTime(on ? 0.04 + r * 0.05 + boost * 0.1 : 0, t, 0.3);
   }
 
   _buildWater() {
@@ -220,6 +128,7 @@ export class AudioEngine {
     // (on the title, only the music and the water: no engine until you cast off)
     this.engineBus.gain.setTargetAtTime(this.titleQuiet ? 0 : this.vol.engine * ENGINE_TRIM, t, 0.1);
     this.ambBus.gain.setTargetAtTime(this.vol.ambience * AMB_TRIM, t, 0.1);
+    this.space.volumes({ amb: this.vol.ambience * AMB_TRIM, engine: this.titleQuiet ? 0 : this.vol.engine * ENGINE_TRIM, fx: 1 });
   }
 
   setMuted(m) {
@@ -232,26 +141,7 @@ export class AudioEngine {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime;
     this.t += dt;
-    const rpm = boat.rpm;
-    // per-boat engine voice: pitch, tone (low-pass) and loudness multipliers, plus rumble
-    const es = (boat.spec && boat.spec.engineSound) || {};
-    const f = (16 + rpm * 82) * (es.pitch ?? 1);
-    this.eOsc.frequency.setTargetAtTime(f * 2, t, 0.05);
-    this.eSub.frequency.setTargetAtTime(f, t, 0.05);
-    this.eLP.frequency.setTargetAtTime((260 + rpm * 2600 + (boat.boosting ? 900 : 0)) * (es.tone ?? 1), t, 0.08);
-    // (the planes have a voice of their own instead: _rocketVoice)
-    const off = boat.spec && (boat.spec.noEngine || es.rocket);
-    this._rocketVoice(t, rpm, boat.boosting ? 1 : 0, !!es.rocket);
-    this.eGain.gain.setTargetAtTime(off ? 0 : (0.1 + rpm * 0.32) * (es.gain ?? 1), t, 0.15);
-    this.eRumble.frequency.setTargetAtTime(26 + rpm * 20, t, 0.1);
-    this.eRumbleG.gain.setTargetAtTime(off || !es.rumble ? 0 : (0.3 + rpm * 0.4) * es.rumble, t, 0.2);
-    if (this.ePropG) {
-      const blade = 12 + rpm * 70; // two blades: the chop rises with the engine
-      this.ePropLFO.frequency.setTargetAtTime(blade, t, 0.1);
-      this.ePropBuzz.frequency.setTargetAtTime(blade * 2, t, 0.1);
-      this.ePropG.gain.setTargetAtTime(es.prop ? (0.08 + rpm * 0.5) * es.prop : 0, t, 0.15);
-    }
-
+    this.own.set(boat.spec, boat.rpm, boat.boosting);
     const s = boat.speed;
     // (the hull's splash only on the water: up in the air there's none)
     this.splashGain.gain.setTargetAtTime((boat.lift || 0) > 3 ? 0 : Math.min(0.35, s * s * 0.006), t, 0.15);
@@ -273,10 +163,17 @@ export class AudioEngine {
     }
   }
 
-  _panner(pan) {
-    const p = this.ctx.createStereoPanner();
-    p.pan.value = pan;
-    return p;
+  /** play node e, dur s long: at a place in the world (at: { x, y, z } or a boat, followed), or, with none, right here
+   *  with you, out to `own` */
+  _play(e, at, dur, o, own = [this.master, this.reverb]) {
+    if (at) e.connect(this.space.once(dur, { ...o, follow: at }));
+    else for (const n of own) e.connect(n);
+  }
+
+  /** somewhere d0..d1 m off, y m up, any way round: a bell tower, a gull */
+  _somewhere(d0, d1, y) {
+    const a = Math.random() * Math.PI * 2, d = d0 + Math.random() * (d1 - d0), E = this.space.ears;
+    return { x: E.x + Math.sin(a) * d, y, z: E.z + Math.cos(a) * d };
   }
 
   /** a church bell: strikes times (default a random peal), loud 0..1 */
@@ -285,12 +182,10 @@ export class AudioEngine {
     if (!ctx) return;
     this._cap('bells', loud > 0.6 ? `church bells: ${strikes} strokes` : 'church bells, far off', null, 8);
     const base = 180 + Math.random() * 200;
-    const pan = this._panner(Math.random() * 1.6 - 0.8);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
     const g = ctx.createGain(); g.gain.value = 0.18 * loud;
-    lp.connect(pan).connect(g);
-    g.connect(this.ambBus);
-    g.connect(this.reverb);
+    lp.connect(g);
+    this._play(g, this._somewhere(120, 380, 30), strikes * 2.4 + 6, { ref: 230, max: 1500 }); // (up in its tower)
     const partials = [[0.5, 0.5, 5], [1, 1, 4], [1.19, 0.5, 3], [1.5, 0.35, 2.5], [2, 0.4, 2], [2.52, 0.2, 1.5], [3.01, 0.15, 1.2]];
     for (let k = 0; k < strikes; k++) {
       const t0 = ctx.currentTime + 0.3 + k * (2.1 + Math.random() * 0.3);
@@ -310,12 +205,10 @@ export class AudioEngine {
 
   gull() {
     const ctx = this.ctx;
-    const pan = this._panner(Math.random() * 1.8 - 0.9);
     const g = ctx.createGain(); g.gain.value = 0.05;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 3;
-    bp.connect(pan).connect(g);
-    g.connect(this.ambBus);
-    g.connect(this.reverb);
+    bp.connect(g);
+    this._play(g, this._somewhere(15, 70, 14), 1.8, { ref: 35, max: 250 }); // (overhead)
     const calls = 2 + Math.floor(Math.random() * 3);
     for (let k = 0; k < calls; k++) {
       const t0 = ctx.currentTime + k * 0.38;
@@ -335,7 +228,7 @@ export class AudioEngine {
     }
   }
 
-  flutter(distance = 10) {
+  flutter(at) {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const t0 = ctx.currentTime;
@@ -347,15 +240,16 @@ export class AudioEngine {
     const depth = ctx.createGain(); depth.gain.value = 0.5;
     lfo.connect(depth).connect(am.gain);
     const env = ctx.createGain();
-    const v = Math.min(0.5, 4 / Math.max(3, distance));
+    const v = 0.5;
     env.gain.setValueAtTime(v, t0);
     env.gain.exponentialRampToValueAtTime(0.001, t0 + 1.4);
-    src.connect(bp).connect(am).connect(env).connect(this.ambBus);
+    src.connect(bp).connect(am).connect(env);
+    this._play(env, at, 1.5, { ref: 8, max: 80 });
     src.start(t0); lfo.start(t0);
     src.stop(t0 + 1.5); lfo.stop(t0 + 1.5);
   }
 
-  _tone(freq, t0, dur, type = 'sine', vol = 0.2) {
+  _tone(freq, t0, dur, type = 'sine', vol = 0.2, to = null) {
     const ctx = this.ctx;
     const o = ctx.createOscillator();
     o.type = type;
@@ -365,8 +259,7 @@ export class AudioEngine {
     e.gain.linearRampToValueAtTime(vol, t0 + 0.01);
     e.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
     o.connect(e);
-    e.connect(this.master);
-    e.connect(this.reverb);
+    if (to) e.connect(to); else for (const n of [this.master, this.reverb]) e.connect(n);
     o.start(t0);
     o.stop(t0 + dur + 0.05);
   }
@@ -408,7 +301,7 @@ export class AudioEngine {
   }
 
   // rising whoosh when boost kicks in
-  whoosh() {
+  whoosh(at = null) {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const t0 = ctx.currentTime;
@@ -422,25 +315,26 @@ export class AudioEngine {
     e.gain.setValueAtTime(0, t0);
     e.gain.linearRampToValueAtTime(0.22, t0 + 0.08);
     e.gain.exponentialRampToValueAtTime(0.001, t0 + 0.7);
-    n.connect(bp).connect(e).connect(this.engineBus);
+    n.connect(bp).connect(e);
+    this._play(e, at, 0.75, { ref: 40, max: 1200, bus: 'engine' }, [this.engineBus]);
     n.start(t0);
     n.stop(t0 + 0.75);
   }
 
   // ---- boat quirks ----
-  // horn: deep = the barge's foghorn, else the vaporetto's toot; level: how loud (another player's, far off, is quieter)
-  horn(deep, level = 1) {
+  // horn: deep = the barge's foghorn, else the vaporetto's toot; at: another boat's, there
+  horn(deep, at = null) {
     if (!this.ctx) return;
-    this._cap('myhorn', deep ? 'your horn: a long blast' : 'your horn', null, 1);
+    if (at) this._cap('horn', deep ? 'a long blast on a horn' : 'a horn', this.space?.pan(at.x, at.z), 3); else this._cap('myhorn', deep ? 'your horn: a long blast' : 'your horn', null, 1);
     const ctx = this.ctx, t0 = ctx.currentTime, dur = deep ? 2.6 : 0.9;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = deep ? 420 : 1100;
     const e = ctx.createGain();
     e.gain.setValueAtTime(0, t0);
-    e.gain.linearRampToValueAtTime((deep ? 0.5 : 0.3) * level, t0 + 0.12);
-    e.gain.setValueAtTime((deep ? 0.5 : 0.3) * level, t0 + dur - 0.3);
+    e.gain.linearRampToValueAtTime(deep ? 0.5 : 0.3, t0 + 0.12);
+    e.gain.setValueAtTime(deep ? 0.5 : 0.3, t0 + dur - 0.3);
     e.gain.linearRampToValueAtTime(0, t0 + dur);
-    lp.connect(e); e.connect(this.master); e.connect(this.reverb);
+    lp.connect(e); this._play(e, at, dur, { ref: 60, max: deep ? 1500 : 800, bus: 'fx' });
     for (const f of deep ? [73, 110, 146.5] : [233, 294]) {
       const o = ctx.createOscillator();
       o.type = 'sawtooth'; o.frequency.value = f * (1 + (Math.random() - 0.5) * 0.004);
@@ -448,20 +342,19 @@ export class AudioEngine {
     }
   }
 
-  /** a vaporetto's fog horn: a long low two-note blast, far off in the murk */
-  fogHorn(dist, pan = 0) {
+  /** a vaporetto's fog horn, at: a long low two-note blast in the murk */
+  fogHorn(at) {
     if (!this.ctx) return;
-    this._cap('foghorn', `fog horn${dist > 200 ? ', far off' : ''}: a vaporetto`, pan, 6);
+    this._cap('foghorn', `fog horn${this.space.dist({ y: 1.5, ...at }) > 200 ? ', far off' : ''}: a vaporetto`, this.space.pan(at.x, at.z), 6);
     const ctx = this.ctx, t0 = ctx.currentTime;
-    const k = Math.max(0.12, Math.min(1, 60 / Math.max(30, dist)));
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380 + 400 * k;
-    const e = ctx.createGain(), P = this._panner(pan);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 780;
+    const e = ctx.createGain();
     e.gain.setValueAtTime(0, t0);
-    e.gain.linearRampToValueAtTime(0.42 * k, t0 + 0.35);
-    e.gain.setValueAtTime(0.42 * k, t0 + 2.4);
+    e.gain.linearRampToValueAtTime(0.42, t0 + 0.35);
+    e.gain.setValueAtTime(0.42, t0 + 2.4);
     e.gain.linearRampToValueAtTime(0, t0 + 3.1);
-    lp.connect(e).connect(P);
-    P.connect(this.ambBus); P.connect(this.reverb);
+    lp.connect(e);
+    this._play(e, at, 3.2, { ref: 60, max: 900 });
     // the diaphone's "beee-oh": a held note that drops at the end
     for (const f of [98, 147, 196.5]) {
       const o = ctx.createOscillator();
@@ -473,24 +366,23 @@ export class AudioEngine {
     }
   }
 
-  /** a horn heard from another boat: quieter with distance (m), panned -1..1 */
-  hornAt(dist, pan = 0) {
+  /** an impatient water taxi, at */
+  hornAt(at) {
     if (!this.ctx) return;
-    this._cap('toot', dist < 25 ? 'a water taxi toots at you' : 'a horn toots', pan, 3);
+    this._cap('toot', this.space.dist({ y: 1.5, x: at.x, z: at.z }) < 25 ? 'a water taxi toots at you' : 'a horn toots', this.space.pan(at.x, at.z), 3);
     const ctx = this.ctx, t0 = ctx.currentTime;
-    const k = Math.max(0.05, Math.min(1, 14 / Math.max(6, dist)));
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 1400;
-    const e = ctx.createGain(), P = this._panner(pan);
+    const e = ctx.createGain();
     // two short toots, the impatient kind
     for (const [a, b] of [[0, 0.22], [0.32, 0.75]]) {
       e.gain.setValueAtTime(0, t0 + a);
-      e.gain.linearRampToValueAtTime(0.22 * k, t0 + a + 0.03);
-      e.gain.setValueAtTime(0.22 * k, t0 + b - 0.05);
+      e.gain.linearRampToValueAtTime(0.22, t0 + a + 0.03);
+      e.gain.setValueAtTime(0.22, t0 + b - 0.05);
       e.gain.linearRampToValueAtTime(0, t0 + b);
     }
-    lp.connect(e).connect(P);
-    P.connect(this.ambBus); P.connect(this.reverb);
+    lp.connect(e);
+    this._play(e, at, 0.8, { ref: 14, max: 200 });
     for (const f of [349, 440]) {
       const o = ctx.createOscillator();
       o.type = 'square'; o.frequency.value = f;
@@ -499,14 +391,11 @@ export class AudioEngine {
   }
 
   /** a gondolier's call round a blind corner: "Oé!" (two vowels, o sliding to e), or the longer "Oé, premé!" */
-  hail(dist, pan = 0, long = false) {
+  hail(at, long = false) {
     if (!this.ctx) return;
-    this._cap('hail', `gondolier${dist > 40 ? ', round the corner' : ''}: “${long ? 'Oé, premé!' : 'Oé!'}”`, pan, 2);
+    this._cap('hail', `gondolier${this.space.dist({ y: 1.5, x: at.x, z: at.z }) > 40 ? ', round the corner' : ''}: “${long ? 'Oé, premé!' : 'Oé!'}”`, this.space.pan(at.x, at.z), 2);
     const ctx = this.ctx, t0 = ctx.currentTime + 0.02;
-    const k = Math.max(0.06, Math.min(1, 16 / Math.max(6, dist)));
-    const out = ctx.createGain(), P = this._panner(pan);
-    out.gain.value = 0.5 * k;
-    out.connect(P); P.connect(this.ambBus); P.connect(this.reverb);
+    const out = this.space.once(1.6, { follow: at, ref: 16, max: 120, level: 0.5 });
     const f0 = 150 + Math.random() * 40; // a man's voice, each one a little different
     // syllables: [start, length, pitch from, pitch to, formant1 from/to, formant2 from/to]
     const syl = [[0, 0.22, 1, 1.25, 500, 430, 900, 2000], [0.2, 0.55, 1.35, 1.1, 430, 420, 2000, 2100]];
@@ -552,9 +441,10 @@ export class AudioEngine {
     for (let k = 0; k < steps; k++) this._tone(440 * Math.pow(2, k * 2 / 12), t0 + k * 0.9, 0.85, 'triangle', 0.08);
   }
 
-  // looping siren; wail = police sweep, hilo = two-tone ambulance. Returns { stop }
-  siren(kind) {
-    if (!this.ctx) return { stop() {} };
+  // looping siren; wail = police sweep, hilo = two-tone ambulance. at: the boat it's on
+  // (none: yours). Returns { at(boat): it's on this one now, stop() }
+  siren(kind, at = null) {
+    if (!this.ctx) return { at() {}, stop() {} };
     this._cap('siren' + kind, kind === 'wail' ? 'police siren' : 'ambulance siren', null, 6);
     const ctx = this.ctx, t0 = ctx.currentTime;
     const o = ctx.createOscillator();
@@ -564,20 +454,23 @@ export class AudioEngine {
     const e = ctx.createGain();
     e.gain.setValueAtTime(0, t0);
     e.gain.linearRampToValueAtTime(0.05, t0 + 0.2);
-    o.connect(lp).connect(e).connect(this.master);
+    o.connect(lp).connect(e);
+    const src = at && this.space.source({ follow: at, ref: 35, max: 700, bus: 'fx' });
+    e.connect(src ? src.in : this.master);
     const lfo = ctx.createOscillator(), depth = ctx.createGain();
     if (kind === 'wail') { lfo.type = 'triangle'; lfo.frequency.value = 0.33; o.frequency.value = 900; depth.gain.value = 320; }
     else { lfo.type = 'square'; lfo.frequency.value = 0.8; o.frequency.value = 800; depth.gain.value = 130; }
     lfo.connect(depth).connect(o.frequency);
     o.start(t0); lfo.start(t0);
     return {
-      setLevel: (k) => e.gain.setTargetAtTime(0.05 * k, ctx.currentTime, 0.15),
+      at: (b) => { if (src) src.follow = b; },
       stop: () => {
         const t = ctx.currentTime;
         e.gain.cancelScheduledValues(t);
         e.gain.setValueAtTime(e.gain.value, t);
         e.gain.linearRampToValueAtTime(0, t + 0.25);
         o.stop(t + 0.3); lfo.stop(t + 0.3);
+        src?.end(0.3);
       },
     };
   }
@@ -587,8 +480,10 @@ export class AudioEngine {
     this.song = on && this.ctx ? { next: this.ctx.currentTime + 0.3, i: 0 } : null;
   }
 
-  serenadeTick() {
-    const s = this.song;
+  /** a singer: play into `to`, and serenadeTick(it) each frame */
+  singer(to) { return { next: this.ctx.currentTime + 0.3, i: 0, to }; }
+
+  serenadeTick(s = this.song) {
     if (!s || !this.ctx) return;
     // [semitones above A3, eighth notes]
     const TUNE = [
@@ -601,7 +496,7 @@ export class AudioEngine {
     while (s.next < this.ctx.currentTime + 0.4) {
       const [n, len] = TUNE[s.i % TUNE.length];
       const f = 220 * Math.pow(2, n / 12), dur = len * EIGHTH;
-      this._voice(f, s.next, dur * 0.95);
+      this._voice(f, s.next, dur * 0.95, s.to);
       s.next += dur;
       s.i++;
       if (s.i % TUNE.length === 0) s.next += 1.2; // a breath between verses
@@ -628,7 +523,8 @@ export class AudioEngine {
       o.connect(og).connect(lp);
       o.start(t0); o.stop(t0 + dur + 0.05);
     }
-    lp.connect(e); e.connect(dest || this.master); e.connect(this.reverb);
+    lp.connect(e);
+    for (const n of dest ? [dest] : [this.master, this.reverb]) e.connect(n);
     vib.start(t0); vib.stop(t0 + dur + 0.05);
   }
 
@@ -668,18 +564,18 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(loud * 0.35, t0 + 1.4);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + 5 + Math.random() * 2);
     src.connect(lp).connect(g);
-    g.connect(this.ambBus);
-    g.connect(this.reverb);
+    g.connect(this.ambBus); g.connect(this.reverb);
     src.start(t0, Math.random() * 2);
     src.stop(t0 + 7.5);
   }
 
-  /** a firework bursting `delay` s away (sound lags the flash): a thump and a crackle */
-  firework(delay = 1, size = 1) {
+  /** a firework bursting at { x, y, z }: a thump and a crackle, as late after the flash as it's far (space.js) */
+  firework(at) {
     this._cap('firework', 'fireworks bursting', null, 10);
     if (!this.ctx) return;
-    const ctx = this.ctx, t0 = ctx.currentTime + delay;
-    const loud = 0.5 * size * Math.max(0.25, 1 - delay / 3);
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    const loud = 0.5, out = ctx.createGain();
+    this._play(out, at, 1.6, { ref: 130, max: 2500 });
     const src = ctx.createBufferSource();
     src.buffer = this.brown;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220;
@@ -687,9 +583,7 @@ export class AudioEngine {
     g.gain.setValueAtTime(0, t0);
     g.gain.linearRampToValueAtTime(loud, t0 + 0.02);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + 1.2);
-    src.connect(lp).connect(g);
-    g.connect(this.ambBus);
-    g.connect(this.reverb);
+    src.connect(lp).connect(g).connect(out);
     src.start(t0, Math.random() * 2);
     src.stop(t0 + 1.3);
     // the crackle: short bursts of high noise
@@ -704,65 +598,65 @@ export class AudioEngine {
         cg.gain.setValueAtTime(loud * 0.12 * Math.random(), t);
         cg.gain.setValueAtTime(0, t + 0.02);
       }
-      n.connect(hp).connect(cg).connect(this.ambBus);
+      n.connect(hp).connect(cg).connect(out);
       n.start(t0, Math.random());
       n.stop(t0 + 1.4);
     }
   }
 
-  /** someone jumping in off the quay, d metres away */
-  splash(d = 20) {
+  /** a splash: yours, d metres off (the others hear it too: onSplash), or, at, someone else's */
+  splash(d = 20, at = null) {
     if (!this.ctx) return;
     const ctx = this.ctx, t0 = ctx.currentTime;
-    const v = Math.min(0.35, 4 / Math.max(6, d));
+    const v = at ? 0.35 : Math.min(0.35, 4 / Math.max(6, d)), out = ctx.createGain();
+    this._play(out, at, 0.8, { ref: 10, max: 250 }, [this.ambBus]);
+    if (!at) this.onSplash?.();
     const n = ctx.createBufferSource();
     n.buffer = this.white;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
     bp.frequency.setValueAtTime(1800, t0); bp.frequency.exponentialRampToValueAtTime(500, t0 + 0.5);
     const e = ctx.createGain();
     e.gain.setValueAtTime(0.0001, t0); e.gain.exponentialRampToValueAtTime(v, t0 + 0.02); e.gain.exponentialRampToValueAtTime(0.001, t0 + 0.7);
-    n.connect(bp).connect(e).connect(this.ambBus);
+    n.connect(bp).connect(e).connect(out);
     n.start(t0, Math.random()); n.stop(t0 + 0.75);
     // the plunge: a quick falling bloop
     const o = ctx.createOscillator();
     o.frequency.setValueAtTime(320, t0 + 0.03); o.frequency.exponentialRampToValueAtTime(90, t0 + 0.2);
     const oe = ctx.createGain();
     oe.gain.setValueAtTime(v * 0.5, t0 + 0.03); oe.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
-    o.connect(oe).connect(this.ambBus);
+    o.connect(oe).connect(out);
     o.start(t0 + 0.03); o.stop(t0 + 0.3);
-    this._cap('splash', 'Splash! Kids jumping in', 0, 6);
+    if (at) this._cap('splash', 'a splash', this.space.pan(at.x, at.z), 6);
   }
 
-  /** the fireboat's cannons: a steady roaring hiss (level 0 = off) */
+  /** a fireboat's cannons, a steady roaring hiss, into `to`: its level, to turn up and down */
+  jet(to) {
+    const ctx = this.ctx, bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.6; g.gain.value = 0;
+    this._loop(this.white).connect(bp).connect(g).connect(to);
+    return g;
+  }
+
+  /** your own cannons (0 = off) */
   waterJet(level) {
     if (!this.ctx) return;
-    const ctx = this.ctx, t0 = ctx.currentTime;
-    if (!this._jet) {
-      const n = ctx.createBufferSource();
-      n.buffer = this.white;
-      n.loop = true;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.6;
-      const g = ctx.createGain(); g.gain.value = 0;
-      n.connect(bp).connect(g).connect(this.engineBus);
-      n.start();
-      this._jet = g;
-    }
-    this._jet.gain.cancelScheduledValues(t0);
-    this._jet.gain.setTargetAtTime(level * 0.16, t0, 0.15);
+    this._jet ||= this.jet(this.engineBus);
+    this._jet.gain.setTargetAtTime(level * 0.16, this.ctx.currentTime, 0.15);
   }
 
-  bump(strength) {
+  bump(strength, at = null) {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const t0 = ctx.currentTime;
-    const v = Math.min(0.8, strength * 0.25);
+    const v = Math.min(0.8, strength * 0.25), out = ctx.createGain();
+    this._play(out, at, 0.5, { ref: 25, max: 500 }, [this.ambBus]);
     const o = ctx.createOscillator();
     o.frequency.setValueAtTime(95, t0);
     o.frequency.exponentialRampToValueAtTime(45, t0 + 0.25);
     const e = ctx.createGain();
     e.gain.setValueAtTime(v, t0);
     e.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
-    o.connect(e).connect(this.ambBus);
+    o.connect(e).connect(out);
     o.start(t0); o.stop(t0 + 0.4);
     const n = ctx.createBufferSource();
     n.buffer = this.white;
@@ -770,7 +664,7 @@ export class AudioEngine {
     const ne = ctx.createGain();
     ne.gain.setValueAtTime(v * 0.6, t0);
     ne.gain.exponentialRampToValueAtTime(0.001, t0 + 0.15);
-    n.connect(lp).connect(ne).connect(this.ambBus);
+    n.connect(lp).connect(ne).connect(out);
     n.start(t0); n.stop(t0 + 0.2);
   }
 }

@@ -2,7 +2,7 @@
 // striking the hour (and the odd peal between), gondoliers singing as you pass
 // them, chatter from café terraces, gulls by day (more over open water), and
 // crickets after dark, when the city quietens. Synthesized like everything
-// else (see audio.js), placed left/right of the boat by where they are.
+// else (see audio.js), each heard from where it is (space.js).
 
 // a few phrases a gondolier might sing: [semitones above the root, eighth notes]
 const PHRASES = [
@@ -27,12 +27,11 @@ export class Soundscape {
     const a = this.a, ctx = a.ctx;
     a.scape = this; // the engine leaves bells and gulls to us
     // café chatter: a few band-passed noise "voices" with a slow, uneven
-    // syllable rhythm, summed and panned to the nearest terrace
-    this.chatPan = ctx.createStereoPanner();
+    // syllable rhythm, summed and heard from the nearest terrace
     this.chatGain = ctx.createGain();
     this.chatGain.gain.value = 0;
-    this.chatPan.connect(this.chatGain);
-    this.chatGain.connect(a.ambBus);
+    this.chat = a.space.source({ ref: 9, max: 45, y: 1.5 }); // (moved to the nearest terrace)
+    this.chatGain.connect(this.chat.in);
     for (const [f, rate] of [[520, 3.1], [880, 4.3], [1250, 3.7], [700, 5.2]]) {
       const src = a._loop(a.white);
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 4;
@@ -44,17 +43,11 @@ export class Soundscape {
       lfo.connect(d1).connect(am.gain);
       lfo2.connect(d2).connect(am.gain);
       lfo.start(); lfo2.start();
-      src.connect(bp).connect(am).connect(this.chatPan);
+      src.connect(bp).connect(am).connect(this.chatGain);
     }
     this.built = true;
   }
 
-  /** where a world point sits left (-1) .. right (+1) of the boat */
-  _pan(p, x, z) {
-    const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1;
-    const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-    return Math.max(-1, Math.min(1, (dx * -fz + dz * fx) / l));
-  }
 
   /**
    * hour: the clock; night 0..1; p: the player boat; gondolas: [{x, z}] nearby;
@@ -82,9 +75,9 @@ export class Soundscape {
     // café chatter, from the nearest terrace within earshot, mostly by day and evening
     let best = null, bd = 40;
     for (const c of cafes) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = c; } }
-    const chat = best ? (1 - bd / 40) ** 1.5 * (0.35 + 0.65 * (1 - night * 0.8)) * 0.12 : 0;
+    const chat = best ? (0.35 + 0.65 * (1 - night * 0.8)) * 0.12 : 0;
     this.chatGain.gain.setTargetAtTime(chat, t, 0.6);
-    if (best) this.chatPan.pan.setTargetAtTime(this._pan(p, best.x, best.z) * 0.8, t, 0.3);
+    if (best) this.chat.move(best.x, best.z);
 
     // a gondolier sings when you come near (one at a time, now and then)
     this.nextSong -= dt;
@@ -92,16 +85,13 @@ export class Soundscape {
       let g = null, gd = 45;
       for (const o of gondolas) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < gd) { gd = d; g = o; } }
       if (g) {
-        const pan = ctx.createStereoPanner();
-        pan.pan.value = this._pan(p, g.x, g.z) * 0.85;
-        pan.connect(a.ambBus);
-        const vol = 0.11 * Math.max(0.25, 1 - gd / 45);
         const ph = PHRASES[Math.floor(Math.random() * PHRASES.length)];
         const root = 146.8 * (Math.random() < 0.5 ? 1 : 1.122); // D3 or E3: a baritone
+        const from = a.space.once(ph.reduce((s, [, len]) => s + len * 0.26, 0) + 0.2, { follow: g, ref: 12, max: 90 }); // (following him along)
         let t0 = t + 0.1;
         for (const [n, len] of ph) {
           const dur = len * 0.26;
-          a._voice(root * Math.pow(2, n / 12), t0, dur * 0.95, pan, vol);
+          a._voice(root * Math.pow(2, n / 12), t0, dur * 0.95, from, 0.11);
           t0 += dur;
         }
         this.nextSong = 14 + Math.random() * 18;

@@ -12,8 +12,8 @@ export function beamTexture() {
   const c = document.createElement('canvas');
   c.width = 4; c.height = 128;
   const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 128);
-  // the cone's v runs from its wide end (0) to its tip at the lamp (1)
+  // the cone's v runs from its wide end (0) to its tip at the lamp (1), and v = 0 is the canvas's bottom row
+  const gr = g.createLinearGradient(0, 128, 0, 0);
   gr.addColorStop(0, 'rgba(255,255,255,0)');
   gr.addColorStop(0.55, 'rgba(255,255,255,0.35)');
   gr.addColorStop(1, 'rgba(255,255,255,1)');

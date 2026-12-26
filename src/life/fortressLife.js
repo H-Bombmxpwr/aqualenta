@@ -18,9 +18,11 @@ import { MeshBuilder } from '../world/meshbuilder.js';
 import { toGrid } from '../world/layout.js';
 import { regionSpots } from '../world/regions/index.js';
 import { fortressPlaces } from '../world/regions/seaFortress.js';
+import { FortressGuard } from './fortressGuard.js';
 import { CarrierBase } from '../boats/carrier.js';
 import { CARRIER, DECK_OUTLINE, inPoly } from '../boats/carrierModel.js';
 import { modelJet, modelRocketPlane, PLANES } from '../boats/jet.js';
+import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { modelHeli, modelRotor, ROTOR } from '../boats/cruiseHeli.js';
 import { beamTexture } from '../boats/searchlight.js';
 import { GROUNDS } from '../physics/extras.js';
@@ -153,6 +155,7 @@ export class FortressLife {
     this.at = null; // the fortress built round you: { P, root, ... }
     this.check = 0;
     this.warned = new Set();
+    this.engines = []; // (its aircraft with their engines running, for audio/engineVoice.js)
     // where the rocket plane comes home to (as game.carrierDeck is the fighter's): its fortress and your boat
     this.flightLine = {
       base: null, stroke: 0, flight: null,
@@ -240,6 +243,7 @@ export class FortressLife {
 
   update(dt, { player: p, clock, night }) {
     const g = this.g;
+    this.engines.length = 0;
     if ((this.check -= dt) <= 0) {
       this.check = 1;
       const [gx, gz] = toGrid(p.x, p.z), reg = regionSpots('seaFortress', gx, gz, 2)[0];
@@ -262,7 +266,8 @@ export class FortressLife {
       this._pose(S, st, dt);
       S.mesh.geometry = st.y > P.y + 20 ? A.G.fighterUp : A.G.fighter; // (gear up, once well clear)
       this._warn(p, st, `f${n}:${f}`, st.kind);
-      if (st.kind === 'roll' && !S.rolled) { S.rolled = true; if (Math.hypot(S.mesh.position.x - p.x, S.mesh.position.z - p.z) < 1200) g.audio.whoosh(); }
+      if (st.kind === 'roll' && !S.rolled) { S.rolled = true; g.audio.whoosh(S.root.position); }
+      this._sound(S, st.kind === 'roll' || st.kind === 'climb' ? 1 : st.kind === 'air' ? 0.6 : 0.25);
     }
     for (let s = 0; s < A.stands.length; s++) if (!busy.has(s)) { const S = A.stands[s]; S.rolled = false; this._pose(S, S.track.at(1e9), dt); S.mesh.geometry = A.G.fighter; }
     // the helicopters
@@ -272,10 +277,13 @@ export class FortressLife {
       this._pose(H, st, dt);
       H.spin = (H.spin || 0) + dt * 22 * (st.rotor ?? 0);
       H.rotor.rotation.y = H.spin;
+      if (st.rotor > 0.05) this._sound(H, 0.8 * st.rotor);
     });
     // the rocket plane by its shed: away while you (or anyone, as far as you can tell: only you) fly it from here
     A.rocket.visible = !(p.type === 'rocket' && this.flightLine.flight?.places.id === P.id);
     this._flag(dt, p, clock);
+    A.guard.update(dt, { player: p, night });
+    this._berthMark(p, now);
     // the searchlights, after dark: slow sweeps out over the water, each its own way
     const on = Math.max(0, Math.min(1, (night - 0.35) / 0.3));
     for (const L of A.lights) {
@@ -285,6 +293,26 @@ export class FortressLife {
       L.mesh.rotation.set(0.12, L.h + Math.sin(now * 0.21 + L.ph) * 0.8, 0, 'YXZ');
     }
   }
+
+  /** the flight-line berth's marker while you're in a boat: a gold ring on the water in it and a column of light over
+   *  it, seen from outside the gate; and as you come in through the gate, a word about where it is */
+  _berthMark(p, now) {
+    const A = this.at, b = A.P.berth, d = Math.hypot(p.x - b.x, p.z - b.z);
+    const boat = !PLANES.includes(p.type) && !p.submerged && !(p.lift > 3);
+    A.mark.visible = boat && d < 900 && !this.g.photo.active;
+    if (A.mark.visible) {
+      A.mark.position.y = TIDE.h + 0.12;
+      A.ring.scale.setScalar(1 + 0.06 * Math.sin(now * 2.4));
+      // (the column fades as you get to it: by then the gantry's over you)
+      A.column.material.opacity = 0.55 * Math.max(0, Math.min(1, (d - 25) / 60));
+    }
+    const [u, v] = A.P.uv(p.x, p.z), inside = boat && Math.abs(u) < A.P.A && v > -A.P.B && v < A.P.VQ;
+    if (inside && !A.told) { A.told = true; this.g.ui.toast('The flight line is on your right as you come in: stop under the striped gantry, in the gold ring, to fly the rocket plane', 5200); }
+    else if (!inside && d > 700) A.told = false;
+  }
+
+  /** its engine is running, at rpm 0..1: heard from it (audio/engineVoice.js) */
+  _sound(S, rpm) { S.sound ||= { spec: PLAYER_BOATS[S.rotor ? 'heli' : 'jet'] }; Object.assign(S.sound, S.root.position, { rpm }); this.engines.push(S.sound); }
 
   /** a moving aircraft (S: { mesh, root }) to a track state: placed in the world, turned, banked into turns, nose up in climbs */
   _pose(S, st, dt) {
@@ -313,7 +341,7 @@ export class FortressLife {
   _flag(dt, p, clock) {
     const A = this.at, up = clock >= DAWN && clock < DUSK ? 1 : 0;
     if (A.flagUp !== up) {
-      if (A.flagUp != null && Math.hypot(A.flag.position.x - p.x, A.flag.position.z - p.z) < BUGLE_R) this._bugle(up, p);
+      if (A.flagUp != null && Math.hypot(A.flag.position.x - p.x, A.flag.position.z - p.z) < BUGLE_R) this._bugle(up);
       A.flagUp = up;
     }
     A.flagAt += Math.max(-dt / 25, Math.min(dt / 25, up - A.flagAt));
@@ -324,18 +352,18 @@ export class FortressLife {
   }
 
   /** a bugle call, on the notes a bugle has (G, C, E, G): falling at dusk, rising at dawn */
-  _bugle(up, p) {
+  _bugle(up) {
     const a = this.g.audio;
     if (!a.ctx) return;
-    const t0 = a.ctx.currentTime + 0.1, d = Math.hypot(this.at.flag.position.x - p.x, this.at.flag.position.z - p.z);
-    const vol = 0.11 * Math.max(0.15, 1 - d / BUGLE_R), G4 = 392, C5 = 523, E5 = 659, G5 = 784;
+    const t0 = a.ctx.currentTime + 0.1, out = a.space.once(9, { follow: this.at.flag.position, ref: 90, max: 1500 });
+    const vol = 0.11, G4 = 392, C5 = 523, E5 = 659, G5 = 784;
     const notes = up
       ? [[C5, 0.3], [E5, 0.3], [G5, 0.6], [E5, 0.3], [G5, 0.3], [C5 * 2, 1.4]]
       : [[G4, 0.5], [C5, 0.5], [E5, 1.0], [C5, 0.5], [E5, 0.5], [G5, 1.0], [E5, 0.6], [C5, 0.6], [G4, 1.8]];
     let t = t0;
     for (const [f, dur] of notes) {
-      a._tone(f, t, dur * 0.95, 'triangle', vol);
-      a._tone(f * 2, t, dur * 0.9, 'square', vol * 0.12); // (a little brass in it)
+      a._tone(f, t, dur * 0.95, 'triangle', vol, out);
+      a._tone(f * 2, t, dur * 0.9, 'square', vol * 0.12, out); // (a little brass in it)
       t += dur;
     }
     this.g.ui.toast(up ? 'A bugle from the fortress: the flag goes up for the day' : 'A bugle from the fortress: the flag comes down for the night', 2600);
@@ -379,19 +407,31 @@ export class FortressLife {
       root.add(mesh);
       return { mesh, h: L.h, ph: k * 1.7 };
     });
+    // the berth's marker (_berthMark)
+    const gold = (opacity, map = null) => new THREE.MeshBasicMaterial({ map, color: 0xffb52e, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    const mark = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(BERTH_R - 5.4, BERTH_R - 4, 48).rotateX(-Math.PI / 2), gold(0.8));
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.6, 110, 14, 1, true).rotateX(Math.PI).translate(0, 55, 0), gold(0.55, beamTexture())); // (bright at the water, fading out up in the sky)
+    mark.add(ring, column);
+    mark.position.set(P.berth.x, 0, P.berth.z);
+    mark.visible = false;
+    root.add(mark);
     g.scene.add(root);
     // the moored carrier, solid (its hull is in the fortress's sdf) and a deck a helicopter can set down on
     const C = P.carrier, carrier = new CarrierBase(g, C.x, C.z, C.h);
     const deck = (x, z) => { const [lx, lz] = carrier.local(x, z); return inPoly(lx, lz, DECK_OUTLINE) ? TIDE.h + CARRIER.deckY : -Infinity; };
     GROUNDS.push(deck);
-    this.at = { P, root, stands, pads, rocket, flag, flagAt: clockUp(g.clock), flagUp: null, lights, carrier, deck, salt, G };
+    const guard = new FortressGuard(g, P, carrier, root);
+    this.at = { P, root, stands, pads, rocket, flag, flagAt: clockUp(g.clock), flagUp: null, lights, carrier, deck, salt, G, guard, mark, ring, column, told: false };
   }
 
   _drop() {
     const A = this.at;
     this.at = null;
     this.g.scene.remove(A.root);
-    A.flag.geometry.dispose();
+    A.guard.dispose();
+    for (const o of [A.flag, A.ring, A.column]) o.geometry.dispose();
+    A.column.material.map.dispose();
+    for (const o of [A.ring, A.column]) o.material.dispose();
     A.carrier.dispose();
     const i = GROUNDS.indexOf(A.deck);
     if (i >= 0) GROUNDS.splice(i, 1);

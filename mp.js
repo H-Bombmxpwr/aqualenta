@@ -68,7 +68,7 @@ function cleanFx(f) {
   for (const [k, v] of Object.entries(f)) if (FX_KEYS.has(k) && fxVal(v, k === 'p')) out[k] = v;
   return out;
 }
-const EVENTS = new Set(['horn', 'fog']);
+const EVENTS = new Set(['horn', 'fog', 'splash']);
 const cleanWhere = (w) => String(w ?? '').replace(/[^\p{L}\p{N} ,'·-]/gu, '').slice(0, 32);
 
 // a shared race (src/net/race.js): the starter invites the players near them, those who join are sent the course
