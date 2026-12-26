@@ -142,7 +142,8 @@ export function modelRocketPlane(b, { gear = true, canopy = true } = {}) {
   for (const sg of [-1, 1]) {
     const P = (x, z) => [sg * x, 2.05, z];
     slab(b, [P(0.9, 0.8), P(3.4, -1.6), P(3.4, -2.6), P(0.9, -3.2)], [0, 0.12, 0], green);
-    slab(b, [[sg * 0.95, 1.85, -4.6], [sg * 2.9, 1.3, -6.3], [sg * 2.9, 1.3, -7.3], [sg * 0.95, 1.85, -7.2]], [0, 0.09, 0], green);
+    // (their roots buried in the fuselage's flank below the tunnel, so they're joined on)
+    slab(b, [[sg * 0.5, 1.95, -4.6], [sg * 2.9, 1.35, -6.3], [sg * 2.9, 1.35, -7.3], [sg * 0.5, 1.95, -7.2]], [0, 0.09, 0], green);
   }
   // the wedge fins, their tips dark: the big one above, the short one below (clear of the deck)
   wedge(b, [[2.85, -3.8], [4.75, -6.0], [4.75, -7.3], [2.85, -7.3]], 0.32, green);
@@ -427,15 +428,16 @@ export class Jet {
     if (!B) { this.phase = 'fly'; return null; }
     const T = B.touch(), dx = Math.sin(T.h), dz = Math.cos(T.h);
     const rx = p.x - T.x, rz = p.z - T.z;
-    const s = rx * dx + rz * dz, lat = rx * dz - rz * dx; // along the landing line (negative before the wire), and to its right
+    const s = rx * dx + rz * dz, lat = rx * dz - rz * dx; // along the landing line (negative before the wire), and to its left
     this.toGo = -s;
     if (this.mode === 'auto') {
       // fly out first if it's past the carrier or well off to one side; then follow a point running ahead on the line
       // (out: past the carrier, or coming at it from too far off to one side; never once it's on its final approach)
       if (!this.out && (s > 60 || (s < -1500 ? Math.abs(lat) > -s * 0.6 : Math.abs(lat) > 250))) this.out = true;
-      if (this.out && s < -4000 && Math.abs(lat) < 900) this.out = false;
+      // (it swings out to a point 600 m off the line, well inside the 900 m it turns in from, so it always comes round)
+      if (this.out && s < -3800 && Math.abs(lat) < 900) this.out = false;
       const goal = this.out
-        ? [T.x - dx * 5200 + dz * 1400 * Math.sign(lat || 1), T.z - dz * 5200 - dx * 1400 * Math.sign(lat || 1)]
+        ? [T.x - dx * 5200 + dz * 600 * Math.sign(lat || 1), T.z - dz * 5200 - dx * 600 * Math.sign(lat || 1)]
         : [T.x + dx * Math.min(s + 700, 400), T.z + dz * Math.min(s + 700, 400)];
       const want = Math.atan2(goal[0] - p.x, goal[1] - p.z);
       p.yawRate = Math.max(-0.45, Math.min(0.45, angle(want - p.heading) * (this.out ? 1 : 1.6)));
@@ -447,7 +449,7 @@ export class Jet {
       }
     }
     // the guide on the panel
-    const side = Math.abs(lat) < 6 ? 'on the centreline' : `come ${lat > 0 ? 'left' : 'right'} ${Math.round(Math.abs(lat))} m`;
+    const side = Math.abs(lat) < 6 ? 'on the centreline' : `come ${lat > 0 ? 'right' : 'left'} ${Math.round(Math.abs(lat))} m`;
     this.msg2 = s > 0 ? 'Over the deck' : `${(-s / 1000).toFixed(1)} km · ${side}`;
     // the wire: crossing it low and lined up
     if (s > -3 && s < 40 && this.alt < B.deckY + 4) {

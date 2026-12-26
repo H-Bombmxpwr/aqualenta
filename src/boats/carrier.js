@@ -122,13 +122,15 @@ export class CarrierDeck {
    *  at all if nowhere ahead will do): where it went ({ D: m to the wire, left: m to the left of your way,
    *  turn: rad its deck is turned from your heading }), or null with no open water for it */
   callAhead(p, anyWay = false) {
-    const sides = anyWay ? [0, 300, -300, 600, -600, 1000, -1000, 1500, -1500] : [0];
+    // (automatic: wider and further out too, if need be, since it flies itself there)
+    const sides = anyWay ? [0, 300, -300, 600, -600, 1000, -1000, 1500, -1500, 2500, -2500, 3500, -3500] : [0];
+    const dists = anyWay ? [3200, 2700, 3800, 4500, 2200, 5200, 6000, 7000, 8500, 10000] : [3200, 2700, 3800, 4500, 2200, 5200, 6000];
     const ways = [p.heading];
     if (anyWay) for (let k = 1; k < 12; k++) ways.push(p.heading + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6));
     for (const h of ways) {
       const hs = h - CARRIER.ang, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
       const [tx, tz] = CARRIER.touch, c = Math.cos(hs), s = Math.sin(hs);
-      for (const D of [3200, 2700, 3800, 4500, 2200, 5200, 6000])
+      for (const D of dists)
         for (const o of sides) {
           // the wire D m ahead (o m to port); the ship's middle set back from it
           const wx = p.x + fx * D + rx * o, wz = p.z + fz * D + rz * o;

@@ -317,7 +317,9 @@ export const CHECKS = [
       await page.ev(`(${G}.rig.setMode('chase'), 1)`);
       // E over open water: the card, 2 for the automatic landing; the carrier comes ahead and it lands itself on the wire
       await throttle(page, 0);
-      await toOpenWater(page, 400);
+      // (back over the water where the carrier lay: always room there; the jet may by now be far over the city)
+      await page.ev(`(() => { const g = ${G}, p = g.player, B = g.carrierDeck.base; p.x = B.x; p.z = B.z; g.world.buildAllNow(p.x, p.z); g.rig.snap(p); return 1; })()`);
+      await sleep(500);
       let called = false;
       for (let k = 0; k < 8 && !called; k++) {
         await page.ev(`(${G}.player.heading = ${k} * Math.PI / 4, ${G}.action('ability'), 1)`);
@@ -328,7 +330,7 @@ export const CHECKS = [
         if (!called) await page.ev(`(${G}.ui.closeShipPick(), 1)`);
       }
       s = await st();
-      ok(called && s.mode === 'auto' && s.toBase < 7000, `E then 2 should call the carrier ahead and start an automatic landing: ${j(s)}`);
+      ok(called && s.mode === 'auto' && s.toBase < 11000, `E then 2 should call the carrier ahead and start an automatic landing: ${j(s)}`);
       const landAt = s.base;
       const jetState = () => page.ev(`(() => { const S = ${G}.abilities.special; return JSON.stringify(S && { out: S.out, toGo: Math.round(S.toGo), msg: S.msg2, alt: Math.round(S.alt) }); })()`);
       try { await page.waitFor(async () => (await st()).type === 'carrier', 180000, 'landing'); } catch { ok(false, `the automatic landing never put it down on the carrier: ${j(await st())} ${await jetState()}`); }
