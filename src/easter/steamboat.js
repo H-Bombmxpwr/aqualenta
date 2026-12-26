@@ -80,7 +80,7 @@ export function modelSteamboat(b) {
   }
   return {
     sternZ: -L / 2, gunwale: DECK, deckY: DECK, noOutboard: true, standing: true, hideDriver: true,
-    driver: [0, ROOF, HELM], passenger: [-1.9, DECK, 3.6], eye: [0, ROOF + 1.45, HELM - 0.1], // (his: he's not drawn then, Steamer.update)
+    driver: [0, ROOF, HELM], passenger: [-1.9, DECK, 3.6], eye: [0, ROOF + 1.5, HELM - 0.12], // (his: only his arms are drawn then, Steamer.update)
     parts: (mat) => new Steamer(mat).root,
   };
 }
@@ -145,12 +145,13 @@ class Steamer {
       c.drum([0, 0.17 + h * 0.75, 0], r, r, h * 0.5, PALE, 16); c.ball([0, 0.17 + h, 0], [r, r * 0.8, r], PALE, null, 16);
     })));
     // the ship's wheel, nearly as tall as he is
-    this.helm = stack([0, ROOF + 0.98, HELM + 0.56], clay(mat, (c) => {
-      c.ring([0, 0, 0], 0.55, 0.05, DARK); c.ring([0, 0, 0], 0.16, 0.05, DARK); c.ball([0, 0, 0], 0.11, PALE);
-      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a); c.limb([x * 0.1, y * 0.1, 0], [x * 0.78, y * 0.78, 0], 0.026, 0.034, GREY, 8); }
+    this.helm = stack([0, ROOF + 0.76, HELM + 0.62], clay(mat, (c) => {
+      c.ring([0, 0, 0], 0.48, 0.042, DARK); c.ring([0, 0, 0], 0.14, 0.04, DARK); c.ball([0, 0, 0], 0.1, PALE);
+      for (let k = 0; k < 8; k++) { const a = ((k + 0.5) / 8) * Math.PI * 2, x = Math.cos(a), y = Math.sin(a); c.limb([x * 0.1, y * 0.1, 0], [x * 0.66, y * 0.66, 0], 0.022, 0.03, GREY, 8); }
     }));
-    stack([0, ROOF, HELM + 0.72], clay(mat, (c) => c.limb([0, 0, 0], [0, 0.95, 0], 0.09, 0.07, COAL)));
+    stack([0, ROOF, HELM + 0.78], clay(mat, (c) => c.limb([0, 0, 0], [0, 0.74, 0], 0.08, 0.06, COAL)));
     this.cap = makeCaptain(mat);
+    this.cap.root.scale.setScalar(1.14); // (as big as the roof lets him be)
     this.cap.root.position.set(0, ROOF, HELM);
     this.root.add(this.cap.root);
     this.t = -1; this.time = 0; this.puff = 0; this.spring = 0; this.springV = 0; this.arc = -1;
@@ -213,13 +214,13 @@ class Steamer {
       ll: [0, 0, 0.05 * Math.sin(beat / 2)], sr: [-0.32 * Math.max(0, b), 0, 0],
     }, Math.min(1, dt * 16));
     this.cap.j.body.position.y = this.cap.up;
-    this.cap.root.visible = !!this.at || this.g?.rig.mode !== 'cockpit'; // (in the cockpit you're him)
+    this.cap.j.body.children[0].visible = this.cap.j.head.visible = !!this.at || this.g?.rig.mode !== 'cockpit'; // (in the cockpit you're him, your arms on the wheel)
     this.cap.j.lips.scale.setScalar(1 + 0.3 * Math.sin(beat));
     // steam: a puff from each funnel in turn, on the beat
     if (this.g && (this.puff -= dt) <= 0) {
       this.odd = !this.odd;
       const [x, z] = FUNNELS[this.odd ? 0 : 1];
-      this._steam(boat, [x, ROOF + 4.1, z], 4, 0.42 + 0.12 * go);
+      this._steam(boat, [x, ROOF + 4.1, z], 1, 0.32 + 0.06 * go);
       this.puff = 0.72 - 0.42 * go;
     }
   }

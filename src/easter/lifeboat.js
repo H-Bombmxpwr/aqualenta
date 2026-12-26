@@ -53,7 +53,7 @@ export function modelLifeboat(b) {
   for (const [k, z] of [[0, 0.95], [M, 0.95]]) { const p = at(0, k); b.rod([p[0], hAt(z) - 0.3, z], [p[0], p[1] + 0.02, z], 0.03, wood); } // (the poles its edge is hitched to)
   return {
     sternZ: -L / 2, gunwale: GUN, noOutboard: true, hideDriver: true, driver: [0, SEAT, BENCH], passenger: [0, FLOOR, -1.6],
-    eye: [0, 1.62, BENCH + 0.34], // his: looking at the tiger
+    eye: [0, 1.76, BENCH - 0.42], // his, a little back: the oars in his hands, the tiger looking at him (his head's not drawn then, Crew.update)
     parts: (mat) => new Crew(mat).root,
   };
 }
@@ -251,7 +251,30 @@ export class Shoal {
   }
 }
 
+// ---- the oars ----
+const ASH = col('#c39a63'), LEATHER = col('#5a3a24'), GRIP = col('#8a6238'), BLADE = col('#2467a8');
+const LOCK = [1.09, 1.2, BENCH + 0.38]; // the rowlock: out from the middle, up, along
+/** an oar, or a length of one, pressed into clay c: along x to side s, from x0 (its handle, if inboard) to x1 (its
+ *  blade's tip, if there's a blade), 0 being where it lies in the rowlock */
+export function oar(c, s, x0, x1, handle = true, blade = true) {
+  const B = 0.82, end = blade ? x1 - B : x1; // (the blade's length)
+  c.limb([s * x0, 0, 0], [s * end, 0, 0], 0.029, 0.021, ASH, 12);
+  if (handle) c.limb([s * (x0 - 0.02), 0, 0], [s * (x0 + 0.13), 0, 0], 0.021, 0.021, GRIP, 10).ball([s * (x0 + 0.17), 0, 0], [0.05, 0.033, 0.033], ASH, null, 12);
+  if (x0 < -0.1 && x1 > 0.2) c.limb([-0.13, 0, 0], [0.13, 0, 0], 0.036, 0.035, LEATHER, 12);
+  if (!blade) return c;
+  // the blade: narrow at its neck, widest past the middle, its end cut nearly square and rounded, white-tipped
+  const half = [[0, 0.02], [0.12, 0.032], [0.3, 0.07], [0.52, 0.088], [0.7, 0.086], [0.79, 0.07], [0.82, 0.04]];
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -0.02);
+  shape.splineThru(half.map(([x, w]) => new THREE.Vector2(s * x, -w)));
+  shape.lineTo(s * 0.82, 0.04);
+  shape.splineThru(half.toReversed().map(([x, w]) => new THREE.Vector2(s * x, w)));
+  c.add(new THREE.ExtrudeGeometry(shape, { depth: 0.016, bevelEnabled: false, curveSegments: 20 }), (x) => (Math.abs(x) > x1 - 0.16 ? CREAM : BLADE), [s * end, 0, -0.008]);
+  return c.limb([s * end, 0, 0], [s * (end + 0.45), 0, 0], 0.021, 0.007, BLADE, 8); // (the shaft running out along it)
+}
+
 // ---- the two of them aboard ----
+const _t = new THREE.Vector3(), _arm = new THREE.Vector3(), _want = new THREE.Quaternion();
 const ACTS = { roar: 3.4, fish: 3.6, shoal: 5, swim: 14 }; // s each takes
 const FORGET = 80; // s: how long a fish keeps it sweet
 export class Crew {
@@ -261,15 +284,17 @@ export class Crew {
     this.fish = new THREE.Mesh(fishGeometry(), mat);
     this.fish.userData.shared = true; this.fish.visible = false;
     this.shoal = new Shoal(mat, this.root);
-    // the oars, on the gunwales by his hands
+    // the oars, each turning in its rowlock on the gunwale, its handle where his hand reaches
     this.oars = [-1, 1].map((s) => {
-      const p = new THREE.Group(), wood = col('#b98d58'), blade = col('#2467a8');
-      p.add(clay(mat, (c) => c.limb([-s * 0.75, 0, 0], [s * 2.2, 0, 0], 0.026, 0.024, wood, 8).ball([s * 2.45, 0, 0], [0.34, 0.09, 0.018], blade, null, 10)));
-      p.position.set(s * 1.02, GUN + 0.14, BENCH + 0.75);
-      p.rotation.order = 'YZX';
-      this.root.add(p);
+      const p = new THREE.Group(), lock = clay(mat, (c) => { const iron = col('#8d959b'); c.limb([0, -0.14, 0], [0, -0.05, 0], 0.013, 0.013, iron, 8); for (const z of [-1, 1]) c.tube([[0, -0.05, 0], [0, -0.035, z * 0.045], [0, 0.03, z * 0.052], [0, 0.06, z * 0.046]], 0.011, iron, 6); });
+      p.add(clay(mat, (c) => oar(c, s, -0.62, 3.4)));
+      p.position.set(s * LOCK[0], LOCK[1], LOCK[2]);
+      lock.position.copy(p.position);
+      p.rotation.order = 'YZX'; // (feathered about itself, then dipped, then swung)
+      this.root.add(p, lock);
       return p;
     });
+    this.grip = 1; // (how firmly he has hold of them)
     this.root.add(this.tiger.root, this.man.root, this.fish);
     this.act = null; this.t = 0; this.time = Math.random() * 9; this.love = 0; // (0 grumpy .. 3 at his feet)
     this.next = 6; // s to its next noise by itself
@@ -278,6 +303,7 @@ export class Crew {
     this.place(0, DEN, Math.PI);
     this.man.root.position.set(0, FLOOR, BENCH);
     this._pose(TIGER.watch, MAN.row, 1);
+    this._row(0);
     this.root.userData = { crew: this, update: (dt, boat) => this.update(dt, boat) };
   }
 
@@ -318,6 +344,7 @@ export class Crew {
     this.shoal.update(dt);
     this._row(dt, boat);
     if (this.byHand) return;
+    this.man.j.head.visible = !!this.at || this.g?.rig.mode !== 'cockpit';
     this.love = Math.max(0, this.love - dt / FORGET);
     const T = this.tiger, near = this.love > 2.2; // (it lies at his feet)
     const den = near ? [0, -1.25] : [0, DEN];
@@ -387,23 +414,46 @@ export class Crew {
       tp.neck = [(tp.neck?.[0] || 0), 0.12 * Math.sin(this.time * 0.5), 0.06 * Math.sin(this.time * 0.33)];
       tp.jaw = [this.bare ? 0.35 : 0.03, 0, 0];
     }
-    this.pose(tp, mp === MAN.row ? this._rowing(boat) : mp, dt, rate);
+    this.off = mp !== MAN.row; // (he's busy with something else)
+    this.pose(tp, this.off ? mp : this._rowing(), dt, rate);
+    this.grip += ((this.off ? 0 : 1) - this.grip) * (1 - Math.exp(-dt * 7));
+    this.hold(this.grip > 0.97 ? 1 : this.grip);
     const P = T.root.position, k = this.act ? 1 : 1 - Math.exp(-dt * 2.2);
     P.set(P.x + (at[0] - P.x) * k, P.y + (at[1] - P.y) * k, P.z + (at[2] - P.z) * k);
     const dy = Math.atan2(Math.sin(yaw - T.root.rotation.y), Math.cos(yaw - T.root.rotation.y));
     T.root.rotation.y += dy * (1 - Math.exp(-dt * 9));
   }
 
-  // the oars: pulling as hard as the throttle's open, their blades trailing when it's shut
+  // the oars, in time with the throttle: blades in the water and square to it while they sweep aft, out of it and laid
+  // flat while they come forward again (the other way about, going astern); held level and still when it's shut, or
+  // when he's let go of them
   _row(dt, boat) {
-    const pull = clamp(Math.abs(boat?.throttle || 0)), busy = this.byHand || (this.act && this.act !== 'fish');
-    this.stroke = (this.stroke || 0) + dt * (busy ? 0 : pull * (boat?.boosting ? 5.6 : 3.8));
-    this.work = (this.work || 0) + ((busy ? 0 : Math.min(1, pull * 2)) - (this.work || 0)) * Math.min(1, dt * 3);
-    const f = Math.sin(this.stroke) * this.work, l = Math.cos(this.stroke) * this.work, rest = 1 - this.work;
-    this.oars.forEach((o, i) => { const s = i ? 1 : -1; o.rotation.set(0, s * (f * 0.5 + rest * 0.55), s * (-0.42 + l * 0.16 + rest * 0.1)); });
+    const go = boat?.throttle || 0, busy = this.byHand || this.off, pull = busy ? 0 : clamp(Math.abs(go));
+    this.stroke = (this.stroke || 0) + dt * pull * (boat?.boosting ? 4.6 : 3.2);
+    this.work = (this.work || 0) + (Math.min(1, pull * 2) - (this.work || 0)) * Math.min(1, dt * 3);
+    const w = this.work, rest = 1 - w, f = Math.sin(this.stroke) * w, wet = ease(0.5 + Math.cos(this.stroke) * (go < 0 ? -1.3 : 1.3));
+    this.oars.forEach((o, i) => { const s = i ? 1 : -1; o.rotation.set((1 - wet) * w * 1.35 + rest * 1.35, s * (f * 0.34 + rest * 0.12), -s * (w * (0.27 + 0.13 * wet) + rest * 0.22)); });
     this.swing = f;
   }
-  _rowing() { const f = this.swing || 0; return { ...MAN.row, torso: [0.12 + f * 0.22, 0, 0], al: [-0.95 - f * 0.3, 0, 0.2], ar: [-0.95 - f * 0.3, 0, -0.2], al2: [-0.55 + f * 0.3, 0, 0], ar2: [-0.55 + f * 0.3, 0, 0] }; }
+  _rowing() { return { ...MAN.row, torso: [0.14 + (this.swing || 0) * 0.2, 0, 0] }; }
+
+  /** his hands on the oars' handles, wherever they are: k, how firmly (0 lets his arms go where the pose has them) */
+  hold(k) {
+    if (k < 0.01) return;
+    const J = this.man.j, U = 0.26, L = 0.28; // (shoulder to elbow, elbow to palm)
+    J.torso.updateWorldMatrix(true, false);
+    this.root.updateWorldMatrix(true, false);
+    for (const [i, n, s] of [[0, 'ar', -1], [1, 'al', 1]]) {
+      const o = this.oars[i], a = J[n];
+      _t.set(-s * 0.56, 0, 0).applyEuler(o.rotation).add(o.position);
+      J.torso.worldToLocal(this.root.localToWorld(_t)).sub(a.position);
+      const d = Math.min(_t.length(), U + L - 0.005), bend = Math.PI - Math.acos(clamp((U * U + L * L - d * d) / (2 * U * L), -1, 1));
+      _arm.set(0, -U - L * Math.cos(bend), L * Math.sin(bend)).normalize();
+      a.quaternion.slerp(_want.setFromUnitVectors(_arm, _t.normalize()), k);
+      const e = J[`${n}2`].rotation;
+      e.set(e.x + (-bend - e.x) * k, e.y * (1 - k), e.z * (1 - k));
+    }
+  }
 }
 
 // ---- its quirk (E) ----
@@ -415,6 +465,7 @@ export class Tiger {
     this.g = g; this.i = 0; this.pay = 0;
     this.crew = p.parts.userData.crew;
     this.crew.g = g;
+    g.audio.tigerReady();
     this.msgKey = true;
   }
 

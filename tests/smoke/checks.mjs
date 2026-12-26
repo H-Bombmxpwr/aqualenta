@@ -250,6 +250,22 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['no lion figurehead on any hidden boat, whichever lion you have; still there on your own', async (page) => {
+    await home(page);
+    const got = await page.ev(`(async () => {
+      const { settings } = await import('/src/core/settings.js'); const { PLAYER_BOATS } = await import('/src/boats/playerBoats.js');
+      const g = ${G}, was = settings.figurehead, out = {};
+      const has = (t) => { g.player.setType(t); let n = 0; g.player.tilt.traverse((o) => { if (o.userData.figurehead) n++; }); return n; };
+      const type = g.player.type;
+      for (const fig of [true, 'silver', 'gold']) { settings.figurehead = fig; for (const [t, s] of Object.entries(PLAYER_BOATS)) if (s.hidden || t === 'dinghy') out[t] = (out[t] || 0) + has(t); }
+      settings.figurehead = was; g.setBoat(type);
+      return JSON.stringify(out);
+    })()`).then(JSON.parse);
+    const { dinghy, ...hidden } = got;
+    ok(dinghy === 3, `your own boat should have its lion: ${j(got)}`);
+    ok(Object.keys(hidden).length >= 9 && Object.values(hidden).every((n) => n === 0), `a hidden boat has a lion on it: ${j(got)}`);
+  }],
+
   ['L then 5: the Iron Runner; the cinematic camera offers its storm: a gale, its song from 60 s, the searchlight out, it sinks and you are back in your own boat', async (page) => {
     const st = () => page.ev(`JSON.stringify((() => { const g = ${G}, S = g.ironStorm, m = g.ironMusic;
       return { type: g.player.type, active: S.active, storm: g.weather.kind, song: m.playing, at: m.el ? +m.el.currentTime.toFixed(1) : -1, lamp: g.searchlight.on, lit: g.searchlight.light.intensity, shown: g.player.root.visible, fish: g._canFish, t: S.t, rain: g.weather.downpour, q: g.cutscene && [g.scenes.indexOf(g.cutscene) + 1, ...g.cutscene.fx] }; })())`).then(JSON.parse);
@@ -412,7 +428,7 @@ export const CHECKS = [
     await reset(page);
   }],
 
-  ['L then 8: the lifeboat; E has the tiger roar, take a fish, snap at flying fish and swim, in turn; the cinematic camera offers what became of the two of them, with no song, and 0 or its end puts you back in your own boat', async (page) => {
+  ['L then 8: the lifeboat; E has the tiger roar, take a fish, snap at flying fish and swim, in turn; the cinematic camera offers what became of the two of them, with no song, and leaves you aboard; 0 puts you back in your own boat; the oars are rowed by hand', async (page) => {
     const st = () => page.ev(`(async () => { const { localFx } = await import('/src/net/fx.js'); const g = ${G}, p = g.player, C = p.parts && p.parts.userData.crew, sc = g.tigerScene;
       return JSON.stringify({ type: p.type, act: C && C.act, love: C && +C.love.toFixed(2), msg: g.abilities.special && g.abilities.special.msg, active: sc.active, q: localFx(g).q || null, shown: p.root.visible, left: !!(sc.root && sc.root.parent), songs: [g.partyMusic, g.subMusic, g.pirateMusic, g.steamMusic, g.crashMusic, g.ironMusic, g.jawsMusic, g.minnowMusic].some((m) => m.playing) }); })()`).then(JSON.parse);
     await teleport(page, 'lake');
@@ -425,7 +441,7 @@ export const CHECKS = [
     ok(s.type === 'lifeboat' && !s.songs && !s.act && /roars/.test(s.msg), `8 should give the lifeboat, with no song: ${j(s)}`);
     // (every kind of noise it makes, played)
     await page.ev(`(['growl', 'roar', 'snarl', 'snap', 'purr'].forEach((k) => ${G}.audio.tiger(k)), 1)`);
-    const purse = await page.ev(`${G}.jobs.money`);
+    const purse = await page.ev(`${G}.jobs.earned`);
     for (const [act, next] of [['roar', /fish/], ['fish', /[Ff]lying/], ['shoal', /swim/], ['swim', /roars/]]) {
       await page.ev(`(${G}.action('ability'), 1)`);
       await sleep(300);
@@ -436,7 +452,7 @@ export const CHECKS = [
       ok(next.test(s.msg), `after ${act}, the prompt should say what E does next: ${j(s)}`);
       if (act === 'fish') ok(s.love > 0.9, `a fish should sweeten the tiger: ${j(s)}`);
     }
-    ok(await page.ev(`${G}.jobs.money`) > purse, 'flying fish aboard should be worth a few euros');
+    ok(await page.ev(`${G}.jobs.earned`) > purse, 'flying fish aboard should be worth a few euros');
     await page.ev(`(${G}.action('party'), 1)`);
     await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit0' })), 1)`);
     await sleep(600);
@@ -454,13 +470,25 @@ export const CHECKS = [
     await page.waitFor(async () => !(await st()).active, 90000, 'the two of them to make friends');
     ok(await page.ev(`!!${G}.achievements.got.hidLife`), 'the scene seen through should win its trophy');
     s = await st();
-    ok(s.type === 'dinghy' && s.shown && !s.left, `after it, back in your own boat, the scene cleared away: ${j(s)}`);
+    ok(s.type === 'lifeboat' && s.shown && !s.left && s.love > 2.5, `after it, still in the lifeboat (it never sank), the tiger friends with him, the scene cleared away: ${j(s)}`);
+    ok((await page.ev(`${G}.audio._tiger.then((b) => (b ? b.duration : 0))`)) > 14, 'the tiger’s recordings should have loaded');
     await page.ev(`(${G}.setCamera('chase'), 1)`);
+    // rowing: his hands stay on the handles, the blades are under while they sweep aft and out while they come back
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })), 1)`);
+    await sleep(3000);
+    const row = await page.ev(`(async () => { const g = ${G}, Vector3 = g.camera.position.constructor, C = g.player.parts.userData.crew, out = { hand: 0, wet: 0, dry: 0, turn: 0 }, was = [null, null];
+      for (let n = 0; n < 60; n++) { await new Promise((r) => requestAnimationFrame(r)); C.root.updateWorldMatrix(true, true);
+        C.oars.forEach((o, i) => { const s = i ? 1 : -1, h = o.localToWorld(new Vector3(-s * 0.56, 0, 0)), p = C.man.j[i ? 'al2' : 'ar2'].localToWorld(new Vector3(0, -0.28, 0));
+          out.hand = Math.max(out.hand, h.distanceTo(p)); const b = C.root.worldToLocal(o.localToWorld(new Vector3(s * 3.1, 0, 0)));
+          if (was[i]) { const dz = b.z - was[i].z; out.turn = Math.max(out.turn, b.distanceTo(was[i])); if (dz < -0.04) out.wet = Math.max(out.wet, b.y); if (dz > 0.04) out.dry = Math.max(out.dry, b.y); } was[i] = b; }); }
+      return JSON.stringify(out); })()`).then(JSON.parse);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })), 1)`);
+    ok(row.hand < 0.06 && row.dry > row.wet + 0.1 && row.turn < 0.6, `the oars should be rowed, steadily and by hand: ${j(row)}`);
     await reset(page);
   }],
 
   ['L then 9: the steamboat, her song on; E toots, springs her into the air and turns the world to an old film; E again, or leaving her, brings the colour back', async (page) => {
-    const st = () => page.ev(`JSON.stringify((() => { const g = ${G}, p = g.player; return { type: p.type, song: g.steamMusic.playing, film: document.body.classList.contains('film-1928'), reel: document.querySelectorAll('#film').length, grey: getComputedStyle(document.querySelector('#app canvas')).filter, squash: +p.tilt.scale.y.toFixed(2), act: p.parts && p.parts.userData.crew.act }; })())`).then(JSON.parse);
+    const st = () => page.ev(`JSON.stringify((() => { const g = ${G}, p = g.player; return { type: p.type, song: g.steamMusic.playing, film: document.body.classList.contains('film-1928'), reel: document.querySelectorAll('#film').length, grey: getComputedStyle(document.querySelector('#app canvas')).filter, squash: +(p.tilt.scale.y / (p.spec.scale || 1)).toFixed(2), act: p.parts && p.parts.userData.crew.act }; })())`).then(JSON.parse);
     await teleport(page, 'lake');
     await page.ev(`(${G}.setBoat('dinghy'), 1)`);
     await toOpenWater(page, 60);
@@ -469,7 +497,7 @@ export const CHECKS = [
     await sleep(1000);
     let s = await st();
     ok(s.type === 'steamboat' && s.song && !s.film, `9 should give the steamboat, her song on: ${j(s)}`);
-    ok(await page.ev(`${G}.funnelSmoke.puffs.some((q) => q.visible && q.material.color.getHex() === 0xffffff)`), 'steam should come from her funnels');
+    ok(await page.ev(`${G}.funnelSmoke.puffs.some((q) => q.visible && q.material.color.r > 1)`), 'steam should come from her funnels');
     await page.ev(`(window.__top = 0, window.__low = 1, window.__iv = setInterval(() => { const p = ${G}.player; window.__top = Math.max(window.__top, p.air || 0); window.__low = Math.min(window.__low, p.tilt.scale.y); }, 15), 1)`);
     await page.ev(`(${G}.action('ability'), 1)`);
     await page.waitFor(async () => !(await st()).act, 20000, 'the whistles to be over');
@@ -1200,9 +1228,9 @@ export const CHECKS = [
       ok(!sg.id && !sg.src, `with your own song playing you should hear only yours: ${j(sg)}`);
       await own(false); await sleep(300);
       ok((await song()).id === 3, 'once your own song stops, the other player\'s should come back');
-      // their cinematic scene (each of the three): played here where theirs is, as far in, their boat hidden meanwhile
+      // their cinematic scene: played here where theirs is, as far in, their boat hidden meanwhile
       const errs0 = page.errors.length;
-      for (const [id, at] of [[1, -2], [2, 12], [3, 9]]) {
+      for (const [id, at] of [[1, -2], [2, 12], [3, 9], [5, 11]]) {
         say({ t: 'fx', fx: { q: [id, p0.x + 15, p0.z, p0.h, 1, at] } });
         await sleep(700);
         const sc = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], S = r.fx.scene; return JSON.stringify({ kind: S && S.kind, active: S && S.active, watching: S && S.watching, t: S && S.t, shown: r.boat.root.visible, mine: !!${G}.cutscene }); })()`));
@@ -1228,6 +1256,18 @@ export const CHECKS = [
       await sleep(500);
       const fx0 = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copSiren: !!F.copSiren, skier: !!F.skier, carrier: !!F.carrier }); })()`));
       ok(!fx0.flip && !fx0.lights && !fx0.siren && !fx0.cops && !fx0.copSiren && !fx0.skier && !fx0.carrier, `the other boat's E stayed after it stopped: ${j(fx0)}`);
+      // the lifeboat's tiger and the steamboat's whistles, on the other player's boat: seen, and heard from there (their film isn't yours)
+      await page.ev(`(() => { const A = ${G}.audio; window.__heard = []; for (const n of ['tiger', 'steamWhistle']) { const f = A[n].bind(A); A[n] = (k, at) => { window.__heard.push([n, k, !!at]); f(k, at); }; } })()`);
+      for (const [type, e, kind] of [['lifeboat', 'cat-roar', 'tiger'], ['steamboat', 'toot', 'steamWhistle']]) {
+        say({ t: 'look', look: { type, paint: {}, fig: false } });
+        for (let i = 0; i < 6; i++) { say({ t: 's', d: [p0.x + 15, p0.z, p0.h, 0, 0, 0, 0] }); await sleep(100); }
+        say({ t: 'ev', e });
+        await sleep(1100);
+        const o = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], C = r.boat.parts && r.boat.parts.userData.crew; return JSON.stringify({ type: r.boat.type, act: C && C.act, heard: window.__heard, film: document.body.classList.contains('film-1928') }); })()`));
+        ok(o.type === type && o.act && o.heard.some((h) => h[0] === kind && h[2]) && !o.film, `the other player's ${type} isn't seen and heard at it: ${j(o)}`);
+      }
+      await page.ev(`(delete ${G}.audio.tiger, delete ${G}.audio.steamWhistle, 1)`);
+      ok(page.errors.length === errs0, `errors showing their boats: ${j(page.errors.slice(errs0))}`);
       // and yours reaches the bot: a siren on, a horn
       await page.ev(`(${G}.abilities._sirenOn(${G}.player), ${G}.mp.event('horn'), 1)`);
       await sleep(600);

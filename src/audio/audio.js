@@ -1,4 +1,4 @@
-// All sound is synthesized with the Web Audio API (no audio files):
+// All sound is synthesized with the Web Audio API (no audio files, but for the lifeboat's tiger):
 // your engine (engineVoice.js), water lapping and hull splash, canal reverb
 // that grows between close walls, distant church bells, gulls, pigeon flutter,
 // and soft bumps. A sound made somewhere else (at: { x, z }, or a boat to follow) is heard from there: space.js.
@@ -642,41 +642,31 @@ export class AudioEngine {
     if (at) this._cap('splash', 'a splash', this.space.pan(at.x, at.z), 6);
   }
 
-  /** the lifeboat's tiger, at: 'growl', 'roar', 'snarl', 'snap' (its jaws) or 'purr' */
+  /** have the tiger's recordings ready (only ever fetched by someone with the lifeboat about) */
+  tigerReady() {
+    if (!this.ctx) return Promise.resolve(null);
+    return this._tiger ||= fetch('/easter/boat-tiger.mp3').then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b))
+      .catch(() => { this._tiger = null; return null; }); // (asked for again next time)
+  }
+
+  /** the lifeboat's tiger, at: 'growl', 'roar', 'snarl', 'snap' (its jaws) or 'purr'. Recordings of real tigers, all CC0
+   *  from freesound.org: a zoo's (263115, the roar), an angry tigress (811790) and one growling in a cage (439280) */
   tiger(kind, at = null) {
-    if (!this.ctx) return;
-    // [s long, throat's pitch from, highest, to (Hz), how fast it rattles (Hz) and how much, mouth shut / open / shut
-    // (its formant, Hz), breath, loudness, what a caption calls it]
-    const T = { growl: [2.3, 52, 60, 46, 23, 0.9, 260, 340, 240, 0.35, 0.5, 'a tiger growls'], roar: [2.6, 88, 172, 66, 31, 0.6, 320, 880, 280, 0.8, 1, 'a tiger roars'],
-      snarl: [0.75, 118, 196, 92, 37, 0.7, 520, 1000, 420, 0.8, 0.75, 'a tiger snarls'], snap: [0.16, 90, 80, 60, 40, 0.2, 900, 600, 300, 1.2, 0.5, null], purr: [2.7, 27, 31, 26, 13, 0.95, 190, 260, 180, 0.8, 0.42, 'a tiger purrs'] }[kind];
-    if (!T) return;
-    const [dur, f0, f1, f2, rattle, rough, m0, m1, m2, breath, loud, name] = T, ctx = this.ctx, t0 = ctx.currentTime + 0.01;
-    if (name) this._cap(`tiger${kind}`, name, at && this.space.pan(at.x, at.z), 2);
-    const out = ctx.createGain(), sum = ctx.createGain(), am = ctx.createGain(), curve = (p, a, b, c) => { p.setValueAtTime(a, t0); p.linearRampToValueAtTime(b, t0 + dur * 0.3); p.linearRampToValueAtTime(c, t0 + dur); };
-    out.gain.setValueAtTime(0.0001, t0); out.gain.linearRampToValueAtTime(loud, t0 + dur * 0.16); out.gain.setValueAtTime(loud, t0 + dur * 0.5); out.gain.linearRampToValueAtTime(0.0001, t0 + dur);
-    this._play(out, at, dur, { ref: kind === 'roar' ? 45 : 14, max: kind === 'roar' ? 900 : 180, bus: 'fx' });
-    const run = (n) => { n.start(t0); n.stop(t0 + dur + 0.05); return n; };
-    // the throat: two rough saws an octave apart, and breath, all shaken by the rattle
-    for (const [k, v] of [[1, 0.5], [0.5, 0.45], [1.51, 0.16]]) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sawtooth'; g.gain.value = v; curve(o.frequency, f0 * k, f1 * k, f2 * k);
-      run(o).connect(g).connect(sum);
-    }
-    const n = ctx.createBufferSource(), ng = ctx.createGain(); n.buffer = this.brown; n.loop = true; ng.gain.value = breath;
-    run(n).connect(ng).connect(sum);
-    am.gain.value = 1 - rough / 2;
-    const lfo = ctx.createOscillator(), depth = ctx.createGain(); depth.gain.value = rough / 2;
-    curve(lfo.frequency, rattle, rattle * 1.15, rattle * 0.8);
-    run(lfo).connect(depth).connect(am.gain);
-    sum.connect(am);
-    // the mouth, opening and closing on it: two formants over a deep chest
-    for (const [k, q, v] of [[1, 2.2, 1.5], [2.6, 3, 0.6]]) {
-      const f = ctx.createBiquadFilter(), g = ctx.createGain();
-      f.type = 'bandpass'; f.Q.value = q; g.gain.value = v; curve(f.frequency, m0 * k, m1 * k, m2 * k);
-      am.connect(f).connect(g).connect(out);
-    }
-    const chest = ctx.createBiquadFilter(), cg = ctx.createGain(); chest.type = 'lowpass'; chest.frequency.value = 210; cg.gain.value = 0.7;
-    am.connect(chest).connect(cg).connect(out);
+    // [its clips in the recording (s: from, long), how fast played (slower is deeper), loudness, what a caption calls it]
+    const T = { roar: [[[0, 1.45]], 0.85, 1.5, 'a tiger roars'], growl: [[[5.53, 1.75], [7.53, 1.9], [9.68, 2]], 0.9, 0.5, 'a tiger growls'],
+      snarl: [[[1.7, 0.88], [2.83, 1.05], [4.13, 1.15]], 1, 0.8, 'a tiger snarls'], snap: [[[11.93, 0.4]], 1.15, 0.6, null], purr: [[[12.58, 1.9]], 0.62, 0.3, 'a tiger rumbles'] }[kind];
+    if (!this.ctx || !T) return;
+    const asked = this.ctx.currentTime;
+    this.tigerReady().then((buffer) => {
+      const ctx = this.ctx;
+      if (!buffer || ctx.currentTime - asked > 0.7) return; // (still loading: better none than one that late)
+      const [clips, rate, loud, name] = T, [from, long] = clips[this._tigerN = ((this._tigerN || 0) + 1) % clips.length], dur = long / rate;
+      if (name) this._cap(`tiger${kind}`, name, at && this.space.pan(at.x, at.z), 2);
+      const n = ctx.createBufferSource(), g = ctx.createGain();
+      n.buffer = buffer; n.playbackRate.value = rate; g.gain.value = loud;
+      this._play(n.connect(g), at, dur, { ref: kind === 'roar' ? 45 : 14, max: kind === 'roar' ? 900 : 180, bus: 'fx' });
+      n.start(0, from, long);
+    });
   }
 
   /** the steamboat's whistles, at: the i-th of three, each higher and longer than the last */

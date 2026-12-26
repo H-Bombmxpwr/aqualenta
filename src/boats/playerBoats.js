@@ -417,7 +417,6 @@ PLAYER_BOATS.tourboat = {
 PLAYER_BOATS.lifeboat = {
   name: 'Lifeboat',
   blurb: '',
-  noFigurehead: true, // (one big cat aboard is plenty)
   model: (b) => modelLifeboat(b),
   // ~8 kn: rowed, by a man with every reason to
   thrust: 1.5, linDrag: 0.05, quadDrag: dragFor(4.2, 1.5, 0.05), latDrag: 1.6, turn: 0.75, response: 1.6,
@@ -479,7 +478,6 @@ PLAYER_BOATS.yacht = {
 // hidden (L, then 3): the submarine that is yellow, with its own song while you're aboard. Dives as the other subs do.
 // Not in BOAT_ORDER or the menu.
 PLAYER_BOATS.yellowsub = {
-  figurehead: { at: [0, 3.7, -0.9], s: 0.4 }, // (on the tower's top, aft of its rail and periscopes)
   name: 'A submarine that is yellow',
   blurb: '',
   model: (b) => modelYellowSub(b),

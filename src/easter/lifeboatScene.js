@@ -3,14 +3,14 @@
 // and goes for him. It has him down on the floor and shakes him by the lifejacket; he jams an oar in its jaws and it
 // bites the oar in two; one swipe and he's over the side. Then the flying fish come, more than it can eat, and he
 // climbs back in and holds one out to it. It takes it, very gently. He puts out a hand; it leans on it; and it goes
-// to sleep with its head in his lap. No song, only the tiger. Then you're back in your own boat (boatScene.js).
+// to sleep with its head in his lap. No song, only the tiger. Then you row on, still aboard (boatScene.js).
 import * as THREE from 'three';
-import { MeshBuilder, col } from '../world/meshbuilder.js';
+import { MeshBuilder } from '../world/meshbuilder.js';
 import { maskGeometry, MASK_MAT } from '../boats/models.js';
 import { TIDE } from '../environment/tide.js';
 import { sdfWorld } from '../world/layout.js';
 import { BoatScene } from './boatScene.js';
-import { modelLifeboat, Crew, Shoal, fishGeometry, TIGER, MAN, FLOOR, DEN, BENCH, ease } from './lifeboat.js';
+import { modelLifeboat, Crew, Shoal, oar, fishGeometry, TIGER, MAN, FLOOR, DEN, BENCH, ease } from './lifeboat.js';
 import { clay } from './clay.js';
 
 const END = 46;
@@ -26,9 +26,15 @@ const pace = (pose, t, k = 0.35) => {
 export class LifeboatScene extends BoatScene {
   type = 'lifeboat';
   END = END;
-  DONE = 'You’d not get that tiger off that boat now';
-  /** seen through to the end, not cut short with V: its trophy (missions/achievements.js) */
-  done(played) { if (played) this.g.achievements.unlock('hidLife'); }
+  staysAboard = true; // (nothing sank: you row on, the two of them friends)
+  DONE = 'Friends, then. Row on: there’s room for the tiger';
+  /** seen through to the end, not cut short with V: its trophy (missions/achievements.js), and the tiger stays at his feet */
+  done(played) {
+    if (!played) return;
+    this.g.achievements.unlock('hidLife');
+    const C = this.g.player.parts.userData.crew;
+    C.love = 3; C.place(0, -1.25, Math.PI);
+  }
   cardHtml = '<div class="tut-t">Lift the tarpaulin?</div><div class="tut-x">Something under there is breathing… or just the usual cinematic camera.</div>'
     + '<div class="tut-b"><button data-v="yes" class="primary">Have a look</button><button data-v="no">No, just watch</button></div>';
   get setting() { return { clock: 18.6, weather: 'clear', snap: true }; }
@@ -56,9 +62,9 @@ export class LifeboatScene extends BoatScene {
     this.deck.add(boat, mask, C.root);
     this.shoal = new Shoal(this.mat, this.deck, 70);
     this.gift = new THREE.Mesh(fishGeometry(), this.mat); this.gift.userData.shared = true; this.gift.visible = false; this.gift.scale.setScalar(1.3);
-    // the oar he grabs, in two halves that part where it's bitten
-    this.halves = [-1, 1].map((s) => {
-      const m = clay(this.mat, (c) => { c.limb([0, 0, 0], [s * 0.95, 0, 0], 0.028, 0.026, col('#b98d58'), 8); if (s > 0) c.ball([1.15, 0, 0], [0.3, 0.09, 0.018], col('#2467a8'), null, 10); });
+    // the oar he grabs, in two lengths that part where it's bitten: the handle's, and the blade's on the camera's side
+    this.halves = [0, 1].map((i) => {
+      const m = clay(this.mat, (c) => (i ? oar(c, side, 0, 1.75, false) : oar(c, -side, 0, 0.85, false, false)));
       m.visible = false;
       this.deck.add(m);
       return m;
@@ -179,14 +185,17 @@ export class LifeboatScene extends BoatScene {
         m = { ...MAN.lap, ar: [-0.95, 0, 0.3 + 0.16 * Math.sin(t * 1.9)], head: [0.42, 0.06 * Math.sin(t * 0.5), 0] };
       }
     }
-    // the oar: on the floor, in his hands across its jaws, then two halves going their own ways
+    // the oar: dropped in the bottom of the boat, then in his hands across its jaws, then in two: the handle's end falls
+    // at his feet and stays there, the blade's goes over the side
     this.halves.forEach((o, i) => {
-      const q = i ? 1 : -1, k = t - SNAP;
-      o.visible = t > LEAP && k < 1.2;
-      if (t < OAR - 0.15) { o.position.set(-s * 0.72, FLOOR + 0.05, -1.3); o.rotation.set(0, Math.PI / 2, 0); } // (dropped in the bottom of the boat)
-      else if (k < 0) { o.position.set(0, FLOOR + 0.72, -1.62 + Math.sin(t * 8) * 0.12); o.rotation.set(0, 0.12 * Math.sin(t * 13), 0.1 * Math.sin(t * 11)); }
-      else { o.position.set(q * (0.1 + k * 3.4), FLOOR + 0.72 + 3.6 * k - 5.5 * k * k, -1.62 - k * 0.8); o.rotation.set(k * 5, 0, q * k * 7); }
+      const k = t - SNAP, Y = FLOOR + 0.74, over = 0.27; // (tipped up to clear her side)
+      o.visible = t > LEAP && (i === 0 ? t < SLEEP + 3 : k < 1);
+      if (t < OAR) { o.position.set(-s * 0.72, FLOOR + 0.05, -1.3); o.rotation.set(0, Math.PI / 2, 0); }
+      else if (k < 0) { o.position.set(0, Y, -1.62 + Math.sin(t * 8) * 0.08); o.rotation.set(0, 0.05 * Math.sin(t * 6), s * over + 0.03 * Math.sin(t * 7)); }
+      else if (i) { o.position.set(s * k * 2.2, Y + 1.9 * k - 4.6 * k * k, -1.62 - k * 0.5); o.rotation.set(0, s * k * 0.8, s * (over - k * 1.5)); }
+      else { const f = Math.min(1, k / 0.45); o.position.set(-s * 0.15 * f, Y + (FLOOR + 0.04 - Y) * f * f, -1.62 - 0.9 * f); o.rotation.set(0, s * 0.5 * f, s * over * (1 - f)); }
     });
+    if (this.once(SNAP + 0.85)) { this.spray(s * 2.3, -2, 1.5); this.sfx('splash', 9); }
     // (the one on the camera's side is the one he drops)
     this.crew.oars[s > 0 ? 1 : 0].visible = t < LEAP;
     C.pose({ ...tiger, ...(t > SLEEP ? {} : tail) }, m, dt, rate);
@@ -194,6 +203,7 @@ export class LifeboatScene extends BoatScene {
     C.place(at[0], at[2], this.yaw = this.yaw === undefined ? yaw : this.yaw + Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * (1 - Math.exp(-dt * 7)), at[1]);
     M.position.lerp(this._v.set(...him), t < 0.2 ? 1 : k);
     M.rotation.set(0, turn, 0);
+    if (t < 5.6) C.hold(t < OUT ? 1 : 1 - (t - OUT) / 0.6); // (at the oars, till he sees what it is)
     this.shoal.update(dt);
     // she rocks as hard as they go at it
     this.rock += (rock - this.rock) * Math.min(1, dt * 3);

@@ -106,6 +106,7 @@ export class RemoteFx {
     this.t += dt;
     if (B !== this.boat) {
       this._clearBoat(); this.boat = B;
+      if (B?.type === 'lifeboat') this.g.audio.tigerReady();
       if (B?.parts) Object.assign(B.parts.userData.crew, { g: this.g, at: r }); // (their tiger, or their steam: heard and seen from their boat)
     }
     const d = Math.hypot(cam.x - r.x, cam.z - r.z), near = d < SEE;

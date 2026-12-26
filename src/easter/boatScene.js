@@ -80,14 +80,12 @@ export function openRun(p) {
   return best < 0 ? null : [bh, bs];
 }
 
-/** for a scene: the searchlight out at once (its beam and light would stay where the ship was) and any lion
- *  figurehead hidden; returns what puts them back as they were */
-export function hideExtras(g) {
+/** for a scene: the searchlight out at once (its beam and light would stay where the ship was); returns what puts it
+ *  back as it was */
+function lampOut(g) {
   const S = g.searchlight, on = S.on;
   S.on = false; S.k = 0; S.light.intensity = 0; S.beam.visible = false;
-  const figs = [];
-  g.player.tilt.traverse((o) => { if (o.userData.figurehead && o.visible) { o.visible = false; figs.push(o); } });
-  return () => { S.on = on; for (const o of figs) o.visible = true; };
+  return () => { S.on = on; };
 }
 
 const r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -146,7 +144,7 @@ export class BoatScene {
     this.pose = pose;
     this.build(pose);
     this.active = true;
-    this.extras = hideExtras(g);
+    this.extras = lampOut(g);
     const W = g.weather, s = this.setting;
     this.saved = { clock: g.clock, at: performance.now(), mode: settings.timeMode, hour: settings.hour, weather: { mode: W.mode, kind: W.kind, next: W.nextChange, plan: W.plan } };
     if (s.clock != null) { g.clock = s.clock; g.setTimeMode('custom', true); g._timeOfDay(0); }
@@ -202,7 +200,7 @@ export class BoatScene {
     this.end();
   }
 
-  /** over (or V): everything back as it was, and you in your own boat where it ended */
+  /** over (or V): everything back as it was, and you in your own boat where it ended (or, staysAboard, in the same one) */
   finish(played = false) {
     if (!this.active || this.watching) return;
     const g = this.g, p = g.player;
@@ -225,12 +223,13 @@ export class BoatScene {
       this.saved = null;
     }
     this.done?.(played);
-    g.setBoat(g.homeBoat);
+    if (!this.staysAboard) g.setBoat(g.homeBoat);
     this.backToChase = true; // the camera goes back to the chase view once you open the throttle (game.js)
     p.place(x, z, h);
     p.updateVisual(0);
     g.rig.snap(p);
     const name = p.spec.name.toLowerCase();
+    if (this.staysAboard) { if (played) g.ui.toast(this.DONE, 4500); return; }
     g.ui.toast(played ? `Back in your ${name}. ${this.DONE}` : `Back in your ${name}`, 4500);
   }
 }
