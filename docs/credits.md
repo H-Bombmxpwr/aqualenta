@@ -100,6 +100,20 @@ The music and the film's ship are copyrighted and are **not** part of Acqua Lent
 either. The game plays a clip at `public/easter/boat-pirate.mp3`; without the file, the galleon is silent.
 :::
 
+## The Iron Runner
+
+The hidden *Iron Runner* is drawn from the Great Lakes ore carrier
+[*SS Edmund Fitzgerald*](https://en.wikipedia.org/wiki/SS_Edmund_Fitzgerald), lost with all 29 of her crew in a
+November gale on 10 November 1975. Its storm scene follows the most widely held account of how she went: seas from
+astern, a run of big waves, a bow-first dive and the break, the bow upright and the stern overturned. While it
+plays you hear **"The Wreck of the Edmund Fitzgerald"** by Gordon Lightfoot, from the album *Summertime Dream* (1976).
+In the game the ship carries an invented name.
+
+:::{note}
+The song is copyrighted and is **not** part of Acqua Lenta, which claims no rights in it. The game plays a clip at
+`public/easter/boat-iron.mp3`; without the file, the scene is silent.
+:::
+
 ## Places
 
 The region kinds are inspired by real places in and around the Venetian lagoon. Only the ideas are borrowed:

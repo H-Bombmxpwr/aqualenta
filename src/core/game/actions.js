@@ -19,9 +19,9 @@ export const actionsMethods = {
   _action(a) {
     this.hints.done(a);
     if (!this.started && a !== 'fullscreen') return;
-    // the liner's movie scene owns the ship: V ends it, little else gets through
-    if (this.voyage.active) {
-      if (a === 'cycleBoat') this.voyage.finish();
+    // a scene (the liner's, the Iron Runner's) owns the ship: V ends it, little else gets through
+    if (this.cutscene) {
+      if (a === 'cycleBoat') this.cutscene.finish();
       if (!['menu', 'pause', 'fullscreen', 'mute', 'cycleBoat'].includes(a)) return;
     }
     if (['cycleBoat', 'favBoat', 'barge', 'party'].includes(a) && this.boatLocked()) return;
@@ -71,13 +71,13 @@ export const actionsMethods = {
         }
         break;
       case 'party': {
-        // hidden: a card of the hidden boats (L again closes it): 1 the party yacht, 2 the ocean liner, 4 the black galleon (each out
-        // where it has room), 3 the yellow submarine; aboard one, 5 takes you back to your boat. Never announced.
+        // hidden: a card of the hidden boats (L again closes it): 1 the party yacht, 2 the ocean liner, 4 the black galleon, 5 the Iron Runner (each out
+        // where it has room), 3 the yellow submarine; aboard one, 6 takes you back to your boat. Never announced.
         if (!this.started) break;
         if (this.ui.shipPickOpen) { this.ui.closeShipPick(); break; }
         const p = this.player, up = p.lift > 2, under = p.submerged, home = PLAYER_BOATS[this.homeBoat];
         const big = (t) => (up ? 'land first' : under ? 'surface first' : this.roomFor(t) ? '' : 'no room here');
-        const ships = ['yacht', 'liner', 'yellowsub', 'galleon'].map((t) => {
+        const ships = ['yacht', 'liner', 'yellowsub', 'galleon', 'iron'].map((t) => {
           const why = t === p.type ? '' : t === 'yellowsub' ? (up ? 'land first' : this.boatFits(t) ? '' : 'no room here') : big(t);
           return { type: t, name: PLAYER_BOATS[t].name, cur: t === p.type, ok: !why, why };
         });
@@ -86,6 +86,7 @@ export const actionsMethods = {
           if (t === this.homeBoat) { this.setBoat(t); return; }
           if (t === 'yellowsub') { this.setBoat(t); this.ui.toast(`${PLAYER_BOATS[t].name} · ${QUIRKS[t].name} (E)`); return; }
           if (this._bigShip(t) && t === 'liner') this.crashMusic.preload();
+          else if (t === 'iron' && this._bigShip(t)) this.ironMusic.preload();
         }, { title: 'Hidden boats', key: 'L' });
         this.subMusic.preload(); this.pirateMusic.preload(); // (their songs load while you choose)
         break;
@@ -216,7 +217,7 @@ export const actionsMethods = {
         if (this.player.lift < -0.5) { this.ui.toast('🎣 Surface first to fish'); break; }
         const p = this.player;
         if (this.trials.active) break;
-        if (BIG_SHIPS.includes(p.type)) this.ui.toast('No fishing from the big ships: take a smaller boat (V)');
+        if (BIG_SHIPS.includes(p.type) || p.spec.noFish) this.ui.toast('No fishing from the big ships: take a smaller boat (V)');
         else if (this._onDryLand()) this.ui.toast('🎣 Not on dry land: fishing is from the water');
         else if (!this._openWater) this.ui.toast('🎣 Fishing is out on open water, away from the canals');
         else if (p.speed > 0.8) this.ui.toast('🎣 Stop the boat to cast a line');

@@ -18,6 +18,7 @@ import { modelMiniSub, modelTouristSub, modelMilitarySub, modelYellowSub } from 
 import { modelGarbageBarge } from './garbageBarge.js';
 import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelLiner, LINER, linerGlow } from './liner.js';
+import { modelIronRunner, IRON, ironGlow } from './ironRunner.js';
 import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
 import { modelCarrier, CARRIER, carrierGlow } from './carrierModel.js';
 import { modelRocketPlane, JET } from './jet.js';
@@ -355,10 +356,27 @@ PLAYER_BOATS.liner = {
   thrust: 0.85, linDrag: 0.01, quadDrag: dragFor(13, 0.85, 0.01), latDrag: 0.3, turn: 0.09, response: 0.22,
   spool: 0.15, coastDrag: 0.03, reverse: 0.5,
   hull: boxPts(LINER.L / 2, LINER.beam / 2), halfBeam: LINER.beam / 2, length: LINER.L, camDist: 240, camHeight: 80, build: 1.4,
-  heavy: true, openWaterOnly: true, hidden: true,
+  heavy: true, openWaterOnly: true, hidden: true, noFish: true, // (too big to fish from, like the big ships)
   pitchHz: 0.18, rollHz: 0.22, damp: 0.65, trim: 0.08, bank: 0.15,
   wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 },
   engineSound: { pitch: 0.3, tone: 0.25, gain: 2.4, rumble: 1 },
+};
+// hidden (L, then 5, on a big lake): the Iron Runner, a 222 m lake ore carrier laden with iron ore, with a storm
+// scene of its own (easter/ironStorm.js). Not in BOAT_ORDER or the menu.
+PLAYER_BOATS.iron = {
+  lampMode: 'roof', // (the searchlight goes up on the pilothouse)
+  name: 'Iron Runner',
+  blurb: '',
+  model: (b) => modelIronRunner(b),
+  glow: ironGlow, // lit windows after dark
+  // ~14 kn flat out, deep laden: slow to get going and slower to stop
+  thrust: 0.6, linDrag: 0.01, quadDrag: dragFor(7.5, 0.6, 0.01), latDrag: 0.3, turn: 0.08, response: 0.2,
+  spool: 0.12, coastDrag: 0.025, reverse: 0.45,
+  hull: boxPts(IRON.L / 2, IRON.beam / 2), halfBeam: IRON.beam / 2, length: IRON.L, camDist: 230, camHeight: 70, build: 1.4,
+  heavy: true, openWaterOnly: true, hidden: true, noFish: true, // (too big to fish from, like the big ships)
+  pitchHz: 0.16, rollHz: 0.2, damp: 0.7, trim: 0.04, bank: 0.12,
+  wake: { life: 30, spread: 0.3, scale: 6.5, churn: 1 },
+  engineSound: { pitch: 0.28, tone: 0.3, gain: 2.4, rumble: 1 },
 };
 /** the big ships B cycles through on a lake */
 export const BIG_SHIPS = ['barge', 'garbage', 'cruise', 'military', 'carrier'];

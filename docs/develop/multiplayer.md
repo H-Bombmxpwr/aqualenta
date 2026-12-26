@@ -9,7 +9,8 @@ in memory on the one server, relayed over a WebSocket.</p>
 mp.js                 the relay (server.js and the Vite dev server attach it): rooms per seed, GET /api/worlds
 src/net/net.js        the game's side: connect, send your boat, draw the others, the sky, the bumps
 src/net/remoteBoats.js  another player's boat: a PlayerBoat in their look, slid between packets, a name tag
-src/net/fx.js         what a boat's E shows (and the police after it): read off your boat, drawn on theirs; horns heard nearby
+src/net/fx.js         what a boat's E shows (and the police after it): read off your boat, drawn on theirs; horns heard nearby;
+                      SongMix, the easter-egg songs others are playing (party yacht, yellow sub, galleon, liner, Iron Runner)
 src/net/race.js       a shared race: invites, the line-up, places and the results board, on top of missions/trials.js
 src/net/chat.js       the chat box
 src/net/lobby.js      the Worlds panel
@@ -28,7 +29,7 @@ JSON over one socket, `ws(s)://<host>/mp?seed=<hex>&nick=<name>`.
 |---|---|---|
 | `s` `{ d: [x, z, heading, lift, speed, throttle, flags] }` | your boat, 10 a second (`flags & 1`: dived) | checked, relayed |
 | `look` `{ look: { type, paint, fig, skipper } }` | when your boat or paint changes | cleaned (colours; the flag; the boat's name filtered like a nickname, a rude one dropped), kept, relayed |
-| `fx` `{ fx: { f, s, j, k, c, g, h, p, a } }` | what your E shows (fx.js: the galleon's roll, lights and siren, the fireboat's jets, the skier, the cargo, singing, the cruise ship's helicopter, the police boats after you, the carrier left behind while you fly its rocket plane): every packet while something in it moves, else on a change and every 2 s | only those keys, numbers or short lists of numbers, relayed |
+| `fx` `{ fx: { f, s, j, k, c, g, h, p, a, m } }` | what your E shows (fx.js: the galleon's roll, lights and siren, the fireboat's jets, the skier, the cargo, singing, the cruise ship's helicopter, the police boats after you, the carrier left behind while you fly its rocket plane), and `m`, the easter-egg song you're playing and where in it (`[number, seconds]`, which `SongMix` turns into the one song each player hears: none while their own plays, else the first one they came near): every packet while something in it moves, else on a change and every 2 s | only those keys, numbers or short lists of numbers, relayed |
 | `ev` `{ e }` | a one-off sound: `horn`, `fog` | only those, relayed |
 | `sky` `{ sky: { clock, cycle, dm, wx, tide } }` | every 3 s, from the opener only | kept for joiners, relayed |
 | `chat` `{ text }` | a line | filtered, one per 2 s, sent to everyone (sender too) |

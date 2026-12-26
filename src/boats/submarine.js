@@ -40,7 +40,7 @@ export const SUBS = {
 export const trenchWall = (type) => { const c = SUBS[type]; return Math.max(LAKE_MAX + 2, c.maxDeep + 2 + c.keel + (c.clear || DEEP_CLEAR)); };
 
 // how deep the big ships' hulls reach (m): a sub whose tower top is shallower than this hits them
-export const DRAFT = { barge: 5, garbage: 5, cruise: 8, liner: 9, galleon: 4 };
+export const DRAFT = { barge: 5, garbage: 5, cruise: 8, liner: 9, galleon: 4, iron: 8 };
 
 /** a submerged sub slips under boat b: anything small, and a big ship once it's deeper than its keel */
 export function passesUnder(p, b) {

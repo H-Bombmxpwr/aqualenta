@@ -1,0 +1,134 @@
+// The Iron Runner: a hidden boat (L, then 5, on a big lake), a 222 m Great Lakes ore carrier after the 1975 wreck
+// (its storm scene: easter/ironStorm.js). Built life-size and deep laden with iron ore: a long rust-red hull with
+// little freeboard, a white forecastle with the pilothouse right forward (two white tiers, a band of windows, a
+// mast with the radar on top), 21 hatches down the long red deck (a few open on heaps of ore, their covers set
+// beside them, the hatch crane on its rails over one), and the engine house at the stern: two white tiers, a
+// black funnel with a yellow band, lifeboats under davits. The invented name goes on the bow, nothing real.
+import * as THREE from 'three';
+import { hull } from './models.js';
+import { col, shade, MeshBuilder } from '../world/meshbuilder.js';
+import { WINDOW_GLOW } from '../environment/nightLights.js';
+
+export const IRON = { L: 222, beam: 23 };
+const DECK = 5; // the spar deck over the water, laden (she floated deep: ~4 m of freeboard)
+let WINS = null, glowGeo = null;
+
+export function modelIronRunner(b) {
+  const L = IRON.L, HB = IRON.beam / 2;
+  const red = col('#8b2c21'), below = col('#4e1a15'), deckRed = col('#6f281f'), white = col('#ece8dc'), hatchC = col('#d6d0c2');
+  const glass = col('#26313a'), black = col('#161718'), yellow = col('#e0b02a'), ore = col('#4d3029'), steel = col('#7d8286');
+  const orange = col('#d9622b');
+  const wins = [];
+  const win = (x0, y0, z0, x1, y1, z1) => { b.box(x0, y0, z0, x1, y1, z1, glass); wins.push([x0, y0, z0, x1, y1, z1]); };
+  // a long parallel body, a rounded stern and a full, blunt bow
+  const W = (t) => (t < 0.1 ? HB * (0.72 + 0.28 * Math.sqrt(t / 0.1)) : t < 0.9 ? HB : HB * Math.sqrt(Math.max(0, 1 - ((t - 0.9) / 0.1) ** 2)));
+  hull(b, {
+    L, stations: 28, w: W,
+    h: (t) => DECK + 0.6 * Math.max(0, (t - 0.85) / 0.15) ** 2,
+    k: () => -7.2,
+    stripeH: 0.3, inner: false,
+    colors: { bottom: below, side: red, stripe: red, rim: white, inner: deckRed, floor: deckRed, transom: red },
+  });
+  const zAt = (t) => -L / 2 + t * L, wAt = (z) => W((z + L / 2) / L);
+  // the spar deck, in slices that follow the hull's outline
+  for (let z = -L / 2 + 1; z < L / 2 - 1; z += 4) {
+    const w = Math.min(wAt(z), wAt(Math.min(L / 2 - 0.5, z + 4))) - 0.3;
+    if (w > 0.5) b.box(-w, DECK - 0.3, z, w, DECK + 0.05, z + 4, deckRed);
+  }
+
+  // the forecastle: a raised white deck over the bow, and the pilothouse on it, right forward
+  const F0 = zAt(0.86), FY = DECK + 2.6;
+  // (a smooth top and sides that follow the bow's curve in to the stem, not boxes in steps)
+  for (let z = F0; z < L / 2 - 0.01; z += 1.5) {
+    const z1 = Math.min(L / 2, z + 1.5), w0 = Math.max(0.05, wAt(z) + 0.02), w1 = Math.max(0.05, wAt(z1) + 0.02);
+    b.quad([-w0, FY, z], [w0, FY, z], [w1, FY, z1], [-w1, FY, z1], white, [0, 1, 0]);
+    for (const sg of [-1, 1]) b.quad([sg * w0, DECK - 0.2, z], [sg * w1, DECK - 0.2, z1], [sg * w1, FY, z1], [sg * w0, FY, z], white, [sg, 0, 0.2]);
+  }
+  b.quad([-HB, DECK, F0], [HB, DECK, F0], [HB, FY, F0], [-HB, FY, F0], white, [0, 0, -1]); // its after end
+  const P0 = F0 + 3, P1 = F0 + 14;
+  b.box(-8.4, FY, P0, 8.4, FY + 3, P1, white); // the texas deck house
+  for (let z = P0 + 1.5; z < P1 - 1; z += 2.4) for (const sg of [-1, 1]) b.box(sg * 8.4 - 0.05, FY + 1.3, z, sg * 8.4 + 0.05, FY + 2, z + 0.7, glass); // portholes
+  const Q0 = P0 + 2.5, Q1 = P1 - 0.5, QY = FY + 3;
+  b.box(-6.2, QY, Q0, 6.2, QY + 2.8, Q1, white); // the pilothouse
+  for (let x = -5.6; x < 5.4; x += 1.4) win(x, QY + 1, Q1, x + 1.1, QY + 2.3, Q1 + 0.06); // its windows all round the front
+  for (let z = Q0 + 0.6; z < Q1 - 0.8; z += 1.4) for (const sg of [-1, 1]) win(sg * 6.2 - (sg > 0 ? 0 : 0.06), QY + 1, z, sg * 6.2 + (sg > 0 ? 0.06 : 0), QY + 2.3, z + 1.1);
+  b.box(-6.8, QY + 2.8, Q0 - 0.4, 6.8, QY + 3.2, Q1 + 0.6, white); // the roof's overhang
+  // the mast on the roof, the radar bar on top, and a light
+  b.rod([0, QY + 3.2, Q0 + 3], [0, QY + 11, Q0 + 3], 0.18, red);
+  b.box(-0.6, QY + 7.5, Q0 + 2.6, 0.6, QY + 7.7, Q0 + 3.4, red);
+  b.box(-2.4, QY + 11, Q0 + 2.8, 2.4, QY + 11.4, Q0 + 3.2, steel);
+  for (const sg of [-1, 1]) b.rod([0, QY + 3.2, Q0 + 0.5], [sg * 1.6, QY + 8, Q0 + 3], 0.06, red); // its stays
+
+  // the hatches: 21 down the deck, each a coaming with a pale cover; a few open, on heaps of ore
+  const H0 = zAt(0.16), H1 = F0 - 6, N = 21, pitch = (H1 - H0) / N, open = new Set([3, 8, 9, 14, 18]);
+  for (let i = 0; i < N; i++) {
+    const z = H0 + (i + 0.5) * pitch, hz = 1.7, hw = 7.3;
+    b.box(-hw, DECK, z - hz, hw, DECK + 0.75, z + hz, deckRed);
+    if (!open.has(i)) { b.box(-hw - 0.15, DECK + 0.75, z - hz - 0.15, hw + 0.15, DECK + 0.95, z + hz + 0.15, hatchC); continue; }
+    // open: the ore heaped up in the hold, and the cover set down across the deck beside it
+    b.box(-hw + 0.3, DECK + 0.5, z - hz + 0.3, hw - 0.3, DECK + 0.72, z + hz - 0.3, ore);
+    for (let k = 0; k < 3; k++) {
+      const cx = -4.6 + k * 4.6, r = 2.2;
+      b.quad([cx - r, DECK + 0.72, z - hz + 0.4], [cx + r, DECK + 0.72, z - hz + 0.4], [cx + 0.4, DECK + 1.6, z], [cx - 0.4, DECK + 1.6, z], shade(ore, 1.1), [0, 1, -1]);
+      b.quad([cx + r, DECK + 0.72, z + hz - 0.4], [cx - r, DECK + 0.72, z + hz - 0.4], [cx - 0.4, DECK + 1.6, z], [cx + 0.4, DECK + 1.6, z], shade(ore, 0.95), [0, 1, 1]);
+    }
+    const nz = z + pitch * 0.5;
+    b.box(-hw - 0.15, DECK + 0.05, nz - 1.0, hw + 0.15, DECK + 0.25, nz + 1.0, hatchC);
+  }
+  // the hatch crane: a gantry on rails down either edge of the deck, astride hatch 10
+  for (const sg of [-1, 1]) b.box(sg * (HB - 1.3), DECK + 0.05, H0, sg * (HB - 1.0), DECK + 0.2, H1, steel);
+  const gz = H0 + 10.5 * pitch;
+  for (const sg of [-1, 1]) for (const dz of [-1.4, 1.4]) b.box(sg * (HB - 1.5) - 0.3, DECK, gz + dz - 0.3, sg * (HB - 1.5) + 0.3, DECK + 4.6, gz + dz + 0.3, white);
+  b.box(-HB + 1.2, DECK + 4.6, gz - 1.8, HB - 1.2, DECK + 5.4, gz + 1.8, white);
+  // the deck rails, low along both edges
+  for (const sg of [-1, 1]) b.box(sg * (HB - 0.35), DECK + 0.9, H0 - 8, sg * (HB - 0.25), DECK + 1.0, F0, white);
+
+  // the engine house at the stern: two white tiers, the funnel, lifeboats and a mast
+  const S0 = -L / 2 + 3, S1 = zAt(0.13);
+  for (let z = S0; z < S1; z += 2) {
+    const w = Math.min(wAt(z), wAt(z + 2)) - 0.6;
+    if (w > 1) b.box(-w, DECK, z, w, DECK + 3.2, z + 2, white);
+  }
+  for (let z = S0 + 5; z < S1 - 1; z += 2.6) for (const sg of [-1, 1]) win(sg * (HB - 0.6) - (sg > 0 ? 0 : 0.06), DECK + 1.4, z, sg * (HB - 0.6) + (sg > 0 ? 0.06 : 0), DECK + 2.2, z + 0.8);
+  const T0 = S0 + 6, T1 = S1 - 4;
+  b.box(-HB + 2.2, DECK + 3.2, T0, HB - 2.2, DECK + 5.8, T1, white);
+  for (let x = -HB + 3; x < HB - 3.5; x += 1.6) win(x, DECK + 4.2, T1, x + 1.0, DECK + 5.1, T1 + 0.06);
+  const fz = T0 + 4.5;
+  b.cyl(0, fz, DECK + 5.8, DECK + 11.5, 2.5, 2.4, 14, black);
+  b.cyl(0, fz, DECK + 11.5, DECK + 13.6, 2.42, 2.4, 14, yellow);
+  b.cyl(0, fz, DECK + 13.6, DECK + 16.2, 2.42, 2.35, 14, black, { top: true });
+  b.rod([0, DECK + 5.8, T1 - 2], [0, DECK + 19, T1 - 2.3], 0.16, black); // the aft mast
+  for (const sg of [-1, 1]) {
+    // a lifeboat under its davits, on each side of the boat deck
+    const lx = sg * (HB - 2.9), lz = T0 + 9;
+    b.box(lx - 1.1, DECK + 6.2, lz - 3.6, lx + 1.1, DECK + 7.3, lz + 3.6, orange);
+    b.box(lx - 1.0, DECK + 7.3, lz - 3.2, lx + 1.0, DECK + 7.6, lz + 3.2, white);
+    for (const dz of [-3.2, 3.2]) b.rod([lx - sg * 0.9, DECK + 5.8, lz + dz], [lx + sg * 0.4, DECK + 8.4, lz + dz], 0.09, white);
+  }
+  WINS = wins;
+  return {
+    sternZ: -L / 2, gunwale: DECK, noOutboard: true, hideDriver: true, standing: true,
+    driver: [0, QY, Q1 - 2], passenger: [3, QY, Q1 - 3],
+    eye: [3, QY + 1.8, Q1 + 0.3], // at the pilothouse windows (just outside the glass), right forward, looking out over the bow
+    deckY: DECK,
+    funnels: [[0, DECK + 16.2, fz]], // its smoke (boats/funnelSmoke.js)
+    plates: [[HB + 0.05, FY - 1.2, F0 + 9, 14, -Math.PI / 2], [-HB - 0.05, FY - 1.2, F0 + 9, 14, Math.PI / 2]], // (its name, on the bow)
+  };
+}
+
+/** its windows, lit after dark (WINDOW_GLOW fades them in with the nav lights). Build the model first. */
+export function ironGlow() {
+  if (!glowGeo && WINS) {
+    const b = new MeshBuilder(false), lit = col('#ffffff');
+    WINS.forEach(([x0, y0, z0, x1, y1, z1], i) => {
+      if (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 > 0.75) return;
+      const ex = x1 - x0 < 0.3 ? 0.03 : 0, ez = z1 - z0 < 0.3 ? 0.03 : 0;
+      b.box(x0 - ex, y0, z0 - ez, x1 + ex, y1, z1 + ez, lit);
+    });
+    glowGeo = b.build();
+  }
+  const m = new THREE.Mesh(glowGeo || new THREE.BufferGeometry(), WINDOW_GLOW);
+  m.renderOrder = 2;
+  m.userData.shared = true;
+  return m;
+}

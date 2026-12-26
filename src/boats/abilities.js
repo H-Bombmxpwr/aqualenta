@@ -55,6 +55,7 @@ export const QUIRKS = {
   garbage: { name: 'Crane', key: 'crane', text: 'Stop beside floating junk (on the minimap) and press E: the crane grabs it and drops it in the hold. Paid by weight. B: the next big ship; V: back to your boat.' },
   cruise: { name: 'Helicopter', key: 'heli', text: 'E: the helicopter on the foredeck lifts off, flies a lap round the ship and lands again. E while it’s up: the ship’s horn, and everything ahead gets out of the way. B: the next big ship; V: back to your boat.' },
   liner: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. Switch to the cinematic camera for something special. L: the hidden boats, or back to your boat.' },
+  iron: { name: 'Ship’s whistle', key: 'foghorn', text: 'E: a long blast on the whistle and everything ahead gets out of the way. Switch to the cinematic camera for something special. L: the hidden boats, or back to your boat.' },
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
   yacht: { name: 'Party', text: 'The music and the dancers come with it. L: the hidden boats, or back to your boat.' },
   galleon: { name: 'Up is down', key: 'flip', text: 'E: it rolls right over and sails on upside down, masts under the water and keel to the sky, the view rolling with it; E again rolls it back. Its song plays while you are aboard. L: the hidden boats, or back to your boat.' },

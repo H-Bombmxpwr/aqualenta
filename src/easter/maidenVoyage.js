@@ -52,7 +52,8 @@ function splitShip() {
   return { hull, glow: splitGeo(linerGlow().geometry), funnels: info.funnels };
 }
 
-function splitGeo(g) {
+/** a geometry cut in two at local z = at: [the part ahead, the part behind], each pivoted at the cut */
+export function splitGeo(g, at = SPLIT) {
   const names = ['position', 'color', 'uv', 'normal'].filter((n) => g.attributes[n]);
   const sizes = names.map((n) => g.attributes[n].itemSize);
   const out = [names.map(() => []), names.map(() => [])];
@@ -68,7 +69,7 @@ function splitGeo(g) {
   };
   for (let t = 0; t < P.count; t += 3) {
     const vs = [vert(t), vert(t + 1), vert(t + 2)];
-    const d = [0, 1, 2].map((i) => P.getZ(t + i) - SPLIT);
+    const d = [0, 1, 2].map((i) => P.getZ(t + i) - at);
     if (d.every((x) => x >= 0)) { emit(out[0], vs); continue; }
     if (d.every((x) => x < 0)) { emit(out[1], vs); continue; }
     // clip against each side of the plane (Sutherland-Hodgman, one plane)
@@ -85,7 +86,7 @@ function splitGeo(g) {
   return out.map((o) => {
     const h = new THREE.BufferGeometry();
     names.forEach((n, k) => h.setAttribute(n, new THREE.Float32BufferAttribute(o[k], sizes[k])));
-    h.translate(0, 0, -SPLIT); // pivot at the break
+    h.translate(0, 0, -at); // pivot at the break
     h.computeBoundingSphere();
     return h;
   });
@@ -106,6 +107,40 @@ function iceberg() {
   berg.geometry.computeVertexNormals();
   berg.castShadow = true;
   return berg;
+}
+
+/** a straight run of open water ahead of p to steam down, with open water off one side too for the camera to watch
+ *  from: [heading, side (1 starboard, -1 port)], or null with none near enough (the storm scene's too) */
+export function openRun(p) {
+  let best = -1, bh = p.heading, bs = 1;
+  const water = (x, z) => sdfWorld(x, z) > 10;
+  for (let k = 0; k < 48; k++) {
+    const h = p.heading + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 24);
+    const fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
+    let run = 0;
+    for (let d = 0; d <= 560; d += 20) {
+      if (Math.min(sdfWorld(p.x + fx * d, p.z + fz * d), sdfWorld(p.x + fx * d + rx * 30, p.z + fz * d + rz * 30), sdfWorld(p.x + fx * d - rx * 30, p.z + fz * d - rz * 30)) < 12) break;
+      run = d;
+    }
+    if (run < 380) continue;
+    for (const sg of [1, -1]) {
+      let open = 0, n = 0;
+      for (let d = 0; d <= 360; d += 40) for (let o = 40; o <= 260; o += 30) { n++; if (water(p.x + fx * d + rx * o * sg, p.z + fz * d + rz * o * sg)) open++; }
+      const score = Math.min(run, 560) + (open / n) * 1000;
+      if (score > best) { best = score; bh = h; bs = sg; }
+    }
+  }
+  return best < 0 ? null : [bh, bs];
+}
+
+/** for a scene: the searchlight out at once (its beam and light would stay where the ship was) and any lion
+ *  figurehead hidden; returns what puts them back as they were */
+export function hideExtras(g) {
+  const S = g.searchlight, on = S.on;
+  S.on = false; S.k = 0; S.light.intensity = 0; S.beam.visible = false;
+  const figs = [];
+  g.player.tilt.traverse((o) => { if (o.userData.figurehead && o.visible) { o.visible = false; figs.push(o); } });
+  return () => { S.on = on; for (const o of figs) o.visible = true; };
 }
 
 export class MaidenVoyage {
@@ -136,28 +171,11 @@ export class MaidenVoyage {
   start() {
     const g = this.g, p = g.player;
     if (p.type !== 'liner' || this.active) return;
-    // a straight run of open water to steam down, with open water off one side
-    // too, for the camera to watch from (the side the berg is on)
-    let best = -1, bh = p.heading, bs = 1;
-    const water = (x, z) => sdfWorld(x, z) > 10;
-    for (let k = 0; k < 48; k++) {
-      const h = p.heading + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 24);
-      const fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
-      let run = 0;
-      for (let d = 0; d <= 560; d += 20) {
-        if (Math.min(sdfWorld(p.x + fx * d, p.z + fz * d), sdfWorld(p.x + fx * d + rx * 30, p.z + fz * d + rz * 30), sdfWorld(p.x + fx * d - rx * 30, p.z + fz * d - rz * 30)) < 12) break;
-        run = d;
-      }
-      if (run < 380) continue;
-      for (const sg of [1, -1]) {
-        let open = 0, n = 0;
-        for (let d = 0; d <= 360; d += 40) for (let o = 40; o <= 260; o += 30) { n++; if (water(p.x + fx * d + rx * o * sg, p.z + fz * d + rz * o * sg)) open++; }
-        const score = Math.min(run, 560) + (open / n) * 1000;
-        if (score > best) { best = score; bh = h; bs = sg; }
-      }
-    }
-    if (best < 0) { g.ui.toast('Not enough open water here: find a bigger lake'); return; }
+    const run = openRun(p);
+    if (!run) { g.ui.toast('Not enough open water here: find a bigger lake'); return; }
+    const [bh, bs] = run;
     this.active = true;
+    this.extras = hideExtras(g);
     // it happened at night: make it night for the scene, and put the clock back after
     this.savedTime = { clock: g.clock, mode: settings.timeMode, hour: settings.hour };
     if ((g.atmosphere.night || 0) < 0.6) { g.clock = 23.2; g.setTimeMode('custom', true); g._timeOfDay(0); }
@@ -316,6 +334,7 @@ export class MaidenVoyage {
     this.berg.geometry.dispose(); this.berg.material.dispose();
     p.root.visible = true;
     g.crashMusic.stop();
+    if (this.extras) { this.extras(); this.extras = null; } // (the searchlight and the lion, as they were)
     g.music.duck(1); g.score.duck(1);
     const st = this.savedTime;
     if (st) {

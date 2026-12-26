@@ -61,7 +61,7 @@ They drive the player body through three fields:
   Submerged, the boat skips the other boats, the moored boats, the regatta rivals and the bridges'
   tide check, traffic stops steering round it, and it makes no spray or wake. `passesUnder(p, b)` keeps the
   big ships solid until `subTop` is past their draft (`DRAFT`: barge and garbage barge 5 m, cruise ship 8 m,
-  liner 9 m).
+  liner 9 m, Iron Runner 8 m).
 
 ### Submarines and the seabed
 

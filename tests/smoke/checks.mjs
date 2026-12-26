@@ -199,7 +199,7 @@ export const CHECKS = [
     await page.ev(`(${G}.setBoat('dinghy'), 1)`);
     await page.ev(`(${G}.action('party'), 1)`);
     let c = await card();
-    ok(c.open && c.title === 'Hidden boats' && c.b.length === 4 && /Yacht/.test(c.b[0]) && /Ocean liner/.test(c.b[1]) && /A submarine that is yellow/.test(c.b[2]) && /Black galleon/.test(c.b[3]), `L should open the hidden boats: ${j(c)}`);
+    ok(c.open && c.title === 'Hidden boats' && c.b.length === 5 && /Yacht/.test(c.b[0]) && /Ocean liner/.test(c.b[1]) && /A submarine that is yellow/.test(c.b[2]) && /Black galleon/.test(c.b[3]) && /Iron Runner/.test(c.b[4]), `L should open the hidden boats: ${j(c)}`);
     await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit3' })), 1)`);
     await sleep(600);
     let s = await st();
@@ -207,7 +207,7 @@ export const CHECKS = [
     // aboard it, the card offers the way back; L again closes it
     await page.ev(`(${G}.action('party'), 1)`);
     c = await card();
-    ok(c.b.length === 5 && /Back to the/.test(c.b[4]) && /aboard/.test(c.b[2]), `aboard a hidden boat, the card should offer the way back: ${j(c)}`);
+    ok(c.b.length === 6 && /Back to the/.test(c.b[5]) && /aboard/.test(c.b[2]), `aboard a hidden boat, the card should offer the way back: ${j(c)}`);
     await page.ev(`(${G}.action('party'), 1)`);
     ok(!(await card()).open, 'L again should close the card');
     // E, E: periscope depth, then deep, as the other subs; V down there swaps to a small sub, still under
@@ -221,6 +221,32 @@ export const CHECKS = [
     await sleep(800);
     s = await st();
     ok(['minisub', 'tourist'].includes(s.type) && s.sub && !s.song, `V under water should swap to a small sub, the song stopped: ${j(s)}`);
+    await reset(page);
+  }],
+
+  ['L then 5: the Iron Runner; the cinematic camera offers its storm: a gale, its song from 27 s, the searchlight out, it sinks and you are back in your own boat', async (page) => {
+    const st = () => page.ev(`JSON.stringify((() => { const g = ${G}, S = g.ironStorm, m = g.ironMusic;
+      return { type: g.player.type, active: S.active, storm: g.weather.kind, song: m.playing, at: m.el ? +m.el.currentTime.toFixed(1) : -1, lamp: g.searchlight.on, lit: g.searchlight.light.intensity, shown: g.player.root.visible, fish: g._canFish, t: S.t }; })())`).then(JSON.parse);
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.weather.setMode('clear'), ${G}.setBoat('dinghy'), 1)`);
+    await toOpenWater(page, 120);
+    await page.ev(`(${G}.action('party'), 1)`);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit5' })), 1)`);
+    await sleep(1500);
+    let s = await st();
+    ok(s.type === 'iron' && !s.fish, `5 should give the Iron Runner (no fishing from it): ${j(s)}`);
+    await page.ev(`(${G}.searchlight.on = true, ${G}.setCamera('cinematic'), 1)`);
+    await sleep(400);
+    const card = await page.ev(`document.getElementById('voyage').innerText`);
+    ok(/Ride out the gale/.test(card), `the cinematic camera aboard should offer the storm: ${j(card)}`);
+    await page.ev(`(document.querySelector('#voyage button[data-v=yes]').click(), 1)`);
+    await sleep(3000);
+    s = await st();
+    ok(s.active && s.storm === 'storm' && s.song && s.at >= 27 && !s.lamp && s.lit === 0 && !s.shown, `the scene should play in a storm, its song from 27 s in, the searchlight out: ${j(s)}`);
+    await page.waitFor(async () => !(await st()).active, 40000, 'the Iron Runner to sink');
+    s = await st();
+    ok(s.type === 'dinghy' && s.storm === 'clear' && !s.song && s.lamp && s.shown, `after it, back in your own boat, the weather and searchlight as they were: ${j(s)}`);
+    await page.ev(`(${G}.setCamera('chase'), 1)`);
     await reset(page);
   }],
 

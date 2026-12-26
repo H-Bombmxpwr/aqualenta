@@ -32,7 +32,7 @@ played, alone.
   boat? The police boats after you are drawn chasing you on everyone's screen, sirens and all, and they're solid
   for everyone: anyone can bump into them, and they knock other players' boats about as they chase you.
 - **Songs:** an easter-egg boat's song (the party yacht's, the submarine that is yellow's, the black galleon's, the
-  liner's film scene) is heard by everyone near it (about 350 m, louder the closer), in step with its player. Playing
+  liner's film scene, the Iron Runner's storm) is heard by everyone near it (about 350 m, louder the closer), in step with its player. Playing
   your own, you hear only yours; with several others' near you, the first one you came near, then the next.
 - **Bumps:** boats knock into each other just as they do with the traffic: by weight and speed, so a dinghy
   glances off a barge, a barge shoulders a dinghy aside, and an off-centre hit sets both spinning.

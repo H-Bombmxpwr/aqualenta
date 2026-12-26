@@ -246,12 +246,13 @@ export class RemoteFx {
 const SONGS = {
   1: { clip: '/easter/boat-party.mp3' }, 2: { clip: '/easter/boat-beatle.mp3' }, 3: { clip: '/easter/boat-pirate.mp3' },
   4: { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false },
+  5: { clip: '/easter/boat-iron.mp3', startAt: 27, loop: false },
 };
 const SONG_HEAR = 350; // m: past this another player's song isn't heard
 
 /** your own song playing, if any: [its number, its PartyMusic] */
 function ownSong(g) {
-  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic]]) if (m && m.playing && m.el) return [id, m];
+  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic], [5, g.ironMusic]]) if (m && m.playing && m.el) return [id, m];
   return null;
 }
 

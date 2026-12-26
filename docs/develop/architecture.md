@@ -33,7 +33,7 @@ src/
                      and one file each for the boats with a mechanism of their own (hydrofoil,
                      fireboat, duckboat, seaplane, seaHeli, garbageBarge, submarine; the carrier: carrierModel,
                      carrier (launch, the parked carrier, landings, crashes) and jet) plus the cruise ship's and the
-                     hidden ocean liner's models
+                     hidden ocean liner's and Iron Runner's (ironRunner.js) models
   navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot,
                      the minimap's guide line (guide.js: A* over the canal junctions)
   physics/           capsule collisions and momentum, masses
@@ -46,7 +46,10 @@ src/
   camera/            the camera rig (chase, cockpit, cinematic)
   easter/            the hidden boats' extras (L): the party yacht's model, galleon.js (the black galleon and its
                      roll-over), partyMusic.js (their songs), and maidenVoyage.js, the hidden
-                     liner's iceberg scene (cinematic camera in the liner, with public/easter/boat-crash.mp3); while it plays it drives the ship and the camera, and V ends it
+                     liner's iceberg scene (cinematic camera in the liner, with public/easter/boat-crash.mp3), and ironStorm.js, the
+                     Iron Runner's storm (cinematic camera aboard it, with public/easter/boat-iron.mp3 from 27 s: a gale, three big
+                     waves from astern, a bow-first dive, the break, the stern keel up); while one plays (game.cutscene) it drives
+                     the ship and the camera, and V ends it. Both turn the searchlight off and hide any lion while they play
   input/             keyboard, gamepad and touch, key bindings
   ui/                HUD, menus, minimap, photo mode, album, hints, tutorial, styles
   net/               multiplayer, the game's side: the connection, the other players' boats, chat, the Worlds
