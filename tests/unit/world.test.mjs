@@ -32,7 +32,8 @@ test('every voyage starts on the water', () => {
 test('regions: the three towns are equally common, every kind turns up', () => {
   reset(SEEDS[0]);
   const n = {};
-  for (let I = 100; I < 200; I++) for (let J = -150; J < -50; J++) for (const r of regionAt(I, J)) n[r.kind] = (n[r.kind] || 0) + 1;
+  // (20 000 blocks: with thirteen kinds a smaller sample leaves the towns' counts within noise of the 6% bar)
+  for (let I = 0; I < 200; I++) for (let J = -150; J < -50; J++) for (const r of regionAt(I, J)) n[r.kind] = (n[r.kind] || 0) + 1;
   for (const k of Object.keys(KINDS)) assert.ok(n[k] > 300, `${k}: only ${n[k] || 0}`);
   const towns = ['fishingTown', 'paintedVillage', 'glassworks'].map((k) => n[k]);
   const spread = (Math.max(...towns) - Math.min(...towns)) / Math.max(...towns);

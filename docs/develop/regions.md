@@ -1,6 +1,6 @@
 # Regions
 
-<p class="lede">The twelve kinds of place beyond the city, and how to add a thirteenth (the full checklist is `ADDING_A_LOCATION.md` in the repository root).</p>
+<p class="lede">The thirteen kinds of place beyond the city, and how to add a fourteenth (the full checklist is `ADDING_A_LOCATION.md` in the repository root).</p>
 
 Each region kind is one file in `src/world/regions/`. A kind is a plain object that answers a handful of
 questions about itself. `regions/index.js` places the regions and asks those questions on behalf of the rest of
@@ -14,6 +14,8 @@ src/world/regions/
   marsh.js           fishFarms.js        ruins.js             lagoon places
   lido.js            arsenale.js         port.js   riverLocks.js   grandBridge.js
   deepTrench.js      no land: a floor far down (bed), an afloat dive station; its wrecks in world/below/wrecks.js
+  seaFortress.js     brick walls and bastions round a harbour (its carrier moored inside) and an airfield; what moves
+                     there (the carrier, the flights, the flag, the searchlights) is life/fortressLife.js
   riverWorks.js      the working lock gates and swing bridges
 ```
 
@@ -30,6 +32,7 @@ src/world/regions/
   <figure><img src="../_static/tp/riverLocks.jpg" alt="" loading="lazy" /><figcaption>riverLocks</figcaption></figure>
   <figure><img src="../_static/tp/grandBridge.jpg" alt="" loading="lazy" /><figcaption>grandBridge</figcaption></figure>
   <figure><img src="../_static/tp/deepTrench.jpg" alt="" loading="lazy" /><figcaption>deepTrench</figcaption></figure>
+  <figure><img src="../_static/tp/seaFortress.jpg" alt="" loading="lazy" /><figcaption>seaFortress</figcaption></figure>
 </div>
 
 ## The kind interface
@@ -75,7 +78,7 @@ The region object `r` that `make` receives already has these fields:
 : A local coordinate frame: `local(gx, gz) → [u, v]`, `grid(u, v) → [gx, gz]` and `dir(u, v)`. Lay a region
   out in its own `u, v` and rotate it anywhere.
 
-`boxSdf`, `segDist`, `fieldSdf`, `wobble`, `smooth`, `clamp`
+`boxSdf`, `polySdf`, `segDist`, `fieldSdf`, `wobble`, `smooth`, `clamp`
 : Shapes for distance fields. `fieldSdf` turns any smooth function into an approximate distance.
 
 `planCells(r, make)` / `buildPlanned(out, r, make, ci, cj, quality, building)`

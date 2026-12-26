@@ -1,11 +1,13 @@
-// The aircraft carrier's E, and the carrier while you're up in its jet. E on the carrier flings a jet off the bow
+// The aircraft carrier's E, and the carrier while you're up in its fighter. E on the carrier flings a fighter off the bow
 // catapult and puts you in it (jet.js); the carrier stays where it was, stopped, drawn here (game.carrierDeck.base).
-// There's only ever one: E in the jet over water moves it ahead of you, lined up with its landing deck, to land on.
+// There's only ever one: E in the fighter (or a rocket plane far from any fortress) over water moves it ahead of
+// you, lined up with its landing deck, to land on.
 // A landing (caught by the wire) or a crash anywhere puts you back aboard it, driving the carrier again; one that's
 // far away (or gone) is first moved to open water near where you came down.
 import { PlayerBoat } from './player.js';
 import { sdfWorld } from '../world/layout.js';
 import { CARRIER, DECK_OUTLINE, carrierMovers, inPoly } from './carrierModel.js';
+import { PLANES } from './jet.js';
 
 const FAR = 4000; // m: a carrier further than this from a crash is moved to you
 const ROOM = 52; // m of water the carrier needs either side of its keel (the flight deck overhangs to 46)
@@ -25,8 +27,9 @@ function clearApproach(x, z, h) {
   return true;
 }
 
-/** the parked carrier: a carrier model set where you left it, its radar turning */
-class CarrierBase {
+/** the parked carrier: a carrier model set where you left it, its radar turning (also the sea fortress's moored one:
+ *  life/fortressLife.js) */
+export class CarrierBase {
   constructor(g, x, z, h) {
     this.g = g;
     this.boat = new PlayerBoat(g.scene, g.boatMat, 'carrier');
@@ -184,10 +187,10 @@ export class CarrierDeck {
     this.home(p, 'crash');
   }
 
-  /** each frame: the parked carrier, only while you're up in its jet */
+  /** each frame: the parked carrier, only while you're up in a plane (its fighter, or a rocket plane that called it) */
   update(dt) {
     if (!this.base) return;
-    if (this.g.player.type !== 'jet') return this._drop();
+    if (!PLANES.includes(this.g.player.type)) return this._drop();
     this.base.update(dt);
   }
 }
@@ -197,7 +200,7 @@ export class CarrierLaunch {
   constructor(g, p) {
     this.g = g;
     this.movers = carrierMovers(p.tilt, g.boatMat);
-    this.msg = 'E: launch the rocket plane';
+    this.msg = 'E: launch the fighter';
   }
 
   trigger(p) {

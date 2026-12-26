@@ -53,7 +53,7 @@ export const PAINTS = {
   ],
 };
 const GILT = '#e6c35c';
-// ---- the figurehead: a winged lion on the stem, bronze (all fifteen bronze lions), silver (25 worlds' silver
+// ---- the figurehead: a winged lion on the stem, bronze (all sixteen bronze lions), silver (25 worlds' silver
 // lions) or gold (5 gold lions); Boats panel ----
 const figGeos = {};
 /** a lion at the bow, sized to the boat; hullGeo finds the stem (model units); kind 'bronze' | 'silver' | 'gold' */

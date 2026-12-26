@@ -29,7 +29,7 @@ export class World {
     this.scene = scene;
     this.cells = new Map();
     this.radius = 5;
-    this.cap = Infinity; // (cells: a limit on the radius for now, as in the rocket plane: core/game.js)
+    this.cap = Infinity; // (cells: a limit on the radius for now, as in the planes: core/game.js)
     this.quality = 2;
     this.shadows = true;
     this.tex = makeFacadeTextures(renderer);

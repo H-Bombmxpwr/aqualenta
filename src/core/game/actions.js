@@ -94,14 +94,16 @@ export const actionsMethods = {
       }
       case 'cycleBoat': {
         const S = this.abilities.special;
-        // in the rocket plane, V trades it for the seaplane (the helicopter if the seaplane's off in your V list),
+        // in the rocket plane, V takes you back to your boat at the flight line it came from (life/fortressLife.js)
+        if (this.player.type === 'rocket' && S) { this.fortress.flightLine.home(this.player, 'back'); break; }
+        // in the fighter, V trades it for the seaplane (the helicopter if the seaplane's off in your V list),
         // still flying: one way, as the carrier goes too (carrier.js drops it once you're out of the plane)
         if (this.player.type === 'jet' && S && (S.phase === 'fly' || S.phase === 'land')) {
           const next = (settings.skipBoats || []).includes('seaplane') && !(settings.skipBoats || []).includes('heli') ? 'heli' : 'seaplane';
           const p = this.player, v = Math.hypot(p.vx, p.vz), top = 100; // m/s: about the seaplane's best
           if (v > top) { p.vx *= top / v; p.vz *= top / v; }
           this.setBoat(next);
-          this.ui.toast(`${PLAYER_BOATS[next].name} · the carrier's gone, and there's no going back to the rocket plane`, 3200);
+          this.ui.toast(`${PLAYER_BOATS[next].name} · the carrier's gone, and there's no going back to the fighter`, 3200);
           break;
         }
         // in the air, V swaps between the two fliers, still flying

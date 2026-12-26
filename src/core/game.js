@@ -26,7 +26,7 @@ import { Input, KEYMAP_ACTIONS, keyFor, keyName } from '../input/input.js';
 import { AudioEngine } from '../audio/audio.js';
 import { UI, fmtTime } from '../ui/ui.js';
 import { Minimap, RANGE as MINI_RANGE } from '../ui/minimap.js';
-import { HOME } from '../boats/jet.js';
+import { HOME, PLANES } from '../boats/jet.js';
 import { Fires } from '../missions/fires.js';
 import { AirJobs } from '../missions/airJobs.js';
 import { EXTRA_OBSTACLES } from '../physics/extras.js';
@@ -36,6 +36,7 @@ import { Spray } from '../boats/spray.js';
 import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../boats/playerBoats.js';
 import { Abilities } from '../boats/abilities.js';
 import { CarrierDeck } from '../boats/carrier.js';
+import { FortressLife } from '../life/fortressLife.js';
 import { Trials, TRIALS, TRIAL_ORDER } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
@@ -511,7 +512,8 @@ export class Game {
     this.iceberg = new Keepsake(this, 'iceberg', BergView); // and the iceberg the liner's scene leaves, the same way
     this.scenes = [this.voyage, this.ironStorm, this.sharkScene, this.castScene]; // (each: type, offer, hideOffer, update, camera, finish, backToChase)
     this.abilities = new Abilities(this);
-    this.carrierDeck = new CarrierDeck(this); // (the carrier left behind while you fly its jet)
+    this.carrierDeck = new CarrierDeck(this); // (the carrier left behind while you fly its fighter)
+    this.fortress = new FortressLife(this); // (the sea fortress near you: its flights, flag and lights, and the rocket plane's flight line)
     this.abilities.onBoat(this.player);
     this.homeBoat = settings.boat;
     this.ui.setReady(false);
@@ -981,8 +983,8 @@ export class Game {
       if (d < 16) this.marketLead = null;
       else return this.ui.leadUpdate({ at: [M.x, M.z], title: M.label, dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: 'Follow the gold line, then E to sell' });
     }
-    // flying the jet with your carrier off the minimap: the arrow points the way back to it (E there lands you on it)
-    const cb = p.type === 'jet' && this.carrierDeck.base;
+    // flying a plane with your carrier off the minimap: the arrow points the way back to it (E there lands you on it)
+    const cb = PLANES.includes(p.type) && this.carrierDeck.base;
     if (cb) {
       const dx = cb.x - p.x, dz = cb.z - p.z, d = Math.hypot(dx, dz);
       if (d > MINI_RANGE) return this.ui.leadUpdate({ at: [cb.x, cb.z], title: 'Your carrier', dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: d < HOME ? 'E: land on it, flown in' : `Fly back: within ${HOME / 1000} km, E lands you on it` });
@@ -1501,6 +1503,7 @@ export class Game {
       this.air.update(dt, this.player, this.atmosphere.sunDir);
       this.heliEscorts.update(dt, this.player, this.abilities.special && this.abilities.special.flying, this.atmosphere.night || 0);
       this.carrierDeck.update(dt);
+      this.fortress.update(dt, { player: this.player, clock: this.clock, night: this.atmosphere.night || 0 });
       {
         // wakes reaching the moored boats, the traffic and you
         const P = this.player, src = (this._waveSrc ||= []);
@@ -1592,9 +1595,9 @@ export class Game {
     // flying at 200 kn the city goes by a cell every two thirds of a second:
     // give the builder double time so it keeps up
     const fast = this.player.speed > 45 ? 2 : 1;
-    // the rocket plane goes by a cell in a fifth of a second: the full detail only close round it, so the builder
+    // a plane goes by a cell in a fifth of a second: the full detail only close round it, so the builder
     // keeps up, and the far scenery's blocks of houses carry the city out to the fog (pushed well back, below)
-    const cap = this.player.type === 'jet' ? 3 : Infinity;
+    const cap = PLANES.includes(this.player.type) ? 3 : Infinity;
     if (cap !== this.world.cap) { this.world.cap = cap; this.world.center = [NaN, NaN]; } // (queue it all again)
     this.world.update(this.player.x, this.player.z, this.started ? 5 * fast : 12, this.player.vx, this.player.vz);
     if (!this.started) {
@@ -1646,8 +1649,8 @@ export class Game {
       // the lagoons, islands and city beyond. Only in clear air, though: in fog or a storm you fly in it, blind
       const alt = this.player.noWalls ? this.player.lift || 0 : 0;
       if (alt > 8) far = Math.max(far, base + (Math.min(2100, base + alt * 17) - base) * this.weather.clearAir);
-      // (the rocket plane: further still, near the camera's 3 km reach, for the whole city spread out below)
-      if (this.player.type === 'jet' && alt > 8) far = Math.max(far, base + (2800 - base) * this.weather.clearAir);
+      // (the planes: further still, near the camera's 3 km reach, for the whole city spread out below)
+      if (PLANES.includes(this.player.type) && alt > 8) far = Math.max(far, base + (2800 - base) * this.weather.clearAir);
       far *= this.weather.fogMul;
       // the Iron Runner's gale: thick, but not so thick it hides the ship from the scene's camera
       if (this.cutscene === this.ironStorm) far = Math.max(far, 650);
@@ -1680,9 +1683,9 @@ export class Game {
     const seaT = Math.min(1, 0.12 + openN / 9);
     this.player.sea += ((nearOpen ? seaT : 0.12) - this.player.sea) * Math.min(1, dt * 0.5);
     if (this.started && !paused) { this._prompts(dt); this._watchStuck(dt); }
-    // the flight panel (in the seaplane, the helicopter and the jet), a few times a second
+    // the flight panel (in the seaplane, the helicopter and the planes), a few times a second
     {
-      const sp = this.started && ['seaplane', 'heli', 'jet'].includes(this.player.type) && this.abilities.special;
+      const sp = this.started && ['seaplane', 'heli', ...PLANES].includes(this.player.type) && this.abilities.special;
       const now = performance.now();
       if (sp && sp.instruments) {
         if (!(now - (this._flT || 0) < 120)) { this._flT = now; this.ui.setFlight(sp.instruments(this.player)); }

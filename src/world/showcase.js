@@ -17,6 +17,7 @@ import { huts as marshHuts, channelAt as marshChannel } from './regions/marsh.js
 import { lidoHalfWidth, LIDO_GAP } from './regions/lido.js';
 import { PORT_QUAY } from './regions/port.js';
 import { ARSENALE_WALL } from './regions/arsenale.js';
+import { FORT } from './regions/seaFortress.js';
 import { FARM_PU, FARM_PV, FARM_CH } from './regions/fishFarms.js';
 import { hash } from '../core/rng.js';
 import { bridgeOnEdge } from './cell.js';
@@ -126,6 +127,12 @@ const REGION = {
   arsenale(r) {
     const eye = r.f.grid(-r.A - 62, -10), at = r.f.grid(-r.A + ARSENALE_WALL * 0.5, 0);
     return G([eye[0], 5.5, eye[1]], [at[0], 12, at[1]], 58);
+  },
+  // the sea fortress: from off to one side of its water gate, the towers either side and the carrier's island
+  // standing over the walls behind
+  seaFortress(r) {
+    const eye = r.f.grid(-FORT.A - 170, FORT.VG - 120), at = r.f.grid(-FORT.A + 60, FORT.VG + 30);
+    return G([eye[0], 16, eye[1]], [at[0], 14, at[1]], 56);
   },
   // the port: the gantry cranes over the quay, from the water in front
   port(r) {

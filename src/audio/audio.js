@@ -1,5 +1,5 @@
 // All sound is synthesized with the Web Audio API (no audio files):
-// a two-stroke outboard engine (and the carrier's rocket plane: _rocketVoice), water lapping and hull splash, canal reverb
+// a two-stroke outboard engine (and the planes: _rocketVoice), water lapping and hull splash, canal reverb
 // that grows between close walls, distant church bells, gulls, pigeon flutter,
 // and soft bumps.
 
@@ -156,7 +156,7 @@ export class AudioEngine {
     this.ePropLFO.start(); this.ePropBuzz.start();
   }
 
-  // a rocket engine (the carrier's rocket plane: engineSound.rocket), built the first time one runs: no turbine
+  // a rocket engine (the planes: engineSound.rocket), built the first time one runs: no turbine
   // whine, only fire. A harsh broad roar shaking with a fast ragged flutter, a deep rumble under it and a constant
   // crackle on top, all opening up with the throttle and harder still with Shift
   _buildRocket() {
@@ -239,7 +239,7 @@ export class AudioEngine {
     this.eOsc.frequency.setTargetAtTime(f * 2, t, 0.05);
     this.eSub.frequency.setTargetAtTime(f, t, 0.05);
     this.eLP.frequency.setTargetAtTime((260 + rpm * 2600 + (boat.boosting ? 900 : 0)) * (es.tone ?? 1), t, 0.08);
-    // (the rocket plane has a voice of its own instead: _rocketVoice)
+    // (the planes have a voice of their own instead: _rocketVoice)
     const off = boat.spec && (boat.spec.noEngine || es.rocket);
     this._rocketVoice(t, rpm, boat.boosting ? 1 : 0, !!es.rocket);
     this.eGain.gain.setTargetAtTime(off ? 0 : (0.1 + rpm * 0.32) * (es.gain ?? 1), t, 0.15);

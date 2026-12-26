@@ -4,7 +4,7 @@
 // slipways in their ribs, a dry dock, a tall crane, and a big ship fitting out
 // at the quay. Down the middle of the basin, lengthwise, lies the giant: an
 // old three-decker long left to rot, a breach in its side into the flooded hold.
-import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, smooth, WOOD, WOOD_DARK, IRON, GLOW, STONE, BRICK } from './kit.js';
+import { frame, boxSdf, polySdf, buildPlanned, rngFor, quaySlab, col, shade, smooth, WOOD, WOOD_DARK, IRON, GLOW, STONE, BRICK } from './kit.js';
 import { toWorld, toGrid } from '../layout.js';
 
 const TESA = col('#a8553c'), TESA_ROOF = col('#8f4631'), HULL = col('#6b4a30'), RIB = col('#7a5a3a');
@@ -332,18 +332,6 @@ const OUTLINE = (() => {
   for (let k = GN; k >= 1; k--) P.push([-w(tAt(k)), gZ(tAt(k), 0.5)]);
   return P;
 })();
-/** signed distance to a closed polygon (negative inside) */
-function polySdf(P, x, z) {
-  let d = Infinity, s = 1;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i, i++) {
-    const [ax, az] = P[i], [bx, bz] = P[j], ex = bx - ax, ez = bz - az, wx = x - ax, wz = z - az;
-    const h = Math.max(0, Math.min(1, (wx * ex + wz * ez) / (ex * ex + ez * ez))), qx = wx - ex * h, qz = wz - ez * h;
-    d = Math.min(d, qx * qx + qz * qz);
-    const c1 = z >= az, c2 = z < bz, c3 = ex * wz > ez * wx;
-    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
-  }
-  return s * Math.sqrt(d);
-}
 /** the giant's frame in world space, and which side its breach is on */
 function giantFrame(r) {
   if (r._giant) return r._giant;

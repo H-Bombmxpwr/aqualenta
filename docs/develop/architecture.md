@@ -28,11 +28,12 @@ src/
   world/             the city: layout, cells, islands, giant islands, landmarks, streaming; below/ is what's
                      under the water (seabed, natural shores, footings down to the bed),
                      far LOD, lagoon channels, finder (teleport spots), showcase (teleport shots)
-  world/regions/     the twelve region kinds, one file each, plus kit.js, index.js and riverWorks.js
+  world/regions/     the thirteen region kinds, one file each, plus kit.js, index.js and riverWorks.js
   boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint, funnel smoke,
                      and one file each for the boats with a mechanism of their own (hydrofoil,
                      fireboat, duckboat, seaplane, seaHeli, garbageBarge, submarine; the carrier: carrierModel,
-                     carrier (launch, the parked carrier, landings, crashes) and jet) plus the cruise ship's model
+                     carrier (launch, the parked carrier, landings, crashes) and jet: the fighter and the
+                     sea fortresses' rocket plane) plus the cruise ship's model
   navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot,
                      the minimap's guide line (guide.js: A* over the canal junctions)
   physics/           capsule collisions and momentum, masses
@@ -40,7 +41,8 @@ src/
                      fires (the fireboat's call-outs), salvage (junk for the garbage barge), fishing, ghosts, lions (the quest, the
                      cartographer's charts, rumours for the radio and passengers), trophies, daily challenge, leaderboard client
   environment/       sky and atmosphere, time of day, weather, wind, tides, water, night lights, underwater view
-  life/              pedestrians, birds, wildlife, quay life, dock workers, festival, radio, schedule
+  life/              pedestrians, birds, wildlife, quay life, dock workers, festival, radio, schedule,
+                     the sea fortress's flights and flight line
   audio/             synthesized sound, hull sounds, soundscape, music, the adaptive score
   camera/            the camera rig (chase, cockpit, cinematic)
   input/             keyboard, gamepad and touch, key bindings

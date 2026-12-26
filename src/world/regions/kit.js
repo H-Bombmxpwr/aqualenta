@@ -51,6 +51,18 @@ export function boxSdf(x, z, hx, hz) {
   const dx = Math.abs(x) - hx, dz = Math.abs(z) - hz;
   return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0);
 }
+/** signed distance to a closed polygon (negative inside) */
+export function polySdf(P, x, z) {
+  let d = Infinity, s = 1;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i, i++) {
+    const [ax, az] = P[i], [bx, bz] = P[j], ex = bx - ax, ez = bz - az, wx = x - ax, wz = z - az;
+    const h = Math.max(0, Math.min(1, (wx * ex + wz * ez) / (ex * ex + ez * ez))), qx = wx - ex * h, qz = wz - ez * h;
+    d = Math.min(d, qx * qx + qz * qz);
+    const c1 = z >= az, c2 = z < bz, c3 = ex * wz > ez * wx;
+    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+  }
+  return s * Math.sqrt(d);
+}
 /** distance from (px, pz) to segment a-b */
 export function segDist(px, pz, ax, az, bx, bz) {
   const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1;

@@ -124,16 +124,17 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
 
 <figure class="shot narrow"><img src="../_static/shots/panel-lead.webp" alt="The guidance panel: the lion, an arrow, the distance and its coordinate" loading="lazy" /><figcaption>Following a chart: arrow, distance and the coordinate it leads to</figcaption></figure>
 
-- **The fifteen bronze lions** (bronze, on grey stone) stand in every world (every seed), each with a name. Find one and it goes
+- **The sixteen bronze lions** (bronze, on grey stone) stand in every world (every seed), each with a name. Find one and it goes
   into your collection for good: find the salt-marsh lion in one world and it's yours in all of them.
   Each pays €25. Hover a lion in the cabinet to see where it stands.
-  - **Eleven region lions,** one for each kind of region with a shore: the salt marsh, the glassworks, the
+  - **Twelve region lions,** one for each kind of region with a shore: the salt marsh, the glassworks, the
     fishing town, the painted village, the barrier beach, the walled shipyard, the abandoned islands, the fish
-    farms, the mainland port, the river and locks, and the grand bridge. Each rides aboard a little crimson-and-gilt boat of
+    farms, the mainland port, the river and locks, the grand bridge and the sea fortress. Each rides aboard a little crimson-and-gilt boat of
     its own, with a lantern and a pennant, moored just off the nearest region of its kind, usually
     4–8 km from the start, so you'll have to go exploring (or teleport there). Steer close by.
     The shipyard's is the exception: its boat is moored inside the giant old ship's flooded hold, so steer in
-    through the breach in its side.
+    through the breach in its side. The sea fortress's is moored inside its inner harbour: in through the water
+    gate between the two towers.
   - **The hillside lion** is up the slope of the nearest big island. Only the duck boat, driving ashore,
     reaches it.
   - **The column lion** stands on top of a 44 m column above the city's rooftops. Fly the seaplane low
@@ -144,7 +145,7 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
     from the foot of the diving station's anchor chain, so the arrow and the charts lead you to the station.
     Over it in a boat you're told it's down there and needs a submarine; dive deep beside the chain to reach it.
 - **The silver lion:** every world hides one silver lion of its own on a black obsidian plinth, worth €100.
-  It can take the form of any of the fifteen bronze lions, whichever the world picks: aboard a gilded boat
+  It can take the form of any of the sixteen bronze lions, whichever the world picks: aboard a gilded boat
   moored off one of the kinds of region (often a far-off one, 6–10 km out, since regions of a kind are few), on
   the floor of a far-off deep trench (dive to it in a submarine), up an island's slope (drive ashore in the duck boat), atop a tall column (fly past it in the seaplane) or up a
   narrow canal (only a gondolier sees it). If its kind can't be placed, it rides a small raft against a quay.

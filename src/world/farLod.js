@@ -19,7 +19,7 @@ const ROOF = col('#b5624a'), CANOPY = col('#34502f'), CANOPY2 = col('#2c4530'), 
 const FIELDS = [col('#cdb56a'), col('#8c9f4e'), col('#7d8f45'), col('#97a068')], SHORE = col('#dcc89c'), WORKS = col('#b3ab9c');
 // the cells round the boat the full-detail city may have built, as a mask (one texel a cell): the far scenery
 // gives way exactly where a detailed cell stands, cell by cell. (It used to cut round holes, which left rings of
-// bare ground and water wherever the circle and the square cells inside it didn't meet, as up in the rocket plane.)
+// bare ground and water wherever the circle and the square cells inside it didn't meet, as up in a plane.)
 const MASK_N = 64;
 
 export class FarLod {
@@ -110,7 +110,7 @@ export class FarLod {
         const s = slab(ci, cj);
         if (s) {
           // a block of houses, 2 x 2 or 3 x 3 of them with lanes between, each its own height, wall and roof
-          // shade (a little lower than the real thing): from the air, at the rocket plane's speed, it reads as the
+          // shade (a little lower than the real thing): from the air, at a plane's speed, it reads as the
           // city rather than a slab. Now and then a bell tower with a pointed roof
           const n = hash(ci, cj, 8803) < 0.5 ? 2 : 3, lane = 2.5, wx = (s.x1 - s.x0 - lane * (n - 1)) / n, wz = (s.z1 - s.z0 - lane * (n - 1)) / n;
           for (let u = 0; u < n; u++)

@@ -423,7 +423,7 @@ export const CHECKS = [
     ok(!s.song && s.flip === 0, `out of the galleon its song stops: ${j(s)}`);
   }],
 
-  ['the aircraft carrier: on the B card; E catapults a jet off the bow, over twice the seaplane, Shift faster; lands itself back aboard; a crash puts you back on the carrier; V trades it for the seaplane; the cameras follow', async (page) => {
+  ['the aircraft carrier: on the B card; E catapults a fighter off the bow, about 400 kn, Shift faster; lands itself back aboard; a crash puts you back on the carrier; V trades it for the seaplane; the cameras follow', async (page) => {
     const st = () => page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special || {}, B = g.carrierDeck.base, c = g.camera.position;
       return JSON.stringify({ type: p.type, phase: S.phase, mode: S.mode, kn: +(p.forwardSpeed * 1.944).toFixed(0), lift: +(p.lift || 0).toFixed(1), flame: !!(S.flame && S.flame.visible),
         base: B ? [Math.round(B.x), Math.round(B.z)] : null, toBase: B ? Math.round(Math.hypot(B.x - p.x, B.z - p.z)) : null, out: !!S.out, pick: !!g.ui.shipPickOpen, cam: Math.round(Math.hypot(c.x - p.x, c.y - (p.lift || 0), c.z - p.z)), x: Math.round(p.x), z: Math.round(p.z) }); })()`).then(JSON.parse);
@@ -453,23 +453,23 @@ export const CHECKS = [
       await page.ev(`(${G}.action('ability'), 1)`);
       await sleep(600);
       let s = await st();
-      ok(s.type === 'jet' && s.phase === 'cat' && Math.abs(s.lift - 21) < 0.5 && s.base, `E should put a jet on the catapult, the carrier left where it was: ${j(s)}`);
+      ok(s.type === 'jet' && s.phase === 'cat' && Math.abs(s.lift - 21) < 0.5 && s.base, `E should put a fighter on the catapult, the carrier left where it was: ${j(s)}`);
       await sleep(4500);
       s = await st();
-      ok(s.phase === 'fly' && s.lift > 21 && s.kn > 130, `the jet should be off the bow and flying: ${j(s)}`);
+      ok(s.phase === 'fly' && s.lift > 21 && s.kn > 130, `the fighter should be off the bow and flying: ${j(s)}`);
       // its own sound: a rocket's roar, not the boat engine (when the page's audio is running at all)
       const snd = JSON.parse(await page.ev(`(() => { const a = ${G}.audio; return JSON.stringify({ on: !!(a.ctx && a.ctx.state === 'running'), state: a.ctx && a.ctx.state, rocket: !!a.rocket, roar: a.rocket ? a.rocket.roarG.gain.value : 0, boat: a.eGain ? a.eGain.gain.value : 0 }); })()`));
-      ok(!snd.on || (snd.rocket && snd.roar > 0.05 && snd.boat < 0.01), `the rocket plane should roar like a rocket, not a boat engine: ${j(snd)}`);
-      // full throttle: over twice the seaplane's 211 kn; Shift lights the afterburner for more
+      ok(!snd.on || (snd.rocket && snd.roar > 0.05 && snd.boat < 0.01), `the fighter should roar, not a boat engine: ${j(snd)}`);
+      // full throttle: the fighter's 400 kn (the rocket plane's 540 is the fortresses'); Shift lights the afterburner for more
       await throttle(page, 1);
       await sleep(12000);
       s = await st();
-      ok(s.kn > 500, `at full throttle the rocket plane should be well past twice the seaplane (422 kn): ${j(s)}`);
+      ok(s.kn > 380 && s.kn < 420, `at full throttle the fighter should go about 400 kn: ${j(s)}`);
       await key('keydown', 'ShiftLeft');
       await sleep(5000);
       const ab = await st();
       await key('keyup', 'ShiftLeft');
-      ok(ab.kn > 650 && ab.flame, `Shift should go to full burn and go faster: ${j(ab)}`);
+      ok(ab.kn > 560 && ab.flame, `Shift should light the afterburner and go about 600 kn: ${j(ab)}`);
       // the cameras: first person in the canopy, cinematic shots kept near it (not cut off as it flashes past)
       await page.ev(`(${G}.rig.setMode('cockpit'), 1)`);
       await sleep(300);
@@ -533,10 +533,10 @@ export const CHECKS = [
       await sleep(600);
       s = await st();
       const vFly = await page.ev(`!!(${G}.abilities.special && ${G}.abilities.special.flying)`);
-      ok(s.type === 'seaplane' && vFly && s.lift > 20 && !s.base && !(await page.ev(`!!${G}.carrierDeck.base`)), `V in the air should trade the rocket plane for the seaplane, flying, the carrier gone: ${j(s)}`);
+      ok(s.type === 'seaplane' && vFly && s.lift > 20 && !s.base && !(await page.ev(`!!${G}.carrierDeck.base`)), `V in the air should trade the fighter for the seaplane, flying, the carrier gone: ${j(s)}`);
       await page.ev(`(${G}.action('cycleBoat'), 1)`);
       await sleep(400);
-      ok((await st()).type === 'heli', 'V from the seaplane should go to the helicopter, not back to the rocket plane');
+      ok((await st()).type === 'heli', 'V from the seaplane should go to the helicopter, not back to the fighter');
     } finally {
       await key('keyup', 'ShiftLeft');
       await throttle(page, 0);
@@ -1159,6 +1159,66 @@ export const CHECKS = [
       const at = (u) => toWorld(...r.f.grid(u, 15)), [cx, cz] = at(0), a = at(-30), c = at(30), yaw = Math.atan2(a[0] - c[0], a[1] - c[1]), C = Math.cos(yaw), S = Math.sin(yaw);
       const dx = l.x - cx, dz = l.z - cz; return JSON.stringify({ x: dx * C - dz * S, z: dx * S + dz * C }); })()`));
     ok(lion && Math.abs(lion.x) < 14 && Math.abs(lion.z + 14) < 20, `the shipyard lion should be in the giant's hold: ${j(lion)}`);
+    await reset(page);
+  }],
+
+  ['the sea fortress: its moored carrier solid with a deck to land on, fighters and helicopters on their tracks, the lion in the harbour, the rocket plane from the berth down the runway and back, V home, searchlights at night', async (page) => {
+    await reset(page);
+    await teleport(page, 'seaFortress');
+    await sleep(1500);
+    const F = JSON.parse(await page.ev(`(async () => { const { sdfWorld } = await import('/src/world/layout.js'); const { surfaceAt } = await import('/src/boats/seaHeli.js');
+      const g = ${G}, A = g.fortress.at; if (!A) return 'null';
+      const P = A.P, C = P.carrier, S = A.stands[0].track, H = A.pads[0].track, l = g.lions.list.find((q) => q.id === 'seaFortress');
+      const deck = surfaceAt(g.world, C.x, C.z), luv = l ? P.uv(l.x, l.z) : null;
+      return JSON.stringify({ stands: A.stands.length, pads: A.pads.length, hull: +sdfWorld(C.x, C.z).toFixed(1), deck: +deck.h.toFixed(1), water: deck.water,
+        start: [Math.round(S.at(0).u), Math.round(S.at(0).v)], up: Math.round(S.at(S.T * 0.45).y - P.pave), heliUp: Math.round(H.at(H.T * 0.5).y - P.pave), turn: Math.round(S.T),
+        lion: luv && luv.map(Math.round), berth: g.fortress.markers.length, VQ: P.VQ, B: P.B }); })()`));
+    ok(F && F.stands === 6 && F.pads === 3, `the fortress's life should be built round you: ${j(F)}`);
+    ok(F.hull < 0, `the moored carrier's hull should be solid: ${j(F)}`);
+    ok(!F.water && Math.abs(F.deck - 21) < 1.5, `a helicopter should set down on the moored carrier's deck, 21 m up: ${j(F)}`);
+    ok(F.up > 150 && F.heliUp > 50 && F.turn < 380, `a fighter's turn should climb out round the circuit (and fit its 380 s), a helicopter's lift it: ${j(F)}`);
+    ok(F.lion && F.lion[1] < F.VQ && F.lion[1] > -F.B, `the fortress lion should be moored in the inner harbour: ${j(F)}`);
+    ok(F.berth === 1, `the flight-line berth should be on the maps: ${j(F)}`);
+    const st = () => page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special || {}, b = g.fortress.at && g.fortress.at.P.berth, pr = g.abilities.prompt;
+      return JSON.stringify({ type: p.type, phase: S.phase, mode: S.mode, runway: !!(S.home && S.home.base && S.home.base.runway), lift: +(p.lift || 0).toFixed(1), kn: Math.round(p.forwardSpeed * 1.944),
+        berth: b ? Math.round(Math.hypot(p.x - b.x, p.z - b.z)) : null, prompt: pr && pr.text }); })()`);
+    // stopped in the berth: the prompt, and E takes out the rocket plane down the runway
+    await page.ev(`(() => { const b = ${G}.fortress.at.P.berth; ${G}.player.place(b.x + 4, b.z, b.h); return 1; })()`);
+    await sleep(1500);
+    let s = JSON.parse(await st());
+    ok(s.prompt === 'Fly the rocket plane', `stopped in the berth, the prompt should offer the rocket plane: ${j(s)}`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(1500);
+    s = JSON.parse(await st());
+    ok(s.type === 'rocket' && s.phase === 'roll' && s.lift < 3, `E in the berth should put you in the rocket plane, rolling down the runway: ${j(s)}`);
+    await sleep(9000);
+    s = JSON.parse(await st());
+    ok(s.phase === 'fly' && s.lift > 20, `the rocket plane should be off the runway and climbing: ${j(s)}`);
+    // E near the fortress: in to its runway, flown in; set on short final to come down without the long way round
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(500);
+    s = JSON.parse(await st());
+    ok(s.phase === 'land' && s.mode === 'auto' && s.runway, `E within 6 km of the fortress should fly you in to its runway: ${j(s)}`);
+    await page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special, T = S.home.base.touch(), d = 700;
+      p.place(T.x - Math.sin(T.h) * d, T.z - Math.cos(T.h) * d, T.h); p.vx = Math.sin(T.h) * 90; p.vz = Math.cos(T.h) * 90;
+      S.out = false; S.alt = S.home.base.deckY + d * Math.tan(3.5 * Math.PI / 180); return 1; })()`);
+    let back = null;
+    for (let k = 0; k < 40 && !back; k++) { await sleep(500); const v = JSON.parse(await st()); if (v.type !== 'rocket') back = v; }
+    ok(back && back.type === 'dinghy' && back.berth < 3, `down on the runway and stopped, you should be back in your boat at the berth: ${j(back || JSON.parse(await st()))}`);
+    // V in the rocket plane: straight back to your boat at the berth
+    await sleep(800);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(1500);
+    await page.ev(`(${G}.action('cycleBoat'), 1)`);
+    await sleep(800);
+    s = JSON.parse(await st());
+    ok(s.type === 'dinghy' && s.berth < 3, `V in the rocket plane should take you back to your boat at the berth: ${j(s)}`);
+    // after dark: the searchlights sweep, and the flag is down
+    await page.ev(`(${G}.clock = 23, 1)`);
+    await sleep(2500);
+    const n = JSON.parse(await page.ev(`(() => { const A = ${G}.fortress.at; return JSON.stringify({ lights: A.lights.filter((L) => L.mesh.visible).length, flagUp: A.flagUp, night: +(${G}.atmosphere.night || 0).toFixed(2) }); })()`));
+    ok(n.lights > 3 && n.flagUp === 0, `at night the searchlights should be on and the flag coming down: ${j(n)}`);
+    await page.ev(`(${G}.clock = 11, 1)`);
     await reset(page);
   }],
 

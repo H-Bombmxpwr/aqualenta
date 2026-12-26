@@ -7,7 +7,8 @@ import * as THREE from 'three';
 
 const LEN = 34;
 
-function beamTexture() {
+/** the pale beam's fade, wide end to lamp (the sea fortresses' searchlights too: life/fortressLife.js) */
+export function beamTexture() {
   const c = document.createElement('canvas');
   c.width = 4; c.height = 128;
   const g = c.getContext('2d');

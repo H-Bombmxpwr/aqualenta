@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
-import { rocketTrim } from '../boats/jet.js';
+import { rocketTrim, fighterTrim } from '../boats/jet.js';
 import { OrePour, oreHeaps, setHeaps } from '../boats/ironRunner.js';
 import { makeShark, barrelGeo, seatHunter } from '../boats/fishingBoat.js';
 import { Flare, SignalFire } from '../boats/tourBoat.js';
@@ -108,7 +108,8 @@ export class RemoteFx {
     this._keep('isle', IsleView, f.i, dt);
     this._keep('berg', BergView, f.b, dt);
     this._flare(dt, B, near && f.r);
-    if (B.type === 'jet' && !B.canopy2) B.tilt.add((B.canopy2 = rocketTrim())); // (the canopy and markings the flight adds: jet.js)
+    // (the canopy, and the rocket plane's markings, that the flight adds: jet.js)
+    if ((B.type === 'jet' || B.type === 'rocket') && !B.canopy2) B.tilt.add((B.canopy2 = B.type === 'rocket' ? rocketTrim() : fighterTrim()));
   }
 
   // the flashing pods (and the siren, louder the closer it is)

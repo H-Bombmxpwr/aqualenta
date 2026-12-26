@@ -36,6 +36,7 @@ const KIND_COL = {
   marsh: '#a9b47c', fishFarms: '#8fae73', ruins: '#bfb08c', lido: '#eadca8',
   arsenale: '#c47c64', port: '#c9b28c', riverLocks: '#b3c47a', grandBridge: '#d8c7a2',
   deepTrench: '#0f2f6e', // (no land: its deep water, drawn by its mapShapes)
+  seaFortress: '#b06a52', // (its brick; the runway, hangars and carrier drawn by its mapShapes)
 };
 const SUB = 4; // subdivisions per slab edge so curves follow the warp
 const MAX_RANGE = 2500; // m: the big map zoomed right out (see game/map.js)
@@ -649,6 +650,11 @@ export class Minimap {
         g.fillStyle = '#56636c'; g.strokeStyle = '#f4f1ea'; g.lineWidth = 1.4;
         g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill(); g.stroke();
         g.fillStyle = '#f4f1ea'; g.fillRect(x - 1.3, y - 4, 2.6, 8);
+      } else if (m.kind === 'berth') {
+        // a sea fortress's flight-line berth: a yellow-and-black square with a little white delta (the rocket plane)
+        g.fillStyle = '#d8b23a'; g.strokeStyle = '#2a2420'; g.lineWidth = 1.4;
+        g.fillRect(x - 5, y - 5, 10, 10); g.strokeRect(x - 5, y - 5, 10, 10);
+        g.fillStyle = '#f4f1ea'; g.beginPath(); g.moveTo(x, y - 3.6); g.lineTo(x + 3, y + 3); g.lineTo(x - 3, y + 3); g.closePath(); g.fill(); g.stroke();
       } else if (m.kind === 'fruit') {
         // a fruit stand: a little striped awning
         g.fillStyle = '#f4f1ea'; g.strokeStyle = '#3a1a14'; g.lineWidth = 1.2;

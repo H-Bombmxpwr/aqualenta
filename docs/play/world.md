@@ -52,7 +52,7 @@ close to one another. Herons, cormorants and jumping fish live out there.
 
 ## Regions
 
-Further out, the world grows twelve kinds of **region**: places with a character of their own. Each one sits in
+Further out, the world grows thirteen kinds of **region**: places with a character of their own. Each one sits in
 water of its own that hugs its land and blends into the city around it. Now and then two regions sit side by
 side in shared water: a marsh beside the fish farms, or the port beside a shipyard. Two towns never pair up:
 each town stands on its own, with open water round it, and the three kinds of town are equally common.
@@ -70,6 +70,7 @@ each town stands on its own, with open water round it, and the three kinds of to
   <figure><img src="../_static/tp/riverLocks.jpg" alt="" /><figcaption>River &amp; locks</figcaption></figure>
   <figure><img src="../_static/tp/grandBridge.jpg" alt="" /><figcaption>Grand bridge</figcaption></figure>
   <figure><img src="../_static/tp/deepTrench.jpg" alt="" /><figcaption>Deep trench</figcaption></figure>
+  <figure><img src="../_static/tp/seaFortress.jpg" alt="" /><figcaption>Sea fortress</figcaption></figure>
 </div>
 
 ### Towns
@@ -159,6 +160,24 @@ River & locks (after the Brenta)
     behind you. The chamber fills, then the far gates open.
   - **Swing bridges:** they turn aside as you come.
 
+Sea fortress
+: An old star-shaped fort out on the water, long since turned air and naval station. Brick curtain walls with
+  a parapet run between grassed diamond bastions, each with a sentry box and two old bronze cannon. Through a
+  water gate between two round towers lies the inner harbour, where an aircraft carrier is moored along the quay.
+  It's solid, and a helicopter can set down on its deck. Across the island is the airfield: brick hangars under
+  copper barrel roofs, a stone control tower with a clock, and the runway.
+  - **Flights:** fighters taxi out, take off, fly a wide circuit and land again, and helicopters lift off their
+    pads for a lap. They keep to the clock, so everyone in a shared world sees the same take-off. Fly low over
+    the runway while one is taking off or landing and the tower warns you off.
+  - **Flag and searchlights:** the flag on the tower comes down at dusk and goes up at dawn, with a bugle call
+    if you're near. After dark, searchlights sweep out from the bastions.
+  - **The rocket plane:** stop in the flight-line berth on the quay by the gate (yellow and black, and on the
+    maps) and {kbd}`E` takes out the fortress's rocket plane: dark green, long and slim with stubby wings, it
+    runs down the runway and takes off. It flies at about 540 kn, and {kbd}`Shift` for full burn takes it to
+    about 780. Within 6 km of any sea fortress, {kbd}`E` flies you in to its runway, and once down and stopped
+    you're back in your boat at the berth. Further out, {kbd}`E` calls a carrier to land on, and then you drive
+    the carrier. A crash, or {kbd}`V`, puts you back in your boat at the berth.
+
 ## Teleporting
 
 <figure class="shot narrow"><img src="../_static/shots/panel-teleport.webp" alt="The Teleport panel, sorted into sections" loading="lazy" /><figcaption>The Teleport panel, sorted into sections</figcaption></figure>
@@ -167,7 +186,7 @@ The *Teleport* panel (top bar, left) jumps to the nearest place of any kind. It'
 - **City:** grand canal, campo, cathedral, covered bridge, boatyard.
 - **Towns:** fishing town, painted village, glassworks.
 - **Lagoon:** open water, lighthouse, salt marsh, fish farms, abandoned islands.
-- **Shores:** big island, barrier beach, walled shipyard, mainland port, river & locks.
+- **Shores:** big island, barrier beach, walled shipyard, mainland port, river & locks, sea fortress.
 
 Each place has a picture. Pressing the same place again goes to the next one along. A jump costs **€150** from your
 purse (the same for **Teleport within 1.5 km** on a chart's guide panel). Every picture carries its price tag,

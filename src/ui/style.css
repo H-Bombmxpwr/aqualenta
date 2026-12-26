@@ -492,7 +492,7 @@ body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: 
 .lg-fire { background: #ff5a2a !important; } .lg-debris { background: #9fb3b8 !important; } .lg-bottle { background: #7fe3a0 !important; }
 .lg-view { background: transparent !important; border: 2px solid #ff9a55 !important; } .lg-lion { background: #e6c98e !important; }
 .lg-player { background: #ffb347 !important; border: 1.5px solid #fff6e0 !important; border-radius: 50%; } /* other players in a shared world */
-.lg-fruit { background: #c8282e !important; border-radius: 2px !important; } .lg-ferry { background: #ff6fb5 !important; } .lg-raft { background: #d7b98a !important; }
+.lg-fruit { background: #c8282e !important; border-radius: 2px !important; } .lg-ferry { background: #ff6fb5 !important; } .lg-raft { background: #d7b98a !important; } .lg-berth { background: repeating-linear-gradient(45deg, #d8b23a 0 3px, #2a2420 3px 6px) !important; border-radius: 2px !important; }
 .lg-air-rescue { background: #ff7a2a !important; } .lg-air-taxi { background: #4fc3ff !important; } .lg-air-race { background: #ffcf4a !important; } .lg-air-photo { background: #d98cff !important; } .lg-air-hospital { background: #f4f1ea !important; }
 .lg-town-board { background: #e6c98e !important; border-radius: 2px !important; } .lg-town-stop { background: #e6c98e !important; transform: rotate(45deg); border-radius: 1px !important; }
 .lg-boat { background: #e9dcc4 !important; border-radius: 2px !important; } .lg-plane { background: #fbf3e6 !important; }

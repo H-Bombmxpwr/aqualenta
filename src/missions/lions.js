@@ -1,7 +1,7 @@
-// The lions: the game's long quest. Fifteen core lions stand in every world
-// (the same fifteen, each with its name); find one and it goes into your
-// collection for good, whichever world you found it in. Twelve keep watch over the
-// twelve kinds of region (the salt marsh, the glassworks, the port…), each on a
+// The lions: the game's long quest. Sixteen core lions stand in every world
+// (the same sixteen, each with its name); find one and it goes into your
+// collection for good, whichever world you found it in. Thirteen keep watch over the
+// thirteen kinds of region (the salt marsh, the glassworks, the port…), each on a
 // little gilded boat of its own, moored off the nearest region of its kind,
 // so you have to go exploring; the deep trench's stands on its floor, for a
 // submarine. The ones ashore stand on stepped pedestals.
@@ -224,6 +224,7 @@ export const CORE = [
   // (newer places go on the end, so older saves that kept only a count still mean the same lions)
   { id: 'grandBridge', name: 'Bridge lion', region: 'grandBridge' },
   { id: 'deepTrench', name: 'Trench lion', region: 'deepTrench', need: 'minisub', how: 'at the bottom of the nearest deep trench, 70 m down by its diving station’s anchor: dive to it in a submarine' },
+  { id: 'seaFortress', name: 'Fortress lion', region: 'seaFortress', how: 'aboard a little gilded boat in the inner harbour of the nearest sea fortress: in through the water gate between its towers' },
 ];
 for (const c of CORE) if (c.region && !c.how) c.how = `aboard a little gilded boat moored off the nearest ${REGIONS[c.region].label.toLowerCase()}`;
 export const N_LIONS = CORE.length;
@@ -423,7 +424,7 @@ export class Lions {
     if (rio) lions.push({ ...rio, ...this._afloat(rio), core: idx('rio'), rio: true });
     // this world's silver lion: anywhere in the world, not just round the start: a quay 1.2-5 km off in a
     // direction the seed picks (the same spot every visit); failing a city there, another bearing; at worst near the start
-    // and of any bronze lion's kind, as the seed says: on a gilded boat off one of the twelve regions, up an island's
+    // and of any bronze lion's kind, as the seed says: on a gilded boat off one of the thirteen regions, up an island's
     // slope (the duck boat's), atop a column (the seaplane's) or up a narrow canal (the gondola's); a kind that
     // can't be placed out there falls back to a raft by a quay
     const kind = this._forceSilver || CORE[Math.floor(hash(1, 2, 9144) * CORE.length) % CORE.length].id; // (_forceSilver: for testing)

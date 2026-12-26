@@ -26,7 +26,7 @@ import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet, iron: OreDump, sharkboat: SharkBait, tourboat: FlareFire };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet, rocket: Jet, iron: OreDump, sharkboat: SharkBait, tourboat: FlareFire };
 // the hidden boats with no cinematic scene: using their E wins their trophy
 const E_TROPHY = { yellowsub: 'hidSub', galleon: 'hidGalleon' };
 
@@ -66,8 +66,9 @@ export const QUIRKS = {
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
   yacht: { name: 'Party', text: 'The music and the dancers come with it. L: the hidden boats, or back to your boat.' },
   galleon: { name: 'Up is down', key: 'flip', text: 'E: it rolls right over and sails on upside down, masts under the water and keel to the sky, the view rolling with it; E again rolls it back. Its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
-  carrier: { name: 'Launch the rocket plane', key: 'launch', text: 'E: the rocket plane on the bow catapult is flung off the deck and you fly it: W/S for speed, Shift for full burn. E over open water brings the carrier to you, lined up to land: 1 guided (it comes up dead ahead: hold your heading, it holds the glide slope) or 2 automatic. Crash, and you are back aboard. B: the next big ship; V: back to your boat.' },
-  jet: { name: 'Carrier landing', key: 'land', text: 'Over twice the seaplane: about 540 kn, 780 with Shift on full burn. It holds its height by itself. E over open water: the carrier comes to you, then 1 for a guided landing (dead ahead, hold your heading), 2 for an automatic one. Fly into anything and you are back on the carrier. V: the seaplane, still flying (one way: the carrier goes).' },
+  carrier: { name: 'Launch the fighter', key: 'launch', text: 'E: the fighter on the bow catapult is flung off the deck and you fly it: W/S for speed, Shift for the afterburner. E over open water brings the carrier to you, lined up to land: 1 guided (it comes up dead ahead: hold your heading, it holds the glide slope) or 2 automatic. Crash, and you are back aboard. B: the next big ship; V: back to your boat.' },
+  jet: { name: 'Carrier landing', key: 'land', text: 'Faster than the seaplane, and it turns tight: about 400 kn, 600 with Shift on the afterburner. It holds its height by itself. E over open water: the carrier comes to you, then 1 for a guided landing (dead ahead, hold your heading), 2 for an automatic one. Fly into anything and you are back on the carrier. V: the seaplane, still flying (one way: the carrier goes).' },
+  rocket: { name: 'Fortress landing', key: 'land', text: 'Over twice the seaplane: about 540 kn, 780 with Shift on full burn. It holds its height by itself. E within 6 km of a sea fortress flies you in to its runway; further out, a carrier comes to you to land on (then you drive the carrier). Fly into anything and you are back in your boat at the flight line. V: back to your boat.' },
   yellowsub: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up, as the other subs do; its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
 };
 
@@ -151,6 +152,8 @@ export class Abilities {
   /** what the special boat wants to say on the prompt pill, if anything */
   get prompt() {
     const s = this.special;
+    const berth = this.g.fortress?.prompt(this.g.player); // (stopped in a sea fortress's flight-line berth: life/fortressLife.js)
+    if (berth) return berth;
     if (s && s.msg) return { text: s.msg, key: !!s.msgKey };
     return this.g.player.type === 'market' ? this._sellPrompt(this.g.player) : null;
   }
@@ -169,6 +172,7 @@ export class Abilities {
 
   trigger(p) {
     const g = this.g, ui = g.ui, q = QUIRKS[p.type];
+    if (g.fortress?.launch(p)) return; // (in a sea fortress's flight-line berth: the rocket plane)
     if (E_TROPHY[p.type]) g.achievements.unlock(E_TROPHY[p.type]); // (a hidden boat's E: missions/achievements.js)
     if (this.special && this.special.trigger) return this.special.trigger(p);
     switch (q && q.key) {

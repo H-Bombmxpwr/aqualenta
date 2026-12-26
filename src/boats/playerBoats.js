@@ -23,7 +23,7 @@ import { modelFishingBoat, FISHING } from './fishingBoat.js';
 import { modelTourBoat, TOUR } from './tourBoat.js';
 import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
 import { modelCarrier, CARRIER, carrierGlow } from './carrierModel.js';
-import { modelRocketPlane, JET } from './jet.js';
+import { modelRocketPlane, modelJet, JET } from './jet.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 
 const hullPts = (hl, hw) => [
@@ -476,12 +476,12 @@ PLAYER_BOATS.galleon = {
   wake: { life: 22, spread: 0.32, scale: 4, churn: 0.6 },
 };
 
-// from the big ships (B): the 380 m aircraft carrier, twice the cruise ship; E launches its jet (boats/carrier.js)
+// from the big ships (B): the 380 m aircraft carrier, twice the cruise ship; E launches its fighter (boats/carrier.js)
 PLAYER_BOATS.carrier = {
   lampMode: 'roof', // (the searchlight goes up on the island)
   noFigurehead: true,
   name: 'Aircraft carrier',
-  blurb: 'a 380 m carrier, its deck full of jets and helicopters: E flings one off the catapult and you fly it',
+  blurb: 'a 380 m carrier, its deck full of fighters and helicopters: E flings a fighter off the catapult and you fly it',
   model: (b) => modelCarrier(b),
   glow: carrierGlow, // the island's windows after dark
   // ~30 kn flat out, a very long time getting there; turns like an island would
@@ -494,12 +494,31 @@ PLAYER_BOATS.carrier = {
   engineSound: { pitch: 0.28, tone: 0.25, gain: 2.4, rumble: 1 },
 };
 
-// the carrier's rocket plane (E on the carrier; 'jet' in the code): never chosen, only launched; it lands back on
-// the carrier (boats/jet.js)
+// the carrier's fighter (E on any carrier; 'jet' in the code): never chosen, only launched; it lands back on a
+// carrier (boats/jet.js)
 PLAYER_BOATS.jet = {
   noFigurehead: true,
-  name: 'Rocket plane',
+  name: 'Fighter',
   blurb: '',
+  model: (b) => {
+    modelJet(b, { gear: false, canopy: false }); // (the gear and a see-through canopy are the flight's own parts: Jet)
+    return {
+      sternZ: -7.5, gunwale: 2.4, deckY: 2.4, noOutboard: true, searchlight: [0, 1.5, 6.2],
+      driver: [0, 1.9, 2.4], eye: [0, 3.4, 3.4], // (you: in the bubble canopy, just ahead of the pilot's head)
+    };
+  },
+  thrust: 5, linDrag: 0.04, quadDrag: dragFor(60, 5, 0.04), spool: 1.2, latDrag: 1.6, turn: 0.6, response: 2.8, speedDamp: 0, // (it turns tighter than the rocket plane)
+  hull: [[0, 7.5], [1, 4], [-1, 4], [4.8, -2.6], [-4.8, -2.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 4.8, length: JET.L, camDist: 24, camHeight: 6.5, build: 0.8,
+  hidden: true,
+  pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
+  engineSound: { rocket: true }, // (a roar, rumble and crackle: audio.js _rocketVoice)
+};
+
+// the sea fortresses' rocket plane (E in a fortress's flight-line berth: life/fortressLife.js): never chosen; it takes
+// off down the fortress's runway and lands back on one, or on a carrier it calls up (boats/jet.js)
+PLAYER_BOATS.rocket = {
+  ...PLAYER_BOATS.jet,
+  name: 'Rocket plane',
   model: (b) => {
     modelRocketPlane(b, { gear: false, canopy: false }); // (the gear and a see-through canopy are the flight's own parts: Jet)
     return {
@@ -507,10 +526,8 @@ PLAYER_BOATS.jet = {
       driver: [0, 1.9, 3.7], eye: [0, 3.3, 4.7], // (you: in the canopy, just ahead of the pilot's head, over the nose)
     };
   },
-  thrust: 5, linDrag: 0.04, quadDrag: dragFor(60, 5, 0.04), spool: 1.2, latDrag: 1.6, turn: 0.42, response: 2.4, speedDamp: 0,
-  hull: [[0, 7.5], [1, 4], [-1, 4], [3.4, -2.6], [-3.4, -2.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 3.4, length: JET.L, camDist: 24, camHeight: 6.5, build: 0.8,
-  hidden: true,
-  pitchHz: 0.9, rollHz: 0.8, damp: 0.4, trim: 0.5, bank: 0.5,
+  turn: 0.42, response: 2.4,
+  hull: [[0, 7.5], [1, 4], [-1, 4], [3.4, -2.6], [-3.4, -2.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 3.4,
   engineSound: { rocket: true }, // (a rocket's roar, rumble and crackle: audio.js _rocketVoice)
 };
 

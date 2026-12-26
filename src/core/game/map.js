@@ -5,6 +5,7 @@ import { fmtClock } from '../../environment/timeOfDay.js';
 import { windNow, wind } from '../../environment/wind.js';
 import { sdfWorld } from '../../world/layout.js';
 import { whereAmI } from '../../world/whereAmI.js';
+import { PLANES } from '../../boats/jet.js';
 
 // what the map's markers are, for the legend and a tap on one
 const MARKER_NAMES = {
@@ -12,7 +13,7 @@ const MARKER_NAMES = {
   taxi: 'Fares waiting', dest: 'Where to', dock: 'Cargo to collect', fire: 'Fires', debris: 'Floating junk', bottle: 'Message bottles',
   view: 'Viewpoints', sonar: 'Sonar contacts', lion: 'Lions', fruit: 'Fruit stands', ferry: 'People stranded', raft: 'Rafts',
   'air-rescue': 'Sea rescue (helicopter)', 'air-taxi': 'Air taxi', 'air-race': 'Ring race', 'air-photo': 'Aerial photos', 'air-hospital': 'Hospital pad',
-  'town-board': 'Town jobs', 'town-stop': 'Town job stops',
+  'town-board': 'Town jobs', 'town-stop': 'Town job stops', berth: 'Flight line: the rocket plane',
 };
 
 export const mapMethods = {
@@ -38,8 +39,9 @@ export const mapMethods = {
     const so = this.abilities && this.abilities.special && this.abilities.special.contacts; // (a sub's sonar echoes)
     if (so) fr.push(...so);
     fr.push(...this.mp.markers()); // (the other players in a shared world)
-    const cb = this.player.type === 'jet' && this.carrierDeck.base; // (flying the jet: the carrier you left)
+    const cb = PLANES.includes(this.player.type) && this.carrierDeck.base; // (flying a plane: the carrier you left)
     if (cb) fr.push({ x: cb.x, z: cb.z, kind: 'carrier' });
+    fr.push(...this.fortress.markers); // (a sea fortress's flight-line berth, near one)
     return f.length || j.length || l.length || fr.length ? a.concat(f, j, l, fr) : a;
   },
 
