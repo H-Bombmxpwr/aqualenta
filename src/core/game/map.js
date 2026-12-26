@@ -38,6 +38,8 @@ export const mapMethods = {
     const so = this.abilities && this.abilities.special && this.abilities.special.contacts; // (a sub's sonar echoes)
     if (so) fr.push(...so);
     fr.push(...this.mp.markers()); // (the other players in a shared world)
+    const cb = this.player.type === 'jet' && this.carrierDeck.base; // (flying the jet: the carrier you left)
+    if (cb) fr.push({ x: cb.x, z: cb.z, kind: 'carrier' });
     return f.length || j.length || l.length || fr.length ? a.concat(f, j, l, fr) : a;
   },
 

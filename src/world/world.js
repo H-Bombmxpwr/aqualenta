@@ -349,8 +349,6 @@ export class World {
     const [gx, gz] = toGrid(x, z), [hx, hz] = toGrid(x + lx, z + lz);
     const pc = [gx / S - 0.5, gz / S - 0.5], lc = [hx / S - 0.5, hz / S - 0.5];
     this._pc = pc; this._lc = lc;
-    // (the cells are built about here: the far scenery cuts its second hole round it)
-    this.leadWorld = toWorld((Math.round(lc[0]) + 0.5) * S, (Math.round(lc[1]) + 0.5) * S);
     const ci = Math.round(lc[0]), cj = Math.round(lc[1]);
     const R = this.reach;
     if (ci !== this.center[0] || cj !== this.center[1]) {

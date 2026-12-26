@@ -499,11 +499,17 @@ export const CHECKS = [
       await page.ev(`(${G}.action('ability'), 1)`);
       await sleep(5500);
       // more than 6 km from it, E then 2 calls the carrier up ahead instead
+      // (open water: the distance to land reads at most about 60 m out at sea, and the carrier needs 52 either side)
       const away = await page.ev(`(async () => { const { sdfWorld } = await import('/src/world/layout.js'); const g = ${G}, p = g.player, B = g.carrierDeck.base;
-        for (let r = 7000; r < 20000; r += 500) for (let a = 0; a < 6.28; a += 0.4) { const x = B.x + Math.cos(a) * r, z = B.z + Math.sin(a) * r; if (sdfWorld(x, z) > 200) { p.x = x; p.z = z; g.world.buildAllNow(x, z); g.rig.snap(p); return 1; } }
-        return 0; })()`);
-      ok(away, 'no open water 7 km or more from the carrier to try the call from');
+        for (let r = 7000; r < 20000; r += 500) for (let a = 0; a < 6.28; a += 0.4) { const x = B.x + Math.cos(a) * r, z = B.z + Math.sin(a) * r; if (sdfWorld(x, z) > 55) { p.x = x; p.z = z; g.world.buildAllNow(x, z); g.rig.snap(p); return 1; } }
+        let best = -1e9; for (let r = 7000; r < 20000; r += 500) for (let a = 0; a < 6.28; a += 0.4) best = Math.max(best, sdfWorld(B.x + Math.cos(a) * r, B.z + Math.sin(a) * r));
+        return JSON.stringify({ base: [Math.round(B.x), Math.round(B.z)], best: Math.round(best), type: p.type }); })()`);
+      ok(away === 1, `no open water 7 km or more from the carrier to try the call from: ${away}`);
       await sleep(500);
+      // the carrier you left: on the map, and (well off the minimap) the arrow up top points back to it
+      const home = JSON.parse(await page.ev(`(() => { const g = ${G}, $ = (id) => document.getElementById(id), B = g.carrierDeck.base;
+        return JSON.stringify({ mark: g._markers().some((m) => m.kind === 'carrier' && m.x === B.x && m.z === B.z), lead: !$('lead').classList.contains('hidden'), title: $('lead-title').textContent, sub: $('lead-sub').textContent }); })()`));
+      ok(home.mark && home.lead && home.title === 'Your carrier' && /within 6 km/.test(home.sub), `flying the jet, the carrier should be on the map with the arrow pointing back to it: ${j(home)}`);
       let called = false;
       for (let k = 0; k < 8 && !called; k++) {
         await page.ev(`(${G}.player.heading = ${k} * Math.PI / 4, ${G}.action('ability'), 1)`);
@@ -836,6 +842,31 @@ export const CHECKS = [
     await page.waitFor(async () => !(await boatState(page)).flying, 60000, 'the helicopter to land');
     await reset(page);
   }],
+  ['the fruit boat: E sets a route to the nearest buyer; there the route ends and the prompt offers the E to sell', async (page) => {
+    const st = () => page.ev(`JSON.stringify({ lead: ${G}.marketLead, prompt: document.getElementById('prompt').classList.contains('hidden') ? '' : document.getElementById('prompt').innerText, earned: ${G}.jobs.earned })`).then(JSON.parse);
+    // somewhere in the city not already alongside a buyer (there E would sell at once), with a full hold
+    let s = null;
+    for (const at of ['grand', 'campo', 'bridge', 'cathedral']) {
+      await teleport(page, at);
+      await page.ev(`(${G}.setBoat('market'), ${G}.abilities.stall = null, 1)`);
+      await sleep(800);
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await sleep(500);
+      s = await st();
+      if (s.lead) break;
+    }
+    ok(s.lead && Number.isFinite(s.lead.x), `E should set a route to a buyer: ${j(s)}`);
+    // there (put alongside it), stopped: the route gone, the prompt offering the sale
+    await page.ev(`(() => { const p = ${G}.player, L = ${G}.marketLead; p.x = L.x; p.z = L.z; p.vx = p.vz = 0; return 1; })()`);
+    await sleep(1200);
+    s = await st();
+    ok(!s.lead && /Sell 12 crates/.test(s.prompt), `alongside, the route should end and the prompt offer the sale: ${j(s)}`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(1000);
+    const s2 = await st();
+    ok(s2.earned > s.earned && /Sold out/.test(s2.prompt), `E should sell the lot, the prompt then saying sold out: ${j(s2)}`);
+    await reset(page);
+  }],
   ['a town job: the painted village market, closed then open', async (page) => {
     await reset(page);
     await page.ev(`(${G}.setBoat('runabout'), ${G}.teleport('paintedVillage'), 1)`);
@@ -913,6 +944,14 @@ export const CHECKS = [
       const t1 = await page.ev(`(${G}.traffic.boats[0] || {}).x`);
       ok(t0 !== t1, `the world stopped for a menu in a shared world (traffic at ${t0} then ${t1})`);
       await page.ev(`(${G}.ui.closeMenu(), 1)`);
+      // the tab hidden (faked: the drawing loop stopped, as the browser stops it): the world still goes on
+      await page.ev(`(() => { const g = ${G}; window.__hid = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => !!window.__hid });
+        g.renderer.setAnimationLoop(null); document.dispatchEvent(new Event('visibilitychange')); return 1; })()`);
+      const h0 = await page.ev(`(${G}.traffic.boats[0] || {}).x`);
+      await sleep(1500);
+      const hid = JSON.parse(await page.ev(`JSON.stringify({ x: (${G}.traffic.boats[0] || {}).x, worker: !!${G}._behind })`));
+      await page.ev(`(() => { const g = ${G}; window.__hid = false; document.dispatchEvent(new Event('visibilitychange')); g.renderer.setAnimationLoop(() => g.frame()); return 1; })()`);
+      ok(hid.worker && hid.x !== h0 && !(await page.ev(`!!${G}._behind`)), `a hidden tab stopped the shared world: ${j({ h0, ...hid })}`);
       ok(got.some((m) => m.t === 's') && got.some((m) => m.t === 'look' && m.look.type === 'dinghy'), 'the bot never heard the game’s boat');
       // a bump: the bot parks right on you, and your boat eases off it
       for (let i = 0; i < 15; i++) { say({ t: 's', d: [p0.x, p0.z, p0.h + 1.2, 0, 0, 0, 0] }); await sleep(100); }

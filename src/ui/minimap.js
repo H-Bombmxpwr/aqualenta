@@ -28,7 +28,7 @@ export function islandName(isl) {
   return (isl.kind === 'huge' ? 'Isola Grande di ' : isl.kind === 'rock' ? 'Scoglio ' : 'Isola ') + w;
 }
 
-const RANGE = 180; // metres from centre to edge
+export const RANGE = 180; // metres from centre to edge
 const TILE = 192, STEP = 4; // region land: contoured in world-space tiles (m), sampled every STEP m
 // each region kind has its own colour on the map (no labels)
 const KIND_COL = {
@@ -644,6 +644,11 @@ export class Minimap {
         g.strokeStyle = PAL.view; g.lineWidth = 2;
         g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.stroke();
         g.fillStyle = PAL.view; g.beginPath(); g.arc(x, y, 1.4, 0, Math.PI * 2); g.fill();
+      } else if (m.kind === 'carrier') {
+        // your carrier, left behind while you fly its jet: a slate disc with its white flight deck
+        g.fillStyle = '#56636c'; g.strokeStyle = '#f4f1ea'; g.lineWidth = 1.4;
+        g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = '#f4f1ea'; g.fillRect(x - 1.3, y - 4, 2.6, 8);
       } else if (m.kind === 'fruit') {
         // a fruit stand: a little striped awning
         g.fillStyle = '#f4f1ea'; g.strokeStyle = '#3a1a14'; g.lineWidth = 1.2;

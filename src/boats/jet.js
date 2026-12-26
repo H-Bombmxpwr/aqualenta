@@ -18,7 +18,7 @@ const MIN_V = 90, CRUISE_V = 278, AB_V = 402; // m/s: slowest (175 kn), full thr
 const APPROACH_V = 80; // m/s (155 kn) over the wire
 const SLOW_K = 0.07; // 1/s: on the way in, m/s of speed kept per m still to go (flat out from about 3.3 km off)
 const GLIDE = Math.tan((3.5 * Math.PI) / 180); // the glide slope's gradient
-const HOME = 6000; // m: your own carrier this near, E lands you on it where it is (no new one called up ahead)
+export const HOME = 6000; // m: your own carrier this near, E lands you on it where it is (no new one called up ahead)
 const CAT_HOLD = 1.6, CAT_A = 26; // s held in tension on the catapult; m/s² down the stroke
 const WIRE_A = 30; // m/s²: the arrestor wire's pull
 const NOZZLE_Z = -7.5;

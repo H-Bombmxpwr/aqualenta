@@ -25,7 +25,8 @@ import { CameraRig } from '../camera/cameraRig.js';
 import { Input, KEYMAP_ACTIONS, keyFor, keyName } from '../input/input.js';
 import { AudioEngine } from '../audio/audio.js';
 import { UI, fmtTime } from '../ui/ui.js';
-import { Minimap } from '../ui/minimap.js';
+import { Minimap, RANGE as MINI_RANGE } from '../ui/minimap.js';
+import { HOME } from '../boats/jet.js';
 import { Fires } from '../missions/fires.js';
 import { AirJobs } from '../missions/airJobs.js';
 import { EXTRA_OBSTACLES } from '../physics/extras.js';
@@ -975,7 +976,15 @@ export class Game {
     if (M && p.type !== 'market') this.marketLead = null;
     else if (M) {
       const dx = M.x - p.x, dz = M.z - p.z, d = Math.hypot(dx, dz);
-      return this.ui.leadUpdate({ at: [M.x, M.z], title: M.label, dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: d < 14 ? 'You’re here: stop and press E to sell' : 'Follow the gold line, then E to sell' });
+      // there: the route ends (the prompt over the helm takes over: the E to sell)
+      if (d < 16) this.marketLead = null;
+      else return this.ui.leadUpdate({ at: [M.x, M.z], title: M.label, dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: 'Follow the gold line, then E to sell' });
+    }
+    // flying the jet with your carrier off the minimap: the arrow points the way back to it (E there lands you on it)
+    const cb = p.type === 'jet' && this.carrierDeck.base;
+    if (cb) {
+      const dx = cb.x - p.x, dz = cb.z - p.z, d = Math.hypot(dx, dz);
+      if (d > MINI_RANGE) return this.ui.leadUpdate({ at: [cb.x, cb.z], title: 'Your carrier', dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: d < HOME ? 'E: land on it, flown in' : `Fly back: within ${HOME / 1000} km, E lands you on it` });
     }
     const n = this.lions.nav(this.player.x, this.player.z, this.player.heading);
     this.ui.leadUpdate(n && {
@@ -1009,16 +1018,37 @@ export class Game {
    *  or one you've joined) it all runs on, as it does for everyone else in it */
   get _shared() { return this.mp.on; }
 
+  /** start (on) or stop the worker that steps a shared world while its tab is hidden; stopping says if one ran */
+  _tickBehind(on) {
+    const w = this._behind;
+    if (!on) {
+      if (w) w.terminate();
+      this._behind = null;
+      return !!w;
+    }
+    if (w) return true;
+    try {
+      const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50);'], { type: 'text/javascript' }));
+      this._behind = new Worker(url);
+      URL.revokeObjectURL(url);
+      this._behind.onmessage = () => { if (document.hidden && this._shared) this.frame(); };
+    } catch { this._behind = null; } // (no workers here: the world waits, as it used to)
+    return !!this._behind;
+  }
+
   _onTabHidden(hidden) {
+    if (!hidden && !this._shared) this._tickBehind(false); // (left the shared world while away)
     if (this._shared) {
-      // (only the clock to catch up on coming back: the browser stops drawing a hidden tab, but your boat stays as
-      // it was, the sound plays on, and your connection is kept)
-      if (hidden) this._hiddenAt = performance.now();
-      else if (this._hiddenAt) {
+      // a shared world never stops: the browser stops drawing a hidden tab, and the game's loop with it, so a
+      // worker's timer (which the browser doesn't hold back) steps the game 20 times a second meanwhile, without
+      // drawing: your boat goes on, the others go by, the sound and the connection stay as they were
+      if (hidden) { this._hiddenAt = performance.now(); this._tickBehind(true); return; }
+      // (and should there have been no worker, the clock at least catches up on coming back)
+      if (!this._tickBehind(false) && this._hiddenAt) {
         const away = (performance.now() - this._hiddenAt) / 1000;
-        this._hiddenAt = 0;
         if (!this.mp.sky && settings.timeMode === 'cycle') this.clock = (this.clock + (away * 24) / (60 * (settings.dayMinutes || 30))) % 24;
       }
+      this._hiddenAt = 0;
       return;
     }
     const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.crashMusic.el, this.ironMusic.el, this.jawsMusic.el, this.minnowMusic.el, ...this.mp.songs.els()].filter(Boolean);
@@ -1603,7 +1633,7 @@ export class Game {
       // cells past the fog's far edge would only draw fog colour: skip them (a few times a second)
       this._cullT = (this._cullT || 0) - dt;
       if (this._cullT <= 0) { this._cullT = 0.25; this.world.cull(this.camera.position, fog); }
-      this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.reach - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0, this.world.leadWorld);
+      this.farLod.update(pgx, pgz, fog > base * 1.15 ? fog + 100 : 0, this.world.cells);
     }
     wind.storm = Math.min(1, (this.player.chop || 0) * 1.3); // (a storm blows a gale for the sailboat)
     this.water.update(paused ? 0 : dt, this.camera.position, Math.min(1, this.player.sea + this.player.chop * 0.9), Math.min(1, (this.player.chop || 0) * 1.3));
@@ -1707,6 +1737,7 @@ export class Game {
       // (and gets the zoomed-out big map ready in the background)
       if (!this.bigMap) this.minimap.warm(this.player, qualityLevel() === 0 ? 0.8 : 1.5);
     }
+    if (document.hidden) return; // (stepped behind a hidden tab, in a shared world: nothing to draw)
     // photos show the place, not the game's markers (the viewpoint ring and its camera, beams, gates)
     const clean = this.photo.active || !!this._snapCb;
     const restore = clean ? this.jobs.hideMarkers() : null;

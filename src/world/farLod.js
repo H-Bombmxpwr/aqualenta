@@ -1,35 +1,47 @@
 // Low-detail distant scenery, shown only when the fog is pushed back (around
 // the giant islands, and up in the air): the city as blocks of simple houses with lanes between, their roofs in
 // shades of terracotta, a bell tower here and there; and the
-// giant islands as coarse terrain with a raised forest canopy and town roofs.
-// Built in chunks of 8 x 8 cells, a chunk or two per frame. A hole is cut
-// (in the shader) where the full-detail cells are, so the two never overlap.
+// islands as coarse terrain, the giants with a raised forest canopy and town roofs.
+// Built in chunks of 8 x 8 cells, a chunk or two per frame. The shader drops it cell by cell wherever a
+// full-detail cell stands (the mask below), so the two never overlap and never leave a gap.
 import * as THREE from 'three';
-import { hash } from '../core/rng.js';
+import { hash, vnoise } from '../core/rng.js';
 import { S, slab } from './layout.js';
 import { MeshBuilder, col, shade, shades } from './meshbuilder.js';
-import { hugeNear, islandHeight, forestAt } from './islandLayout.js';
+import { islandsNear, islandHeight, forestAt } from './islandLayout.js';
 import { groundColour } from './islands.js';
+import { regionLand, regionsNear } from './regions/index.js';
 
 const CH = 8; // cells per chunk side
 const WALLS = shades(['#e2c9a0', '#d9a77f', '#e8d5b5', '#cf8f66', '#e6c08c', '#d4b28c']);
 const ROOF = col('#b5624a'), CANOPY = col('#34502f'), CANOPY2 = col('#2c4530'), TOWN_ROOF = col('#b8664c');
+// a region's land seen from afar: broad patches of field in the islands' colours, a sandy shore, its works stone
+const FIELDS = [col('#cdb56a'), col('#8c9f4e'), col('#7d8f45'), col('#97a068')], SHORE = col('#dcc89c'), WORKS = col('#b3ab9c');
+// the cells round the boat the full-detail city may have built, as a mask (one texel a cell): the far scenery
+// gives way exactly where a detailed cell stands, cell by cell. (It used to cut round holes, which left rings of
+// bare ground and water wherever the circle and the square cells inside it didn't meet, as up in the rocket plane.)
+const MASK_N = 64;
 
 export class FarLod {
   constructor(scene) {
     this.scene = scene;
     this.chunks = new Map();
-    // two holes: round the boat and round the point ahead the detailed city is built about (world.js)
-    this.uniforms = { uHoleC: { value: new THREE.Vector2() }, uHoleC2: { value: new THREE.Vector2() }, uHoleR: { value: 0 } };
+    this.mask = new Uint8Array(MASK_N * MASK_N);
+    const tex = new THREE.DataTexture(this.mask, MASK_N, MASK_N, THREE.RedFormat, THREE.UnsignedByteType);
+    tex.magFilter = tex.minFilter = THREE.NearestFilter;
+    this.maskTex = tex;
+    this.uniforms = { uMask: { value: tex }, uMaskO: { value: new THREE.Vector2() } };
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.uniforms);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vFarXZ;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFarXZ = (modelMatrix * vec4(position, 1.0)).xz;');
+        .replace('#include <common>', '#include <common>\nattribute vec2 aCell;\nvarying vec2 vCell;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCell = aCell;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vFarXZ;\nuniform vec2 uHoleC;\nuniform vec2 uHoleC2;\nuniform float uHoleR;')
-        .replace('void main() {', 'void main() {\n  if (distance(vFarXZ, uHoleC) < uHoleR || distance(vFarXZ, uHoleC2) < uHoleR) discard;');
+        .replace('#include <common>', `#include <common>\nvarying vec2 vCell;\nuniform sampler2D uMask;\nuniform vec2 uMaskO;`)
+        .replace('void main() {', `void main() {
+  vec2 mc = (floor(vCell + 0.5) - uMaskO + 0.5) / ${MASK_N}.0;
+  if (mc.x > 0.0 && mc.x < 1.0 && mc.y > 0.0 && mc.y < 1.0 && texture2D(uMask, mc).r > 0.5) discard;`);
     };
   }
 
@@ -46,13 +58,11 @@ export class FarLod {
   }
 
   /**
-   * gx, gz: the player in grid space; x, z in world space; holeR: radius (m) of
-   * the full-detail area; far: how far to show (0 hides everything)
+   * gx, gz: the player in grid space; far: how far to show (0 hides everything); cells: the full-detail
+   * city's cells (world.js), which the far scenery gives way to
    */
-  update(gx, gz, x, z, holeR, far, lead = null) {
-    this.uniforms.uHoleC.value.set(x, z);
-    this.uniforms.uHoleC2.value.set(...(lead || [x, z]));
-    this.uniforms.uHoleR.value = holeR;
+  update(gx, gz, far, cells) {
+    if (far > 0) this._mask(gx, gz, cells);
     const want = new Set();
     if (far > 0) {
       const I = Math.floor(gx / (CH * S)), J = Math.floor(gz / (CH * S));
@@ -75,11 +85,28 @@ export class FarLod {
     if (best) this.chunks.set(best[2], this._build(best[0], best[1]));
   }
 
+  /** mark the detailed cells round (gx, gz) in the mask (sent to the GPU only when it changes) */
+  _mask(gx, gz, cells) {
+    const i0 = Math.floor(gx / S) - MASK_N / 2, j0 = Math.floor(gz / S) - MASK_N / 2;
+    const m = this._next || (this._next = new Uint8Array(MASK_N * MASK_N));
+    m.fill(0);
+    for (const c of cells.values()) {
+      const u = c.ci - i0, v = c.cj - j0;
+      if (c.shown !== false && u >= 0 && v >= 0 && u < MASK_N && v < MASK_N) m[v * MASK_N + u] = 255;
+    }
+    const O = this.uniforms.uMaskO.value;
+    if (O.x === i0 && O.y === j0 && m.every((b, k) => b === this.mask[k])) return;
+    this.mask.set(m);
+    O.set(i0, j0);
+    this.maskTex.needsUpdate = true;
+  }
+
   _build(A, B) {
-    const b = new MeshBuilder(true);
+    const b = new MeshBuilder(true), runs = []; // (runs: where each cell's vertices start, to tag them with it)
     for (let i = 0; i < CH; i++)
       for (let j = 0; j < CH; j++) {
         const ci = A * CH + i, cj = B * CH + j;
+        runs.push([b.pos.length / 3, ci, cj]);
         const s = slab(ci, cj);
         if (s) {
           // a block of houses, 2 x 2 or 3 x 3 of them with lanes between, each its own height, wall and roof
@@ -102,18 +129,54 @@ export class FarLod {
           continue;
         }
         const mx = (ci + 0.5) * S, mz = (cj + 0.5) * S;
-        for (const isl of hugeNear(mx, mz)) {
+        // every island, the ordinary ones too: they were left to the detailed cells alone, so from the air they
+        // only came into being close by, cut off square at the edge of the detail
+        for (const isl of islandsNear(mx, mz, 1)) {
           if (Math.hypot(mx - isl.cx, mz - isl.cz) > isl.R * 1.12 + S) continue;
           this._terrain(b, isl, ci, cj);
         }
+        // and the regions' own land (the river locks' farmland, the towns, the works), as plain ground
+        if (regionsNear(mx, mz, S).length) this._regionGround(b, ci, cj);
       }
     if (b.empty) return { mesh: null };
-    const mesh = new THREE.Mesh(b.build(), this.mat);
+    // every vertex knows its cell, so the shader can drop it where the detailed city stands
+    const geo = b.build(), nv = b.pos.length / 3, cell = new Float32Array(nv * 2);
+    runs.forEach(([v0, ci, cj], k) => {
+      const v1 = k + 1 < runs.length ? runs[k + 1][0] : nv;
+      for (let v = v0; v < v1; v++) { cell[v * 2] = ci; cell[v * 2 + 1] = cj; }
+    });
+    geo.setAttribute('aCell', new THREE.BufferAttribute(cell, 2));
+    const mesh = new THREE.Mesh(geo, this.mat);
     mesh.matrixAutoUpdate = false;
     this.scene.add(mesh);
     return { mesh };
   }
 
+  // a region's land for one cell, flat and plain at this distance: fields on its land, stone on its works (quays,
+  // dikes, walls), sloping down under the water at the shore, as coarse as the islands' (3 x 3 quads)
+  _regionGround(b, ci, cj) {
+    const n = 3, st = S / n, x0 = ci * S, z0 = cj * S, V = [];
+    let land = false;
+    for (let a = 0; a <= n; a++) {
+      V.push([]);
+      for (let c = 0; c <= n; c++) {
+        const x = x0 + a * st, z = z0 + c * st, k = regionLand(x, z);
+        if (k) land = true;
+        V[a].push([x, k ? 0.9 : -1.5, z, k]);
+      }
+    }
+    if (!land) return;
+    for (let a = 0; a < n; a++)
+      for (let c = 0; c < n; c++) {
+        const p = V[a][c], q = V[a + 1][c], r = V[a + 1][c + 1], u = V[a][c + 1], ks = [p[3], q[3], r[3], u[3]];
+        if (!ks.some(Boolean)) continue;
+        // one colour a quad: works, the shore (a corner in the water), or the field this patch falls in
+        const mx = (p[0] + r[0]) / 2, mz = (p[2] + r[2]) / 2, f = (vnoise(mx / 110, mz / 110, 9541) + 1) / 2;
+        const k = ks.includes(2) ? WORKS : !ks.every(Boolean) ? SHORE : FIELDS[Math.min(3, Math.floor(f * 4))];
+        b.tri(p, u, r, k, [0, 1, 0]);
+        b.tri(p, r, q, k, [0, 1, 0]);
+      }
+  }
   // coarse island terrain for one cell: 3 x 3 quads, with the forest canopy and
   // the towns' roofs raised as a surface over the ground
   _terrain(b, isl, ci, cj) {
@@ -126,7 +189,7 @@ export class FarLod {
         const x = x0 + a * st, z = z0 + c * st;
         let y = islandHeight(isl, x, z);
         let kind = 0;
-        if (y > 0.9) {
+        if (y > 0.9 && isl.kind === 'huge') { // (the giants' towns and forests, raised as a surface)
           if (isl.towns.some((T) => Math.hypot(x - T.x, z - T.z) < T.r * 0.95)) { y += 9; kind = 2; }
           else if (forestAt(isl, x, z, y) > 0.5) { y += 11; kind = 1; }
         }

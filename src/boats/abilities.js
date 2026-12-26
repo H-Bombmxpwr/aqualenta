@@ -72,6 +72,7 @@ export const QUIRKS = {
 };
 
 const RESTOCK = 20; // s: the fruit boat packs another crate
+const SELL_D = 16; // m: as close to a buyer as the fruit boat sells from (and where its route there ends)
 const STOP_NAMES = ['Molo Grande', 'Ponte dei Mercanti', 'Belle Arti', 'San Fosco', 'Ca’ Dorata', 'Cantieri', 'Giardinetti', 'San Tobia', 'Madonna del Porto', 'Riva delle Chiatte'];
 
 export class Abilities {
@@ -150,7 +151,20 @@ export class Abilities {
   /** what the special boat wants to say on the prompt pill, if anything */
   get prompt() {
     const s = this.special;
-    return s && s.msg ? { text: s.msg, key: !!s.msgKey } : null;
+    if (s && s.msg) return { text: s.msg, key: !!s.msgKey };
+    return this.g.player.type === 'market' ? this._sellPrompt(this.g.player) : null;
+  }
+
+  /** the fruit boat alongside a buyer: the E to sell (or why not yet). The buyer looked up a couple of times a second */
+  _sellPrompt(p) {
+    const now = performance.now();
+    if (!this._buyerAt || now - this._buyerAt > 400) { this._buyerAt = now; this._buyer = this._nearBuyer(p); }
+    const near = this._buyer;
+    if (!near || Math.hypot(near.x - p.x, near.z - p.z) >= SELL_D) return null;
+    const st = this.stall || (this.stall = { crates: 12, t: 0 });
+    if (st.crates <= 0) return { text: `Sold out: the next crate is packed in ${Math.ceil(RESTOCK - st.t)} s`, key: false };
+    if (p.speed > 1.5) return { text: `Slow down alongside the ${near.label} to sell`, key: false };
+    return { text: `Sell ${st.crates} crate${st.crates > 1 ? 's' : ''} to the ${near.label}`, key: true };
   }
 
   trigger(p) {
@@ -188,7 +202,7 @@ export class Abilities {
         const near = this._nearBuyer(p);
         if (!near) return ui.toast('No café or market stand anywhere near: try the city canals', 3000);
         // alongside a café terrace or a market stand: the whole load goes at once
-        if (near.d < 16) {
+        if (near.d < SELL_D) {
           if (p.speed > 1.5) return ui.toast(`Stop alongside the ${near.label} to sell`, 2200);
           if (st.crates <= 0) return ui.toast(`Sold out! A crate is packed every ${RESTOCK} s (next in ${Math.ceil(RESTOCK - st.t)} s)`, 2600);
           const morning = cityPhase(g.clock).id === 'market';
@@ -200,12 +214,12 @@ export class Abilities {
           g.jobs.earn(eur);
           g.audio.chime(3);
           g.marketLead = null;
-          ui.toast(`🍑 Sold all ${n} crate${n > 1 ? 's' : ''} to the ${near.label}! +€${eur}${morning ? ' (market morning: half as much again)' : ''}. The hold restocks a crate every ${RESTOCK} s`, 4500);
+          ui.toast(`Sold all ${n} crate${n > 1 ? 's' : ''} to the ${near.label}! +€${eur}${morning ? ' (market morning: half as much again)' : ''}. The hold restocks a crate every ${RESTOCK} s`, 4500);
           return;
         }
         // anywhere else: off to the nearest one, with the arrow and the route line
         g.marketLead = { x: near.x, z: near.z, label: near.label[0].toUpperCase() + near.label.slice(1) };
-        ui.toast(`🍑 The nearest buyer is a ${near.label}, ${Math.round(near.d)} m away: follow the arrow and the gold line, then E to sell the lot`, 4000);
+        ui.toast(`The nearest buyer is a ${near.label}, ${Math.round(near.d)} m away: follow the arrow and the gold line, then E to sell the lot`, 4000);
         return;
       }
       case 'siren':
