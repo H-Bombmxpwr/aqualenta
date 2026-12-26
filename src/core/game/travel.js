@@ -60,14 +60,15 @@ export const travelMethods = {
     // a 104 m barge can't go up a canal: swap back to the usual boat for city spots
     if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo', 'grand', 'fishingTown', 'paintedVillage', 'glassworks', 'riverLocks', 'arsenale', 'fishFarms'].includes(kind)) this.setBoat(this.homeBoat);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
-    p.place(spot.x, spot.z, spot.heading);
+    const [x, z] = this.attractions.clearOf(spot.x, spot.z, (p.spec.halfBeam || 1) + 9); // (not down in a game's ring)
+    p.place(x, z, spot.heading);
     this._musicJump();
     this.abilities._skierOff();
     p.throttle = 0;
     p.updateVisual(0);
     this.wakes.forEach((w) => w.clear());
     this.spray.clear();
-    this.world.buildAllNow(spot.x, spot.z);
+    this.world.buildAllNow(x, z);
     this.rig.snap(p);
     if (spot.name) { this._regionHere = spot.region && spot.region.id; return this._paid(fee, REGION_KINDS[kind].label, 2600); }
     this._paid(fee, { lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
@@ -146,6 +147,7 @@ export const travelMethods = {
       S.flying = S.landing = S.onLand = false; S.alt = S.climb = 0;
       p.lift = 0; p.noWalls = false; p.fixedAttitude = false; p.camExtra = 0; p.pitch = p.roll = 0;
     }
+    [x, z] = this.attractions.clearOf(x, z, (p.spec.halfBeam || 1) + 3);
     p.place(x, z, heading);
     this._musicJump();
     this.abilities._skierOff();

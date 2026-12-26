@@ -1,26 +1,33 @@
-// The fishing town: its trawler, one of the painted-sail boats, with a net over the stern. Gulls wheel over the shoals in
-// the lagoon off the town: shoot the net (E), drag it slowly through under the birds and it fills. The fuller it is the
-// more it holds you back, and past what the warps will bear it tears and the lot is gone: haul it (E again) before that.
-// Sell the catch on the scales at the fish market's pontoon, where you came aboard.
+// The fishing town: its trawler, one of the painted-sail boats, with a net over the stern (trawlNet.js). Gulls wheel over the
+// shoals in the lagoon off the town: let the net out (E), drag it slowly through under the birds and it fills. The fuller it
+// is the more it holds you back, and past what the warps will bear it tears and the lot is gone: haul it (E again) before
+// that. Sell whenever you like (J): the scales at the fish market's pontoon, where you came aboard, pay the full price; a
+// dealer's launch anywhere else, three quarters of it.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { hash } from '../core/rng.js';
 import { CELL } from '../world/regions/kit.js';
-import { toWorld, sdfWorld, openWater, clamp, wrap, free, flock, wheel, seaY } from './game.js';
+import { toWorld, sdfWorld, openWater, clamp, wrap, free, flock, wheel, seaY, deck } from './game.js';
 import { Loan } from './vehicles.js';
+import { TrawlNet, TOW, TAIL } from './trawlNet.js';
 
 const BREAK = 900, HEAVY = 620; // kg: what the net bears, and when it starts to groan
 const HOLD = 2400; // kg the boat carries
-const TOW = 19; // m of warp behind the stern
+const PAY = 9; // m a second the net goes out over the stern, and comes in
 const REACH = 15; // m: how near a shoal's middle the net's mouth has to pass
-const PRICE = 0.28; // € a kilo
+const PRICE = 0.28, AFLOAT = 0.75; // € a kilo on the scales, and how much of that you get anywhere else
 const SHOALS = 4;
 
 export class Trawler extends Loan {
   static id = 'trawler';
   static kind = 'fishingTown';
   static vehicle = 'trawler';
-  static verb = 'Take the trawler out for a drag';
+  static verb = 'Take the trawler out fishing';
+  static how = { goal: 'The gulls show where the fish are. Let the net out by them and drive slowly through: it hangs well behind you. The fuller it is, the harder it pulls, and at 900 kg it tears.', keys: [
+    ['E', 'let the net out; haul it in'],
+    ['J', 'sell the catch, at any time (full price at the market, three quarters elsewhere)'],
+    ['W S A D', 'drive'],
+  ] };
 
   static place(reg) {
     const end = reg.h(7) < 0.5 ? -1 : 1, line = reg.l0 * CELL, c = reg.axis === 0 ? reg.cz : reg.cx;
@@ -35,6 +42,8 @@ export class Trawler extends Loan {
     }
     return { x: q.x, z: q.z, h, start: { x: sx, z: sz, h: Math.atan2(ox - sx, oz - sz) }, grounds };
   }
+
+  static solids(P) { return deck(P.x + Math.cos(P.h) * 11, P.z - Math.sin(P.h) * 11, P.h - Math.PI / 2, 11, 5.2); }
 
   static scenery(g, place) {
     const root = new THREE.Group();
@@ -75,14 +84,15 @@ export class Trawler extends Loan {
     return S;
   }
 
-  /** the net as it's towed: its corks in a curve on the water, the bag of it dark beneath */
-  static prop(g) {
-    const b = new MeshBuilder(false), root = new THREE.Group();
-    for (let k = 0; k < 11; k++) { const q = (k / 10) * 2 - 1, x = q * 6.2, z = -7 * (1 - q * q) ** 0.8; b.dome(x, z, -0.05, 0.26, col(k % 2 ? '#f0602a' : '#f2e9d2'), 7, 2); }
-    for (const s of [-1, 1]) { b.cyl(s * 6.2, 0.4, -0.2, 0.9, 0.09, 0.09, 6, col('#6a4c30')); b.box(s * 6.2 - 0.1, -0.5, -0.4, s * 6.2 + 0.1, 0.15, 1.1, col('#4a3a2a')); }
-    const bag = new THREE.Mesh(new THREE.ConeGeometry(5.6, 13, 14, 5, true).rotateX(-Math.PI / 2).scale(1, 0.28, 1).translate(0, -1.7, -5), new THREE.MeshBasicMaterial({ color: 0x4d5b3c, wireframe: true, transparent: true, opacity: 0.55, depthWrite: false }));
-    root.add(new THREE.Mesh(b.build(), g.boatMat), bag);
-    return root;
+  /** the net as it's towed */
+  static prop(g) { return new TrawlNet(g).root; }
+  /** another player's: how it's swung and how full it is come in place of its pitch and roll (pose), its warps to where a
+   *  stern would be */
+  static posed(q) {
+    const swing = q.rotation.x * 10, full = q.rotation.z, now = performance.now(), N = q.userData.net;
+    q.rotation.set(0, q.rotation.y, 0);
+    N.set(Math.min(0.1, (now - (N.at || now)) / 1000), [[-1, 3.1, TOW], [1, 3.1, TOW]], 1, swing, full);
+    N.at = now;
   }
   static heard(g, n, at) { if (n === 1) g.audio.splash(0, at); else if (n === 2) g.audio.bump(0.7, at); }
 
@@ -92,50 +102,68 @@ export class Trawler extends Loan {
     this.net = 'in'; // 'out' (towed), 'up' (being hauled)
     this.kg = 0; this.fish = 0; this.sold = 0; // in the net; aboard; € so far
     this.groan = 0;
+    this.paid = this.far = this.swing = 0; // m of net in the water, of warp behind it; m its tail lies to one side
   }
 
   start() {
     super.start();
     const g = this.g, p = g.player;
     this.prop = Trawler.prop(g); this.prop.visible = false;
-    this.warps = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)), new THREE.LineBasicMaterial({ color: 0x4a3b28 }));
-    this.warps.frustumCulled = false; this.warps.visible = false;
-    g.scene.add(this.prop, this.warps);
+    g.scene.add(this.prop);
+    this.block = new THREE.Vector3();
     this.heap = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1, 9).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0xb9c6cc, flatShading: true }));
-    this.heap.position.set(0, 0.85, 1.9); this.heap.visible = false;
+    this.heap.position.set(0, 0.62, 1.9); this.heap.visible = false;
     p.tilt.add(this.heap);
-    this.say('The gulls know where the fish are. Over a shoal, E shoots the net; drag it slowly, and E again hauls it before it’s too heavy');
+    this.say('Follow the arrow to the gulls: the fish are under them. Let the net out there, and drive slowly on through', 5200);
   }
 
   get atMarket() { const p = this.g.player; return Math.hypot(p.x - this.place.x, p.z - this.place.z) < 13; }
 
   press() {
-    const p = this.g.player;
     if (this.net === 'out') { this.net = 'up'; this.sound(2); return; }
     if (this.net === 'up') return;
-    if (this.fish && this.atMarket) return p.speed > 1.8 ? this.say('Stop by the scales to sell', 1500) : this._sell();
-    if (this.fish >= HOLD) return this.say('The hold’s full: sell it at the market first', 2000);
-    this.net = 'out'; this.kg = 0; this.far = 3;
-    const [x, z] = this._astern(this.far);
+    if (this.fish >= HOLD) return this.say('The hold’s full: sell the catch first (J)', 2000);
+    this.net = 'out'; this.kg = 0; this.far = 1; this.paid = 0;
+    const [x, z] = this._astern(this.far), p = this.g.player;
     this.nx = x; this.nz = z; this.nh = p.heading;
+    [this.tx, this.tz] = this._astern(this.far + 1);
     this.sound(1);
   }
+
+  /** J: sell what's in the hold, wherever you are */
+  alt() {
+    if (!this.fish) return this.say('Nothing in the hold to sell yet', 1500);
+    this._sell();
+  }
+  /** what the hold would fetch here, € */
+  get worth() { return Math.round(this.fish * PRICE * (this.atMarket ? 1 : AFLOAT)); }
 
   _astern(d) { const p = this.g.player; return [p.x - Math.sin(p.heading) * (5 + d), p.z - Math.cos(p.heading) * (5 + d)]; }
 
   update(dt) {
     const g = this.g, p = g.player, towed = this.net !== 'in';
-    this.prop.visible = this.warps.visible = towed;
+    this.prop.visible = towed;
     this.heap.visible = this.fish > 0;
     this.heap.scale.setScalar(0.35 + 0.65 * Math.min(1, this.fish / HOLD));
+    p.camExtra = (p.camExtra || 0) + ((towed ? 9 : 0) - (p.camExtra || 0)) * Math.min(1, dt * 1.5); // (back a little, to see the net)
     if (!towed) return;
-    this.far = this.net === 'out' ? Math.min(TOW, this.far + 5 * dt) : this.far - (6.5 - 3 * Math.min(1, this.kg / BREAK)) * dt;
-    // it follows its warps, as anything towed does
+    // over the stern it goes, the bag of it first and then the warps; hauled, the warps first
+    if (this.net === 'out') { if (this.paid < TAIL) this.paid = Math.min(TAIL, this.paid + PAY * dt); else this.far = Math.min(TOW, this.far + PAY * 0.7 * dt); }
+    else { const d = (PAY - 4 * Math.min(1, this.kg / BREAK)) * dt; if (this.far > 1) this.far -= d; else this.paid -= d * 1.4; }
+    // it follows its warps, as anything towed does, and the tail of it follows the doors
     const [sx, sz] = this._astern(0), dx = this.nx - sx, dz = this.nz - sz, d = Math.hypot(dx, dz) || 1, far = Math.max(1, this.far);
     if (d > far) { this.nx = sx + (dx / d) * far; this.nz = sz + (dz / d) * far; }
+    const long = Math.max(1, this.paid), ex = this.tx - this.nx, ez = this.tz - this.nz, e = Math.hypot(ex, ez) || 1, pull = e > long ? long / e : 1;
+    this.tx = this.nx + ex * pull; this.tz = this.nz + ez * pull;
     this.nh += wrap(Math.atan2(sx - this.nx, sz - this.nz) - this.nh) * Math.min(1, dt * 3);
-    this.prop.position.set(this.nx, seaY(), this.nz); this.prop.rotation.y = this.nh;
-    this._warp(sx, sz);
+    const c = Math.cos(this.nh), s = Math.sin(this.nh);
+    this.swing = clamp(ex * pull * c - ez * pull * s, -10, 10);
+    this.prop.position.set(this.nx, seaY(), this.nz); this.prop.rotation.set(0, this.nh, 0);
+    p.tilt.updateWorldMatrix(true, false);
+    const ends = [-1, 1].map((k) => { const B = p.tilt.localToWorld(this.block.set(k, 3.05, -4.95)), X = B.x - this.nx, Z = B.z - this.nz; return [X * c - Z * s, B.y - seaY(), X * s + Z * c]; });
+    this.prop.userData.net.set(dt, ends, this.paid / TAIL, this.swing, this.full);
+    // the doors shear through the water
+    if (p.speed > 1.5 && this.far > 6 && (this.wash = (this.wash || 0) - dt) < 0) { this.wash = 0.22; for (const k of [-3, 3]) g.spray.burst(this.nx + c * k, this.nz - s * k, 0, 0, 0.35); }
     const v = p.speed;
     if (this.net === 'out') {
       this._fill(dt, v);
@@ -143,10 +171,13 @@ export class Trawler extends Loan {
       const drag = Math.max(0, 1 - dt * (0.06 + 0.4 * load)); p.vx *= drag; p.vz *= drag;
       if (this.kg > HEAVY && (this.groan -= dt) < 0) { this.groan = 1.3; this.sound(2); g.rig.addShake(0.08); }
       if (this.kg > BREAK) this._tear();
-    } else if (this.far <= 0.5) this._aboard();
+    } else if (this.paid <= 0) this._aboard();
   }
 
+  get full() { return Math.min(1.1, this.kg / BREAK); }
+
   _fill(dt, v) {
+    if (this.paid < TAIL) return;
     for (const s of this.S.shoals) {
       const d = Math.hypot(s.x - this.nx, s.z - this.nz);
       if (d > REACH || v < 0.6) continue;
@@ -154,12 +185,6 @@ export class Trawler extends Loan {
       s.kg -= kg; this.kg += kg;
       if (s.kg < 25) { free(s.glint, this.g); this.S.shoals.splice(this.S.shoals.indexOf(s), 1); this.S.stir(); break; }
     }
-  }
-
-  _warp(sx, sz) {
-    const p = this.g.player, A = this.warps.geometry.attributes.position, y = seaY(), c = Math.cos(this.nh), s = Math.sin(this.nh), hc = Math.cos(p.heading), hs = Math.sin(p.heading);
-    [-1, 1].forEach((k, i) => { A.setXYZ(i * 2, sx + hc * k, y + 3.2, sz - hs * k); A.setXYZ(i * 2 + 1, this.nx + c * 6.2 * k, y + 0.7, this.nz - s * 6.2 * k); });
-    A.needsUpdate = true;
   }
 
   _tear() {
@@ -178,41 +203,51 @@ export class Trawler extends Loan {
     this.sound(1);
     if (kg < 5) return this.say('An empty net, and one old boot. Try under the gulls', 2600);
     this.g.audio.chime(3);
-    this.say(`${kg} kg aboard${kg > 600 ? ', a fine haul' : ''}. ${this.fish} kg in all: sell it at the fish market, or go round again`, 3600);
+    this.say(`${kg} kg aboard${kg > 600 ? ', a fine haul' : ''}. Go round again, or sell it (J)`, 3000);
   }
 
   _sell() {
-    const kg = this.fish, eur = Math.round(kg * PRICE), [better, top] = this.best(kg);
+    const kg = this.fish, eur = this.worth, there = this.atMarket, [better, top] = this.best(kg);
     this.fish = 0; this.sold += eur;
     this.trophy();
     this.g.audio.fanfare(true);
-    this.say(`${kg} kg on the scales:${this.pay(eur)}${better ? '. Your best catch' : ` (your best: ${top} kg)`}`, 4000);
+    this.say(`${num(kg)} kg ${there ? 'on the market’s scales' : 'to a dealer’s launch'}:${this.pay(eur)}${better ? '. Your best catch' : ` (your best: ${num(top)} kg)`}`, 4000);
   }
 
   get panel() {
-    const p = this.g.player, home = this.fish > 0 && (this.net === 'in') && (this.fish > 900 || this.fish >= HOLD);
-    const list = this.S.shoals.map((s) => ({ s, d: Math.hypot(s.x - p.x, s.z - p.z) })).sort((a, b) => a.d - b.d), to = home || !list.length ? this.place : list[0].s;
-    const dx = to.x - p.x, dz = to.z - p.z;
+    const p = this.g.player, full = this.fish >= HOLD, heavy = this.kg > HEAVY, out = this.net === 'out';
+    const list = this.S.shoals.map((s) => ({ s, d: Math.hypot(s.x - p.x, s.z - p.z) })).sort((a, b) => a.d - b.d), to = full || !list.length ? this.place : list[0].s;
+    const dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz), over = !full && d < 40;
+    const [big, sub] = this.net === 'up' ? ['Hauling in', 'the net’s coming aboard']
+      : out && heavy ? ['Haul it in now!', `it tears at ${BREAK} kg`]
+      : out && p.speed < 0.6 ? ['Drive on slowly', 'a net only fills when it’s moving']
+      : out ? ['Drag it under the gulls', 'the net’s well behind you: go right through and out the other side']
+      : full ? ['Sell your catch', 'the arrow’s to the fish market']
+      : over ? ['Let the net out', 'you’re by the gulls: then drive on slowly'] : ['Find the gulls', 'the arrow’s to the nearest: the fish are under them'];
     return {
-      title: 'The trawler', big: `${Math.round(this.net === 'in' ? this.fish : this.kg)} kg`,
-      dist: Math.hypot(dx, dz), bearing: Math.atan2(dx, dz) - p.heading,
-      sub: this.net === 'up' ? 'hauling the net' : this.net === 'out' ? (this.kg > HEAVY ? 'in the net: too heavy soon' : `in the net, of ${BREAK} it’ll bear`) : `aboard · ${home ? 'to the fish market' : 'to the nearest shoal'}`,
+      title: 'The trawler', big, sub, dist: d, bearing: Math.atan2(dx, dz) - p.heading,
+      rows: [
+        { label: 'In the net', value: this.net === 'in' ? 'not out' : `${Math.round(this.kg)} of ${BREAK} kg`, bar: this.net === 'in' ? 0 : this.kg / BREAK, low: heavy },
+        { label: 'In the hold', value: `${num(this.fish)} of ${num(HOLD)} kg`, bar: this.fish / HOLD },
+      ],
     };
   }
   get hint() {
-    if (this.net === 'out') return this.kg > HEAVY ? '<kbd>E</kbd> Haul it now, before it tears' : '<kbd>E</kbd> haul the net';
-    if (this.net === 'up') return 'Hauling the net';
-    if (this.fish && this.atMarket) return `<kbd>E</kbd> Sell ${this.fish} kg of fish`;
-    return '<kbd>E</kbd> shoot the net  <kbd>T</kbd> back to your boat';
+    const net = this.net === 'out' ? `<kbd>E</kbd> ${this.kg > HEAVY ? 'Haul it in, before it tears' : 'haul the net in'}  ` : this.net === 'in' && this.fish < HOLD ? '<kbd>E</kbd> let the net out  ' : '';
+    return `${net}${this.fish ? `<kbd>J</kbd> ${this.atMarket ? 'sell at the full price' : 'sell now'}, €${num(this.worth)}  ` : ''}<kbd>T</kbd> finish`;
   }
-  get pose() { return this.net === 'in' ? null : [this.nx, 0, this.nz, this.nh, 0, 0]; }
+  get hintAction() { return this.fish ? 'fish' : null; } // (on a touch screen the pill itself sells)
+  get pose() { return this.net === 'in' ? null : [this.nx, 0, this.nz, this.nh, this.swing / 10, this.full]; }
 
   over(why) {
     if (this.fish && why !== 'teleport') this._sell(); // (the mate sells what's aboard)
-    free(this.prop, this.g); free(this.warps, this.g); free(this.heap, this.g);
+    free(this.prop, this.g); free(this.heap, this.g);
+    this.g.player.camExtra = 0;
     super.over(why);
   }
 }
+
+const num = (v) => Math.round(v).toLocaleString('en-US');
 
 /** a shoal just under the water: a dark patch, and silver backs breaking the surface */
 function shoalMesh() {

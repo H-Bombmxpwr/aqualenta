@@ -43,7 +43,7 @@ a chapel and a little jetty. Lines of **bricole**, wooden posts lashed in threes
 open water where it's shallow; where it's deeper than about 5 m a moored buoy takes the post's place (yellow
 when it carries a lamp, red when not, and red and green either side of a canal mouth). Their lamps blink after
 dark and in fog. Lighthouses stand well out in the bigger basins, never
-close to one another. Herons, cormorants and jumping fish live out there.
+close to one another; most sweep a single beam round, some two, back to back. Herons, cormorants and jumping fish live out there.
 
 **Giant islands**, some over a kilometre across, rise out of their own lagoons. They have:
 - mountains and forests
@@ -198,11 +198,11 @@ Ore dock
   Red-brown pockets full of ore run its whole length, with a chute at the foot of each down both sides. On shore
   there are heaps of ore, sidings, a brick engine shed and a water tower among firs, and a long trestle carries
   the ore train up and out along the top. The lamps make a long string of lights over the water after dark.
-  - **Loading:** bring the barge in close alongside, in line with the dock (there's a gold line round the berth on
-    each side, and a mark on the maps), stop, and press {kbd}`E`. The chutes over the hold swing down and the ore
+  - **Loading:** bring the barge into the gold box on either side of the dock (it's marked on the maps), stop
+    anywhere in it, in line with the dock, and press {kbd}`E`. Lines bring her in alongside, the chutes over the hold swing down and the ore
     comes roaring in. A loaded barge carries heaps of it in place of her crates.
   - **Selling:** with ore aboard, {kbd}`E` at the dock sells it: €600 for a full barge. The dock then needs five
-    minutes to fill its pockets again. Or tip the ore out: that pays nothing, but there's more straight away.
+    minutes to fill its pockets again: a countdown by the speed shows how long, all the while you're near. Or tip the ore out: that pays nothing, but there's more straight away.
 
 ## Teleporting
 

@@ -8,15 +8,19 @@ import { Attraction } from './game.js';
 
 function modelJetSki(b) {
   const W = col('#f4f2ec'), R = col('#e2572b'), K = col('#1f2226'), G = col('#3b4046');
+  const w = (t) => (t < 0.55 ? 0.52 : 0.52 * Math.sqrt(Math.max(0, 1 - ((t - 0.55) / 0.45) ** 2)));
+  const h = (t) => 0.3 + 0.22 * Math.max(0, (t - 0.5) / 0.5) ** 1.5;
   hull(b, {
-    L: 3.2, stations: 12, inner: false,
-    w: (t) => (t < 0.55 ? 0.52 : 0.52 * Math.sqrt(Math.max(0, 1 - ((t - 0.55) / 0.45) ** 2))),
-    h: (t) => 0.3 + 0.22 * Math.max(0, (t - 0.5) / 0.5) ** 1.5,
+    L: 3.2, stations: 12, inner: false, w, h,
     k: (t) => -0.2 + 0.42 * Math.max(0, (t - 0.6) / 0.4) ** 2,
     colors: { bottom: K, side: W, stripe: R, rim: R, inner: K, floor: K, transom: K },
   });
-  // the deck, the footwells' rails, the long saddle and the cowl up to the bars
-  b.box(-0.5, 0.24, -1.55, 0.5, 0.32, 0.5, G);
+  // the hull closed from end to end (or the water shows inside it), the footwells' rails, the long saddle and the cowl up to the bars
+  for (let k = 0; k < 12; k++) {
+    const t = k / 12, u = (k + 1) / 12, z = -1.6 + t * 3.2, y = -1.6 + u * 3.2;
+    b.quad([-w(t), h(t) - 0.02, z], [w(t), h(t) - 0.02, z], [w(u), h(u) - 0.02, y], [-w(u), h(u) - 0.02, y], t < 0.6 ? G : W, [0, 1, 0]);
+  }
+  b.quad([-0.4, 0.28, 0.1], [0.4, 0.28, 0.1], [0.26, 0.98, 0.18], [-0.26, 0.98, 0.18], K, [0, 0, -1]); // the cowl's back
   for (const s of [-1, 1]) b.box(s * 0.44 - 0.07, 0.3, -1.45, s * 0.44 + 0.07, 0.46, 0.35, W);
   b.box(-0.2, 0.3, -1.3, 0.2, 0.72, 0.2, K, { top: shade(K, 1.5) });
   b.quad([-0.34, 0.32, 1.35], [0.34, 0.32, 1.35], [0.26, 0.98, 0.42], [-0.26, 0.98, 0.42], R, [0, 0.8, 0.6]);
@@ -31,12 +35,25 @@ function modelJetSki(b) {
 /** the net's drum and its frame aft, on the painted-sail boat under full sail, and its skipper at the tiller */
 function modelTrawler(b) {
   modelBragozzo(b, 2, true);
-  const IRON = col('#3b3a38'), NET = col('#7f8a5a');
-  for (const s of [-1, 1]) { b.rod([s * 1.15, 0.9, -4.1], [s * 1.0, 3.3, -4.9], 0.08, IRON); b.rod([s * 1.0, 3.3, -4.9], [s * 1.1, 0.95, -5], 0.06, IRON); }
+  const IRON = col('#3b3a38'), NET = col('#7f8a5a'), PLANK = col('#8a6844'), Y = 0.62;
+  // a deck to stand it all on, plank by plank, in to the curve of the hull
+  const inside = (z) => 1.55 * Math.sqrt(Math.max(0, 1 - ((z / 11 + 0.05) / 0.55) ** 2)) * 0.9 - 0.06;
+  for (let z = -5.1; z < 4.6; z += 0.3) { const w = Math.min(inside(z), inside(z + 0.3)); if (w > 0.15) b.box(-w, Y - 0.08, z, w, Y, z + 0.3, Math.round(z / 0.3) % 2 ? PLANK : shade(PLANK, 0.9)); }
+  b.box(-0.66, Y, -3.16, 0.66, 0.92, -2.04, col('#4c3626')); // (the cabin's coaming, down to it)
+  // the gallows over the stern, with the two blocks the warps run through
+  for (const s of [-1, 1]) {
+    b.rod([s * 0.98, Y, -4.2], [s * 1.0, 3.3, -4.9], 0.08, IRON); b.rod([s * 1.0, 3.3, -4.9], [s * 0.72, Y, -5], 0.06, IRON);
+    b.box(s * 1.0 - 0.09, 3.02, -5.02, s * 1.0 + 0.09, 3.26, -4.86, col('#d9a441'), { bottom: true });
+  }
   b.rod([-1.05, 3.3, -4.9], [1.05, 3.3, -4.9], 0.08, IRON);
+  // the drum's stands and its two cheeks
+  for (const s of [-1, 1]) {
+    for (const z of [-4.15, -3.45]) b.rod([s * 0.9, Y, z], [s * 0.9, 1.35, -3.8], 0.05, IRON);
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.283, c = ((k + 1) / 10) * 6.283; b.tri([s * 0.81, 1.35, -3.8], [s * 0.81, 1.35 + Math.sin(a) * 0.52, -3.8 + Math.cos(a) * 0.52], [s * 0.81, 1.35 + Math.sin(c) * 0.52, -3.8 + Math.cos(c) * 0.52], IRON, [s, 0, 0]); }
+  }
   for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.283, c = ((k + 1) / 7) * 6.283; b.quad([-0.8, 1.35 + Math.sin(a) * 0.4, -3.8 + Math.cos(a) * 0.4], [0.8, 1.35 + Math.sin(a) * 0.4, -3.8 + Math.cos(a) * 0.4], [0.8, 1.35 + Math.sin(c) * 0.4, -3.8 + Math.cos(c) * 0.4], [-0.8, 1.35 + Math.sin(c) * 0.4, -3.8 + Math.cos(c) * 0.4], k % 2 ? NET : shade(NET, 0.8), [0, Math.sin(a), Math.cos(a)]); }
-  for (let k = 0; k < 4; k++) b.box(-0.9 + k * 0.45, 0.8, 0.4, -0.5 + k * 0.45, 1.15, 1.1, k % 2 ? col('#2f5d8c') : col('#d9d2c0')); // fish boxes amidships
-  return { sternZ: -5.4, gunwale: 1.0, deckY: 1.0, noOutboard: true, driver: [0.75, 1.0, -2.6], eye: [0.7, 2.5, -2.4] };
+  for (let k = 0; k < 4; k++) b.box(-0.9 + k * 0.45, Y, 0.4, -0.5 + k * 0.45, Y + 0.35, 1.1, k % 2 ? col('#2f5d8c') : col('#d9d2c0')); // fish boxes amidships
+  return { sternZ: -5.4, gunwale: 1.0, deckY: 1.0, noOutboard: true, driver: [0, 1.35, -2.6], eye: [0, 2.7, -2.4] };
 }
 
 function modelPunt(b) {
@@ -74,7 +91,7 @@ export const VEHICLES = {
   },
   punt: {
     name: 'Punt', loan: true, model: modelPunt,
-    thrust: 0.95, quadDrag: 0.06, linDrag: 0.16, latDrag: 3, turn: 0.95, response: 2.2,
+    thrust: 2.8, quadDrag: 0.06, linDrag: 0.16, latDrag: 3, turn: 1.15, response: 3,
     hull: oval(4.5, 0.7), halfBeam: 0.7, length: 9, camDist: 9.5, camHeight: 3.4,
     pitchHz: 0.7, rollHz: 0.85, damp: 0.5, trim: 0.1, bank: 0.25, noEngine: true, spool: 0.7, build: 0.5,
   },

@@ -9,6 +9,13 @@ import { LIST } from '../../src/attractions/attractions.js';
 import { medalFor } from '../../src/attractions/game.js';
 import { TROPHIES } from '../../src/missions/achievements.js';
 
+test('every game says how it’s played, and has its trophy', () => {
+  for (const K of LIST) {
+    assert.ok(K.how?.goal && K.how.keys.length, `${K.id}: nothing for its how-to card`);
+    assert.ok(TROPHIES.some((t) => t.id === K.id), `${K.id}: no trophy`);
+  }
+});
+
 test('every ring is on open water by its place, whatever the world', () => {
   for (const seed of [0x715b8c74, 1, 99, 0xbeef]) {
     setSeed(seed); resetLayoutCache(); resetRegions();
@@ -18,6 +25,7 @@ test('every ring is on open water by its place, whatever the world', () => {
         const P = K.place(reg), [cx, cz] = toWorld(reg.cx, reg.cz), at = `${K.id} in ${seed.toString(16)}`;
         assert.ok(Number.isFinite(P.h), `${at}: no heading`);
         assert.ok(sdfWorld(P.x, P.z) > 4, `${at}: the ring is ${sdfWorld(P.x, P.z).toFixed(1)} m from land`);
+        for (const o of K.solids?.(P) || []) assert.ok(Math.hypot(o.x - P.x, o.z - P.z) - o.r > 3, `${at}: its stand's in the way of the ring`);
         assert.ok(Math.hypot(P.x - cx, P.z - cz) < reg.ext + 60, `${at}: the ring is ${Math.round(Math.hypot(P.x - cx, P.z - cz))} m off its place`);
       }
     }

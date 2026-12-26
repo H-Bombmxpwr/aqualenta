@@ -38,6 +38,12 @@ export class GantryCrane extends Attraction {
   static id = 'gantryCrane';
   static kind = 'port';
   static verb = 'Climb up to the gantry’s cab';
+  static how = { goal: 'Crates off the wagons and into the ship’s hold, against the clock. The load swings: let it settle. The neater it’s set down, the more points.', keys: [
+    ['A D', 'move the crane'],
+    ['W S', 'move the trolley'],
+    ['Shift', 'slowly'],
+    ['E', 'lower: take a crate, or set it down'],
+  ] };
 
   static place(reg) {
     const at = (v) => toWorld(...reg.f.grid(PORT_GANTRY, v)), [ox, oz] = at(PORT_QUAY), [zx, zz] = at(PORT_QUAY - 10), yaw = Math.atan2(zx - ox, zz - oz), z = 34;
@@ -160,7 +166,7 @@ export class GantryCrane extends Attraction {
     if (S.load < 0) { S.load = u.wagon; S.loads[u.wagon].visible = false; return; }
     const { k, x, z, dx, dz, off } = u.slot, n = worth(off);
     S.stow(S.load, x + clamp(dx, -0.38, 0.38), FLOOR + this.stack[k] * H, z + clamp(dz, -0.24, 0.24));
-    this.stack[k]++; this.put++; this.points += n; if (n === 3) this.neat++;
+    this.stack[k]++; this.put++; this.points += n; if (n === 3) this.neat++; this.reached(this.points, AT);
     S.load = -1;
     this.g.audio.chime(n);
     this.say(['Aboard, just about: 1', 'Fair: 2', 'Neat: 3'][n - 1], 900);
@@ -189,7 +195,7 @@ export class GantryCrane extends Attraction {
     this.say(`${this.put} crate${this.put === 1 ? '' : 's'} aboard, ${this.neat} neatly: ${p} points${n ? `, ${MEDALS[n - 1]}` : ''}.${eur}${better ? '. Your best loading' : ` (your best: ${top})`}`, 5200);
   }
 
-  get panel() { return { title: `Loading · ${this.points}`, time: Math.max(0, this.left), low: this.left < 15, sub: `${this.put} aboard, ${this.neat} neatly` }; }
+  get panel() { return { title: 'Loading', rows: [this.medals(this.points, AT)], time: Math.max(0, this.left), low: this.left < 15, sub: `${this.put} aboard, ${this.neat} neatly` }; }
   get hint() { return '<kbd>A</kbd> <kbd>D</kbd> crane  <kbd>W</kbd> <kbd>S</kbd> trolley  <kbd>Shift</kbd> slowly  <kbd>E</kbd> lower  <kbd>T</kbd> back to your boat'; }
   _at(x, z) { const { ox, oz, yaw } = this.place, c = Math.cos(yaw), s = Math.sin(yaw); return [ox + x * c + z * s, oz - x * s + z * c]; }
   get pose() { const S = this.S, [x, z] = this._at(S.x + S.ox, S.z + S.oz); return [x, S.hy, z, this.place.yaw, 0, S.load >= 0 ? 1 : 0]; }

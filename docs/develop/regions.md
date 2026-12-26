@@ -132,6 +132,7 @@ round you, draws the gold ring and the column of light, offers the game when you
 one you're playing. A game is a class over `Attraction` (`game.js`, whose first comment lists every part):
 - **On the class:** `id`, `kind`, `verb` (the prompt), `place(reg)` (where the ring goes), `scenery(g, place)`
   (what stands there while you're near) and `prop(g)` (what it moves, which the others are sent).
+- **How it's played:** `how` (`goal` and `keys`), on a card that waits for {kbd}`E` the first time somebody plays it.
 - **On each go:** `update(dt, keys)`, `press()` for {kbd}`E`, `camera(cam, dt)`, `panel`, `hint`, `pose` and `over(why)`.
 - **Holding the boat:** with `hold` true (as it starts) your boat stays moored in the ring while you play.
 

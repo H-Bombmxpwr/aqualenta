@@ -123,6 +123,12 @@
       <div class="wind-power"><div id="hold-bar"></div></div>
       <div class="hold-next" id="hold-next">Full</div>
     </div>
+    <div id="ore-dock" class="hidden" aria-live="off">
+      <div class="wind-title">Ore dock</div>
+      <div class="ore-n" id="ore-n">Ore ready</div>
+      <div class="wind-power"><div id="ore-bar"></div></div>
+      <div class="hold-next" id="ore-next"></div>
+    </div>
     <div id="wind" class="hidden">
       <div class="wind-title">Wind</div>
       <div class="wind-dial" id="wind-dial" title="Drag to change the wind direction">
@@ -186,6 +192,7 @@
     <div id="countdown"></div>
     <div id="chase"><div class="chase-t">🚨 Police pursuit <span id="chase-stars"></span> <span id="chase-d"></span></div><div class="chase-track"><div id="chase-bar"></div></div><small>get away to lose them</small></div>
 
+    <div id="how" class="hidden"><div id="how-title"></div><p id="how-goal"></p><div id="how-keys"></div><div id="how-trophy"></div><div id="how-go"></div></div>
     <div id="job" class="hidden">
       <div class="trial-name" id="job-title">Taxi</div>
       <div class="trial-time" id="job-time">0:00.0</div>
@@ -195,6 +202,7 @@
       </div>
       <div class="xy hidden" id="job-xy" title="Where it is: metres from 0, 0 (X, Y)"></div>
       <div class="trial-best" id="job-sub"></div>
+      <div class="job-rows" id="job-rows"></div>
       <button class="trial-cancel" id="job-cancel"><span class="desktop-only"><kbd>T</kbd> cancel</span><span class="touch-only">✕ Cancel</span></button>
     </div>
     <div id="flash"></div>

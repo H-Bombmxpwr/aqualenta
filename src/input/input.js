@@ -80,6 +80,9 @@ export class Input {
     this.lever = 0;
     this.boost = false;
     this.touchBoost = false;
+    this.side = 0; // the steering as it's pressed, with no easing in (the games at the attractions)
+    this.taps = [0, 0]; // presses since they were last taken: [right less left, up less down]
+    this._last = 0;
 
     this.rebind();
     window.addEventListener('keydown', (e) => {
@@ -97,6 +100,8 @@ export class Input {
       this.keys.add(e.code);
       this.activity();
       const act = this.codeToAction.get(e.code);
+      const tap = { steerRight: [0, 1], steerLeft: [0, -1], throttleUp: [1, 1], throttleDown: [1, -1] }[act];
+      if (tap) { this.taps[tap[0]] += tap[1]; if (!tap[0]) this._last = tap[1]; }
       if (act && !HELD.has(act)) {
         e.preventDefault();
         this.emit(act);
@@ -206,6 +211,13 @@ export class Input {
     requestAnimationFrame(draw);
     if (window.ResizeObserver) new ResizeObserver(draw).observe(el); // (shown, resized, turned sideways)
     window.addEventListener('resize', draw);
+  }
+
+  /** the presses since last time, each counted however short: [right less left, up less down] */
+  takeTaps() {
+    const t = this.taps;
+    this.taps = [0, 0];
+    return t;
   }
 
   /** put the lever back to neutral (teleports, boat swaps) */
@@ -356,6 +368,10 @@ export class Input {
     if (this.touch.active) { if (!this.leverUsed) throttle = this.touch.y; steer = this.touch.x; }
     this.throttle = throttle;
     this.steer = steer;
+    const was = this._stick || [0, 0], stick = this.pad.active || this.touch.active;
+    this.side = stick ? steer : kLeft && kRight ? this._last : kSteer; // (both down, as in going quickly from one to the other: the last pressed)
+    this._stick = [0, 0].map((_, i) => { const v = stick ? (i ? throttle : steer) : 0; return Math.abs(v) > 0.4 ? Math.sign(v) : 0; });
+    this._stick.forEach((s, i) => { if (s && s !== was[i]) this.taps[i] += s; }); // (a stick pushed over is a press too)
     this.boost = this.held('boost') || !!this.pad.boost || this.touchBoost;
     this.manual = keyActive || this.pad.active || this.touch.active || (this.leverUsed && Math.abs(this.lever) > 0.05);
   }

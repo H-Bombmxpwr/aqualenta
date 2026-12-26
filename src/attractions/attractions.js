@@ -10,7 +10,9 @@ import * as THREE from 'three';
 import { regionSpots } from '../world/regions/index.js';
 import { beamTexture } from '../boats/searchlight.js';
 import { TIDE } from '../environment/tide.js';
-import { toGrid, gold, free } from './game.js';
+import { EXTRA_OBSTACLES } from '../physics/extras.js';
+import { TROPHIES } from '../missions/achievements.js';
+import { sdfWorld, toGrid, gold, free, kept } from './game.js';
 import { DivingBell } from './divingBell.js';
 import { HangGlider } from './hangGlider.js';
 import { JetSki } from './jetSki.js';
@@ -31,12 +33,14 @@ export const LIST = [DivingBell, HangGlider, JetSki, Glassblowing, Trawler, Hous
 
 const SEE = 900, DROP = 1200; // m: a place's ring and scenery come at SEE, and go past DROP
 const RING = 9; // m: the ring's radius
+const ASIDE = 16; // m: a teleport sets you down this far outside a ring, or off a stand
 
 export class Attractions {
   constructor(g) {
     this.g = g;
     this.near = new Map(); // id -> { K, place, mark, ring, column, scenery }
     this.on = null; // the game being played
+    this.card = false; // its how-to card's up, and the game waits for E: the first time you play each
     this.check = 0;
     g.world.paintOf = paintOf; // (the houses you've painted: housePaint.js)
     this.shown = new Map(); // the others' (net/fx.js): who -> { K, prop, n }
@@ -54,38 +58,66 @@ export class Attractions {
     return null;
   }
 
+  /** in the middle of a job or a race: that comes first, and its own messages stay up */
+  get busy() {
+    const g = this.g;
+    return !!(g.trials.active || g.jobs.taxi || g.jobs.cargoRun || g.deliveries.job || g.airJobs.job || g.townJobs.job || (g.fires.fire && !g.fires.fire.out));
+  }
+
   prompt(p) {
     const A = this.at(p);
-    if (!A || this.on) return null;
+    if (!A || this.on || this.busy) return null;
     const why = A.K.closed?.(this.g, A.place);
     if (why) return { text: why, key: false };
     return p.speed > 1.5 ? { text: `Stop here: ${lower(A.K.verb)}`, key: false } : { text: A.K.verb, key: true };
   }
 
   trigger(p) {
-    if (this.on) { this.on.press(); return true; }
+    if (this.on) { this._press(); return true; }
     const A = this.at(p), g = this.g;
     if (!A || p.speed > 1.5 || A.K.closed?.(g, A.place)) return false;
-    if (g.trials.active || g.jobs.taxi) { g.ui.toast('Finish what you’re doing first'); return true; }
+    if (this.busy) return false;
     if (g.autopilot.enabled) { g.autopilot.disable(); g.ui.setAutopilot(false); }
     g.fishing.cancel(null);
     g.pursuit.end(null);
     g.input.resetLever();
     p.vx = p.vz = p.yawRate = 0;
+    this.was = g.abilities.suspend();
+    g.input.takeTaps();
     this.on = new A.K(g, A.place, A.scenery);
+    this.card = !kept.get('how')?.[A.K.id];
     this.on.start();
-    if (this.on) g.ui.jobShow();
+    if (this.card) g.ui.howCard({ title: A.K.verb, ...A.K.how, trophy: g.achievements.got[A.K.id] ? null : TROPHIES.find((t) => t.id === A.K.id).text }, () => this._press());
+    else g.ui.jobShow();
     return true;
   }
+
+  _press() {
+    if (!this.card) return this.on.press();
+    this.card = false;
+    kept.set('how', { ...kept.get('how'), [this.on.C.id]: 1 });
+    this.g.ui.howCard(null);
+    this.g.ui.jobShow();
+    this.g.input.resetLever();
+    this.g.input.takeTaps();
+  }
+
+  /** it has the controls: the boat's held, or the card's up */
+  get holding() { return !!this.on && (this.card || this.on.hold); }
+
+  /** for the prompt pill: what it says, and what tapping it does */
+  get hint() { return this.card ? ['<kbd>E</kbd> begin  <kbd>T</kbd> leave', 'ability'] : [this.on.hint || null, this.on.hintAction || null]; }
 
   /** leave the game: why 'done' (it's over), 'leave' (T, Esc), 'teleport' (you're gone from there) */
   stop(why = 'leave') {
     const G = this.on;
     if (!G) return;
     this.on = null;
+    if (this.card) { this.card = false; this.g.ui.howCard(null); }
     G.over(why);
     this.g.ui.jobHide();
     this.g.input.resetLever();
+    if (why !== 'teleport') this.g.abilities.resume(this.was);
     if (why !== 'teleport' && G.hold) this.g.rig.snap(this.g.player);
   }
 
@@ -93,10 +125,11 @@ export class Attractions {
   action(a) {
     const G = this.on;
     if (!G) return false;
-    if (a === 'ability') { G.press(); return true; }
+    if (a === 'ability') { this._press(); return true; }
+    if (a === 'fish' && G.alt) { if (!this.card) G.alt(); return true; } // (J: a game's second button)
     if (a === 'trial' || (a === 'menu' && !this.g.photo.active && !this.g.ui.shipPickOpen && !this.g.ui.menuOpen)) { this.stop('leave'); return true; }
     // (while it holds the boat the rest of the helm is out of reach; at sea in its own boat, only changing boats is)
-    return G.hold ? !['pause', 'fullscreen', 'mute', 'menu', 'hud', 'chat', 'minimap', 'accept', 'decline'].includes(a) : ['cycleBoat', 'favBoat', 'barge', 'party', 'autopilot', 'fish'].includes(a);
+    return this.holding ? !['pause', 'fullscreen', 'mute', 'menu', 'hud', 'chat', 'minimap', 'accept', 'decline'].includes(a) : ['cycleBoat', 'favBoat', 'barge', 'party', 'autopilot', 'fish'].includes(a);
   }
 
   /** what the others are sent: [which, x, y, z, yaw, pitch, roll, sounds so far × 10 + which sound] */
@@ -143,9 +176,11 @@ export class Attractions {
       A.scenery?.update(dt, G && G.place === A.place ? G : null);
     }
     if (!G) return;
+    if (this.card) return G.update(0, { up: 0, side: 0, shift: false, taps: [0, 0] }); // (everything in its place, no time going by)
     G.t += dt;
     const i = g.input;
-    G.update(dt, { up: i.throttle, side: i.steer, shift: i.boost });
+    // (at the helm of a boat the steering eases in; the games' own controls answer at once)
+    G.update(dt, { up: i.throttle, side: G.hold ? i.side : i.steer, shift: i.boost, taps: i.takeTaps() });
     if (this.on !== G) return;
     const P = G.panel;
     if (P) g.ui.jobUpdate({ bearing: 0, dist: null, ...P });
@@ -159,19 +194,39 @@ export class Attractions {
     p.heading += Math.atan2(Math.sin(a.h - p.heading), Math.cos(a.h - p.heading)) * k;
   }
 
-  _look(p) {
-    const [gx, gz] = toGrid(p.x, p.z), here = new Set();
+  /** the game at its nearest place to (x, z), for each kind of them: [K, id, place] */
+  *_around(x, z) {
+    const [gx, gz] = toGrid(x, z);
     for (const K of LIST) {
       const reg = K.kind ? regionSpots(K.kind, gx, gz, 1)[0] : K.find(gx, gz);
-      if (!reg) continue;
-      const place = ((reg._play ||= {})[K.id] ||= { ...K.place(reg), reg });
-      const id = K.id + reg.id, d = Math.hypot(place.x - p.x, place.z - p.z);
+      if (reg) yield [K, K.id + reg.id, ((reg._play ||= {})[K.id] ||= { ...K.place(reg), reg })];
+    }
+  }
+
+  _look(p) {
+    const here = new Set();
+    for (const [K, id, place] of this._around(p.x, p.z)) {
+      const d = Math.hypot(place.x - p.x, place.z - p.z);
       if (d < (K.see || SEE) || (d < (K.see || SEE) + DROP - SEE && this.near.has(id))) {
         here.add(id);
         if (!this.near.has(id)) this._build(id, K, place);
       }
     }
     for (const [id, A] of this.near) if (!here.has(id) && !(this.on && this.on.place === A.place)) { this._drop(A); this.near.delete(id); }
+  }
+
+  /** somewhere to set a boat down (a teleport) near (x, z), but clear of every ring and stand: there, or the nearest
+   *  such water with as much room (or all but, up to `room` m) */
+  clearOf(x, z, room = 12) {
+    const rings = [...this._around(x, z)].map(([K, , P]) => [[P.x, P.z, RING], ...(K.solids?.(P) || []).map((o) => [o.x, o.z, o.r])]).flat();
+    const ok = (X, Z) => rings.every(([a, b, r]) => Math.hypot(X - a, Z - b) > r + ASIDE);
+    if (ok(x, z)) return [x, z];
+    const need = Math.min(room, sdfWorld(x, z) * 0.7);
+    for (let r = 6; r < 200; r += 6) for (let k = 0; k < 24; k++) {
+      const X = x + Math.cos(k * 0.2618) * r, Z = z + Math.sin(k * 0.2618) * r;
+      if (sdfWorld(X, Z) >= need && ok(X, Z)) return [X, Z];
+    }
+    return [x, z];
   }
 
   _build(id, K, place) {
@@ -181,10 +236,13 @@ export class Attractions {
     mark.add(ring, column);
     mark.position.set(place.x, 0, place.z);
     g.scene.add(mark);
-    this.near.set(id, { K, place, mark, ring, column, scenery: K.scenery ? K.scenery(g, place) : null });
+    const solids = (K.solids?.(place) || []).map((o) => ({ ...o, play: true })); // (its stand's as solid as it looks)
+    EXTRA_OBSTACLES.push(...solids);
+    this.near.set(id, { K, place, mark, ring, column, scenery: K.scenery ? K.scenery(g, place) : null, solids });
   }
 
   _drop(A) {
+    for (const o of A.solids) EXTRA_OBSTACLES.splice(EXTRA_OBSTACLES.indexOf(o), 1);
     A.column.material.map.dispose();
     free(A.mark, this.g);
     A.scenery?.dispose();

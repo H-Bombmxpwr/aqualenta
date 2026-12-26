@@ -108,23 +108,24 @@ Outside its hours a board tells you when it opens. Tap a board on the big map to
 
 Every kind of place with a bronze lion has something of its own to do. Look for a gold ring on the water with a
 column of light over it; the maps mark it too. Stop in the ring and press {kbd}`E`. Your boat waits there while you
-play (or comes with you, where the game is played from it), {kbd}`T` leaves at any time, and each has its trophy.
-Best scores are kept. In a shared world the others see and hear you at it, and each of you plays your own game.
+play (or comes with you, where the game is played from it), {kbd}`T` leaves at any time, and each has its trophy
+(in the games played for points, the moment you reach a bronze).
+The first time at each, a card says how it's played and waits for you. Best scores are kept. In a shared world the others see and hear you at it, and each of you plays your own game.
 
 | Place | What there is to do |
 | --- | --- |
 | Deep trench | **The diving bell.** You're at the winch. {kbd}`W` and {kbd}`S` lower and raise the bell, {kbd}`A` and {kbd}`D` set it swinging. Touch the relics on the wreck to take them, three to a trip, and wind it up before the air runs out. |
-| Great island | **Cable car and hang glider.** Ride up to the summit and jump off. {kbd}`A` and {kbd}`D` turn, {kbd}`W` dives, {kbd}`S` slows. The air rises over the slopes and wherever birds circle. Come down on the water by your boat. |
-| Barrier beach | **The jet ski.** A slalom round the buoys and over two breaking waves, against the clock. A missed gate costs three seconds, and a wave taken flat out gives one back. |
-| Glassworks | **Glassblowing.** Choose two colours, then blow ({kbd}`W`), draw ({kbd}`S`), move the hot spot ({kbd}`A`, {kbd}`D`) and spin ({kbd}`Shift`) the glass into any shape you like. What you make stands on the raft's shelf. |
-| Fishing town | **The trawler.** Shoot the net with {kbd}`E` and drag it slowly under the gulls. The fuller it is the harder it pulls; haul it before it tears, and sell the catch at the market's pontoon. |
-| Painted village | **House painting.** Take the brushes, stop by any house on the water and choose its walls, shutters and doors. The village keeps your colours in that world. |
-| Salt marsh | **The punt and the bird book.** Pole quietly up the creeks. Birds fly if you come fast or close. Raise the camera with {kbd}`E`, frame one and take its picture. |
-| Fish farms | **The great lift net.** Raise the sluice and the fish come out with the water. {kbd}`E` lifts the net: a small shoal now, or wait for a big one. |
-| Abandoned islands | **The ghost light.** After dark a pale light comes out over the water. Follow it from ruin to ruin and dig where it sinks. Each thing you find tells a little more of the story. |
+| Great island | **Cable car and hang glider.** Ride up to the summit and tip off the ramp. {kbd}`A` and {kbd}`D` turn, {kbd}`W` dives, {kbd}`S` slows. You sink all the way; to go up again, fly round in circles where birds are circling, in the warm air. Land on the water: in the gold circle round your boat it pays more. |
+| Barrier beach | **The jet ski.** A slalom round the buoys and over two breaking waves, against the clock. A missed gate adds three seconds to your time, and each wave you jump takes one off. |
+| Glassworks | **Glassblowing.** Choose two colours, then blow ({kbd}`W`), draw ({kbd}`S`), move the hot spot ({kbd}`A`, {kbd}`D`) and spin ({kbd}`Shift`) the glass into any shape you like. What you make stands on the raft's shelf. Its picture goes in your album. |
+| Fishing town | **The trawler.** Follow the arrow to the gulls, let the net out with {kbd}`E` and drag it slowly through under them. The fuller it is the harder it pulls; {kbd}`E` hauls it, and do that before it tears. {kbd}`J` sells the catch whenever you like: the market's scales pay the full price, anywhere else three quarters. |
+| Painted village | **House painting.** Take the brushes, stop by any house on the water (the one in the gold frame) and press {kbd}`E`. {kbd}`A` and {kbd}`D` change the colour; {kbd}`W` and {kbd}`S` move the painter between the walls, the shutters and the doors. The village keeps your colours in that world. |
+| Salt marsh | **The punt and the bird book.** Turn round on the spot ({kbd}`A`, {kbd}`D`) and look along the banks: the birds come to you, new ones first, and the lens closes in by itself. {kbd}`E` takes the picture, for the book and your album. {kbd}`J` puts the camera down to pole somewhere else. |
+| Fish farms | **The great lift net.** Hold {kbd}`W` to raise the sluice: the pond's water runs out through it and the fish swim out over the net, which lies under the gold square. When the square turns green, {kbd}`E` lifts it. A small shoal now, or wait for a big one. |
+| Abandoned islands | **The ghost light.** After dark a pale light, vaguely somebody, comes out over the water. Follow it from ruin to ruin and dig ({kbd}`E`) where it goes to ground. Each thing you find tells a little more of the story. |
 | Grand bridge | **The bungee jump.** Off one of the towers: dive with {kbd}`W`, spread out with {kbd}`S`, touch the water, and take the flag off the little boat going by beneath. |
 | Grand bridge | **The bridge keeper.** The middle of the bridge opens. {kbd}`W` shuts the gates and raises it for the tall ships, {kbd}`S` lowers it for the people. Keep neither waiting, or the grumbling loses you the job. |
-| Walled shipyard | **The giant's gun.** One of the old ship's guns still works. Lay it on targets towed across the basin and lead them: the ring shows where the ball will fall. |
+| Walled shipyard | **The giant's gun.** One of the old ship's guns still works. The ring is inside the ship: steer in through the breach in its side, to the flooded hold. Lay the gun on targets towed across the basin and lead them: the ring shows where the ball will fall. |
 | Mainland port | **The gantry crane.** Load the coaster against the clock: crates off the wagons, into the hold. The load swings, and the neater you set it down the more it pays. |
 | River & locks | **The lock keeper.** Boats queue above and below. {kbd}`W` works the upper gates, {kbd}`S` the lower, {kbd}`E` fills or empties the chamber. The quicker they're through, the more they pay. |
 | Sea fortress | **The rocket plane,** from the berth on the quay. See [the sea fortress](world.md). |

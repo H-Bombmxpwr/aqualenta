@@ -436,7 +436,7 @@ export class Game {
       onExit: (hour) => { if (!this.mp.on) this.clock = hour; this.rig.snap(this.player); },
       setHour: (h) => { if (!this.mp.on) this.clock = h; },
       getHour: () => this.clock,
-      onCapture: (img) => { this.album.add({ img, name: 'Photo mode', hour: this.clock, boat: this.player.type, vessel: (paintFor(this.player.type).name || '').trim(), seed: seedToHex(getSeed()) }); this.ui.toast('📷 Saved: full size to your downloads, a copy in the album', 3200); },
+      onCapture: (img) => { this._toAlbum(img, 'Photo mode'); this.ui.toast('📷 Saved: full size to your downloads, a copy in the album', 3200); },
       toast: (m) => this.ui.toast(m, 1200),
       clean: () => this.jobs.hideMarkers(),
     });
@@ -444,14 +444,14 @@ export class Game {
     this.jobs = new Jobs(this.scene, {
       ui: this.ui, audio: this.audio,
       snap: (cb) => { this._snapCb = cb; },
-      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (paintFor(this.player.type).name || '').trim(), seed: seedToHex(getSeed()) }),
+      onPhoto: (img, name) => this._toAlbum(img, name),
     });
     // the fireboat's calls and the garbage barge's junk
     // air jobs for the seaplane and the helicopter (rescue, air taxi, ring races, aerial photos)
     this.airJobs = new AirJobs(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs, world: this.world,
       snap: (cb) => { this._snapCb = cb; },
-      onPhoto: (img, name) => this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (paintFor(this.player.type).name || '').trim(), seed: seedToHex(getSeed()) }),
+      onPhoto: (img, name) => this._toAlbum(img, name),
     });
     this.fires = new Fires(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs,
@@ -915,6 +915,26 @@ export class Game {
     this.world.fleet.setKeepClear(this.lions.clearZones, [...this.world.cells.values()].map((c) => c.data && c.data.mooredBodies));
   }
 
+  _toAlbum(img, name) {
+    this.album.add({ img, name, hour: this.clock, boat: this.player.type, vessel: (paintFor(this.player.type).name || '').trim(), seed: seedToHex(getSeed()) });
+  }
+
+  /** a photo into the album by itself (the games at the attractions): what `cam` sees now, without the game's markers */
+  photograph(name, cam = this.camera) {
+    const restore = this.jobs.hideMarkers();
+    this.renderer.render(this.scene, cam);
+    restore();
+    this._toAlbum(this._frameJpeg(), name);
+  }
+
+  /** the frame just drawn, small, as a JPEG (read straight after drawing, before the buffer clears) */
+  _frameJpeg() {
+    const src = this.renderer.domElement, w = 400, h = Math.round((w * src.height) / src.width), c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(src, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+
   /** a postcard's own camera: somewhere round the boat, near or far, low or high, zoomed in or wide,
    * so the album isn't all the same view from behind. It stays over water, with a clear look at the boat */
   _postcardCam() {
@@ -1295,7 +1315,7 @@ export class Game {
       for (const m of d.mooredBodies) moor.push(m);
     });
     // (the edge of land a scene left is no wall to the duck boat: it drives up onto it)
-    if (!(p.lift > 2)) for (const o of EXTRA_OBSTACLES) if (Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 200 && !(o.land && p.type === 'duck')) obs.push(o);
+    if (!(p.lift > 2)) for (const o of EXTRA_OBSTACLES) if (Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 200 && !(o.land && p.type === 'duck') && !(o.play && this.attractions.on?.hold)) obs.push(o); // (nor a game's stand to the boat moored by it while you play)
     const ctrl = this.autopilot.enabled
       ? this.autopilot.drive(p, { bodies: [...this.traffic.boats, ...moor], obstacles: obs }, STEP)
       : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };
@@ -1307,9 +1327,10 @@ export class Game {
     }
     p.unlimitedBoost = !this.trials.active;
     if (p.unlimitedBoost) p.boost = 1;
-    const held = this.attractions.on?.hold; // (a game at an attraction has the controls: attractions/)
+    const held = this.attractions.holding; // (a game at an attraction has the controls: attractions/)
     if (this.cutscene || held) { ctrl.throttle = 0; ctrl.steer = 0; ctrl.boost = false; }
-    if (held) this.attractions.moor(p, STEP);
+    if (held && this.attractions.on.hold) this.attractions.moor(p, STEP);
+    this.oreDock.moor(p, STEP, ctrl.throttle);
     p.step(STEP, this.abilities.preStep(STEP, p, ctrl));
     this.mp.step(STEP, p); // (another player's boat: knocked like any other)
     this.deepSubs.step(STEP, p);
@@ -1378,14 +1399,16 @@ export class Game {
 
   // Wedged in (say a vaporetto swapped in across a narrow canal): pushing the
   // throttle for a while without getting anywhere, or the hull jammed into a
-  // wall, offers a way out.
+  // wall, offers a way out. Not in a game at an attraction: W is often the game's there, with the boat lying still, and T
+  // is the way out of any of them. Nor on the ore dock's lines.
   _watchStuck(dt) {
-    const p = this.player;
-    const pushing = Math.abs(this.autopilot.enabled ? p.throttle : this.input.throttle) > 0.4;
+    const p = this.player, tied = !!this.attractions.on || !!this.oreDock.lines;
+    if (tied) this._stuckT = this._jamT = 0;
+    const pushing = !tied && Math.abs(this.autopilot.enabled ? p.throttle : this.input.throttle) > 0.4;
     const show0 = this._rescueShown;
     this._stuckT = pushing && p.speed < 0.5 ? (this._stuckT || 0) + dt : Math.max(0, (this._stuckT || 0) - dt * 2);
-    this._jamT = (p.wallPen || 0) > 0.25 ? (this._jamT || 0) + dt : Math.max(0, (this._jamT || 0) - dt * 2);
-    const show = !this.trials.active && (this._stuckT > 3.5 || this._jamT > 2 || (show0 && p.speed < 1.5));
+    this._jamT = !tied && (p.wallPen || 0) > 0.25 ? (this._jamT || 0) + dt : Math.max(0, (this._jamT || 0) - dt * 2);
+    const show = !tied && !this.trials.active && (this._stuckT > 3.5 || this._jamT > 2 || (show0 && p.speed < 1.5));
     if (show !== show0) { this._rescueShown = show; this.ui.showRescue(show); }
   }
 
@@ -1796,15 +1819,9 @@ export class Game {
     if (restore) restore();
     if (gatesShown) this.trials.gates.beam.visible = true;
     if (this._snapCb) {
-      // a photo of this very frame (read straight after drawing, before the buffer clears)
       const cb = this._snapCb;
       this._snapCb = null;
-      const src = this.renderer.domElement;
-      const w = 400, h = Math.round((w * src.height) / src.width);
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      c.getContext('2d').drawImage(src, 0, 0, w, h);
-      cb(c.toDataURL('image/jpeg', 0.8));
+      cb(this._frameJpeg());
     }
   }
 }

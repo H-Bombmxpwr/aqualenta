@@ -1,27 +1,34 @@
 // The painted village: take the painter's pots and brushes off the raft, then go up and down the canals in your own boat
 // and paint any house that stands on the water: its walls, its shutters, its doors. W/S choose which, A/D the colour, and
-// the house takes each coat as you choose it. The village keeps your colours, world by world.
+// the house takes each coat as you choose it: at once, straight on to the walls as they stand (_wet), with its shutters and
+// doors in a mesh of their own; the block it's in is built again only when you've finished with it. The village keeps your colours, world by world.
 //
 // The colours are kept as { world's seed: { 'ci,cj': { house: [walls, shutters, doors] } } } (null: as it was). The
 // city's builder is given them with each cell (world/world.js paintOf, world/cell.js), and a cell is built again
 // when a house in it is painted.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
+import { joinery } from '../world/cell.js';
 import { modelGondolier } from '../boats/models.js';
 import { getSeed } from '../core/rng.js';
-import { Attraction, kept, mooring, toWorld, sdfWorld, clamp, free, seaY } from './game.js';
+import { Attraction, deck, kept, mooring, toWorld, sdfWorld, clamp, free, seaY } from './game.js';
 
 const COLOURS = [
   ['as it was', null], ['cherry red', '#d8283c'], ['coral', '#f07a5a'], ['tangerine', '#f08a24'], ['sunflower', '#f6c524'], ['lemon', '#f3e36a'],
   ['lime', '#9ccc3c'], ['leaf green', '#2f9a52'], ['mint', '#9fdcc0'], ['teal', '#1f9a98'], ['sky blue', '#5fb4ec'], ['cobalt', '#2454c0'], ['navy', '#1d2c5c'],
   ['violet', '#7d48bc'], ['lilac', '#c6a4e2'], ['fuchsia', '#de3c98'], ['candy pink', '#f49cc0'], ['cream', '#f6ecd2'], ['white', '#fbfaf5'], ['slate', '#56616c'],
 ];
-const PARTS = ['The walls', 'The shutters', 'The doors'];
+const PARTS = ['Walls', 'Shutters', 'Doors'];
 const REACH = 19; // m from a house's front
 const LEASH = 750; // m from the raft: past that you've gone home with his brushes
 
-/** the houses painted in cell k of this world, for the builder */
-export const paintOf = (k) => kept.get('housePaint')?.[getSeed()]?.[k] || null;
+let wet = null; // the house being painted: { k, id, coat }
+/** the houses painted in cell k of this world, for the builder (the one being painted without its shutters and doors: those
+ *  are drawn over it for now) */
+export function paintOf(k) {
+  const all = kept.get('housePaint')?.[getSeed()]?.[k] || null;
+  return wet?.k === k ? { ...all, [wet.id]: [wet.coat[0], null, null] } : all;
+}
 
 function setPaint(k, house, coat) {
   const all = kept.get('housePaint') || {}, here = (all[getSeed()] ||= {}), cell = (here[k] ||= {});
@@ -33,12 +40,19 @@ export class HousePaint extends Attraction {
   static id = 'housePaint';
   static kind = 'paintedVillage';
   static verb = 'Borrow the painter’s pots and brushes';
+  static how = { goal: 'Drive along the village’s canals. The house in the gold frame is the one you’d paint: stop by it.', keys: [
+    ['E', 'paint that house; then, done with it'],
+    ['A D', 'change the colour'],
+    ['W S', 'move the painter up and down: top, the walls; half way, the shutters; ground, the doors'],
+  ] };
   hold = false;
 
   static place(reg) {
     const at = mooring(reg, 0, 30), s = Math.sin(at.h), c = Math.cos(at.h);
     return { ...at, h: at.h + Math.PI / 2, rx: at.x + s * 9, rz: at.z + c * 9, yaw: at.h + Math.PI };
   }
+
+  static solids(P) { return deck(P.rx, P.rz, P.yaw, 8.2, 4); }
 
   static scenery(g, place) {
     const root = raft(g);
@@ -66,14 +80,14 @@ export class HousePaint extends Attraction {
     this.near = null; // the house you're beside: { k, id, x, z (its front's middle), nx, nz, ux, uz, len, top }
     this.at = null; // ...the one you're painting
     this.part = 0; this.coat = [null, null, null];
-    this.held = [0, 0]; this.rep = 0; this.look2 = 0;
+    this.look2 = 0;
   }
 
   start() {
     this.prop = HousePaint.prop(this.g); this.prop.visible = false;
-    this.frame = frameMesh(); this.frame.visible = false;
-    this.g.scene.add(this.prop, this.frame);
-    this.say('Pots and brushes aboard. Go along the canals and stop by any house on the water: E paints it');
+    this.g.scene.add(this.prop);
+    this.frame = new Frame(this.g.scene);
+    this.say('Pots and brushes aboard. Drive along the village’s canals: the house in the gold frame is the one you’d paint', 4200);
   }
 
   _find() {
@@ -82,11 +96,12 @@ export class HousePaint extends Attraction {
     this.g.world.near(p.x, p.z, 1, (d, c) => {
       for (const F of d.fronts || []) {
         const [ax, az] = toWorld(...F.a), [bx, bz] = toWorld(...F.b), len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
-        const x = (ax + bx) / 2, z = (az + bz) / 2, [ox, oz] = toWorld((F.a[0] + F.b[0]) / 2 + F.n[0], (F.a[1] + F.b[1]) / 2 + F.n[1]), l = Math.hypot(ox - x, oz - z), nx = (ox - x) / l, nz = (oz - z) / l;
+        const x = (ax + bx) / 2, z = (az + bz) / 2, [ox, oz] = toWorld((F.a[0] + F.b[0]) / 2 + F.n[0], (F.a[1] + F.b[1]) / 2 + F.n[1]);
+        const out = (ox - x) * -uz + (oz - z) * ux > 0 ? 1 : -1, nx = -uz * out, nz = ux * out; // (square out from the wall as it stands: the world's warp has bent the grid's own)
         const dx = p.x - x, dz = p.z - z, off = dx * nx + dz * nz;
         if (off < 0) continue; // (behind it)
         const dd = Math.hypot(off, Math.max(0, Math.abs(dx * ux + dz * uz) - len / 2) * 3);
-        if (dd < bd) { bd = dd; best = { k: `${c.ci},${c.cj}`, id: F.id, x, z, nx, nz, ux, uz, len, top: F.top }; }
+        if (dd < bd) { bd = dd; best = { k: `${c.ci},${c.cj}`, id: F.id, x, z, nx, nz, ux, uz, len, top: F.top, F }; }
       }
     });
     return best;
@@ -99,17 +114,48 @@ export class HousePaint extends Attraction {
     if (p.speed > 1.6) return this.say('Stop by the house first', 1500);
     this.at = this.near;
     this.coat = [...(paintOf(this.at.k)?.[this.at.id] || [null, null, null])];
+    wet = { k: this.at.k, id: this.at.id, coat: this.coat };
+    if (this.coat[1] || this.coat[2]) this.g.world.repaint(this.at.k); // (its old shutters and doors off)
+    this._wet();
     this.part = 0;
     this.berth = { x: p.x, z: p.z, h: p.heading }; // (the boat waits here, not at the raft)
     p.vx = p.vz = 0;
     this.hold = true;
     this.look = null;
     this.g.audio.chime(1);
-    if (!this.done) this.say('Its walls first. A and D change the colour, W and S go on to the shutters and the doors', 3600);
+  }
+
+  /** the coat it has now, on the house as it stands */
+  _wet() {
+    const { F, k } = this.at, W = this.g.world, wall = W.cells.get(k)?.meshes.find((m) => m.material === W.mats.facade);
+    if (wall) {
+      const P = wall.geometry.attributes.position, C = wall.geometry.attributes.color, c = this.coat[0] ? col(this.coat[0]) : F.color, low = shade(c, 0.78);
+      for (let v = F.skin; v < F.skinEnd; v++) C.setXYZ(v, ...(P.getY(v) < F.base + 0.02 ? low : c)); // (darker at its foot, as the builder has it)
+      C.clearUpdateRanges(); C.addUpdateRange(F.skin * 3, (F.skinEnd - F.skin) * 3);
+      C.needsUpdate = true;
+    }
+    this._undress();
+    if (!this.coat[1] && !this.coat[2]) return;
+    const b = new MeshBuilder();
+    joinery(b, F.a, F.b, F.n, F, F.bays, this.coat);
+    this.dress = new THREE.Mesh(b.build(), W.mats.plain);
+    this.dress.userData.keepMat = true;
+    this.g.scene.add(this.dress);
+  }
+  _undress() { if (this.dress) free(this.dress, this.g); this.dress = null; }
+
+  /** the coat's dry: kept, and the block built again with it (its shutters and doors stay drawn over it until it is) */
+  _dry() {
+    const { k, id } = this.at;
+    wet = null;
+    setPaint(k, id, [...this.coat]);
+    this.g.world.repaint(k);
+    this.drying = k;
   }
 
   _finish() {
     const any = this.coat.some(Boolean);
+    this._dry();
     this.at = null; this.hold = false; this.prop.visible = false;
     this.g.input.resetLever();
     this.g.rig.snap(this.g.player);
@@ -121,37 +167,25 @@ export class HousePaint extends Attraction {
   }
 
   update(dt, k) {
-    const p = this.g.player, now = performance.now() / 1000;
+    const p = this.g.player, W = this.g.world, pulse = 0.75 + 0.25 * Math.sin(performance.now() / 250);
+    if (this.drying) { const c = W.cells.get(this.drying); if (!c || W._built(c, c.detail)) { this.drying = null; if (!this.at) this._undress(); } }
     if (!this.at) {
       if ((this.look2 -= dt) < 0) { this.look2 = 0.2; this.near = this._find(); }
-      const H = this.near, F = this.frame;
-      F.visible = !!H;
-      if (H) {
-        F.position.set(H.x + H.nx * 0.35, 0.9, H.z + H.nz * 0.35);
-        F.rotation.y = Math.atan2(H.nx, H.nz);
-        F.scale.set(H.len, H.top - 0.9, 1);
-        F.material.opacity = 0.65 + 0.3 * Math.sin(now * 4);
-      }
+      const H = this.near;
+      this.frame.show(H, H && H.F.base, H && H.top, pulse, 0.12);
       if (Math.hypot(p.x - this.place.x, p.z - this.place.z) > LEASH) { this.say('The painter whistles for his brushes: they go back to the raft'); this.finish(); }
       return;
     }
-    this.frame.visible = false;
-    const step = (i, v) => { // one a tap, or a few a second held
-      const s = Math.abs(v) > 0.4 ? Math.sign(v) : 0, was = this.held[i];
-      this.held[i] = s;
-      if (!s || (s === was && (this.rep -= dt) > 0)) return 0;
-      this.rep = s !== was ? 0.4 : 0.24;
-      return s;
-    };
-    const a = step(0, k.side), w = step(1, k.up);
-    if (w) { this.part = (this.part - w + 3) % 3; this.g.audio.beep(420 + this.part * 90, 0.05); }
+    const F = this.at.F, a = this.steps(dt, 0, k), w = this.steps(dt, 1, k);
+    if (w) { this.part = (this.part - w + 9) % 3; this.g.audio.beep(420 + this.part * 90, 0.05); }
     if (a) {
       const i = COLOURS.findIndex(([, c]) => c === this.coat[this.part]);
-      this.coat[this.part] = COLOURS[(Math.max(0, i) + a + COLOURS.length) % COLOURS.length][1];
-      setPaint(this.at.k, this.at.id, [...this.coat]);
-      this.g.world.repaint(this.at.k);
+      this.coat[this.part] = COLOURS[(Math.max(0, i) + a + COLOURS.length * 8) % COLOURS.length][1];
+      this._wet();
       this.sound(1);
     }
+    // the frame's round the part in hand: the whole front, the floors with shutters, the ground floor
+    this.frame.show(this.at, this.part === 1 ? F.mid : F.base, this.part === 2 ? F.mid : F.top, 0.7 * pulse, 0);
     const P = this.pose, M = this.prop;
     M.visible = true;
     M.position.set(P[0], P[1] + seaY(), P[2]); M.rotation.y = P[3];
@@ -161,16 +195,20 @@ export class HousePaint extends Attraction {
     const H = this.at;
     if (!H) return null;
     const u = H.len / 2 - 1.7, y = [Math.min(H.top - 3.4, 6.4), 4.6, 1.2][this.part];
-    return [H.x + H.ux * u + H.nx * 1.1, y, H.z + H.uz * u + H.nz * 1.1, Math.atan2(-H.nx, -H.nz), 0, 0];
+    return [H.x + H.ux * u + H.nx * 1.1, y - seaY(), H.z + H.uz * u + H.nz * 1.1, Math.atan2(-H.nx, -H.nz), 0, 0];
   }
 
   get panel() {
-    if (this.at) return { title: PARTS[this.part], big: cap(COLOURS.find(([, c]) => c === this.coat[this.part])?.[0] || 'as it was'), sub: `${this.part + 1} of 3` };
-    return { title: 'House painter', big: this.near ? 'A house to paint' : 'Pots and brushes', sub: this.done ? `${this.done} painted` : this.near ? 'the one in the gold frame' : 'go along the village’s canals' };
+    const named = (c) => cap(COLOURS.find(([, q]) => q === c)?.[0] || 'as it was');
+    if (this.at) return {
+      title: 'House painter', big: named(this.coat[this.part]), sub: ['at the top of the ladder: S for the shutters', 'half way up: W the walls, S the doors', 'on the ground: W for the shutters'][this.part],
+      rows: PARTS.map((label, i) => ({ label, value: named(this.coat[i]), on: i === this.part, dot: this.coat[i] || 'transparent' })),
+    };
+    return { title: 'House painter', big: this.near ? 'Paint this house?' : 'Find a house', sub: this.near ? 'the one in the gold frame: stop, then E' : 'go along the village’s canals, close to the houses' };
   }
   get hint() {
-    if (this.at) return '<kbd>A</kbd> <kbd>D</kbd> colour  <kbd>W</kbd> <kbd>S</kbd> walls, shutters, doors  <kbd>E</kbd> finished';
-    return this.near ? '<kbd>E</kbd> Paint this house  <kbd>T</kbd> give the brushes back' : 'Stop by a house on the water  <kbd>T</kbd> give the brushes back';
+    if (this.at) return '<kbd>A</kbd> <kbd>D</kbd> change colour  <kbd>W</kbd> <kbd>S</kbd> walls, shutters, doors  <kbd>E</kbd> done with this house';
+    return this.near ? '<kbd>E</kbd> paint this house  <kbd>T</kbd> finish' : 'Go up close to a house on the water  <kbd>T</kbd> finish';
   }
 
   camera(cam, dt) {
@@ -183,18 +221,43 @@ export class HousePaint extends Attraction {
     this.aimCamera(cam, dt, [H.x + H.nx * d + H.ux * s, y + 0.8, H.z + H.nz * d + H.uz * s], [H.x, y - 0.4, H.z], 3.2);
   }
 
-  over() { free(this.prop, this.g); free(this.frame, this.g); }
+  over() {
+    if (this.at) this._dry();
+    this._undress();
+    free(this.prop, this.g); free(this.frame.root, this.g);
+  }
 }
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-/** a gold frame, one by one, its foot at the origin: stretched round the front of a house */
-function frameMesh() {
-  const pos = [], t = 0.03, bar = (x0, y0, x1, y1) => pos.push(x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y0, 0, x1, y1, 0, x0, y1, 0);
-  bar(-0.5, 0, 0.5, t); bar(-0.5, 1 - t, 0.5, 1); bar(-0.5, 0, -0.5 + t, 1); bar(0.5 - t, 0, 0.5, 1);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffb52e, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+/** a gold frame round the front of a house, or some floors of it: laid along its wall as it stands (which the world's warp may
+ *  bow), a little out from it, and drawn over whatever's on it */
+class Frame {
+  constructor(scene) {
+    const mesh = () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffb52e, transparent: true, side: THREE.DoubleSide, depthWrite: false, depthTest: false, fog: false })); m.frustumCulled = false; return m; };
+    this.root = new THREE.Group();
+    this.edge = mesh(); this.pane = mesh();
+    this.root.add(this.pane, this.edge);
+    this.root.renderOrder = 6;
+    scene.add(this.root);
+  }
+
+  /** H: the house (null: hide it), y0 to y1 of it; how bright its edge and the pane inside it are */
+  show(H, y0, y1, edge, pane) {
+    this.root.visible = !!H;
+    if (!H) return;
+    this.edge.material.opacity = edge; this.pane.material.opacity = pane; this.pane.visible = pane > 0;
+    const key = `${H.k} ${H.id} ${y0} ${y1}`;
+    if (key === this.key) return;
+    this.key = key;
+    const { a, b } = H.F, n = Math.ceil(H.len / 2), t = 0.2 / H.len, out = 0.25;
+    const at = (q) => { const [x, z] = toWorld(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q); return [x + H.nx * out, z + H.nz * out]; };
+    const strip = (pos, q0, q1, lo, hi) => { const [x, z] = at(q0), [X, Z] = at(q1); pos.push(x, lo, z, X, lo, Z, X, hi, Z, x, lo, z, X, hi, Z, x, hi, z); };
+    const E = [], P = [];
+    for (let k = 0; k < n; k++) { strip(E, k / n, (k + 1) / n, y0, y0 + 0.2); strip(E, k / n, (k + 1) / n, y1 - 0.2, y1); strip(P, k / n, (k + 1) / n, y0, y1); }
+    strip(E, 0, t, y0, y1); strip(E, 1 - t, 1, y0, y1);
+    for (const [m, pos] of [[this.edge, E], [this.pane, P]]) { m.geometry.dispose(); m.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); }
+  }
 }
 
 /** the painter's raft: pots of every colour on a trestle, ladders, splashes all over the boards; its front toward +z */

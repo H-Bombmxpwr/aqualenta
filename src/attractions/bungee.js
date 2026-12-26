@@ -29,6 +29,12 @@ export class Bungee extends Attraction {
   static id = 'bungee';
   static kind = 'grandBridge';
   static verb = 'Go up the tower and jump';
+  static how = { goal: 'Fifty metres down. Touch the water, and take the flag off the little boat as it passes beneath: jump about 4 s before it’s there.', keys: [
+    ['E', 'jump'],
+    ['W', 'dive: go deeper'],
+    ['S', 'spread out: stay higher'],
+    ['A D', 'lean along the bridge, over the boat'],
+  ] };
 
   static place(reg) {
     const u = Math.max(...bridgeLayout(reg).sup.filter((p) => p.tower).map((p) => p.u)), at = (a, b) => toWorld(...reg.f.grid(a, b));
@@ -128,7 +134,7 @@ export class Bungee extends Attraction {
     this.eur += eur;
     const said = [t === 'touch' ? 'Fingertips in the water, not a hair wet' : t === 'duck' ? `Head first and ${(-this.low).toFixed(1)} m under: a ducking` : `${this.low.toFixed(1)} m short of the water`, this.took ? 'and the flag off the boat' : ''].filter(Boolean).join(', ');
     this.say(`${said}.${this.pay(eur)}`, 4600);
-    if (t === 'touch' || this.took) { this.trophy(); this.g.audio.fanfare(true); }
+    if (t || this.took) { this.trophy(); this.g.audio.fanfare(true); } // (under counts: that’s certainly touching it)
   }
 
   _at(x, z) { const { ox, oz, yaw } = this.place, c = Math.cos(yaw), s = Math.sin(yaw); return [ox + x * c + z * s, oz - x * s + z * c]; }
@@ -144,7 +150,7 @@ export class Bungee extends Attraction {
     return { title: 'Bungee jump', big: touched(this.low) === 'touch' ? 'Touched' : this.took ? 'Flag' : `${Math.max(0, this.low).toFixed(1)} m`, sub: `${this.jumps} jump${this.jumps === 1 ? '' : 's'}` };
   }
   get hint() {
-    if (this.phase === 'stand') return '<kbd>E</kbd> Jump  <kbd>T</kbd> back to your boat';
+    if (this.phase === 'stand') return '<kbd>E</kbd> jump, then: <kbd>W</kbd> dive  <kbd>S</kbd> spread out  <kbd>A</kbd> <kbd>D</kbd> lean  · <kbd>T</kbd> finish';
     if (this.phase === 'hang') return '<kbd>E</kbd> up again for another  <kbd>T</kbd> back to your boat';
     return '<kbd>W</kbd> dive  <kbd>S</kbd> spread out  <kbd>A</kbd> <kbd>D</kbd> lean';
   }

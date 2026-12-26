@@ -1,12 +1,13 @@
 // The barrier beach: a jet ski off the sea side of it, and a slalom course: out along the beach round alternate sides of
 // the buoys, over a breaking wave, round the big mark, back the other way and over a second wave. The next gate is a
-// gold ring; missing one costs three seconds, a wave taken flat out gives one back. The ski stays at the beach.
+// gold ring; missing one costs three seconds, a wave jumped gives one back. The ski stays at the beach.
 //
 // The course is laid along the beach: s metres along it from the start line, v metres out from the island's middle.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { PLAYER_BOATS } from '../boats/playerBoats.js';
-import { toWorld, toGrid, sdfWorld, free, medalFor, MEDALS, seaY } from './game.js';
+import { toWorld, toGrid, sdfWorld, clamp, free, medalFor, MEDALS, seaY, deck } from './game.js';
+import { swell } from '../boats/player.js';
 import { Loan } from './vehicles.js';
 
 const MARK = 392; // m along: the mark you go round
@@ -34,6 +35,11 @@ export class JetSki extends Loan {
   static kind = 'lido';
   static vehicle = 'jetski';
   static verb = 'Take the jet ski round the slalom';
+  static how = { goal: 'Through the gold rings, each buoy on the other side from the last. The clock starts at the line. A missed gate adds 3 s to your time; each wave you jump takes 1 s off it.', keys: [
+    ['W S', 'faster, slower'],
+    ['A D', 'steer'],
+    ['E', 'start again'],
+  ] };
 
   static place(reg) {
     const at = (u, v) => toWorld(...reg.f.grid(u, v));
@@ -53,6 +59,8 @@ export class JetSki extends Loan {
     return { x, z, h, xz, start: { x: sx, z: sz, h }, inv: inverse(reg, u0, D, V0) };
   }
 
+  static solids(P) { const [x, z] = P.xz(-46, -34); return deck(x, z, P.h - Math.PI / 2, 10, 3.6); }
+
   static scenery(g, place) {
     const root = new THREE.Group(), waves = COURSE.filter((c) => c.kind === 'wave').map((c) => breaker(place, c));
     root.add(buoys(g, place), ...waves);
@@ -61,10 +69,19 @@ export class JetSki extends Loan {
     PLAYER_BOATS.jetski.model(b);
     const sm = new THREE.Mesh(b.build(), g.boatMat);
     ski.add(sm);
-    const [px, pz] = place.xz(-46, -30);
-    ski.position.set(px, 0, pz); ski.rotation.y = place.h;
-    root.add(ski, pontoon(g, place));
+    const [px, pz] = place.xz(-46, -30), [qx, qz] = place.xz(-46, -34), raft = pontoon(g);
+    ski.position.set(px, 0, pz); raft.position.set(qx, 0, qz);
+    ski.rotation.set(0, place.h, 0, 'YXZ'); raft.rotation.set(0, place.h, 0, 'YXZ');
+    root.add(ski, raft);
     g.scene.add(root);
+    /** ride the swell as the boats do, hl by hb metres of it (but the sea's drawn flat: `most` keeps it from leaving the water or going under) */
+    const ride = (o, hl, hb, most) => {
+      const p = g.player, amp = (0.035 + 0.26 * p.sea) * (1 + 2.4 * p.chop), s = Math.sin(place.h), c = Math.cos(place.h), { x, z } = o.position;
+      const at = (f, r) => swell(x + s * f + c * r, z + c * f - s * r, t) * amp, a = at(hl, 0), b = at(-hl, 0), l = at(0, hb), r = at(0, -hb);
+      o.position.y = clamp((a + b + l + r) / 4, -most, most);
+      o.rotation.x = clamp(-Math.atan2(a - b, hl * 2), -most / hl, most / hl);
+      o.rotation.z = clamp(Math.atan2(l - r, hb * 2) * 0.8, -most / hb, most / hb);
+    };
     let t = 0;
     return {
       root,
@@ -72,7 +89,7 @@ export class JetSki extends Loan {
         t += dt;
         root.position.y = seaY();
         ski.visible = !on;
-        ski.position.y = 0.05 * Math.sin(t * 1.3); ski.rotation.z = 0.04 * Math.sin(t * 0.9);
+        ride(ski, 1.35, 0.52, 0.09); ride(raft, 4.6, 1.8, 0.15);
         for (const [i, w] of waves.entries()) w.scale.y = 0.9 + 0.14 * Math.sin(t * 1.6 + i * 2);
       },
       dispose() { free(root, g); },
@@ -103,7 +120,7 @@ export class JetSki extends Loan {
     const n = COURSE.length, x = this.extra;
     return { title: 'Jet ski slalom', time: this.time + x, up: true, sub: this.running ? `gate ${this.i + 1} of ${n}${x > 0 ? ` · +${x} s missed` : ''}` : `gold in ${TIMES[2]} s` };
   }
-  get hint() { return this.done ? '<kbd>E</kbd> go again  <kbd>T</kbd> back to your boat' : '<kbd>E</kbd> start again  <kbd>T</kbd> back to your boat'; }
+  get hint() { return this.done ? '<kbd>E</kbd> go again  <kbd>T</kbd> back to your boat' : '<kbd>W</kbd> <kbd>S</kbd> speed  <kbd>A</kbd> <kbd>D</kbd> steer  <kbd>E</kbd> start again  <kbd>T</kbd> back to your boat'; }
 
   update(dt) {
     const p = this.g.player, [s, v] = this.place.inv(p.x, p.z), was = this.last;
@@ -119,8 +136,9 @@ export class JetSki extends Loan {
     const c = COURSE[this.i], cross = c.way > 0 ? was[0] < c.s && s >= c.s : was[0] > c.s && s <= c.s;
     this._aim(c, dt);
     if (!cross) return;
-    const off = v - c.v, ok = c.kind === 'mark' ? true : c.kind === 'home' ? v > BACK * 0.25 : c.side ? off * c.side > 0 && Math.abs(off) < 26 : Math.abs(off) < 16;
-    if (c.kind === 'wave' && Math.abs(off) < 14) this._jump(p);
+    // (a wave's only ever a bonus: going round it costs nothing)
+    const off = v - c.v, ok = c.kind === 'mark' || c.kind === 'wave' ? true : c.kind === 'home' ? v > BACK * 0.25 : c.side ? off * c.side > 0 && Math.abs(off) < 26 : Math.abs(off) < 16;
+    if (c.kind === 'wave' && Math.abs(off) < 15) this._jump(p);
     if (ok) this.g.audio.chime(this.i);
     else { this.extra += MISS; this.say(`Missed the gate: +${MISS} s`, 1200); this.g.audio.fail(); }
     if (++this.i >= COURSE.length) this._finish();
@@ -131,7 +149,8 @@ export class JetSki extends Loan {
     if (!p.hop(1.6 + v * 0.15)) return;
     this.g.audio.whoosh(); this.g.audio.splash(8);
     this.g.spray.burst(p.x, p.z, Math.sin(p.heading), Math.cos(p.heading), 2.4);
-    if (v > 19) { this.extra -= JUMP; this.say(`Flat out over the wave: −${JUMP} s`, 1400); }
+    this.extra -= JUMP;
+    this.say('Wave caught! Bonus: a second off your time', 1800);
   }
 
   _aim(c, dt) {
@@ -175,16 +194,15 @@ function buoys(g, P) {
   return new THREE.Mesh(b.build(), g.boatMat);
 }
 
-function pontoon(g, P) {
-  const b = new MeshBuilder(false), T = col('#8a6a48'), [x, z] = P.xz(-46, -34);
-  b.withPlacement(x, 0, z, P.h, () => {
-    for (let k = 0; k < 10; k++) b.box(-1.8, 0.25, -5 + k, 1.8, 0.45, -4.06 + k, k % 2 ? T : shade(T, 1.12), { bottom: true });
-    for (const s of [-1, 1]) for (const w of [-4, 4]) b.cyl(s * 1.2, w, -0.5, 0.25, 0.4, 0.4, 8, col('#2f6fa8'));
-    b.rod([1.5, 0.4, 4.4], [1.5, 4.2, 4.4], 0.06, col('#f4f1ea'));
-    b.quad([1.5, 4.1, 4.4], [1.5, 4.1, 2.6], [1.5, 3.2, 2.6], [1.5, 3.2, 4.4], col('#e2572b'), [1, 0, 0]);
-    b.quad([1.48, 4.1, 4.4], [1.48, 4.1, 2.6], [1.48, 3.2, 2.6], [1.48, 3.2, 4.4], col('#e2572b'), [-1, 0, 0]);
-    b.box(-1.6, 0.45, -4.6, -0.2, 1.9, -3.4, col('#f1ede4'), { top: col('#2f6fa8') }); // the hire hut
-  });
+/** the hire pontoon: planks edge to edge on one long float that sits in the water, so there's nothing to see through */
+function pontoon(g) {
+  const b = new MeshBuilder(false), T = col('#8a6a48');
+  b.box(-1.68, -0.8, -4.88, 1.68, 0.26, 4.88, col('#2f6fa8'), { bottom: true });
+  for (let k = 0; k < 20; k++) b.box(-1.8, 0.24, -5 + k / 2, 1.8, 0.42, -4.5 + k / 2, k % 2 ? T : shade(T, 1.14), { bottom: true });
+  b.rod([1.5, 0.4, 4.4], [1.5, 4.2, 4.4], 0.06, col('#f4f1ea'));
+  b.quad([1.5, 4.1, 4.4], [1.5, 4.1, 2.6], [1.5, 3.2, 2.6], [1.5, 3.2, 4.4], col('#e2572b'), [1, 0, 0]);
+  b.quad([1.48, 4.1, 4.4], [1.48, 4.1, 2.6], [1.48, 3.2, 2.6], [1.48, 3.2, 4.4], col('#e2572b'), [-1, 0, 0]);
+  b.box(-1.6, 0.42, -4.6, -0.2, 1.9, -3.4, col('#f1ede4'), { top: col('#2f6fa8') }); // the hire hut
   return new THREE.Mesh(b.build(), g.boatMat);
 }
 

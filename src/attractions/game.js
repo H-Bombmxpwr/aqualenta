@@ -4,11 +4,12 @@
 // A game is a class with, on the class itself:
 //   id, kind (the kind of region it's at; or find(gx, gz), the nearest such place, with an id), verb (what E does, in the prompt), icon (its letter on the maps)
 //   place(reg)    where its ring is: { x, z, h (heading of a boat moored there) } and whatever else the game needs
+//   solids(place) optional: what of it a boat runs into, [{ x, z, r }] (deck() gives a raft's)
 //   scenery(g, place)   optional: what stands there while you're near, { root, update(dt, near), dispose() }
 //   prop(g)       optional: the thing it moves (the bell, the glider…), an Object3D: yours and, in a shared world, the
 //                 others' (they send only its pose and a count of its sounds: net/fx.js `t`)
 //   heard(g, n, at)     optional: the nth sound of it, from `at`
-// and on each go of it: start(), update(dt, keys), camera(cam, dt), press() (E), panel, hint, pose, over(why).
+// and on each go of it: start(), update(dt, keys), camera(cam, dt), press() (E), alt() (J, if it has one), panel, hint, pose, over(why).
 import * as THREE from 'three';
 import { sdfWorld, toGrid, toWorld } from '../world/layout.js';
 import { bedAt } from '../world/below/seabed.js';
@@ -50,6 +51,12 @@ export function openWater(x, z, off = 12) {
   return { x, z };
 }
 
+/** a raft len by wid (m) at (x, z), its length along its own x axis at yaw, as a row of round obstacles */
+export function deck(x, z, yaw, len, wid) {
+  const r = wid / 2, half = Math.max(0, len / 2 - r), n = Math.max(1, Math.ceil((half * 2) / r)), c = Math.cos(yaw), s = Math.sin(yaw);
+  return Array.from({ length: n + 1 }, (_, k) => { const u = -half + (2 * half * k) / n; return { x: x + u * c, z: z - u * s, r }; });
+}
+
 export const floorY = (x, z) => bedAt(x, z);
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -81,8 +88,19 @@ export class Attraction {
   update() {}
   press() {}
   over() {}
-  /** the panel: { title, time or big, up, sub } */
+  /** the panel: { title, time or big, up, sub, rows (ui.jobUpdate) } */
   get panel() { return null; }
+  /** steps through a list with a pair of keys: one for every press, however quick, then one after another while it's held.
+   *  i: 0 A and D, 1 W and S; k: the controls (update). Gives how many, and which way */
+  steps(dt, i, k) {
+    const v = i ? k.up : k.side, s = Math.abs(v) > 0.4 ? Math.sign(v) : 0, H = (this.held ||= [{ s: 0, t: 0 }, { s: 0, t: 0 }])[i];
+    const n = k.taps ? k.taps[i] : s !== H.s ? s : 0;
+    if (n || s !== H.s) { H.s = s; H.t = 0.32; return n; }
+    if (!s || (H.t -= dt) > 0) return 0;
+    H.t = 0.11;
+    return s;
+  }
+
   /** the keys, on the prompt pill */
   get hint() { return ''; }
   /** the moved thing's pose: [x, y (m over the water), z, yaw, pitch, roll], or null */
@@ -108,8 +126,23 @@ export class Attraction {
   }
 
   pay(eur) { if (eur > 0) this.g.jobs.earn(eur); return eur > 0 ? ` +€${eur}` : ''; }
-  say(text, ms = 3200) { this.g.ui.toast(text, ms, null, false); }
+  /** a message, up for long enough to read whatever's asked; said even with the button notices off (E starts a game, and
+   *  half of what it says answers a key); not over the how-to card, which says it better */
+  say(text, ms = 0) {
+    const ui = this.g.ui, was = ui.pressing;
+    if (this.g.attractions.card) return;
+    ui.pressing = false;
+    ui.toast(text, Math.max(ms, 1000 + text.length * 60), null, false);
+    ui.pressing = was;
+  }
   trophy() { this.g.achievements.unlock(this.C.id); }
+  /** a game of points: its trophy is won the moment they come to a bronze (at[0]), however it ends after that */
+  reached(points, at) { if (points >= at[0]) this.trophy(); }
+  /** the panel's row for them: what you have, and the next medal */
+  medals(points, at) {
+    const n = medalFor(points, at), to = at[Math.min(n, 2)];
+    return { label: 'Points', value: n > 2 ? `${points} · gold` : `${points} · ${MEDALS[n]}${n ? '' : ' and the trophy'} at ${to}`, bar: points / to };
+  }
   /** the game's over, by itself */
   finish() { this.g.attractions.stop('done'); }
 }

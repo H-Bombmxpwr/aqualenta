@@ -248,7 +248,8 @@ export class OreDump {
   }
 
   // ---- what an ore dock asks of a hold ----
-  worth = 1500; // €, full
+  worth = 6000; // €, full
+  tons = 26000;
   span = [H0, H1]; // where along the ship it is
   get full() { return this.levels.reduce((a, v) => a + v, 0) / HOLDS; }
   get busy() { return this.dir !== 0 || this.pour >= 0; }

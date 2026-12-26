@@ -12,7 +12,7 @@
 // so there is always free water. Their signed distance joins the city's in
 // layout.sdfGrid, so collisions, the camera, AI routes and the minimap all agree.
 import { hash, vnoise } from '../core/rng.js';
-import { S, cellOpen, lighthouseCell } from './layout.js';
+import { S, cellOpen, lighthouseCell, toGrid, toWorld } from './layout.js';
 import { regionSdf, inRegionLagoon } from './regions/index.js';
 
 export const G = 144; // coarse island grid: 2 cells (a literal: layout.js and this module import each other)
@@ -315,51 +315,66 @@ function landHeight(isl, gx, gz) {
   return h;
 }
 
-/** a giant island's cable car, from the shore beside its town to the best summit near (attractions/hangGlider.js runs
- *  it): { base, top: { x, z, y (its ground) }, dx, dz (from base to top), len, line: [[metres along, height]] }: the
+const SPAN = 105, ROOM = 13; // m: the most between two of the cable car's supports, and the least from it down to the ground
+
+/** a giant island's cable car, from the shore beside its town to a summit near (attractions/hangGlider.js runs it), one
+ *  straight line from end to end in the world as it's seen (the grid's own lines are bent by the warp): { base, top: { x, z
+ *  (grid), y (its ground) }, a (the bottom end), ux, uz (the way up) in the world, len, line: [[metres along, height]] }: the
  *  cable's supports, a pylon at each between the ends; or null, if no shore of it will do */
 export function cableway(isl) {
   return cached(`w${isl.id}`, () => {
     let best = null;
-    const T = isl.town;
+    const T = isl.town, STEP = 40;
     for (let k = -12; k <= 12; k++) {
       const th = (T ? T.th : 0) + (k * (T ? T.r : 200) * 0.32) / isl.R, r = shoreRadius(isl, th) - 16;
       const x = isl.cx + Math.cos(th) * r, z = isl.cz + Math.sin(th) * r;
       if (riverEdge(isl, x, z) < 40 || isl.towns.some((t) => Math.hypot(t.x - x, t.z - z) < t.r * 1.15 + 20)) continue;
-      for (let d = 240; d <= 1000; d += 40) for (let a = -4; a <= 4; a++) {
-        const q = th + Math.PI + a * 0.14, tx = x + Math.cos(q) * d, tz = z + Math.sin(q) * d, y = islandHeight(isl, tx, tz);
-        const s = y - d * 0.1 - Math.abs(k) * 1.5;
-        if (y > 90 && (!best || s > best.s)) best = { s, x, z, tx, tz, y, d };
+      for (let a = -4; a <= 4; a++) {
+        const q = th + Math.PI + a * 0.14, up = [islandHeight(isl, x, z)];
+        for (let n = 1; n <= 25; n++) {
+          const d = n * STEP, tx = x + Math.cos(q) * d, tz = z + Math.sin(q) * d, y = (up[n] = islandHeight(isl, tx, tz));
+          if (n < 6 || y < 90) continue;
+          // a straight line wants a slope that keeps close under it: no pylons as tall as towers, no shoulder in the way
+          let tall = 0, under = Infinity;
+          for (let i = 1; i < n; i++) { const c = up[0] + ((y - up[0]) * i) / n + 5.5 - up[i]; tall = Math.max(tall, c); under = Math.min(under, c); }
+          const s = y - d * 0.1 - Math.abs(k) * 1.5 - Math.max(0, tall - 30) * 1.5 - Math.max(0, ROOM - under) * 3;
+          if (!best || s > best.s) best = { s, x, z, tx, tz, y };
+        }
       }
     }
     if (!best) return null;
-    const { x, z, tx, tz, d } = best, dx = (tx - x) / d, dz = (tz - z) / d, y0 = islandHeight(isl, x, z);
-    // the supports: a rope pulled tight over the ground with trees' room under it (the upper hull of the slope)
-    const over = (u) => islandHeight(isl, x + dx * u, z + dz * u) + 15, line = [[0, y0 + 5.5]];
+    const { x, z, tx, tz } = best, a = toWorld(x, z), b = toWorld(tx, tz), d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uz = (b[1] - a[1]) / d, y0 = islandHeight(isl, x, z);
+    // the supports: the line pulled tight over the ground with trees' room under it (straight, but for a shoulder of the
+    // hill it can't clear)
+    const over = (u) => islandHeight(isl, ...toGrid(a[0] + ux * u, a[1] + uz * u)) + ROOM, line = [[0, y0 + 5.5]];
     while (line[line.length - 1][0] < d) {
       const [u0, h0] = line[line.length - 1];
       let to = [d, best.y + 5.5], m = (to[1] - h0) / (d - u0);
       for (let u = u0 + 60; u < d - 25; u += 10) { const h = over(u), n = (h - h0) / (u - u0); if (n > m) { m = n; to = [u, h]; } }
+      // (a hollow in the slope would leave a long bare span of it: pylons up to it all the way along)
+      for (let k = 1, n = Math.ceil((to[0] - u0) / SPAN); k < n; k++) line.push([u0 + ((to[0] - u0) * k) / n, h0 + ((to[1] - h0) * k) / n]);
       line.push(to);
     }
-    return { base: { x, z, y: y0 }, top: { x: tx, z: tz, y: best.y }, dx, dz, len: d, line };
+    return { base: { x, z, y: y0 }, top: { x: tx, z: tz, y: best.y }, a, ux, uz, len: d, line };
   });
 }
 
-/** the cable's height u metres along */
+/** the cable's height u metres along: it hangs a little between its supports */
 export function cableY(W, u) {
   const L = W.line;
   let i = 1;
   while (i < L.length - 1 && L[i][0] < u) i++;
   const [a, ha] = L[i - 1], [b, hb] = L[i];
-  return ha + ((hb - ha) * (u - a)) / (b - a);
+  const t = (u - a) / (b - a);
+  return ha + (hb - ha) * t - (b - a) ** 2 * 0.0003 * t * (1 - t);
 }
 
 /** kept clear of trees and houses for it: the cut under the cable, and round the two stations (and the glider's run) */
 export function cableCut(isl, gx, gz) {
   const W = cableway(isl);
   if (!W) return false;
-  const u = (gx - W.base.x) * W.dx + (gz - W.base.z) * W.dz, v = Math.abs((gx - W.base.x) * W.dz - (gz - W.base.z) * W.dx);
+  if (Math.hypot(gx - W.base.x, gz - W.base.z) > W.len + 80) return false;
+  const [x, z] = toWorld(gx, gz), u = (x - W.a[0]) * W.ux + (z - W.a[1]) * W.uz, v = Math.abs((x - W.a[0]) * W.uz - (z - W.a[1]) * W.ux);
   return (u > -20 && u < W.len + 20 && v < 7) || Math.hypot(gx - W.base.x, gz - W.base.z) < 16 || Math.hypot(gx - W.top.x, gz - W.top.z) < 34;
 }
 

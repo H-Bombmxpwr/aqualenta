@@ -26,6 +26,11 @@ export class BridgeKeeper extends Attraction {
   static id = 'bridgeKeeper';
   static kind = 'grandBridge';
   static verb = 'Take the bridge keeper’s lever';
+  static how = { goal: 'Two minutes at the lever. Tall ships need the span up, people need it down: 15 points a ship, 1 a walker. Keep either waiting too long and they grumble; at 100% you’re out.', keys: [
+    ['W', 'hold: the gates shut, the span clears, and up it goes'],
+    ['S', 'hold: down again'],
+    ['E', 'horn'],
+  ] };
 
   static place(reg) {
     const at = (u, v) => toWorld(...reg.f.grid(u, v)), [ox, oz] = at(0, 0), [zx, zz] = at(10, 0), yaw = Math.atan2(zx - ox, zz - oz), c = Math.cos(yaw), s = Math.sin(yaw);
@@ -106,6 +111,7 @@ export class BridgeKeeper extends Attraction {
     if ((was < 1 && this.open === 1) || (was > 0 && this.open === 0)) this.sound(2);
     this._ships(dt);
     this._folk(dt);
+    this.reached(this.points, AT);
     // the grumbling: the ships' after a while each, the people's as the crowd grows; and it dies down again
     const ships = this.ships.filter((s) => s.wait > 9).length, crowd = Math.max(0, this.folk.filter((p) => p.wait > 5).length - 6);
     this.grumble = clamp(this.grumble + dt * (ships * 1.3 + crowd * 0.07 - (ships + crowd ? 0 : 1.6)), 0, 100);
@@ -195,7 +201,8 @@ export class BridgeKeeper extends Attraction {
 
   get panel() {
     const w = this.ships.filter((s) => s.wait > 0 && !s.going).length, f = this.folk.filter((p) => p.wait > 0).length;
-    return { title: `Bridge keeper · ${this.points}`, time: Math.max(0, this.left), low: this.grumble > 60, sub: `waiting: ${w} ship${w === 1 ? '' : 's'}, ${f} people · grumbling ${Math.round(this.grumble)}%` };
+    return { title: 'Bridge keeper', time: Math.max(0, this.left), low: this.grumble > 60, sub: `waiting: ${w} ship${w === 1 ? '' : 's'}, ${f} people`,
+      rows: [this.medals(this.points, AT), { label: 'Grumbling', value: this.grumble > 60 ? 'let them by!' : `${Math.round(this.grumble)}%`, bar: this.grumble / 100, low: this.grumble > 60 }] };
   }
   get hint() { return '<kbd>W</kbd> raise the span  <kbd>S</kbd> lower it  <kbd>E</kbd> horn  <kbd>T</kbd> back to your boat'; }
   get pose() { return [this.place.ox, this.place.y + 6, this.place.oz, this.place.yaw, 0, this.open]; }

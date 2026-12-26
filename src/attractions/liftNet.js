@@ -19,12 +19,19 @@ const SHOALS = [ // kg, € a kilo (the big ones are the ones the market wants),
   { kg: 26, eur: 0.8, v: 3.5, p: 0.33, n: 9, fish: 0.6 },
   { kg: 60, eur: 1.2, v: 4.6, p: 0.17, n: 13, fish: 0.9 },
 ];
+const TROPHY = 100; // kg in one pond
+const TAUGHT = 4; // lifts: until then it tells you when
 const RUN = 0.062; // of the pond, from one shoal to the next
 
 export class LiftNet extends Attraction {
   static id = 'liftNet';
   static kind = 'fishFarms';
   static verb = 'Work the sluice and the great lift net';
+  static how = { goal: 'The pond behind the dike is full of fish. Let its water out through the sluice and they swim out with it, over the net lying under the gold square. Lift it as they cross.', keys: [
+    ['W', 'raise the sluice: more water, faster fish'],
+    ['S', 'lower it'],
+    ['E', 'lift the net: when the square turns green'],
+  ] };
 
   static place(reg) {
     const { u, v } = greatNet(reg), [ox, oz] = toWorld(...reg.f.grid(u, v)), [ax, az] = toWorld(...reg.f.grid(u, v - 10)), yaw = Math.atan2(ax - ox, az - oz), c = Math.cos(yaw), s = Math.sin(yaw);
@@ -77,8 +84,11 @@ export class LiftNet extends Attraction {
 
   start() {
     this.net = 'going';
-    this.say('The net’s going down. W raises the sluice: the fish come through with the water. E lifts the net as they cross it', 4200);
+    this.say('The pond behind the dike is full of fish. Let its water out through the sluice, and catch them as they swim out over the net', 6000);
   }
+
+  /** a shoal that a pull now would bring up */
+  get ripe() { return this.net === 'down' && this.shoals.some((s) => { const z = s.z + s.K.v * s.pace * (0.3 + 0.7 * this.open) * RISE; return z > NZ - 2 && z < NZ + 2; }); }
 
   press() {
     if (this.net !== 'down') return;
@@ -94,6 +104,7 @@ export class LiftNet extends Attraction {
     this.pond = Math.max(0, this.pond - (run * dt) / 46);
     if (run && (this.next -= (run * dt) / 46) <= 0) { this.next = RUN * (0.7 + Math.random() * 0.6); this._shoal(); }
     this.mark.visible = this.y < 0; this.mark.position.set(0, seaY() + 0.05, NZ);
+    this.mark.material.color.setHex(this.lifts < TAUGHT && this.ripe ? 0x7dff9a : 0xffb52e); // (green: pull!)
     this._swim(dt);
     this._net(dt);
     if (this.pond <= 0 && !this.shoals.length && this.net === 'down') this.finish();
@@ -160,14 +171,25 @@ export class LiftNet extends Attraction {
     const kg = Math.round(this.kg);
     if (why === 'teleport' || !kg) return;
     const [better, top] = this.best(kg), eur = this.pay(Math.round(this.eur));
-    if (kg >= 100) { this.trophy(); this.g.audio.fanfare(true); }
+    if (kg >= TROPHY) { this.trophy(); this.g.audio.fanfare(true); }
     this.say(`${kg} kg in ${this.lifts} lift${this.lifts === 1 ? '' : 's'}.${eur}${better ? '. Your best pond yet' : ` (your best: ${top} kg)`}`, 4600);
   }
 
   get panel() {
-    return { title: 'The lift net', big: `${Math.round(this.kg)} kg`, sub: `the pond ${Math.round(this.pond * 100)}% · sluice ${this.open < 0.03 ? 'shut' : this.open > 0.97 ? 'right up' : `${Math.round(this.open * 100)}% up`}` };
+    const some = this.shoals.some((s) => s.z < NZ + 2), pct = (v) => `${Math.round(v * 100)}%`;
+    const [big, sub] = this.net === 'going' ? ['The net’s going down', 'it lies in the gold square, under the water']
+      : this.net === 'up' || this.net === 'held' ? ['Up she comes', 'only what’s over the net comes with it']
+      : this.pond > 0 && this.open < 0.03 ? ['Raise the sluice', 'hold W: the water runs out of the pond, and the fish with it']
+      : this.lifts < TAUGHT && this.ripe ? ['Lift now!', 'press E: the shoal’s over the net']
+      : some ? ['Fish coming', this.lifts < TAUGHT ? 'wait until they’re over the gold square (it turns green), then E' : 'the bigger the shoal, the better it pays']
+      : this.pond > 0 ? ['Wait for a shoal', 'they swim out of the sluice toward the gold square'] : ['The pond’s empty', 'paid as soon as the last of them have gone by'];
+    return { title: 'The lift net', big, sub, rows: [
+      { label: 'Caught', value: `${Math.round(this.kg)} kg · ${TROPHY} for the trophy`, bar: this.kg / TROPHY },
+      { label: 'Water left in the pond', value: pct(this.pond), bar: this.pond },
+      { label: 'Sluice', value: this.open < 0.03 ? 'shut' : `${pct(this.open)} up`, bar: this.open },
+    ] };
   }
-  get hint() { return '<kbd>W</kbd> <kbd>S</kbd> the sluice  <kbd>E</kbd> lift the net  <kbd>T</kbd> back to your boat'; }
+  get hint() { return '<kbd>W</kbd> <kbd>S</kbd> sluice up (faster fish), down (slower)  <kbd>E</kbd> lift the net  <kbd>T</kbd> finish'; }
   get pose() { return [this.place.ox, this.y, this.place.oz, this.place.yaw, 0, this.open]; }
 
   camera(cam, dt) {

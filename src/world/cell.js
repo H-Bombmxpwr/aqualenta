@@ -739,7 +739,7 @@ function towerHouses(out, rng, x0, x1, z0, z1, quality) {
 
 /** a house you've painted: its shutters and doors in their own colours, as slatted boards laid over the ones drawn in the
  *  facade's texture (the numbers are that texture's, 256 to a bay and 256 to a floor: textures.js) */
-function joinery(b, A, B, n, o, bays, [, shutters, door]) {
+export function joinery(b, A, B, n, o, bays, [, shutters, door]) {
   const len = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len, bay = len / bays;
   const board = (k, u0, u1, y0, y1, off, c) => {
     const at = (u, y) => [A[0] + ux * bay * (k + u / 256) + n[0] * off, y, A[1] + uz * bay * (k + u / 256) + n[1] * off];
@@ -780,10 +780,12 @@ function building(out, _rng, c, nf, o) {
   const coat = out.paint?.[`${k0},${k1}`], tint = coat?.[0] ? col(coat[0]) : o.color;
   const base = o.base;
   const top = SLAB_TOP + GROUND_H + (o.floors - 1) * FLOOR_H;
+  const skin = facade.pos.length / 3; // (its walls' first vertex: what the painter recolours, attractions/housePaint.js)
   const edges = [[c[0], c[1]], [c[1], c[2]], [c[2], c[3]], [c[3], c[0]]];
   const cx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4;
   const cz = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4;
 
+  let front = null;
   for (let e = 0; e < 4; e++) {
     const [A, B] = edges[e];
     const mx = (A[0] + B[0]) / 2 - cx, mz = (A[1] + B[1]) / 2 - cz;
@@ -810,7 +812,7 @@ function building(out, _rng, c, nf, o) {
       }
     }
     if (isFront && o.paintable) {
-      out.fronts.push({ id: `${k0},${k1}`, a: A, b: B, n: nf, top });
+      out.fronts.push((front = { id: `${k0},${k1}`, a: A, b: B, n: nf, top, base, mid: SLAB_TOP + GROUND_H, bays, style: o.style, floors: o.floors, color: o.color, skin }));
       if (coat) joinery(plain, A, B, nf, o, bays, coat);
     }
     // ivy up a wall here and there (its own rng: the same walls at every level of detail)
@@ -861,6 +863,8 @@ function building(out, _rng, c, nf, o) {
       }
     }
   }
+
+  if (front) front.skinEnd = facade.pos.length / 3;
 
   // special roofs
   if (o.roof === 'crenel') {

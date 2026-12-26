@@ -1085,7 +1085,36 @@ export class UI {
     const top = below ? `${Math.round(below + 8)}px` : '';
     if (el.style.top !== top) el.style.top = top;
   }
+  /** rows (optional): a list under it, [{ label, value, on (lit), dot (a colour), bar (0..1), low (red) }] */
+  /** how a game's played: { title, goal, keys: [[keys, what they do]], trophy (what wins it; null: won) }, up till it's begun
+   *  (E, or a tap: go); null takes it down */
+  howCard(h, go) {
+    const el = $('how');
+    el.classList.toggle('hidden', !h);
+    if (!h) return;
+    $('how-title').textContent = h.title;
+    $('how-goal').textContent = h.goal;
+    $('how-keys').innerHTML = h.keys.map(([k, does]) => `<div><span>${forTouch(k.split(' ').map((q) => `<kbd>${q}</kbd>`).join(' '))}</span><span>${does}</span></div>`).join('');
+    $('how-trophy').textContent = h.trophy ? `Trophy: ${h.trophy}` : '';
+    $('how-go').innerHTML = forTouch('<kbd>E</kbd> begin');
+    el.onclick = go;
+  }
+
   jobUpdate(j) {
+    const rows = j.rows || [], key = JSON.stringify(rows);
+    if (key !== this._rowsKey) {
+      if (this._rowsKey == null) new ResizeObserver(() => { const b = $('job').getBoundingClientRect().bottom; document.documentElement.style.setProperty('--job-end', $('job').classList.contains('list') && !document.body.classList.contains('touch') ? '3.9rem' : `${Math.round(b)}px`); }).observe($('job'));
+      this._rowsKey = key;
+      $('job').classList.toggle('list', !!rows.length);
+      $('job-rows').replaceChildren(...rows.map((r) => {
+        const el = document.createElement('div'), add = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; el.append(s); return s; };
+        el.className = `${r.on ? 'on' : ''}${r.bar == null ? '' : ' bar'}${r.low ? ' low' : ''}`;
+        if (r.bar != null) add('fill', '').style.width = `${Math.round(Math.min(1, r.bar) * 100)}%`;
+        add('', r.label); add('', r.value);
+        if (r.dot) add('dot', '').style.background = r.dot;
+        return el;
+      }));
+    }
     $('job-title').textContent = j.title;
     const t = $('job-time');
     t.style.display = j.time == null ? 'none' : ''; // untimed jobs (the cargo run)

@@ -36,10 +36,16 @@ export class GiantGuns extends Attraction {
   static id = 'giantGuns';
   static kind = 'arsenale';
   static verb = 'Go aboard and serve the giant’s gun';
+  static how = { goal: 'Knock down the targets before the time’s up. The gold ring is where the shot will fall: aim ahead of anything moving.', keys: [
+    ['A D', 'turn the gun'],
+    ['W S', 'aim further, nearer'],
+    ['Shift', 'finer'],
+    ['E', 'fire'],
+  ] };
 
   static place(reg) {
-    const q = giantGun(reg), s = Math.sin(q.yaw), c = Math.cos(q.yaw), out = 22.5 - q.reach + 13, along = -46; // (off its side, clear of the line of fire)
-    return { x: q.x + s * out + c * along, z: q.z + c * out - s * along, h: q.yaw - Math.PI / 2, gx: q.x, gz: q.z, y: q.y + RISE, yaw: q.yaw };
+    const q = giantGun(reg);
+    return { ...q.berth, gx: q.x, gz: q.z, y: q.y + RISE, yaw: q.yaw };
   }
 
   static scenery(g, place) {
@@ -153,7 +159,7 @@ export class GiantGuns extends Attraction {
   _gone(b) { b.m.removeFromParent(); this.balls.splice(this.balls.indexOf(b), 1); }
 
   _hit(T) {
-    T.down = 3.4; this.hits++; this.score += T.L.pts;
+    T.down = 3.4; this.hits++; this.score += T.L.pts; this.reached(this.score, AT);
     const [x, z] = this._at(T.x, T.L.z);
     this.g.spray.burst(x, z, 0, 0, 2); this.g.audio.bump(1.6, { x, y: 2, z }); this.g.audio.chime(Math.min(3, 1 + LANES.indexOf(T.L)));
     this.say(`Hit! ${T.L.pts}`, 900);
@@ -170,7 +176,7 @@ export class GiantGuns extends Attraction {
     this.say(`${this.hits} hit of ${this.fired} fired: ${this.score} points${n ? `, ${MEDALS[n - 1]}` : ''}.${eur}${better ? '. Your best shooting' : ` (your best: ${top})`}`, 5200);
   }
 
-  get panel() { return { title: `The giant’s gun · ${this.score}`, time: Math.max(0, this.left), low: this.left < 10, sub: this.load > 0 ? 'loading' : `ready · ${this.hits} hit of ${this.fired}` }; }
+  get panel() { return { title: 'The giant’s gun', rows: [this.medals(this.score, AT)], time: Math.max(0, this.left), low: this.left < 10, sub: this.load > 0 ? 'loading' : `ready · ${this.hits} hit of ${this.fired}` }; }
   get hint() { return '<kbd>A</kbd> <kbd>D</kbd> train  <kbd>W</kbd> <kbd>S</kbd> lay  <kbd>Shift</kbd> slowly  <kbd>E</kbd> fire  <kbd>T</kbd> back to your boat'; }
   get pose() { return [this.place.gx, this.place.y, this.place.gz, this.place.yaw + this.yaw, -this.el, 0]; }
 

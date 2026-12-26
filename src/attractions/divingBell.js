@@ -26,6 +26,12 @@ export class DivingBell extends Attraction {
   static id = 'divingBell';
   static kind = 'deepTrench';
   static verb = 'Work the diving bell';
+  static how = { goal: 'Bring the relics up off the wreck before the air runs out, three to a trip.', keys: [
+    ['W', 'let the bell down'],
+    ['S', 'wind it up'],
+    ['A D', 'set it swinging, onto a relic to take it'],
+    ['Shift', 'wind faster'],
+  ] };
 
   static place(reg) {
     const S = reg.station, at = (u, v) => toWorld(...reg.f.grid(S.u + u, S.v + v));

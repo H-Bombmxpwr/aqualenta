@@ -1,12 +1,12 @@
 // Life at the ore dock nearest you (world/regions/oreDock.js builds its steel): the chutes down both sides, an ore
 // train going out along the top and back, the lit berths alongside, and the loading.
 //
-// Lie alongside, stopped, and E loads you: the chutes over your hold swing down and the ore comes roaring out of
-// them, with its dust. Come in full and you can sell the ore there instead, or tip it out. Sold ore takes a while
+// Stop anywhere in the gold box beside it and E loads you: lines bring you in alongside, the chutes over your hold
+// swing down and the ore comes roaring out of them, with its dust. Come in full and you can sell the ore there instead, or tip it out. Sold ore takes a while
 // to replace (WAIT, kept in the browser: nothing gets you more before it's up, here or anywhere), so the dock isn't
 // a money press; ore tipped out never does. The dock deals with whatever hold the boat's special gives it (abilities.js):
 // { full (0..1), span ([from, to] along the boat, m), at (the stretch being worked), busy, worth (€, full),
-//   work(1 load / -1 unload), tip() }: the barge's is here (BargeHold).
+//   tons (full), work(1 load / -1 unload), tip() }: the barge's is here (BargeHold).
 //
 // Which chutes are down, and the ore falling, are the same for the others in a shared world (net/fx.js, `l`). The
 // train keeps to the wall clock, so everyone sees it in the same place.
@@ -23,7 +23,10 @@ import { TIDE } from '../environment/tide.js';
 const STORE = 'acqua-lenta-ore-v1';
 const NEAR = 2600, FAR = 3200; // m: a dock's life is built this near, and dropped this far
 const WAIT = 300; // s before there's more ore, after selling
+const BOX = 42; // m out from the dock's side the gold box runs
+const ROUND = 750; // m from the dock's middle: the panel with its ore's countdown shows
 const UP = -1.42, DOWN = 0.38; // the chutes' angle: folded up against the dock, and let down over a hold
+const SLOW = 1.5; // m/s: as good as stopped
 const SWING = 0.8; // rad/s
 const BITS = 420, DUST = 160;
 const TRAIN_P = 260, CARS = 12; // s for the train to go out and back; its cars
@@ -39,6 +42,7 @@ export class BargeHold {
     showOre(this, p, this.level);
   }
   worth = 600;
+  tons = 2600;
   span = [BARGE_HOLD.z0 * 8, BARGE_HOLD.z1 * 8];
   get at() { return this.span; }
   get full() { return this.level; }
@@ -108,6 +112,7 @@ export class OreDockLife {
     this.at = null; // the dock built round you: { P, root, ... }
     this.check = 0;
     this.others = new Map(); // the others' loading (net/fx.js): who -> [x, z, heading, from, to, side, dir]
+    this.lines = null; // bringing you alongside: { side, c, then (what to do once there; null: lying there while it's done) }
     this.sale = 0; // what the ore going out is fetching
     try { this.until = JSON.parse(localStorage.getItem(STORE) || '{}').until || 0; } catch { this.until = 0; }
   }
@@ -121,60 +126,93 @@ export class OreDockLife {
 
   _hold() { const S = this.g.abilities.special; return S && S.span && S.work ? S : null; }
 
-  /** the berth p lies in, its hold under the chutes: { side } or null; near: only roughly there */
-  _berth(p, near = false) {
+  /** where p is by the dock: { side, off (m between hull and dock), u }, or null when it's nowhere near */
+  _beside(p) {
     const A = this.at;
     if (!A || p.lift > 1 || p.submerged) return null;
-    const P = A.P, [u, v] = P.uv(p.x, p.z), side = v < 0 ? -1 : 1, off = Math.abs(v) - P.HB - p.beam / 2;
-    if (near) return u > P.D0 - 60 && u < P.D1 + 60 && Math.abs(v) < P.HB + p.beam / 2 + 45 ? { side } : null;
-    const H = this._hold();
-    if (!H || Math.abs(Math.sin(p.heading - P.h)) > 0.17 || off > 9) return null;
-    const c = Math.cos(p.heading - P.h) > 0 ? 1 : -1, a = u + c * H.span[0], b = u + c * H.span[1];
-    return Math.min(a, b) > P.D0 - 4 && Math.max(a, b) < P.D1 + 4 ? { side, c, u } : null;
+    const P = A.P, [u, v] = P.uv(p.x, p.z), off = Math.abs(v) - P.HB - p.beam / 2;
+    return u > P.D0 - 60 && u < P.D1 + 60 && off < BOX + 5 ? { side: v < 0 ? -1 : 1, off, u } : null;
+  }
+
+  /** p in the gold box with a hold, near enough in line for the lines to do the rest: { side, c (1: bow outward) } or null */
+  _berth(p) {
+    const B = this._hold() && this._beside(p), P = B && this.at.P, a = B && p.heading - P.h;
+    return B && B.off < BOX && B.u > P.D0 && B.u < P.D1 && Math.abs(Math.sin(a)) < 0.4 ? { side: B.side, c: Math.cos(a) > 0 ? 1 : -1 } : null;
   }
 
   prompt(p) {
-    if (!this._berth(p, true)) return null;
-    const H = this._hold();
-    if (!H) return p.speed < 4 ? { text: 'The ore dock: come in the barge to load here', key: false } : null;
-    if (H.busy) return H.dir ? { text: H.dir > 0 ? 'Loading ore' : 'Unloading', key: false } : null;
-    if (!this._berth(p)) return { text: 'The ore dock: lie close alongside, in line with it', key: false };
-    if (p.speed > 0.8) return { text: 'Stop here, under the chutes', key: false };
+    const B = this._beside(p), H = this._hold();
+    if (!B) return null;
+    if (!H) return p.speed < 9 ? { text: 'Switch to the barge to load ore here', key: false, act: 'barge' } : null;
+    if (this.lines?.then) return { text: 'Lines ashore: bringing you alongside', key: false };
+    if (H.dir) return { text: `${H.dir > 0 ? 'Loading' : 'Unloading'}: ${Math.round(H.full * 100)}%`, key: false };
+    if (H.busy) return null;
+    if (p.speed > SLOW) return { text: 'Stop in the gold box, under the chutes', key: false };
+    if (!this._berth(p)) return { text: 'Lie in the gold box, in line with the dock', key: false };
     if (H.full > 0) return { text: 'Sell the ore, or tip it out', key: true };
-    return this.wait > 0 ? { text: `The pockets are filling: more ore in ${this.clock(this.wait)}`, key: false } : { text: 'Load ore', key: true };
+    return this.wait > 0 ? { text: `No ore to load yet: more in ${this.clock(this.wait)}`, key: false } : { text: 'Load ore', key: true };
   }
 
-  /** E alongside: load, or (with ore aboard) what to do with it. true: dealt with here */
+  /** E beside it: load, or (with ore aboard) what to do with it. true: dealt with here */
   trigger(p) {
-    const H = this._hold(), B = H && this._berth(p), ui = this.g.ui;
-    if (!B || p.speed > 0.8) return false;
-    if (H.busy) return true;
+    const H = this._hold(), near = H && this._beside(p), ui = this.g.ui;
+    if (!near) return false;
+    if (H.busy || this.lines) return true;
+    if (p.speed > SLOW) { ui.toast('Stop first, in the gold box', 1800); return true; }
+    if (!this._berth(p)) { ui.toast('Lie in the gold box, in line with the dock', 2200); return true; }
     if (ui.shipPickOpen) { ui.closeShipPick(); return true; }
     if (H.full <= 0) {
       if (this.wait > 0) ui.toast(`The dock’s pockets are filling again: more ore in ${this.clock(this.wait)}`, 2600);
-      else this._load(H);
+      else this._alongside(p, () => this._load(H));
       return true;
     }
-    const eur = Math.round(H.worth * H.full), list = [
-      { type: 'sell', name: `Sell the ore · €${eur}`, ok: true },
+    const eur = Math.round(H.worth * H.full), n = (v) => Math.round(v).toLocaleString('en-US'), list = [
+      { type: 'sell', name: `Sell ${n(H.tons * H.full)} tonnes · €${n(eur)}`, ok: true },
       { type: 'tip', name: 'Tip it over the side', ok: true },
     ];
     if (H.full < 1) list.push({ type: 'load', name: 'Fill her up', ok: !(this.wait > 0), why: `in ${this.clock(this.wait)}` });
     ui.openShipPick(list, (t) => {
       if (H !== this._hold() || H.busy || !this._berth(p)) return;
-      if (t === 'load') this._load(H);
+      if (t === 'load') this._alongside(p, () => this._load(H));
       else if (t === 'tip') H.tip();
-      else {
-        this.sale = Math.round(H.worth * H.full);
-        this.until = Date.now() + WAIT * 1000;
-        try { localStorage.setItem(STORE, JSON.stringify({ until: this.until })); } catch { /* ignore */ }
-        this.g.jobs.earn(this.sale);
-        this.g.audio.fanfare(true);
-        ui.toast(`Sold: +€${this.sale}. The next ore comes down the line in ${this.clock(WAIT)}`, 3600);
-        H.work(-1);
-      }
+      else this._alongside(p, () => this._sell(H));
     }, { title: 'A hold full of ore', key: 'E' });
     return true;
+  }
+
+  /** bring p in alongside on its lines, then do `then` */
+  _alongside(p, then) {
+    this.lines = { ...this._berth(p), then };
+    p.vx = p.vz = p.yawRate = 0;
+  }
+
+  /** each physics step: hauled in on the lines, then held there while the ore's worked. Your throttle lets them go */
+  moor(p, dt, throttle) {
+    const L = this.lines, H = this._hold();
+    if (!L) return;
+    if (!H || !this.at || p.lift > 1 || p.submerged || (!L.then && !H.dir)) { this.lines = null; return; }
+    if (Math.abs(throttle) > 0.4) {
+      this.lines = null; H.work(0);
+      this.g.ui.toast('Lines let go', 1500);
+      return;
+    }
+    const P = this.at.P, [u] = P.uv(p.x, p.z), z = H.span.map((q) => q * L.c), lo = P.D0 + 2 - Math.min(...z), hi = P.D1 - 2 - Math.max(...z);
+    const [x, y] = P.local(Math.max(lo, Math.min(hi, u)), L.side * (P.HB + p.beam / 2 + 0.8)), dx = x - p.x, dz = y - p.z, d = Math.hypot(dx, dz);
+    const turn = P.h + (L.c > 0 ? 0 : Math.PI) - p.heading, a = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const go = Math.min(1, (Math.min(4, 0.4 + d * 0.7) * dt) / (d || 1)), max = 0.12 * dt;
+    p.x += dx * go; p.z += dz * go; p.heading += Math.max(-max, Math.min(max, a * dt * 1.5));
+    p.vx = p.vz = p.yawRate = 0;
+    if (L.then && d < 0.8 && Math.abs(a) < 0.02) { const then = L.then; L.then = null; then(); }
+  }
+
+  _sell(H) {
+    this.sale = Math.round(H.worth * H.full);
+    this.until = Date.now() + WAIT * 1000;
+    try { localStorage.setItem(STORE, JSON.stringify({ until: this.until })); } catch { /* ignore */ }
+    this.g.jobs.earn(this.sale);
+    this.g.audio.fanfare(true);
+    this.g.ui.toast(`Sold: +€${this.sale.toLocaleString('en-US')}. The next ore comes down the line in ${this.clock(WAIT)}`, 3600);
+    H.work(-1);
   }
 
   _load(H) {
@@ -199,7 +237,8 @@ export class OreDockLife {
       if (!this.at && d < NEAR) this._build(P);
     }
     const A = this.at, H = this._hold();
-    if (H && H.dir && !this._berth(p)) { H.dir = 0; if (A) this.g.ui.toast('You’ve drifted off the chutes', 2000); }
+    if (H && H.dir && !this._berth(p)) H.dir = 0;
+    this._panel(p);
     if (!A) return;
     this._chutes(dt, [this.fx, ...this.others.values()].filter(Boolean));
     this._train();
@@ -209,6 +248,19 @@ export class OreDockLife {
     const can = H && !this.g.photo.active;
     A.mark.visible = !!can;
     if (can) { A.mark.position.y = TIDE.h + 0.15; A.markMat.opacity = 0.4 + 0.2 * Math.sin(performance.now() / 420); }
+  }
+
+  /** while you're round the dock: how long until there's ore to load and sell again */
+  _panel(p) {
+    const A = this.at, el = this.el ||= { box: document.getElementById('ore-dock'), n: document.getElementById('ore-n'), bar: document.getElementById('ore-bar'), next: document.getElementById('ore-next') };
+    const on = !!A && !(p.lift > 60) && Math.hypot(p.x - A.mid[0], p.z - A.mid[1]) < ROUND, w = this.wait, key = on ? Math.ceil(w) : -1;
+    if (key === this.elKey) return;
+    this.elKey = key;
+    el.box.classList.toggle('hidden', !on);
+    if (!on) return;
+    el.n.textContent = w > 0 ? this.clock(w) : 'Ore ready';
+    el.bar.style.width = `${100 * (1 - w / WAIT)}%`;
+    el.next.textContent = w > 0 ? 'until you can sell again' : 'load, then sell';
   }
 
   /** the chutes over whatever is being loaded swing down; from those that are down, ore */
@@ -333,7 +385,7 @@ export class OreDockLife {
     const markMat = new THREE.MeshBasicMaterial({ color: 0xffb52e, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     const mb = new MeshBuilder(false), berths = [];
     for (const s of [-1, 1]) {
-      const [a, b] = [P.D0 + 6, P.D1 - 6], v0 = s * (P.HB + 1.5), v1 = s * (P.HB + 42);
+      const [a, b] = [P.D0 + 6, P.D1 - 6], v0 = s * (P.HB + 1.5), v1 = s * (P.HB + BOX);
       const strip = (ua, va, ub, vb) => { const C = [[ua, va], [ub, va], [ub, vb], [ua, vb]].map(([u, v]) => { const [x, z] = P.local(u, v); return [x, 0, z]; }); mb.quad(...C, [1, 1, 1], [0, 1, 0]); };
       strip(a, v1 - 0.6, b, v1 + 0.6); strip(a - 0.6, v0, a + 0.6, v1); strip(b - 0.6, v0, b + 0.6, v1);
       const [x, z] = P.local((a + b) / 2, s * (P.HB + 20));
@@ -343,7 +395,7 @@ export class OreDockLife {
     mark.visible = false;
     root.add(chutes, ore, cloud, train, lamps, mark);
     g.scene.add(root);
-    this.at = { P, root, where, chutes, ore, cloud, train, lamps, mark, markMat, berths, angle: new Float32Array(where.length).fill(UP), bits: [], dust: [] };
+    this.at = { P, root, mid: P.local((P.D0 + P.D1) / 2, 0), where, chutes, ore, cloud, train, lamps, mark, markMat, berths, angle: new Float32Array(where.length).fill(UP), bits: [], dust: [] };
     where.forEach((_, i) => this._pose(i));
     this._train();
   }

@@ -95,10 +95,10 @@ function plan(r) {
       const x = r.cx + r.dx * t - r.dz * (v + off / n), z = r.cz + r.dz * t + r.dx * (v + off / n);
       const lit = k % 2 === 0;
       things.push({ x, z, build(out) {
-        pile(out, x, z, 3.4, 0.17);
+        const top = pile(out, x, z, 3.4, 0.17, lit);
         if (lit) {
-          out.glow.box(x - 0.12, 3.4, z - 0.12, x + 0.12, 3.65, z + 0.12, GLOW);
-          out.navLights.push({ g: [x, z], y: 3.8, kind: sg < 0 ? 'red' : 'green' });
+          out.glow.box(x - 0.12, top, z - 0.12, x + 0.12, top + 0.25, z + 0.12, GLOW);
+          out.navLights.push({ g: [x, z], y: top + 0.4, kind: sg < 0 ? 'red' : 'green' });
         }
       } });
     }

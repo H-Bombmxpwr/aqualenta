@@ -111,7 +111,22 @@ export class Abilities {
     if (this.g.pedestrians) this.g.pedestrians.listen = null;
   }
 
-  /** a new boat: drop the old boat's quirk state */
+  /** a game at an attraction starts: whatever E had going (the skier, a siren, a song) is put away; what it was, for resume */
+  suspend() {
+    const was = { type: this.g.player.type, skier: !!this.skier, siren: !!this.siren, singing: this.singing };
+    this.reset();
+    return was;
+  }
+
+  /** the game's over: what E had going comes back, if you're in the same boat */
+  resume(was) {
+    const p = this.g.player;
+    if (!was || was.type !== p.type) return;
+    if (was.skier) this._skierOn(p);
+    if (was.siren) this._sirenOn(p);
+    if (was.singing) { this.singing = true; this.g.audio.serenade(true); }
+  }
+
   /** the fruit boat's hold panel, above the speedometer: crates aboard and the next one's countdown */
   _holdPanel(st) {
     const el = this._hold || (this._hold = {
@@ -131,6 +146,7 @@ export class Abilities {
     el.next.textContent = st.crates >= 12 ? 'Hold full' : `Next crate in ${left} s`;
   }
 
+  /** a new boat: drop the old boat's quirk state */
   onBoat(p) {
     if (p.type !== 'market') this._holdPanel(null);
     this.reset();
@@ -153,12 +169,12 @@ export class Abilities {
   /** what the special boat wants to say on the prompt pill, if anything */
   get prompt() {
     const s = this.special;
+    const play = this.g.attractions?.prompt(this.g.player); // (stopped in an attraction's ring: attractions/)
+    if (play) return play;
     const berth = this.g.fortress?.prompt(this.g.player); // (stopped in a sea fortress's flight-line berth: life/fortressLife.js)
     if (berth) return berth;
     const ore = this.g.oreDock?.prompt(this.g.player); // (alongside an ore dock: life/oreDockLife.js)
     if (ore) return ore;
-    const play = this.g.attractions?.prompt(this.g.player); // (stopped in an attraction's ring: attractions/)
-    if (play) return play;
     if (s && s.msg) return { text: s.msg, key: !!s.msgKey };
     return this.g.player.type === 'market' ? this._sellPrompt(this.g.player) : null;
   }
@@ -177,9 +193,9 @@ export class Abilities {
 
   trigger(p) {
     const g = this.g, ui = g.ui, q = QUIRKS[p.type];
+    if (g.attractions?.trigger(p)) return; // (in an attraction's ring: play it, whatever else is near)
     if (g.fortress?.launch(p)) return; // (in a sea fortress's flight-line berth: the rocket plane)
     if (g.oreDock?.trigger(p)) return; // (under an ore dock's chutes: load, or sell)
-    if (g.attractions?.trigger(p)) return; // (in an attraction's ring: play it)
     if (E_TROPHY[p.type]) g.achievements.unlock(E_TROPHY[p.type]); // (a hidden boat's E: missions/achievements.js)
     if (this.special && this.special.trigger) return this.special.trigger(p);
     switch (q && q.key) {
@@ -390,7 +406,7 @@ export class Abilities {
         if (!call && this._autoSiren) { this._sirenOff(); this._autoSiren = false; }
         break;
       }
-      case 'vaporetto': this._line(dt, p); break;
+      case 'vaporetto': if (!g.attractions.on) this._line(dt, p); break;
       case 'fanboat': this._fan(dt, p); break;
     }
     if (this.special && this.special.update) this.special.update(dt, p);

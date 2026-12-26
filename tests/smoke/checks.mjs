@@ -17,6 +17,8 @@ const teleport = async (page, kind) => { await page.ev(`(${G}.teleport('${kind}'
 
 /** at an attraction (src/attractions/): off to the nearest, into its ring, and E starts it */
 const playAt = async (page, kind, id, boat = 'dinghy') => {
+  // (their how-to cards read already: the check of the rings sees to those)
+  await page.ev(`Promise.all([import('/src/attractions/game.js'), import('/src/attractions/attractions.js')]).then(([m, a]) => m.kept.set('how', Object.fromEntries(a.LIST.map((K) => [K.id, 1]))))`);
   await page.ev(`(${G}.setBoat('${boat}'), ${G}.input.lever = 0, ${G}._tpHistory = {}, 1)`);
   await teleport(page, kind);
   const at = `[...${G}.attractions.near.values()].find((A) => A.K.id === '${id}')`;
@@ -1331,7 +1333,83 @@ export const CHECKS = [
     await E(); await sleep(300);
     s = await st();
     ok(s.full === 0 && !s.fx.l && !s.prompt.key, `no more ore until the pockets fill: ${j(s)}`);
+    // the countdown shows all round the dock, whatever you're in; in another boat by the chutes, the barge is what's wanted
+    await page.ev(`(() => { const g = ${G}, P = g.oreDock.at.P, [x, z] = P.local(280, 30); g.setBoat('dinghy'); g.player.place(x, z, P.h); return 1; })()`);
+    await sleep(1200);
+    const left = JSON.parse(await page.ev(`JSON.stringify([document.getElementById('ore-dock').classList.contains('hidden'), document.getElementById('ore-n').textContent, document.getElementById('prompt').textContent])`));
+    ok(!left[0] && /^4:/.test(left[1]) && /barge/.test(left[2]), `the panel should count down, and the prompt point to the barge: ${j(left)}`);
     await page.ev(`(localStorage.removeItem('acqua-lenta-ore-v1'), ${G}.oreDock.until = 0, 1)`);
+    // the big one: anywhere in the gold box will do, a little askew: the lines bring it in; ten times the barge's hold
+    await page.ev(`(() => { const g = ${G}, P = g.oreDock.at.P, [x, z] = P.local(260, 58); g.setBoat('iron'); g.player.place(x, z, P.h + 0.15); g.rig.snap(g.player); return 1; })()`);
+    await sleep(900);
+    s = await st();
+    ok(s.full === 1 && s.prompt.key && /Sell/.test(s.prompt.text), `out in the box with a full hold it should offer to sell: ${j(s)}`);
+    const had = s.eur;
+    await E(); await sleep(300); await pick('sell');
+    await page.waitFor(async () => (await st()).eur > had, 45000, 'the ship to be brought alongside and the ore sold');
+    s = await st();
+    ok(s.eur === had + 6000 && Math.abs(s.v) < 23, `ten times the barge's price, lying alongside: ${j(s)}`);
+    await full(0, 'the big hold to empty');
+    await page.ev(`(${G}.oreDock.until = 0, 1)`);
+    await E(); await page.waitFor(async () => (await st()).down > 6, 30000, 'the chutes over the big hold');
+    await page.ev(`(localStorage.removeItem('acqua-lenta-ore-v1'), ${G}.oreDock.until = 0, 1)`);
+    await reset(page);
+  }],
+
+  ['the games’ rings: E is the game’s there whatever else is near, what E had going is put away and comes back, the stands are solid and float, no teleport lands in one', async (page) => {
+    await reset(page);
+    // out in the speedboat with a skier, into the ring at the glassworks, a dock for cargo right beside it
+    await page.ev(`(${G}.setBoat('speedboat'), ${G}._tpHistory = {}, 1)`);
+    await teleport(page, 'glassworks');
+    const A = (id) => `[...${G}.attractions.near.values()].find((A) => A.K.id === '${id}')`;
+    await page.waitFor(() => page.ev(`!!${A('glassblowing')}`), 8000, 'the ring');
+    await page.ev(`(() => { const g = ${G}, P = ${A('glassblowing')}.place; g.player.place(P.x, P.z, P.h); g.abilities._skierOn(g.player); const D = g.deliveries, was = D.update; D.update = () => 'Stop at the loading dock'; window.__undock = () => { D.update = was; }; return 1; })()`);
+    await sleep(600);
+    const says = await page.ev(`document.getElementById('prompt').textContent`);
+    ok(/Blow some glass/.test(says), `the ring should come before the loading dock: ${says}`);
+    await page.ev(`(window.__undock(), import('/src/attractions/game.js').then((m) => { m.kept.set('how', null); ${G}.action('ability'); return 1; }))`);
+    // the first time, how it's played: up until you begin it
+    await sleep(400);
+    const card = () => page.ev(`document.getElementById('how').classList.contains('hidden') ? '' : document.getElementById('how').innerText`);
+    const said = await card();
+    ok(/draw it out/.test(said) && /Trophy/.test(said) && (await page.ev(`${G}.attractions.on.t`)) === 0, `a card should say how it's played, and the game wait: ${said}`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(300);
+    ok(!(await card()) && (await page.ev(`${G}.attractions.on.phase === 'colour' && ${G}.attractions.on.t > 0`)), 'E should begin it');
+    ok(await page.ev(`!!${G}.attractions.on && !${G}.abilities.skier`), 'the skier should be put away for the game');
+    // W is the game's: held with the boat lying still, it mustn't bring up the way out for a boat that's stuck
+    const w = (t) => page.ev(`(window.dispatchEvent(new KeyboardEvent('${t}', { code: 'KeyW' })), 1)`);
+    await w('keydown'); await sleep(4500);
+    const stuck = await page.ev(`!document.getElementById('rescue').classList.contains('hidden')`);
+    await w('keyup');
+    ok(!stuck, 'no game should offer to teleport you to safety');
+    await page.ev(`(${G}.action('trial'), 1)`);
+    ok(await page.ev(`!!${G}.abilities.skier`), 'and be back after it');
+    await page.ev(`(${G}.abilities._skierOff(), ${G}.setBoat('dinghy'), 1)`);
+    // every stand: solid (a boat put down in it is pushed out), and up and down with the tide
+    for (const [kind, id] of [['glassworks', 'glassblowing'], ['paintedVillage', 'housePaint'], ['fishingTown', 'trawler'], ['marsh', 'marshPunt'], ['lido', 'jetSki']]) {
+      await page.ev(`(${G}._tpHistory = {}, 1)`);
+      await teleport(page, kind);
+      await page.waitFor(() => page.ev(`!!${A(id)}`), 8000, `the ring of ${id}`);
+      const r = JSON.parse(await page.ev(`(async () => { const g = ${G}, A = ${A(id)}, { TIDE } = await import('/src/environment/tide.js'), o = A.solids[Math.floor(A.solids.length / 2)], p = g.player; p.place(o.x + 0.3, o.z, 0);
+        await new Promise((q) => setTimeout(q, 700));
+        const out = Math.min(...A.solids.map((s) => Math.hypot(p.x - s.x, p.z - s.z) - s.r)), top = () => { let y = -99; A.scenery.root.updateMatrixWorld(true); A.scenery.root.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && m.geometry.boundingSphere && m.geometry.attributes.position.count > 600) y = Math.max(y, m.getWorldPosition(new p.root.position.constructor()).y); }); return y; };
+        const h = TIDE.h, mode = g.tide.mode, u = g.tide.update; g.tide.update = () => {}; const at = [];
+        for (const q of [-0.4, 0.9]) { TIDE.h = q; await new Promise((s) => setTimeout(s, 120)); at.push(top()); }
+        TIDE.h = h; g.tide.update = u; return JSON.stringify({ out, rise: at[1] - at[0], mode }); })()`));
+      ok(r.out > 0, `${id}’s stand should be solid: ${j(r)}`);
+      ok(Math.abs(r.rise - 1.3) < 0.15, `${id}’s stand should rise 1.3 m with the tide: ${j(r)}`);
+    }
+    // teleports: to every kind of place, more than once
+    const bad = [];
+    for (const kind of ['marsh', 'glassworks', 'paintedVillage', 'fishingTown', 'lido', 'fishFarms', 'ruins', 'port', 'arsenale', 'grandBridge', 'riverLocks', 'deepTrench', 'island']) {
+      await page.ev(`(${G}._tpHistory = {}, 1)`);
+      for (let n = 0; n < 3; n++) {
+        const d = await page.ev(`(() => { const g = ${G}; g.teleport('${kind}'); const p = g.player; return Math.min(...[...g.attractions._around(p.x, p.z)].map(([, , P]) => Math.hypot(P.x - p.x, P.z - p.z))); })()`);
+        if (d < 20) bad.push([kind, Math.round(d)]);
+      }
+    }
+    ok(!bad.length, `a teleport should land outside the rings: ${j(bad)}`);
     await reset(page);
   }],
 
@@ -1404,7 +1482,7 @@ export const CHECKS = [
       await page.waitFor(() => page.ev(`!!${G}.attractions.on.done`), 90000, 'the finish line');
     } finally { await page.ev(`(window.__unski(), 1)`); }
     const r = JSON.parse(await page.ev(`JSON.stringify([${G}.attractions.on.done.time, ${G}.attractions.on.extra])`));
-    ok(r[0] > 20 && r[0] < 50 && r[1] <= 0, `a clean run should win a medal: ${j(r)}`);
+    ok(r[0] > 20 && r[0] < 50 && r[1] === -2, `a clean run should win a medal, with a second back for each wave: ${j(r)}`);
     ok(await won(page, 'jetSki'), 'and its trophy');
     await page.ev(`(${G}.action('trial'), 1)`);
     ok((await page.ev(`${G}.player.type + !!${G}.attractions.on`)) === 'dinghyfalse', 'T should put you back in your boat');
@@ -1425,8 +1503,10 @@ export const CHECKS = [
     await keys(page, { up: -1 }); await sleep(1500);
     const s2 = await st();
     ok(s2.L > s1.L + 0.1 && s2.R < s1.R, `drawing it out should make it longer and thinner: ${j([s1, s2])}`);
+    const album = await page.ev(`${G}.album.cards.length`);
     await page.ev(`(${G}.action('ability'), 1)`);
     const s3 = await st();
+    ok((await page.ev(`${G}.album.cards.length`)) === album + 1, 'and its picture go in the album');
     ok(s3.ph === 'done' && s3.shelf === s0.shelf + 1, `finished, it should stand on the shelf: ${j(s3)}`);
     ok(await won(page, 'glassblowing'), 'and win its trophy');
     await page.ev(`(${G}.action('trial'), 1)`);
@@ -1457,11 +1537,14 @@ export const CHECKS = [
       ok((await st()).fish === s.fish, 'a torn net should lose its fish, not what’s aboard');
     } finally { await page.ev(`(clearInterval(window.__shoal), 1)`); }
     await throttle(page, 0);
-    const before = await page.ev(`${G}.jobs.earned`);
-    await page.ev(`(() => { const p = ${G}.player, P = ${G}.attractions.on.place; p.place(P.x, P.z, P.h); return 1; })()`);
-    await sleep(300);
-    await page.ev(`(${G}.action('ability'), 1)`);
-    ok((await st()).fish === 0 && (await page.ev(`${G}.jobs.earned`)) > before + 50, 'at the market E should sell the catch');
+    // J sells anywhere, for less than on the market's scales
+    const sold = async (at) => {
+      await page.ev(`(() => { const p = ${G}.player, o = ${G}.attractions.on, P = o.place; o.fish = 1000; p.place(P.x + ${at}, P.z, P.h); return 1; })()`);
+      const before = await page.ev(`${G}.jobs.earned`);
+      await page.ev(`(${G}.action('fish'), 1)`);
+      return [(await st()).fish, (await page.ev(`${G}.jobs.earned`)) - before];
+    };
+    ok(j([await sold(60), await sold(0)]) === '[[0,210],[0,280]]', 'J should sell the catch anywhere, for more at the market');
     ok(await won(page, 'trawler'), 'and win its trophy');
     await page.ev(`(${G}.action('trial'), 1)`);
     ok((await page.ev(`${G}.player.type`)) === 'dinghy', 'T should put you back in your boat');
@@ -1481,39 +1564,56 @@ export const CHECKS = [
     const was = await st();
     const tap = async (k) => { await keys(page, k); await sleep(120); await keys(page, {}); await sleep(150); };
     for (const part of [0, 1, 2]) { await tap({ side: 1 }); if (part < 2) await tap({ up: -1 }); }
-    await page.waitFor(async () => (await st()).built, 10000, 'the block to be built again');
     const s = await st();
     ok(s.coat.every(Boolean) && s.part === 2, `all three should have a colour: ${j(s)}`);
-    ok(s.n > was.n, 'the shutters and doors should stand on the house');
+    // the walls take it at once, without the block being built again, and every tap counts however quick
+    const wall = () => page.ev(`(() => { const o = ${G}.attractions.on, W = ${G}.world, m = W.cells.get('${s.k}').meshes.find((q) => q.material === W.mats.facade); return JSON.stringify([m.geometry.attributes.color.getX(o.at.F.skinEnd - 1), m.uuid, !!o.dress]); })()`).then(JSON.parse);
+    await tap({ up: 1 }); await tap({ up: 1 });
+    const w0 = await wall();
+    await page.ev(`(() => { const o = ${G}.attractions.on; delete o.update; o.__held = 0; const k = (t) => window.dispatchEvent(new KeyboardEvent(t, { code: 'KeyD' })); for (let i = 0; i < 5; i++) { k('keydown'); k('keyup'); } return 1; })()`);
+    await sleep(200);
+    const w1 = await wall(), s2 = await st();
+    ok(w1[0] !== w0[0] && w1[1] === w0[1] && w1[2] && s2.part === 0, `the walls should change colour in place: ${j([w0, w1, s2.part])}`);
+    const { COLOURS } = JSON.parse(await page.ev(`import('/src/attractions/housePaint.js').then((m) => JSON.stringify({ COLOURS: m.COLOURS.map((c) => c[1]) }))`));
+    ok(COLOURS.indexOf(s2.coat[0]) - COLOURS.indexOf(s.coat[0]) === 5, `five quick taps should be five colours on: ${s.coat[0]} to ${s2.coat[0]}`);
     await page.ev(`(${G}.action('ability'), 1)`);
+    await page.waitFor(() => page.ev(`(() => { const W = ${G}.world, c = W.cells.get('${s.k}'); return W._built(c, c.detail) && !${G}.attractions.on.dress; })()`), 10000, 'the block to be built again');
+    s.n = await page.ev(`${G}.world.cells.get('${s.k}').meshes.reduce((a, m) => a + m.geometry.attributes.position.count, 0)`);
+    ok(s.n > was.n, 'the shutters and doors should stand on the house');
     ok(await won(page, 'housePaint'), 'and win its trophy');
     const kept = await page.ev(`(() => { const g = ${G}; g.action('trial'); g.world.reset(); g.world.buildAllNow(g.player.x, g.player.z); return g.world.cells.get('${s.k}').meshes.reduce((a, m) => a + m.geometry.attributes.position.count, 0); })()`);
     ok(kept === s.n, `the village should keep your colours: ${kept} for ${s.n}`);
     await reset(page);
   }],
 
-  ['the marsh’s punt: a bird photographed goes in the book, one rushed at flies off', async (page) => {
-    await playAt(page, 'marsh', 'marshPunt');
-    ok((await page.ev(`${G}.player.type`)) === 'punt', 'you should be in the punt');
-    const birds = await page.ev(`JSON.stringify(${G}.attractions.on.S.birds.map((b) => b.K.id))`).then(JSON.parse);
-    ok(new Set(birds).size === 8, `all eight kinds should be about: ${birds}`);
-    // lying off bird i at d m, on the side with the most water
-    const by = (i, d) => page.ev(`(async () => { const g = ${G}, p = g.player, b = g.attractions.on.S.birds[${i}], L = await import('/src/world/layout.js'); let best = null;
-      for (let a = 0; a < 6.28; a += 0.2) { const x = b.x + Math.sin(a) * ${d}, z = b.z + Math.cos(a) * ${d}, s = L.sdfWorld(x, z); if (!best || s > best.s) best = { s, x, z, a }; }
-      p.place(best.x, best.z, best.a + Math.PI); b.alarm = 0; return 1; })()`);
-    const near = await page.ev(`${G}.attractions.on.S.birds.map((b, i) => [Math.hypot(b.x - ${G}.player.x, b.z - ${G}.player.z), i]).sort((a, b) => a[0] - b[0])[0][1]`);
-    await by(near, 23);
-    await sleep(300);
+  ['the marsh’s punt: the birds come to it; one photographed goes in the book and the album, one rushed at flies off', async (page) => {
+    await page.ev(`(import('/src/attractions/game.js').then((m) => m.kept.set('marshPunt', null)), 1)`);
     const fov = await page.ev(`${G}.camera.fov`);
-    await page.ev(`(${G}.action('ability'), 1)`);
-    await page.ev(`(() => { const o = ${G}.attractions.on, p = ${G}.player, b = o.S.birds[${near}]; o.yaw = Math.atan2(b.x - p.x, b.z - p.z); o.fov = 7; return 1; })()`);
-    await sleep(900);
-    ok(await page.ev(`${G}.camera.fov < 10 && !document.querySelector('.viewfinder').hidden`), 'E should raise the camera');
-    await page.ev(`(${G}.action('ability'), 1)`);
-    ok(await page.ev(`${G}.attractions.on.book['${birds[near]}'] >= 2`), 'the picture should go in the book');
-    await page.waitFor(() => page.ev(`!${G}.attractions.on.hold`), 4000, 'the camera to be lowered');
-    ok(Math.abs((await page.ev(`${G}.camera.fov`)) - fov) < 3, 'and the view be as it was');
-    await by(near, 7);
+    await playAt(page, 'marsh', 'marshPunt');
+    const st = () => page.ev(`(() => { const g = ${G}, o = g.attractions.on, p = g.player; return JSON.stringify({ type: p.type, up: o.up, fov: g.camera.fov, finder: !document.querySelector('.viewfinder').hidden, kinds: new Set(o.S.birds.map((b) => b.K.id)).size, book: o.book, album: g.album.cards.length,
+      about: o.S.birds.map((b, i) => [Math.round(Math.hypot(b.x - p.x, b.z - p.z)), i, b.K.id, b.gone > 0 || b.coming > 0]).filter((q) => q[0] < 72 && !q[3]) }); })()`).then(JSON.parse);
+    await sleep(500);
+    const s = await st();
+    ok(s.type === 'punt' && s.kinds === 8, `you should be in the punt, all eight kinds in the marsh: ${j(s)}`);
+    ok(s.up && s.finder && s.fov < 30 && s.about.length >= 4, `the camera should be up from the start, with birds all round: ${j(s)}`);
+    // each of them in turn, without moving the punt; they make way for others, those not yet in the book first
+    for (let k = 0; k < 24 && Object.keys((await st()).book).length < 6; k++) {
+      const q = await st(), b = q.about.find((a) => !q.book[a[2]]);
+      if (!b) { await sleep(1500); continue; }
+      await page.ev(`(() => { const o = ${G}.attractions.on, p = ${G}.player, b = o.S.birds[${b[1]}]; o.yaw = Math.atan2(b.x - p.x, b.z - p.z); o.fov = Math.max(5.6, Math.atan2(b.tall, ${b[0]}) * 57.3 / 0.5); return 1; })()`);
+      await sleep(1100);
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await sleep(200);
+    }
+    const e = await st();
+    ok(Object.keys(e.book).length >= 6 && Object.values(e.book).some((v) => v === 3), `six kinds should come to a punt lying still: ${j(e.book)}`);
+    ok(e.album >= Math.min(60, s.album + 6), `and every picture go in the album: ${s.album} to ${e.album}`);
+    // J puts the camera down; a bird crowded flies off
+    await page.ev(`(${G}.action('fish'), 1)`);
+    await sleep(300);
+    ok(!(await st()).up && Math.abs((await page.ev(`${G}.camera.fov`)) - fov) < 3, 'J should put the camera down, the view as it was');
+    const near = (await st()).about[0][1];
+    await page.ev(`(() => { const g = ${G}, b = g.attractions.on.S.birds[${near}]; b.leave = 0; g.player.place(b.x + 4, b.z, 0); return 1; })()`);
     await page.waitFor(() => page.ev(`${G}.attractions.on.S.birds[${near}].gone > 0`), 6000, 'a bird crowded to fly off');
     await page.ev(`(${G}.action('trial'), 1)`);
     ok(await page.ev(`${G}.player.type === 'dinghy' && !document.querySelector('.viewfinder')`), 'T should put you back in your boat');
@@ -1601,9 +1701,12 @@ export const CHECKS = [
     await page.waitFor(async () => { const s = await st(); return s.passed >= 1 && s.open === 0; }, 30000, 'the ship to pass and the leaves to come down');
     const before = (await st()).crossed;
     await page.waitFor(async () => (await st()).crossed > before + 3, 20000, 'the people to cross');
-    await page.ev(`(() => { const o = ${G}.attractions.on; o.passed = 12; o.left = 0.05; return 1; })()`);
+    ok(!(await won(page, 'bridgeKeeper')), 'no trophy short of a bronze');
+    await page.ev(`(${G}.attractions.on.passed = 12, 1)`);
+    await sleep(300);
+    ok(await won(page, 'bridgeKeeper'), 'the trophy should come with the bronze, not only at the end of the watch');
+    await page.ev(`(${G}.attractions.on.left = 0.05, 1)`);
     await page.waitFor(() => page.ev(`!${G}.attractions.on`), 3000, 'the watch to end');
-    ok(await won(page, 'bridgeKeeper'), 'a good watch should win its trophy');
     await reset(page);
   }],
 

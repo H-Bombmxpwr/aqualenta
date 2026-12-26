@@ -41,10 +41,14 @@ export const hudMethods = {
       this.ui.setSonar(!!(this.abilities.special && this.abilities.special.ping));
       document.getElementById('touch-chat').classList.toggle('hidden', !this.mp.on);
     }
-    if (this.attractions.on) return this.ui.setPrompt(this.attractions.on.hint || null);
+    if (this.attractions.on) return this.ui.setPrompt(...this.attractions.hint);
     if (this.abilities.driftMsg) return this.ui.setPrompt(this.abilities.driftMsg);
     if (this.trials.active) return this.ui.setPrompt(null);
-    // first-run shortcut hints come first: nothing else bumps them off the pill
+    // in an attraction's gold ring, or by the ore dock's chutes: E is that's, whatever else is near
+    const show = (q) => this.ui.setPrompt(`${q.key ? key('E') : q.act === 'barge' ? key('B') : ''}${q.text}`, q.act || (q.key ? 'ability' : null));
+    const play = this.attractions.prompt(this.player), ore = play ? null : this.oreDock.prompt(this.player);
+    if (play || ore) return show(play || ore);
+    // first-run shortcut hints come before the rest: nothing else bumps them off the pill
     if (this.input.boost) this.hints.done('boost');
     if (Math.abs(this.input.throttle) > 0.3 && Math.abs(this.input.steer) > 0.3) this.hints.done('drive');
     const hint = this.autopilot.enabled || this.player.type === 'yacht' || this.tutorial.active ? null : this.hints.update(dt);
@@ -57,12 +61,10 @@ export const hudMethods = {
     if (parkMsg) return this.ui.setPrompt(parkMsg);
     if (this.player.type === 'yacht') return this.ui.setPrompt(null); // the hidden yacht: no prompts at all
     if (this.fishing.active) return this.ui.setPrompt(null);
-    const play = this.attractions.prompt(this.player); // (in an attraction's gold ring: that before the fishing)
-    if (play) return this.ui.setPrompt(`${play.key ? key('E') : ''}${play.text}`, play.key ? 'ability' : null);
     if (this._festMsg) return this.ui.setPrompt(this._festMsg);
     if (this._canFish) return this.ui.setPrompt(`${key('J')}Cast a line`, 'fish');
     const ap = this.abilities.prompt;
-    if (ap) return this.ui.setPrompt(`${ap.key ? key('E') : ''}${ap.text}`, ap.key ? 'ability' : null);
+    if (ap) return show(ap);
     if (BIG_SHIPS.includes(this.player.type)) {
       return this.ui.setPrompt(`${key('B')}Big ships · ${key('V')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
     }

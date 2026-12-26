@@ -130,9 +130,9 @@ function plan(r) {
     for (const off of [-12, 12]) {
       const [x, z] = f.grid(u, v + off);
       T.push({ x, z, build(out) {
-        pile(out, x, z, 3.3, 0.17);
-        out.glow.box(x - 0.12, 3.3, z - 0.12, x + 0.12, 3.55, z + 0.12, GLOW);
-        out.navLights.push({ g: [x, z], y: 3.7, kind: 'amber' });
+        const top = pile(out, x, z, 3.3, 0.17, true);
+        out.glow.box(x - 0.12, top, z - 0.12, x + 0.12, top + 0.25, z + 0.12, GLOW);
+        out.navLights.push({ g: [x, z], y: top + 0.4, kind: 'amber' });
       } });
     }
   }

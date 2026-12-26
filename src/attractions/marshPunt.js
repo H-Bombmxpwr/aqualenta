@@ -1,12 +1,13 @@
-// The salt marsh: a punt, a camera and a bird book. Pole quietly up the creeks to where the birds feed. Each kind has its
-// own nerve: come too fast or too close and its head goes up, and then it's off. Stop, raise the camera (E), find it in the
-// viewfinder (A/D, and W/S for the lens) and take the picture (E). The bigger, the nearer the middle and the less it minded
-// you, the better the page in the book, which is kept from world to world.
+// The salt marsh: a punt, a camera and a bird book. The camera's up from the start: turn round on the spot (A/D, and W/S for
+// the lens), find a bird in the viewfinder, which the lens then closes in on by itself, and take its picture (E). The birds come to you, those not yet in the book first:
+// they drop in along the water's edge round a punt lying still, each kind as near as its nerve lets it. The bigger in the
+// frame, the nearer the middle and the less it minded you, the better the page in the book, which is kept from world to
+// world. J puts the camera down, to pole off somewhere else: come too fast or too close to a bird, and it's off.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { hash } from '../core/rng.js';
 import { channelAt } from '../world/regions/marsh.js';
-import { kept, toWorld, sdfWorld, clamp, wrap, free, seaY } from './game.js';
+import { kept, deck, toWorld, sdfWorld, clamp, wrap, free, seaY } from './game.js';
 import { Loan } from './vehicles.js';
 
 // nerve: m it lets you come, sitting still; leg, neck, bill: m; sc: its size; post: it sits on one
@@ -21,13 +22,23 @@ const KINDS = [
   { id: 'kingfisher', name: 'Kingfisher', nerve: 10, sc: 0.75, leg: 0.03, neck: 0.03, bill: 0.18, body: '#ec7f2e', back: '#1597cf', head: '#1c86c4', legs: '#e0532e', beak: '#22242a', post: true },
 ];
 const BIRDS = 15;
+const LOOK = 26; // degrees: the lens as you look round for a bird
+const COMPANY = 6, ABOUT = 72; // birds about you at once, and how far off that counts (m)
 const WIDE = 34, LONG = 5.5; // degrees: the lens
 
 export class MarshPunt extends Loan {
   static id = 'marshPunt';
   static kind = 'marsh';
   static vehicle = 'punt';
-  static verb = 'Take the punt and the camera out for birds';
+  static verb = 'Photograph the marsh birds from the punt';
+  static how = { goal: 'Look round for birds: they come to you. The lens closes in on one by itself. The bigger and nearer the middle, the better the page in your bird book.', keys: [
+    ['A D', 'turn round'],
+    ['E', 'take the picture'],
+    ['W S', 'closer, wider'],
+    ['J', 'camera down, to pole somewhere else'],
+  ] };
+
+  static solids(P) { return deck(P.x + Math.cos(P.h) * 12, P.z - Math.sin(P.h) * 12, P.h - Math.PI / 2, 6.2, 3.2); }
 
   static place(reg) {
     const t = -0.3 * reg.ext, [x, z] = toWorld(...channelAt(reg, t)), [nx, nz] = toWorld(...channelAt(reg, t + 14)), h = Math.atan2(nx - x, nz - z);
@@ -36,13 +47,7 @@ export class MarshPunt extends Loan {
     const spots = [];
     for (let k = 0; k < 900 && spots.length < BIRDS; k++) {
       const a = hash(reg.I * 17 + k, reg.J, 9861) * 6.283, d = 45 + hash(reg.I * 17 + k, reg.J, 9862) * 330;
-      let X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d;
-      for (let i = 0; i < 24; i++) { // (down to the water's edge)
-        const s = sdfWorld(X, Z);
-        if (s > 0.2 && s < 1.1) break;
-        const gx = sdfWorld(X + 1, Z) - sdfWorld(X - 1, Z), gz = sdfWorld(X, Z + 1) - sdfWorld(X, Z - 1), l = Math.hypot(gx, gz) || 1;
-        X -= (gx / l) * (s - 0.6) * 0.8; Z -= (gz / l) * (s - 0.6) * 0.8;
-      }
+      const [X, Z] = edge(x + Math.sin(a) * d, z + Math.cos(a) * d);
       const s = sdfWorld(X, Z);
       if (s < 0.1 || s > 1.3 || Math.hypot(X - x, Z - z) > 420 || Math.hypot(X - x, Z - z) < 40 || spots.some((q) => Math.hypot(q.x - X, q.z - Z) < 34)) continue;
       const kind = spots.length < KINDS.length ? spots.length : Math.floor(hash(k, reg.J, 9863) * KINDS.length);
@@ -58,7 +63,7 @@ export class MarshPunt extends Loan {
     root.add(hide);
     const birds = place.spots.map((at) => new Bird(g, root, at));
     g.scene.add(root);
-    const S = { root, birds, update(dt) { const p = g.player; for (const b of birds) b.update(dt, p); }, dispose() { free(root, g); } };
+    const S = { root, birds, update(dt) { const p = g.player; hide.position.y = seaY() + 0.02 * Math.sin(performance.now() / 1150); for (const b of birds) b.update(dt, p); }, dispose() { free(root, g); } };
     return S;
   }
   static heard(g, n, at) { if (n === 1) g.audio.click(at); else g.audio.flutter(at); }
@@ -80,7 +85,9 @@ export class MarshPunt extends Loan {
     const f = (this.finder = document.createElement('div'));
     f.className = 'viewfinder'; f.hidden = true; f.innerHTML = '<i></i><b></b>';
     document.body.append(f);
-    this.say(this.count ? `The bird book’s at ${this.count} of ${KINDS.length}. Quietly, now` : 'Go quietly: a bird that lifts its head is thinking of leaving. Stop well off, and E raises the camera', 4200);
+    this._company(true);
+    this._raise();
+    this.say('Turn with A and D: the birds come to you. E takes the picture', 3200);
   }
 
   /** the nearest bird still sitting, those not yet in the book first */
@@ -95,20 +102,51 @@ export class MarshPunt extends Loan {
     return best;
   }
 
+  /** birds about the punt, those with the poorest page in the book first: there already (first), or flying in, one at a time */
+  _company(first = false) {
+    const p = this.g.player, book = this.book, B = this.S.birds;
+    const about = (b) => !b.gone && Math.hypot(b.at.x - p.x, b.at.z - p.z) < ABOUT;
+    const here = new Set(B.filter(about).map((b) => b.K.id));
+    const rest = B.filter((b) => !about(b) && !(b.gone && b.m.visible)).map((b) => ({ b, w: (book[b.K.id] || 0) + (here.has(b.K.id) ? 4 : 0) + Math.random() * 0.5 })).sort((a, b) => a.w - b.w);
+    for (let n = B.filter(about).length; n < COMPANY && rest.length; n++) {
+      const { b } = rest.shift(), at = this._bank(b.K);
+      if (!at) continue;
+      if (rest.some((q) => q.b.K === b.K)) rest.forEach((q) => { if (q.b.K === b.K) q.w += 4; });
+      rest.sort((a, c) => a.w - c.w);
+      b.come(at, first);
+      if (!first) return;
+    }
+  }
+
+  /** a spot on the water's edge for a bird of kind K: in sight of the punt, but no nearer than it likes */
+  _bank(K) {
+    const p = this.g.player, off = K.nerve + 4;
+    for (let k = 0; k < 40; k++) {
+      const a = Math.random() * 6.283, d = off + Math.random() * 20, [x, z] = edge(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d), s = sdfWorld(x, z), far = Math.hypot(x - p.x, z - p.z);
+      if (s < 0.1 || s > 1.3 || far < off || far > ABOUT - 8 || this.S.birds.some((b) => Math.hypot(b.at.x - x, b.at.z - z) < 7)) continue;
+      return { x, z, a: Math.random() * 6.283 };
+    }
+    return null;
+  }
+
   press() {
-    const p = this.g.player;
-    if (this.up) return this.shot > 0 ? undefined : this._click();
-    if (p.speed > 1.4) return this.say('Let the punt come to rest first', 1500);
-    let b = null, bd = 75; // (whatever's closest, known or not)
-    for (const q of this.S.birds) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (!q.gone && d < bd) { bd = d; b = q; } }
-    if (!b) return this.say('Nothing near enough for a picture yet', 1600);
-    this.yaw = Math.atan2(b.x - p.x, b.z - p.z) + 0.16; this.pitch = 0;
-    this.fov = 22;
+    if (this.up) { if (this.shot <= 0) this._click(); return; }
+    if (this.g.player.speed > 1.4) return this.say('Let the punt come to rest first', 1500);
+    this._raise();
+  }
+
+  /** J: the camera down, to pole somewhere else; or up again */
+  alt() { if (this.up) this._lower(); else this.press(); }
+
+  _raise() {
+    const p = this.g.player, b = this._nearest();
+    this.yaw = b ? Math.atan2(b.x - p.x, b.z - p.z) + 0.3 : p.heading; this.pitch = 0;
+    this.fov = LOOK; this.own = 0;
     this.berth = { x: p.x, z: p.z, h: p.heading };
     p.vx = p.vz = 0;
     this.up = this.hold = true;
     this.finder.hidden = false;
-    this.shot = 0; this.still = 0;
+    this.shot = 0;
   }
 
   _lower() {
@@ -130,21 +168,23 @@ export class MarshPunt extends Loan {
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
       if (d > 110) continue;
       const off = Math.hypot(wrap(Math.atan2(dx, dz) - this.yaw), Math.atan2(b.y + b.tall * 0.5 - seaY() - 1.7, d) - this.pitch) / half, fill = Math.atan2(b.tall, d) / (half * 2);
-      if (off < 1 && fill > 0.05 && (!best || off < best.off)) best = { b, off, fill };
+      if (off < 1 && fill > 0.012 && (!best || off < best.off)) best = { b, off, fill };
     }
     return best;
   }
 
   _click() {
     this.sound(1);
-    this.g.ui.flash();
-    this.shot = 1.5;
+    this.shot = 0.7;
     const F = this._framed();
-    if (!F) return this.say('A fine picture of some reeds', 1600);
+    this.g.photograph(F ? F.b.K.name : 'The salt marsh');
+    this.g.ui.flash();
+    if (!F) return this.say('A fine picture of some reeds. It’s in your album', 1600);
     const { b, off, fill } = F, id = b.K.id, was = this.book[id] || 0;
     const stars = b.gone ? 1 : 1 + (fill > 0.2 && off < 0.6 ? 1 : 0) + (fill > 0.34 && off < 0.4 && b.alarm < 0.5 ? 1 : 0);
     const words = ['', 'a record of it, at least', 'a good likeness', 'a page for framing'][stars];
-    if (stars <= was) return this.say(`${b.K.name}: ${words}. The one in the book’s as good`, 2400);
+    if (stars === 3) b.leave = 3; // (it's had enough of posing, and makes room for another)
+    if (stars <= was) return this.say(`${b.K.name}: ${words}, for your album. The one in the book’s as good`, 2400);
     kept.set('marshPunt', { book: { ...this.book, [id]: stars } });
     const eur = this.pay((stars - was) * 20), n = this.count;
     this.g.audio.chime(stars);
@@ -154,12 +194,21 @@ export class MarshPunt extends Loan {
   }
 
   update(dt, k) {
+    if ((this.look2 = (this.look2 || 1.5) - dt) <= 0) { this.look2 = 1.5; if (this.g.player.speed < 1) this._company(); }
     if (!this.up) return;
-    if (this.shot > 0 && (this.shot -= dt) <= 0) return this._lower();
+    this.shot -= dt;
     const z = this.fov / 40;
-    this.yaw = wrap(this.yaw - k.side * dt * (0.25 + z)); // (D: to the right)
+    this.yaw = wrap(this.yaw - k.side * dt * (0.25 + z * 1.4) * (k.shift ? 2 : 1)); // (D: to the right)
     this.fov = clamp(this.fov * Math.exp(-k.up * dt * 0.9), LONG, WIDE);
     const F = this._framed(), p = this.g.player;
+    // the lens closes in on a bird near the middle by itself (never so far that it'd be out of the frame), and opens again
+    // to look for the next; W and S have it to themselves for a while
+    this.own = k.up ? 3 : (this.own || 0) - dt;
+    if (this.own <= 0) {
+      const d = F && Math.hypot(F.b.x - p.x, F.b.z - p.z), off = F && Math.abs(wrap(Math.atan2(F.b.x - p.x, F.b.z - p.z) - this.yaw)) * 57.3;
+      const to = F ? clamp(Math.max((Math.atan2(F.b.tall, d) * 57.3) / 0.42, (off * 2) / 0.35), LONG, LOOK) : LOOK;
+      this.fov += (to - this.fov) * Math.min(1, dt * 1.8);
+    }
     // the lens follows the bird up and down by itself; left and right are yours
     const want = F ? Math.atan2(F.b.y + F.b.tall * 0.5 - seaY() - 1.7, Math.hypot(F.b.x - p.x, F.b.z - p.z)) : -0.03;
     this.pitch += (want - this.pitch) * Math.min(1, dt * 2.5);
@@ -169,14 +218,21 @@ export class MarshPunt extends Loan {
 
   get panel() {
     const book = this.count, title = `Bird book ${book} of ${KINDS.length}`;
-    if (this.up) { const F = this._framed(); return { title, big: F ? `${Math.round(F.fill * 100)}%` : '—', sub: F ? (F.b.alarm > 0.5 ? 'it’s seen you' : 'of the frame’s height') : 'nothing in the frame' }; }
+    const rows = [{ label: 'In the book', value: `${this.count} of ${KINDS.length} kinds`, bar: this.count / KINDS.length }]; // (a list stands to the side: the middle's for the birds)
+    if (this.up) {
+      const F = this._framed(), b = F ? F.b : this._nearest(), q = this.g.player, had = b && this.book[b.K.id];
+      if (!b) return { title, rows, big: 'Quiet', sub: 'keep still: they’re on their way' };
+      const a = wrap(Math.atan2(b.x - q.x, b.z - q.z) - this.yaw);
+      return { title, rows, big: b.K.name, dist: Math.hypot(b.x - q.x, b.z - q.z), bearing: a,
+        sub: !F ? `turn ${a > 0 ? 'left' : 'right'} · ${had ? 'already in the book' : 'not in the book yet'}` : b.alarm > 0.5 ? 'it’s seen you' : F.off > 0.6 ? 'nearer the middle' : F.fill < 0.34 || F.off >= 0.4 ? 'the lens is closing in' : 'just right: take it' };
+    }
     const b = this._nearest(), p = this.g.player;
-    if (!b) return { title, big: 'Quiet', sub: 'they’ll come back' };
+    if (!b) return { title, rows, big: 'Quiet', sub: 'they’ll come back' };
     const d = Math.hypot(b.x - p.x, b.z - p.z);
-    return { title, big: d < 120 ? b.K.name : 'A bird', low: b.alarm > 0.45, sub: b.alarm > 0.45 ? 'uneasy: stop, or go slower' : this.book[b.K.id] ? 'already in the book' : 'not in the book yet', dist: d, bearing: Math.atan2(b.x - p.x, b.z - p.z) - p.heading };
+    return { title, rows, big: d < 120 ? b.K.name : 'A bird', low: b.alarm > 0.45, sub: b.alarm > 0.45 ? 'uneasy: stop, or go slower' : this.book[b.K.id] ? 'already in the book' : 'not in the book yet', dist: d, bearing: Math.atan2(b.x - p.x, b.z - p.z) - p.heading };
   }
   get hint() {
-    return this.up ? '<kbd>A</kbd> <kbd>D</kbd> aim  <kbd>W</kbd> <kbd>S</kbd> lens  <kbd>E</kbd> take the picture' : '<kbd>E</kbd> raise the camera  <kbd>T</kbd> back to your boat';
+    return this.up ? '<kbd>A</kbd> <kbd>D</kbd> turn  <kbd>E</kbd> take the picture  <kbd>W</kbd> <kbd>S</kbd> closer, wider  <kbd>J</kbd> pole somewhere else  <kbd>T</kbd> finish' : '<kbd>E</kbd> raise the camera  <kbd>T</kbd> finish';
   }
   get pose() { const p = this.g.player; return [p.x, 1.2, p.z, p.heading, 0, 0]; }
 
@@ -191,34 +247,68 @@ export class MarshPunt extends Loan {
   over(why) {
     this._lower();
     this.finder.remove();
-    for (const b of this.S.birds) b.mind = null;
+    for (const b of this.S.birds) { b.mind = null; b.leave = 0; if (b.at !== b.home) { b.at = b.home; b._settle(); } }
     super.over(why);
   }
+}
+
+/** from (x, z), the water's edge near it: where they feed */
+function edge(x, z) {
+  for (let i = 0; i < 24; i++) {
+    const s = sdfWorld(x, z);
+    if (s > 0.2 && s < 1.1) break;
+    const gx = sdfWorld(x + 1, z) - sdfWorld(x - 1, z), gz = sdfWorld(x, z + 1) - sdfWorld(x, z - 1), l = Math.hypot(gx, gz) || 1;
+    x -= (gx / l) * (s - 0.6) * 0.8; z -= (gz / l) * (s - 0.6) * 0.8;
+  }
+  return [x, z];
 }
 
 /** one bird: feeding, uneasy, or gone for a while */
 class Bird {
   constructor(g, root, at) {
     const K = (this.K = KINDS[at.kind]);
-    this.g = g; this.at = at;
+    this.g = g; this.at = this.home = at;
+    this.coming = 0; this.leave = 0; // s before it's down (flying in to you); s before it goes, its picture taken
     this.m = birdMesh(K, g);
     this.tall = K.sc * (K.leg + K.neck + 0.42);
     this.alarm = 0; this.gone = 0; this.t = at.a * 9;
     this.mind = null;
-    if (K.post) { const b = new MeshBuilder(false); b.cyl(0, 0, -1.6, 1.1, 0.09, 0.08, 7, col('#5a4a3a')); const m = new THREE.Mesh(b.build(), g.boatMat); m.position.set(at.x, 0, at.z); root.add(m); }
+    if (K.post) { const b = new MeshBuilder(false); b.cyl(0, 0, -1.6, 1.1, 0.09, 0.08, 7, col('#5a4a3a')); const m = new THREE.Mesh(b.build(), g.boatMat); root.add(m); this.post = m; }
     root.add(this.m);
     this._settle();
   }
 
   _settle() {
     this.x = this.at.x; this.z = this.at.z; this.y = this.K.post ? 1.1 : 0;
-    this.gone = 0; this.alarm = 0; this.yaw = this.at.a;
+    this.gone = this.coming = 0; this.alarm = 0; this.yaw = this.at.a;
+    this.post?.position.set(this.x, 0, this.z);
     this.m.visible = true;
     for (const w of this.m.userData.wings) w.visible = false;
   }
 
+  /** to a new spot, by the punt: there at once, or in on the wing */
+  come(at, now) {
+    this.at = at;
+    this._settle();
+    if (now) return;
+    this.coming = 3.5;
+    for (const w of this.m.userData.wings) w.visible = true;
+  }
+
+  _land(dt) {
+    this.coming -= dt;
+    if (this.coming <= 0) return this._settle();
+    const q = this.coming / 3.5, a = this.at.a, m = this.m, f = Math.sin(this.coming * 13) * 0.8;
+    m.position.set(this.at.x + Math.sin(a) * 45 * q, (this.K.post ? 1.1 : seaY()) + 14 * q * q, this.at.z + Math.cos(a) * 45 * q);
+    m.rotation.set(0, a + Math.PI, 0, 'YXZ'); m.scale.setScalar(this.K.sc); m.visible = true;
+    this.x = m.position.x; this.y = m.position.y; this.z = m.position.z;
+    m.userData.wings[0].rotation.z = f; m.userData.wings[1].rotation.z = -f;
+  }
+
   update(dt, p) {
     this.t += dt;
+    if (this.coming > 0) return this._land(dt);
+    if (this.leave > 0 && (this.leave -= dt) <= 0 && !this.gone) return this._off(p, true);
     const d = Math.hypot(this.x - p.x, this.z - p.z), m = this.m;
     if (this.gone) return this._fly(dt, Math.hypot(this.at.x - p.x, this.at.z - p.z));
     m.visible = d < 420;
@@ -237,12 +327,12 @@ class Bird {
     m.scale.setScalar(this.K.sc); if (up) m.scale.y *= 1.08;
   }
 
-  _off(p) {
+  _off(p, quiet = false) {
     this.gone = 0.001;
     this.yaw = Math.atan2(this.x - p.x, this.z - p.z) + Math.sin(this.at.a) * 0.6;
     for (const w of this.m.userData.wings) w.visible = true;
     if (this.mind) this.mind.sound(2);
-    if (this.mind && Math.hypot(this.x - p.x, this.z - p.z) < 60) this.mind.say(`Off goes the ${this.K.name.toLowerCase()}. Slower, next time`, 1800);
+    if (this.mind && !quiet && Math.hypot(this.x - p.x, this.z - p.z) < 60) this.mind.say(`Off goes the ${this.K.name.toLowerCase()}. Slower, next time`, 1800);
   }
 
   _fly(dt, d) {
@@ -253,7 +343,7 @@ class Bird {
     const f = Math.sin(this.gone * 13) * 0.8;
     m.userData.wings[0].rotation.z = f; m.userData.wings[1].rotation.z = -f;
     if (this.gone > 11) m.visible = false;
-    if (this.gone > 35 && d > 45) this._settle(); // (back when you've moved on)
+    if (this.gone > 35 && d > 45 && !this.mind) this._settle(); // (back when you've moved on)
   }
 }
 

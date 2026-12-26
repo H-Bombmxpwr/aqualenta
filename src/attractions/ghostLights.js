@@ -1,5 +1,5 @@
-// The abandoned islands, after dark: a pale light comes out over the water and wants to be followed. It goes from ruin to
-// ruin, waiting when you fall behind, and at each it sinks into the ground by the old landing. Dig there (E) and there's
+// The abandoned islands, after dark: a pale light in the vague shape of somebody comes out over the water, and wants to be
+// followed. It goes from ruin to ruin, waiting when you fall behind, and at each it sinks into the ground by the old landing. Dig there (E) and there's
 // something that was left behind, and a little more of whose it was. You drive your own boat; there's no clock but the dawn.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
@@ -26,6 +26,10 @@ export class GhostLights extends Attraction {
   static id = 'ghostLights';
   static kind = 'ruins';
   static verb = 'Follow the ghost light';
+  static how = { goal: 'Follow the light. It waits if you fall behind. Where it goes to ground there’s something to dig up.', keys: [
+    ['W S A D', 'drive your boat'],
+    ['E', 'dig, stopped by where it went down; then take what you found'],
+  ] };
   hold = false;
 
   static closed(g) { return g.atmosphere.night < DARK ? 'Something shines here, but only after dark' : null; }
@@ -96,8 +100,12 @@ export class GhostLights extends Attraction {
     }
     const down = this.phase === 'there' || this.phase === 'dig';
     this.lit += ((this.phase === 'relic' ? 0.55 : down ? 0.8 : 1) - this.lit) * Math.min(1, dt * 2);
-    if (this.phase === 'relic') { this.x = S.x; this.z = S.z; this.y += (S.y + 1 - seaY() - this.y) * Math.min(1, dt * 2); }
-    glimmer(this.light, this.x + Math.sin(t * 1.7) * (down ? 0.15 : 0.8), this.y + seaY() + Math.sin(t * 2.3) * (down ? 0.1 : 0.4), this.z + Math.cos(t * 1.3) * (down ? 0.15 : 0.8), t, this.lit);
+    if (this.phase === 'relic') { this.x = S.x; this.z = S.z; this.y += (S.y + 1.35 - seaY() - this.y) * Math.min(1, dt * 2); }
+    // it turns to look back at you when it's waiting; on the ground it stands behind what's dug up
+    const l = Math.hypot(S.ox - S.x, S.oz - S.z), back = this.phase === 'relic' ? 1.7 : 0;
+    this.x -= ((S.ox - S.x) / l) * back; this.z -= ((S.oz - S.z) / l) * back;
+    const look = this.phase === 'lead' && !this.waits ? null : Math.atan2(p.x - this.x, p.z - this.z);
+    glimmer(this.light, this.x + Math.sin(t * 1.7) * (down ? 0.15 : 0.8), this.y + seaY() + Math.sin(t * 2.3) * (down ? 0.1 : 0.4), this.z + Math.cos(t * 1.3) * (down ? 0.15 : 0.8), t, this.lit, look);
   }
 
   /** on ahead of the boat to the next ruin, round whatever land is in the way */
@@ -111,6 +119,7 @@ export class GhostLights extends Attraction {
       return;
     }
     const v = clamp((LOST - me) / (LOST - AHEAD), 0, 1) * (9 + p.speed * 1.15);
+    this.waits = !v;
     if (!v && !(this.called > this.t)) { this.called = this.t + 9; this.sound(1); } // (waiting: it calls now and then)
     let ux = dx / d, uz = dz / d;
     const s = sdfWorld(this.x, this.z);
@@ -167,14 +176,14 @@ export class GhostLights extends Attraction {
 
   get panel() {
     const p = this.g.player, n = this.place.stops.length, title = `Ghost light · ${this.i + (this.phase === 'relic' ? 1 : 0)} of ${n}`;
-    if (this.phase === 'dig') return { title, big: 'Digging' };
+    if (this.phase === 'dig') return { title, big: 'Digging', sub: 'there’s something down there' };
     if (this.phase === 'relic') return { title, big: `+€${40 + this.i * 15}`, sub: 'for the museum' };
     const d = Math.hypot(this.x - p.x, this.z - p.z);
-    return { title, big: this.phase === 'there' ? 'It’s gone to ground' : d > LOST - 8 ? 'It’s waiting' : 'Follow it', dist: d, bearing: wrap(Math.atan2(this.x - p.x, this.z - p.z) - p.heading) };
+    return { title, sub: this.phase === 'there' ? (this.atStop ? 'press E to dig there' : 'bring the boat in to it') : undefined, big: this.phase === 'there' ? 'It’s gone to ground' : d > LOST - 8 ? 'It’s waiting' : 'Follow it', dist: d, bearing: wrap(Math.atan2(this.x - p.x, this.z - p.z) - p.heading) };
   }
   get hint() {
     if (this.phase === 'relic') return this.last ? '<kbd>E</kbd> leave them in peace' : '<kbd>E</kbd> take it aboard, and on';
-    if (this.phase === 'there') return this.atStop ? '<kbd>E</kbd> Dig where the light went down' : 'Bring the boat in to the shore by the light';
+    if (this.phase === 'there') return this.atStop ? '<kbd>E</kbd> dig here, where the light went down' : 'Bring the boat in to the shore by the light';
     return this.phase === 'lead' ? 'Follow the light  <kbd>T</kbd> let it go' : '';
   }
   get pose() { return [this.x, this.y, this.z, 0, 0, 0]; }
@@ -209,14 +218,36 @@ function ghost() {
   }
   const root = new THREE.Group(), mat = (o) => new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const S = (s, o) => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); q.scale.setScalar(s); q.userData.s = s; q.userData.shared = true; q.userData.o = o; root.add(q); return q; };
-  S(5.5, 0.9); S(1.6, 1);
+  S(5.5, 0.42); S(1.5, 0.3);
   for (let k = 0; k < 3; k++) S(0.9 - k * 0.2, 0.55 - k * 0.12); // (wisps, trailing round it)
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), mat(0.4)); // its shine on the water
   root.add(pool);
-  root.userData = { pool };
+  const body = new THREE.Mesh(shape(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  root.add(body);
+  root.userData = { pool, body, yaw: 0, x: 0, z: 0 };
   return root;
 }
-function glimmer(L, x, y, z, t, lit) {
+/** somebody, or what's left of them: head, shoulders, arms a little out, and a long coat that thins away to nothing before it
+ *  gets to the ground (the colours only add light, so black isn't there at all). Its middle at the origin, facing +z */
+function shape() {
+  const b = new MeshBuilder(false), W = col('#ffffff');
+  b.dome(0, 0, 0.88, 0.15, W, 9, 4, 1.1); b.cyl(0, 0, 0.74, 0.88, 0.1, 0.15, 9, W, { noTop: true }); b.cyl(0, 0, 0.6, 0.74, 0.13, 0.07, 9, W, { noTop: true });
+  b.cyl(0, 0, 0.12, 0.6, 0.2, 0.27, 9, W); b.cyl(0, 0, -0.35, 0.12, 0.29, 0.2, 9, W); b.cyl(0, 0, -1.15, -0.35, 0.4, 0.29, 9, W, { noTop: true });
+  for (const s of [-1, 1]) { b.rod([s * 0.25, 0.54, 0], [s * 0.36, 0.12, 0.05], 0.06, W); b.rod([s * 0.36, 0.12, 0.05], [s * 0.38, -0.25, 0.2], 0.05, W); }
+  const g = b.build(), P = g.attributes.position, C = g.attributes.color;
+  for (let i = 0; i < P.count; i++) { const k = clamp((P.getY(i) + 1.1) / 1.5, 0, 1) ** 1.4 * 0.2; C.setXYZ(i, 0.55 * k, 0.86 * k, k); }
+  g.scale(1.25, 1.25, 1.25);
+  return g;
+}
+
+/** look: which way it faces (null: the way it's going) */
+function glimmer(L, x, y, z, t, lit, look = null) {
+  const U = L.userData, dx = x - U.x, dz = z - U.z;
+  if (look == null) look = Math.hypot(dx, dz) > 0.02 ? Math.atan2(dx, dz) : U.yaw;
+  U.x = x; U.z = z; U.yaw += wrap(look - U.yaw) * 0.06;
+  U.body.rotation.set(0.05 * Math.sin(t * 1.1), U.yaw, 0.06 * Math.sin(t * 0.8));
+  U.body.scale.set(1 + 0.03 * Math.sin(t * 2.2), 1, 1 + 0.03 * Math.cos(t * 1.9));
+  U.body.material.opacity = lit;
   L.position.set(x, y, z);
   const f = 0.86 + 0.14 * Math.sin(t * 7.1) * Math.sin(t * 3.3 + 1), q = L.children;
   for (let k = 0; k < 5; k++) { const s = q[k]; s.material.opacity = s.userData.o * lit * f; s.scale.setScalar(s.userData.s * (0.9 + 0.1 * f)); }

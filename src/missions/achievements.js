@@ -42,7 +42,7 @@ export const TROPHIES = [
   { id: 'rocketPlane', name: 'Decollo', text: 'Take out the rocket plane at a sea fortress', tier: 'silver', icon: 'spark' },
   { id: 'oreDock', name: 'Carico pesante', text: 'Load a hold of ore at an ore dock', tier: 'bronze', icon: 'anchor' },
   { id: 'divingBell', name: 'Palombaro', text: 'Bring up a relic in the diving bell at a deep trench', tier: 'bronze', icon: 'anchor' },
-  { id: 'hangGlider', name: 'Come un gabbiano', text: 'Hang glide off a great island’s summit and land on the water by your boat', tier: 'silver', icon: 'spark' },
+  { id: 'hangGlider', name: 'Come un gabbiano', text: 'Hang glide off a great island’s summit and land on the water', tier: 'silver', icon: 'spark' },
   { id: 'jetSki', name: 'Slalom', text: 'Win a medal on the jet ski off a barrier beach', tier: 'bronze', icon: 'spark' },
   { id: 'glassblowing', name: 'Mastro vetraio', text: 'Blow a piece of your own at a glassworks', tier: 'bronze', icon: 'spark' },
   { id: 'lockKeeper', name: 'Guardiano della chiusa', text: 'Win a medal running the river’s lock', tier: 'silver', icon: 'spark' },

@@ -246,6 +246,10 @@ body.touch #lion-badge { right: max(1rem, env(safe-area-inset-right)); bottom: a
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
   pointer-events: none;
 }
+/* (where the top bar's two halves leave no room between them, below it) */
+@media (max-width: 1780px) { body:not(.touch) #trial, body:not(.touch) #job { top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.4rem); } }
+/* (one with a list stands to the side, clear of what it's about) */
+body:not(.touch) #job.list { top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.4rem); left: auto; right: max(1rem, env(safe-area-inset-right)); transform: none; }
 .trial-name { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
 .trial-time { font-size: 2.1rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .trial-time.low { color: #ffb08a; }
@@ -253,6 +257,27 @@ body.touch #lion-badge { right: max(1rem, env(safe-area-inset-right)); bottom: a
 .trial-arrow { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; color: #ff9a55; transition: transform 0.1s linear; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
 .trial-arrow svg { display: block; }
 .trial-best { font-size: 0.8rem; opacity: 0.75; min-height: 1em; }
+/* how a game's played, before the first go of it */
+#how { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 31; width: min(92vw, 560px); max-height: 82vh; overflow: auto; padding: 1.2rem 1.6rem 1.1rem; border-radius: 16px; color: #fbf1dc; background: rgba(30, 22, 16, 0.93); border: 1px solid rgba(214, 178, 106, 0.75); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45); cursor: pointer; }
+#how.hidden { display: none; }
+body.menu-open #how { visibility: hidden; }
+#how-title { font: 600 1.35rem/1.25 Georgia, serif; text-align: center; }
+#how-goal { margin: 0.6rem 0 0.8rem; font-size: 1.02rem; line-height: 1.45; }
+#how-keys { display: grid; gap: 0.45rem; }
+#how-keys > div { display: grid; grid-template-columns: 8.2rem 1fr; gap: 0.8rem; align-items: baseline; line-height: 1.35; }
+#how-keys > div > span:first-child { text-align: right; }
+#how-trophy { margin-top: 0.9rem; font-size: 0.92rem; color: #ffd98a; }
+#how-trophy:empty { display: none; }
+#how-go { margin-top: 0.9rem; text-align: center; font-size: 1.05rem; }
+/* a game's list: each row a thing and how it stands (a colour, a bar filling), the one in hand lit */
+.job-rows:empty { display: none; }
+.job-rows { margin: 0.35rem 0 0.2rem; display: grid; gap: 3px; font-size: 0.8rem; text-align: left; min-width: 230px; }
+.job-rows > div { display: grid; grid-template-columns: 1fr auto 14px; gap: 0.6rem; align-items: center; padding: 0.15rem 0.55rem; border-radius: 8px; opacity: 0.7; position: relative; overflow: hidden; }
+.job-rows > div.on { opacity: 1; background: rgba(255, 181, 46, 0.26); box-shadow: inset 0 0 0 1px rgba(255, 200, 100, 0.75); }
+.job-rows > div.bar { grid-template-columns: 1fr auto; opacity: 1; background: rgba(255, 255, 255, 0.1); }
+.job-rows .fill { position: absolute; inset: 0 auto 0 0; background: rgba(233, 166, 64, 0.5); z-index: -1; }
+.job-rows .bar.low .fill { background: rgba(226, 78, 50, 0.75); }
+.job-rows .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.7); }
 
 #countdown {
   position: fixed;
@@ -358,7 +383,7 @@ body.touch #flight, body.touch #dive { bottom: auto; top: calc(max(1rem, env(saf
 
 /* sailboat wind panel */
 /* the fruit boat's hold: crates aboard and the next one being packed, above the speedometer */
-#hold {
+#hold, #ore-dock {
   position: fixed;
   bottom: calc(max(1.2rem, env(safe-area-inset-bottom)) + 7.6rem);
   left: max(1rem, env(safe-area-inset-left));
@@ -366,13 +391,15 @@ body.touch #flight, body.touch #dive { bottom: auto; top: calc(max(1rem, env(saf
   border-radius: 16px; background: var(--glass); color: var(--cream);
   text-align: center; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); pointer-events: none;
 }
-body.touch #hold { bottom: auto; top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.2rem); }
+body.touch #hold, body.touch #ore-dock { bottom: auto; top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.2rem); }
 .hold-crates { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin: 0.35rem 0.1rem 0.3rem; }
 .hold-crates i { height: 9px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); }
 .hold-crates i.on { background: #e9a640; box-shadow: inset 0 -2px 0 #9b5f1c; }
 .hold-n { font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .hold-next { font-size: 0.72rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
-#hold-bar { height: 100%; width: 0; background: #e9a640; border-radius: 2px; }
+.ore-n { font-size: 1.3rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+body:has(#hold:not(.hidden)) #ore-dock { margin-bottom: 7.4rem; } /* (over the fruit boat's hold) */
+#hold-bar, #ore-bar { height: 100%; width: 0; background: #e9a640; border-radius: 2px; }
 #wind {
   position: fixed;
   /* just above the speedometer, like the seaplane's flight panel */
@@ -468,7 +495,8 @@ body.menu-open #job { visibility: hidden; }
 .lg { font-weight: bold; }
 .lg.taxi { color: #ffd24a; } .lg.bottle { color: #7fe3a0; } .lg.view { color: #ff9a55; } .lg.park { color: #6fa8e8; }
 #toast { max-width: min(92vw, 820px); text-align: center; }
-body:has(#job:not(.hidden)) #toast, body:has(#trial:not(.hidden)) #toast { top: calc(max(1rem, env(safe-area-inset-top)) + 11rem); }
+body:has(#trial:not(.hidden)) #toast { top: calc(max(1rem, env(safe-area-inset-top)) + 14.5rem); }
+body:has(#job:not(.hidden)) #toast { top: calc(var(--job-end, 14rem) + 0.7rem); } /* (just under the panel, however long its list: ui.js) */
 
 /* large map */
 #bigmap {
@@ -773,7 +801,7 @@ body.menu-open #chase { visibility: hidden; }
 .ph-btns { display: flex; justify-content: center; gap: 0.6rem; }
 body.photo-mode #hud, body.photo-mode #minimap, body.photo-mode #where, body.photo-mode #topbar, body.photo-mode #touch-buttons,
 body.photo-mode #touch-boost, body.photo-mode #touch-lever, body.photo-mode #touch-joystick, body.photo-mode #prompt,
-body.photo-mode #chase, body.photo-mode #trial, body.photo-mode #job, body.photo-mode #wind, body.photo-mode #rescue,
+body.photo-mode #chase, body.photo-mode #trial, body.photo-mode #job, body.photo-mode #wind, body.photo-mode #ore-dock, body.photo-mode #rescue,
 body.photo-mode #toast:empty { visibility: hidden !important; }
 @media (max-width: 600px) { .ph-grid { grid-template-columns: repeat(2, 1fr); } }
 
@@ -1211,7 +1239,7 @@ body.touch #wind { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) +
 
 /* H: the screen to yourself (menus, the big map and the touch controls stay usable) */
 body.hud-off #topbar, body.hud-off #minimap, body.hud-off #where, body.hud-off #lion-badge, body.hud-off #purse,
-body.hud-off #hold, body.hud-off #wind, body.hud-off #flight, body.hud-off #dive, body.hud-off #trial, body.hud-off #prompt,
+body.hud-off #hold, body.hud-off #ore-dock, body.hud-off #wind, body.hud-off #flight, body.hud-off #dive, body.hud-off #trial, body.hud-off #prompt,
 body.hud-off #job, body.hud-off #lead, body.hud-off #radio, body.hud-off #row-meter, body.hud-off #fishing,
 body.hud-off #toast, body.hud-off #chase, body.hud-off #captions, body.hud-off #tut-arrow, body.hud-off #trophy-pop { visibility: hidden !important; }
 
@@ -1345,7 +1373,7 @@ body.touch #touch-row { right: calc(var(--t-r) + 86px); bottom: var(--t-b); widt
 
 /* the panels and big overlays move clear of the dock and the map */
 body.touch #trial, body.touch #job { top: var(--t-t); max-width: min(40vw, 360px); transform: translateX(-50%) scale(0.88); transform-origin: top center; }
-body.touch #flight, body.touch #dive, body.touch #wind, body.touch #hold { top: calc(var(--t-t) + 58px); left: var(--t-l); right: auto; transform: scale(0.88); transform-origin: top left; }
+body.touch #flight, body.touch #dive, body.touch #wind, body.touch #hold, body.touch #ore-dock { top: calc(var(--t-t) + 58px); left: var(--t-l); right: auto; transform: scale(0.88); transform-origin: top left; }
 body.touch #row-meter, body.touch #fishing { bottom: calc(var(--t-b) + 130px); }
 body.touch #rescue { bottom: calc(var(--t-b) + 120px); }
 
@@ -1426,7 +1454,7 @@ body.touch .panel > .t-x {
   body.touch #toast { top: calc(var(--t-t) + 58px); max-width: calc(100vw - var(--t-map) - 40px); left: calc(50% - var(--t-map) / 2 - 6px); }
 }
 /* touch: panels with buttons sit over the stick's zone, so their buttons take the tap */
-body.touch #wind, body.touch #flight, body.touch #dive, body.touch #hold, body.touch #trial, body.touch #job, body.touch #fishing, body.touch #row-meter, body.touch #rescue { z-index: 17; }
+body.touch #wind, body.touch #flight, body.touch #dive, body.touch #hold, body.touch #ore-dock, body.touch #trial, body.touch #job, body.touch #fishing, body.touch #row-meter, body.touch #rescue { z-index: 17; }
 /* touch: every panel full width, whatever its own width */
 body.touch .menu-panel > .panel, body.touch #menu > .panel { width: 100vw !important; max-width: none !important; }
 /* the title on a short landscape phone: tighter */

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { modelGondolier } from '../boats/models.js';
-import { Attraction, kept, toWorld, sdfWorld, clamp, free, seaY } from './game.js';
+import { Attraction, deck, kept, toWorld, sdfWorld, clamp, free, seaY } from './game.js';
 
 const N = 26, ROUND = 28, SHELF = 8;
 const COLOURS = [
@@ -20,6 +20,13 @@ export class Glassblowing extends Attraction {
   static id = 'glassblowing';
   static kind = 'glassworks';
   static verb = 'Blow some glass at the furnace raft';
+  static how = { goal: 'Any shape you like, in two colours of your own. It goes on the raft’s shelf, and its picture in your album.', keys: [
+    ['A D', 'choose the colours; then move the hot spot along the glass'],
+    ['E', 'take the colour; then finish the piece'],
+    ['W', 'blow: it swells at the hot spot'],
+    ['S', 'draw it out, longer and thinner'],
+    ['Shift', 'spin it, to open the lip'],
+  ] };
 
   static place(reg) {
     const s = reg.K.spots(reg)[1], [x, z] = toWorld(...s.g), [lx, lz] = toWorld(...s.look), l = Math.hypot(lx - x, lz - z), dx = (lx - x) / l, dz = (lz - z) / l;
@@ -28,6 +35,8 @@ export class Glassblowing extends Attraction {
     while (d < 30 && sdfWorld(x + sx * d, z + sz * d) > 6.2) d += 0.4; // (outside whatever's moored along it)
     return { x, z, h: Math.atan2(dx, dz), rx: x + sx * d, rz: z + sz * d, yaw: Math.atan2(-sx, -sz) };
   }
+
+  static solids(P) { return deck(P.rx, P.rz, P.yaw, 8.4, 4.6); }
 
   static scenery(g, place) {
     const root = new THREE.Group(), { mesh, fire } = raft(g), shelf = new THREE.Group();
@@ -93,17 +102,17 @@ export class Glassblowing extends Attraction {
     this.p = Array.from({ length: N }, (_, i) => { const q = i / (N - 1); return 0.045 + 0.13 * Math.sin(Math.PI * (0.12 + 0.62 * q)) ** 0.7 * Math.min(1, q * 5); });
     this.L = 0.42;
     this.c = 0.55; // the hot spot, 0 neck .. 1 end
-    this.spin = 0; this.heat = 1; this.held = 0;
+    this.spin = 0; this.heat = 1;
     this.made = null;
   }
 
-  start() { this.say('A gather of hot glass is on your pipe. First its colour: A and D to choose, E to take it'); }
+  start() { this.say('A gather of hot glass is on your pipe. Three steps: its colour, a twist of another, then its shape'); }
 
   get panel() {
-    if (this.phase === 'colour') return { title: 'Glassblowing', big: cap(COLOURS[this.a].name), sub: 'the colour of the glass' };
-    if (this.phase === 'twist') return { title: 'Glassblowing', big: this.b === this.a ? 'No twist' : cap(COLOURS[this.b].name), sub: 'a colour twisted through it' };
-    if (this.phase === 'done') return { title: 'Glassblowing', big: cap(shapeName(this.p, this.L)), sub: 'on the shelf with the rest' };
-    return { title: 'Glassblowing', big: cap(shapeName(this.p, this.L)), sub: `${Math.round(this.L * 100)} cm long · ${Math.round(Math.max(...this.p) * 200)} cm across` };
+    if (this.phase === 'colour') return { title: 'Glassblowing', big: cap(COLOURS[this.a].name), sub: 'Step 1 of 3: the colour of the glass' };
+    if (this.phase === 'twist') return { title: 'Glassblowing', big: this.b === this.a ? 'No twist' : cap(COLOURS[this.b].name), sub: 'Step 2 of 3: a second colour, twisted through it' };
+    if (this.phase === 'done') return { title: 'Glassblowing', big: cap(shapeName(this.p, this.L)), sub: 'on the shelf, and in your album' };
+    return { title: 'Glassblowing', big: cap(shapeName(this.p, this.L)), sub: `Step 3 of 3: its shape · ${Math.round(this.L * 100)} cm long · ${Math.round(Math.max(...this.p) * 200)} cm across` };
   }
   get hint() {
     if (this.phase === 'shape') return '<kbd>W</kbd> blow  <kbd>S</kbd> draw out  <kbd>A</kbd> <kbd>D</kbd> move the hot spot  <kbd>Shift</kbd> spin the lip open  <kbd>E</kbd> finish it';
@@ -121,16 +130,13 @@ export class Glassblowing extends Attraction {
 
   update(dt, k) {
     if (this.phase === 'colour' || this.phase === 'twist') {
-      // one step a tap, or a few a second held
-      const s = Math.abs(k.side) > 0.4 ? Math.sign(k.side) : 0;
-      if (s && (s !== this.held || (this.rep -= dt) < 0)) {
-        this.rep = s !== this.held ? 0.4 : 0.2;
+      const s = this.steps(dt, 0, k);
+      if (s) {
         const key = this.phase === 'colour' ? 'a' : 'b';
-        this[key] = (this[key] + s + COLOURS.length) % COLOURS.length;
+        this[key] = (this[key] + s + COLOURS.length * 8) % COLOURS.length;
         if (key === 'a') this.b = this.a;
         this.g.audio.beep(500 + this[key] * 30, 0.05);
       }
-      this.held = s;
     } else if (this.phase === 'shape') this._shape(dt, k);
     this.spin += dt * (this.phase === 'done' ? 0.5 : k.shift ? 9 : 2.6);
     this._draw(dt);
@@ -175,8 +181,23 @@ export class Glassblowing extends Attraction {
     kept.set('glassblowing', { pieces: [...was, this.made].slice(-SHELF) });
     this.S.stock();
     this.trophy();
+    this._picture();
     this.g.audio.fanfare(true);
-    this.say(`${cap(article(this.made.name))}, all your own work. It’s on the raft’s shelf`, 4500);
+    this.say(`${cap(article(this.made.name))}, all your own work. It’s on the raft’s shelf, and its picture’s in your album`, 4500);
+  }
+
+  /** the finished piece's portrait, for the album: stood up on the bench, cooled to its own colours */
+  _picture() {
+    const was = this.heat, cam = new THREE.PerspectiveCamera(38, this.g.camera.aspect, 0.1, 3000), G = this.glass;
+    this.heat = 0;
+    this._draw(0);
+    this.S.root.updateMatrixWorld(true);
+    const at = G.localToWorld(new THREE.Vector3(0, -this.L / 2, 0)), c = Math.cos(this.place.yaw), s = Math.sin(this.place.yaw), d = 0.9 + this.L * 1.5;
+    cam.position.set(at.x - 0.35 * c + d * s, at.y + 0.28, at.z + 0.35 * s + d * c);
+    cam.lookAt(at);
+    this.g.photograph(cap(this.made.name), cam);
+    this.g.ui.flash();
+    this.heat = was;
   }
 
   over() { free(this.rig, this.g); }

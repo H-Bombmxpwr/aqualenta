@@ -34,6 +34,11 @@ export class LockKeeper extends Attraction {
   static id = 'lockKeeper';
   static kind = 'riverLocks';
   static verb = 'Take over from the lock keeper';
+  static how = { goal: 'Let the boats through, up and down. Gates only open on level water, and with the other pair shut. Keep both queues short: they turn back if it’s full.', keys: [
+    ['W', 'open or shut the upper gates'],
+    ['S', 'open or shut the lower gates'],
+    ['E', 'fill the chamber, or empty it'],
+  ] };
 
   static place(reg) {
     const tk = reg.locks[1], P = (rel, across) => { const p = riverAt(reg, tk + rel); return toWorld(p.x - p.tz * across, p.z + p.tx * across); };
@@ -187,7 +192,7 @@ export class LockKeeper extends Attraction {
         if (b.in && !b.paid && b.s > HL + 12) {
           b.paid = true; this.through++;
           const p = fee(b.t);
-          this.points += p; this.g.audio.chime(p);
+          this.points += p; this.g.audio.chime(p); this.reached(this.points, AT);
         }
         this._put(b);
       }
@@ -222,7 +227,7 @@ export class LockKeeper extends Attraction {
 
   get panel() {
     const L = this.level === this.to ? (this.level ? 'full' : 'empty') : this.to ? 'filling' : 'emptying';
-    return { title: `Lock keeper · ${this.points}`, time: Math.max(0, this.left), low: this.left < 15, sub: `waiting: ${this.queue(-1)} above, ${this.queue(1)} below · the chamber’s ${L}` };
+    return { title: 'Lock keeper', rows: [this.medals(this.points, AT)], time: Math.max(0, this.left), low: this.left < 15, sub: `waiting: ${this.queue(-1)} above, ${this.queue(1)} below · the chamber’s ${L}` };
   }
   get hint() { return `<kbd>W</kbd> ${this.want[1] ? 'shut' : 'open'} upper gates  <kbd>S</kbd> ${this.want[-1] ? 'shut' : 'open'} lower gates  <kbd>E</kbd> ${this.to ? 'empty' : 'fill'} the chamber  <kbd>T</kbd> back to your boat`; }
   get pose() { return [this.place.ox, 3, this.place.oz, this.place.yaw, this.want[-1], this.want[1]]; }

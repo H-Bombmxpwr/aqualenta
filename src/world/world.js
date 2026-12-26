@@ -2,7 +2,7 @@
 // puts finished ones in the scene, a couple a frame, so driving (or flying) never hitches.
 import * as THREE from 'three';
 import { S, toGrid, toWorld } from './layout.js';
-import { getSeed } from '../core/rng.js';
+import { getSeed, hash } from '../core/rng.js';
 import { cellParts } from './cell.js';
 import { makeFacadeTextures } from './textures.js';
 import { cellGameplay } from './cellGameplay.js';
@@ -61,7 +61,7 @@ export class World {
     this.fleet = new MooredFleet(scene, this.mats.plain);
   }
 
-  // Rotating lighthouse beams: two long soft cones back to back plus a lamp glow.
+  // Rotating lighthouse beams: a long soft cone, or two back to back, plus a lamp glow.
   _initBeams() {
     const LEN = 160;
     const g = new THREE.CylinderGeometry(0.35, 6, LEN, 24, 8, true);
@@ -185,10 +185,11 @@ export class World {
   /** the water level (m) the pontoons float at */
   setTide(h) { this.afloatU.uTide.value = h; }
 
-  _makeBeam(x, y, z, phase) {
+  /** both: shining two ways, back to back (or one beam alone, sweeping round) */
+  _makeBeam(x, y, z, phase, both) {
     const grp = new THREE.Group();
     grp.position.set(x, y, z);
-    for (const r of [0, Math.PI]) {
+    for (const r of both ? [0, Math.PI] : [0]) {
       const m = new THREE.Mesh(this.beamGeo, this.beamMat);
       m.rotation.y = r;
       m.rotation.z = -0.02; // sweep just above the horizon
@@ -197,7 +198,7 @@ export class World {
     const sp = new THREE.Sprite(this.glowMat);
     sp.scale.setScalar(7);
     grp.add(sp);
-    grp.userData.phase = phase;
+    Object.assign(grp.userData, { phase, both, lamp: sp });
     this.scene.add(grp);
     this.beams.add(grp);
     return grp;
@@ -213,10 +214,10 @@ export class World {
       if (camera) {
         const dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z;
         const l = Math.hypot(dx, dz) || 1;
-        const facing = Math.abs((dx * Math.cos(th) - dz * Math.sin(th)) / l);
-        flash = Math.pow(facing, 60);
+        const facing = (dx * Math.cos(th) - dz * Math.sin(th)) / l;
+        flash = Math.pow(g.userData.both ? Math.abs(facing) : Math.max(0, facing), 60);
       }
-      g.children[2].scale.setScalar(5 + 38 * flash);
+      g.userData.lamp.scale.setScalar(5 + 38 * flash);
     }
     this.workers.update(dt);
     this.clothU.uTime.value += dt;
@@ -328,7 +329,7 @@ export class World {
     });
     const beams = data.lights.map((l, k) => {
       const w = toWorld(l.g[0], l.g[1]);
-      return this._makeBeam(w[0], l.y, w[1], (ci * 1.7 + cj * 2.3 + k) % 6.28);
+      return this._makeBeam(w[0], l.y, w[1], (ci * 1.7 + cj * 2.3 + k) % 6.28, hash(ci * 31 + k, cj, 7741) < 0.4);
     });
     // how many cells past its own this cell's things reach: an island is built
     // in the cell holding its centre, but its pier (berth, piles) can stand a
