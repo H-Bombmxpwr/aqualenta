@@ -27,6 +27,17 @@ function findChrome() {
     '/Applications/Chromium.app/Contents/MacOS/Chromium',
     '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
   ];
+  // first choice: Playwright's headless shell, a Chrome built only for this, which never goes near the macOS
+  // keychain (the full Chrome for Testing asks for its "Chromium Safe Storage" password, flags or no flags)
+  for (const base of [join(home, 'Library/Caches/ms-playwright'), join(home, '.cache/ms-playwright')]) {
+    if (!existsSync(base)) continue;
+    for (const d of readdirSync(base).filter((n) => n.startsWith('chromium_headless_shell')).sort().reverse()) {
+      for (const sub of ['chrome-headless-shell-mac-arm64', 'chrome-headless-shell-mac-x64', 'chrome-headless-shell-linux64']) {
+        const exe = join(base, d, sub, 'chrome-headless-shell');
+        if (existsSync(exe)) return exe;
+      }
+    }
+  }
   for (const p of list) if (existsSync(p)) return p;
   for (const base of [join(home, 'Library/Caches/ms-playwright'), join(home, '.cache/ms-playwright')]) {
     if (!existsSync(base)) continue;
