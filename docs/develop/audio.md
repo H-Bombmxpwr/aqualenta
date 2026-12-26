@@ -88,9 +88,3 @@ Playlist (`audio/music.js`)
 alerts, acqua alta warnings, festa nights, police calls during a chase, and the odd time check or traffic
 report. Gondoliers call "Oé!" round corners, and water taxis toot when you sit in their way. All of it can be
 switched off under *Settings → Radio & hails*.
-
-## The yacht party
-
-`easter/partyMusic.js` plays a local clip, `public/easter/boat-party.mp3`, on repeat while you're aboard the
-hidden yacht, with the playlist ducked underneath. The clip is a commercial song that isn't part of the game
-and is never deployed (see {doc}`../credits`). Without it, the party is silent.

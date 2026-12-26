@@ -60,8 +60,7 @@ They drive the player body through three fields:
 : Set by `submarine.js`: under water (deeper than 1.2 m), and how far under the surface the tower's top is.
   Submerged, the boat skips the other boats, the moored boats, the regatta rivals and the bridges'
   tide check, traffic stops steering round it, and it makes no spray or wake. `passesUnder(p, b)` keeps the
-  big ships solid until `subTop` is past their draft (`DRAFT`: barge and garbage barge 5 m, cruise ship 8 m,
-  liner 9 m, Iron Runner 8 m).
+  big ships solid until `subTop` is past their draft (`DRAFT`: barge and garbage barge 5 m, cruise ship 8 m).
 
 ### Submarines and the seabed
 

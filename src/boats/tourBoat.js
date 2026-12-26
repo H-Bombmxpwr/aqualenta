@@ -10,7 +10,8 @@ import { col, MeshBuilder } from '../world/meshbuilder.js';
 import { TIDE } from '../environment/tide.js';
 
 export const TOUR = { L: 10.4, beam: 3.4 };
-const GUN = 1.25; // the cockpit's sides over the water
+const GUN = 1.45; // the cockpit's sides over the water (high enough that a roll doesn't put the sea over the hull's water cap)
+export const CREW_AT = [0.2, 0.5, -3.4]; // the castaways-to-be, standing in the cockpit
 
 export function modelTourBoat(b, { wreck = false } = {}) {
   const L = TOUR.L, HB = TOUR.beam / 2;
@@ -28,35 +29,50 @@ export function modelTourBoat(b, { wreck = false } = {}) {
   const hAt = (z) => H(Math.max(0, Math.min(1, (z + L / 2) / L)));
   // the cockpit's sole aft, low inside its high sides
   b.box(-HB + 0.15, 0.4, -L / 2 + 0.15, HB - 0.15, 0.5, -1.4, deck);
-  // the cabin trunk forward: sides stepped in from the hull, its top sloping down a little toward the bow
-  const T0 = -1.4, T1 = 3.6, TY = 2.25;
-  for (let z = T0; z < T1; z += 0.5) {
-    const z1 = Math.min(T1, z + 0.5), w = Math.min(wAt(z), wAt(z1)) - 0.3, y0 = TY - (z - T0) * 0.06, y1 = TY - (z1 - T0) * 0.06;
-    b.quad([-w, y0, z], [w, y0, z], [w, y1, z1], [-w, y1, z1], white, [0, 1, 0]);
-    for (const sg of [-1, 1]) b.quad([sg * w, hAt(z) - 0.05, z], [sg * w, hAt(z1) - 0.05, z1], [sg * w, y1, z1], [sg * w, y0, z], white, [sg, 0, 0]);
+  // the cabin trunk forward: its sides 0.3 m in from the hull's, following it as it narrows to the bow in one
+  // unbroken taper (no steps to see through), its top sloping down a little toward the bow; and the side decks
+  // between it and the hull's edge, so there's no way down into the hull beside it
+  const T0 = -1.4, T1 = 3.6, TY = 2.45, wT = (z) => wAt(z) - 0.3, yT = (z) => TY - (z - T0) * 0.06;
+  for (let z = T0; z < T1 - 1e-6; z += 0.25) {
+    const z1 = Math.min(T1, z + 0.25), w0 = wT(z), w1 = wT(z1), y0 = yT(z), y1 = yT(z1);
+    b.quad([-w0, y0, z], [w0, y0, z], [w1, y1, z1], [-w1, y1, z1], white, [0, 1, 0]);
+    for (const sg of [-1, 1]) {
+      b.quad([sg * w0, hAt(z) - 0.06, z], [sg * w1, hAt(z1) - 0.06, z1], [sg * w1, y1, z1], [sg * w0, y0, z], white, [sg, 0, 0]);
+      b.quad([sg * (w0 - 0.02), hAt(z) - 0.05, z], [sg * (wAt(z) - 0.02), hAt(z) - 0.05, z], [sg * (wAt(z1) - 0.02), hAt(z1) - 0.05, z1], [sg * (w1 - 0.02), hAt(z1) - 0.05, z1], deck, [0, 1, 0]);
+    }
   }
-  const wT1 = wAt(T1) - 0.3, yT1 = TY - (T1 - T0) * 0.06;
+  const wT1 = wT(T1), yT1 = yT(T1);
   b.quad([-wT1, hAt(T1) - 0.05, T1], [wT1, hAt(T1) - 0.05, T1], [wT1, yT1, T1], [-wT1, yT1, T1], white, [0, 0, 1]); // (its front)
   // the foredeck from the trunk to the bow
   for (let z = T1; z < L / 2 - 0.05; z += 0.4) {
     const z1 = Math.min(L / 2, z + 0.4), w0 = Math.max(0.03, wAt(z) - 0.04), w1 = Math.max(0.03, wAt(z1) - 0.04);
     b.quad([-w0, hAt(z) - 0.04, z], [w0, hAt(z) - 0.04, z], [w1, hAt(z1) - 0.04, z1], [-w1, hAt(z1) - 0.04, z1], white, [0, 1, 0]);
   }
-  // windows down the trunk: two big squares by the bridge, then portholes
+  // windows down the trunk: two big squares by the bridge, then portholes, each set flush into its side where it is
+  // (a thin pane just proud of it, so no white shows round or through them)
   for (const sg of [-1, 1]) {
-    const x = sg * (HB - 0.29);
-    for (const z of [-0.6, 0.4]) b.box(x - 0.02, 1.62, z, x + 0.02, 2.0, z + 0.7, glass);
-    for (const z of [1.7, 2.5, 3.2]) b.box(x - 0.02, 1.72, z, x + 0.02, 1.92, z + 0.22, glass);
+    const pane = (z0, z1, y0, y1) => {
+      const a = sg * (wT(z0) + 0.012), c = sg * (wT(z1) + 0.012);
+      b.quad([a, y0, z0], [c, y0, z1], [c, y1, z1], [a, y1, z0], glass, [sg, 0, 0]);
+    };
+    for (const z of [-0.6, 0.4]) pane(z, z + 0.7, 1.82, 2.2);
+    for (const z of [1.7, 2.5, 3.2]) pane(z, z + 0.22, 1.92, 2.12);
+    const x = sg * (wT(1.25) + 0.01);
     // the life ring on the trunk's side, by the bridge, all white
     for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2, cy = 1.55, cz = 1.25;
+      const a = (k / 12) * Math.PI * 2, cy = 1.98, cz = 1.25;
       b.box(x + sg * 0.03 - 0.04, cy + Math.sin(a) * 0.28 - 0.06, cz + Math.cos(a) * 0.28 - 0.06, x + sg * 0.03 + 0.04, cy + Math.sin(a) * 0.28 + 0.06, cz + Math.cos(a) * 0.28 + 0.06, k % 2 ? ring : col('#d9d6cf'));
     }
   }
   // the bridge: raised at the trunk's after end, open aft to the cockpit, a rounded windscreen over it
-  const B0 = -1.4, B1 = 0.2, BY = 2.95;
+  const B0 = -1.4, B1 = 0.2, BY = 3.15;
   b.box(-1.3, TY, B0, 1.3, BY - 0.4, B1, white);
   b.box(-1.25, BY - 0.4, B1 - 0.15, 1.25, BY, B1 - 0.05, glass); // its windscreen
+  // the hood stands on side windows and white corner posts (not floating over the bridge)
+  for (const sg of [-1, 1]) {
+    b.box(sg * 1.28 - 0.02, BY - 0.42, B0 + 0.35, sg * 1.28 + 0.02, BY + 0.02, B1 - 0.15, glass);
+    for (const z of [B0 + 0.3, B1 - 0.1]) b.box(sg * 1.27 - 0.06, BY - 0.42, z - 0.06, sg * 1.27 + 0.06, BY + 0.04, z + 0.06, white);
+  }
   for (let k = 0; k <= 6; k++) { // the rounded hood over it, in steps
     const a = (k / 6) * Math.PI, x0 = -Math.cos(a) * 1.3, y = BY + Math.sin(a) * 0.35;
     if (k < 6) { const a1 = ((k + 1) / 6) * Math.PI; b.quad([x0, y, B0 + 0.3], [x0, y, B1], [-Math.cos(a1) * 1.3, BY + Math.sin(a1) * 0.35, B1], [-Math.cos(a1) * 1.3, BY + Math.sin(a1) * 0.35, B0 + 0.3], white, [-Math.cos((a + a1) / 2), Math.sin((a + a1) / 2), 0]); }
@@ -64,6 +80,8 @@ export function modelTourBoat(b, { wreck = false } = {}) {
   b.box(-1.2, 0.5, B0 - 0.02, 1.2, TY - 0.05, B0 + 0.02, dark); // the way down into the cabin, from the cockpit
   b.box(-0.35, BY - 0.4, -0.5, 0.35, BY - 0.25, -0.2, steel); // the wheel's console
   b.rod([0.9, BY + 0.3, -0.9], [0.9, BY + 1.3, -0.9], 0.025, steel); // a whip aerial
+  // the pair aboard, in the cockpit (not on the wreck: they're ashore by then)
+  if (!wreck) b.withPlacement(CREW_AT[0], CREW_AT[1], CREW_AT[2], 0, () => castaways(b));
   if (wreck) {
     // stove in on the rocks: dark ragged holes low in her side, one forward, one amidships, the planking splintered round them
     for (const sg of [-1, 1]) for (const [z, w, h] of [[2.6, 0.9, 0.5], [-0.8, 1.4, 0.35]]) {
@@ -80,6 +98,65 @@ export function modelTourBoat(b, { wreck = false } = {}) {
     eye: [0.2, BY + 1.3, -0.9], // up at the wheel, under the hood's back edge
     lights: [[-1.3, BY - 0.3, B1], [1.3, BY - 0.3, B1]],
   };
+}
+
+// the two aboard (castaways to be): a lanky first mate in a red shirt and a white bucket hat, and his stout captain
+// in a blue shirt and a peaked cap. castaway(b, who, sit) builds one ('mate' or 'captain') into b at its placement,
+// on his feet or sitting (hips 0.45 m up, as on a log), at the origin, facing +z; castaways(b) the pair side by
+// side, standing. castawayGeometry(who, sit) and castawaysGeometry(): the same on their own (shared, never disposed)
+const PEOPLE = {
+  mate: {
+    w: 0.34, d: 0.2, leg: 0.88, body: 0.62, shirt: '#c8312b', trousers: '#ece8dc',
+    hat: (b, y) => { const c = col('#f2efe6'); b.box(-0.2, y, -0.2, 0.2, y + 0.04, 0.2, c); b.box(-0.13, y + 0.04, -0.13, 0.13, y + 0.16, 0.13, c); },
+  },
+  captain: {
+    w: 0.56, d: 0.36, leg: 0.78, body: 0.66, shirt: '#2f5f9e', trousers: '#b9a77e',
+    hat: (b, y) => { b.box(-0.14, y, -0.14, 0.14, y + 0.1, 0.14, col('#1d1d1d')); b.box(-0.16, y + 0.1, -0.16, 0.16, y + 0.16, 0.16, col('#f4f2ec')); b.box(-0.12, y, 0.12, 0.12, y + 0.03, 0.26, col('#141414')); },
+  },
+};
+export function castaway(b, who, sit = false) {
+  const { w, d, leg, body, hat } = PEOPLE[who], shirt = col(PEOPLE[who].shirt), trousers = col(PEOPLE[who].trousers);
+  const skin = col('#d9a77f'), hair = col('#3a2a1c');
+  const hip = sit ? 0.45 : leg;
+  for (const sg of [-1, 1]) {
+    const x = sg * w * 0.28;
+    if (sit) {
+      b.box(x - 0.08, hip - 0.08, -0.05, x + 0.08, hip + 0.08, 0.45, trousers); // thighs, out in front
+      b.box(x - 0.08, 0, 0.32, x + 0.08, hip - 0.04, 0.48, trousers); // shins, down to the sand
+    } else b.box(x - 0.08, 0, -0.08, x + 0.08, leg, 0.08, trousers);
+  }
+  b.box(-w / 2, hip, -d / 2, w / 2, hip + body, d / 2, shirt); // body
+  for (const sg of [-1, 1]) {
+    const x = sg * (w / 2 + 0.06);
+    if (sit) { // forearms out toward the fire, warming their hands
+      b.box(x - 0.06, hip + body * 0.45, -0.06, x + 0.06, hip + body, 0.06, shirt);
+      b.box(x - 0.06, hip + body * 0.45, 0, x + 0.06, hip + body * 0.45 + 0.12, 0.38, shirt);
+      b.box(x - 0.05, hip + body * 0.45, 0.38, x + 0.05, hip + body * 0.45 + 0.1, 0.48, skin);
+    } else {
+      b.box(x - 0.06, hip + body * 0.3, -0.06, x + 0.06, hip + body, 0.06, shirt);
+      b.box(x - 0.05, hip + body * 0.18, -0.05, x + 0.05, hip + body * 0.3, 0.05, skin);
+    }
+  }
+  const hy = hip + body + 0.04;
+  b.box(-0.11, hy, -0.11, 0.11, hy + 0.26, 0.11, skin); // head
+  b.box(-0.115, hy + 0.12, -0.115, 0.115, hy + 0.27, -0.05, hair);
+  hat(b, hy + 0.24);
+}
+
+export function castaways(b) {
+  b.withPlacement(-0.55, 0, 0, 0, () => castaway(b, 'mate'));
+  b.withPlacement(0.55, 0, 0, 0, () => castaway(b, 'captain'));
+}
+
+const castGeos = new Map();
+export function castawaysGeometry() {
+  if (!castGeos.has('pair')) { const b = new MeshBuilder(false); castaways(b); castGeos.set('pair', b.build()); }
+  return castGeos.get('pair');
+}
+export function castawayGeometry(who, sit) {
+  const k = `${who}${sit ? '-sit' : ''}`;
+  if (!castGeos.has(k)) { const b = new MeshBuilder(false); castaway(b, who, sit); castGeos.set(k, b.build()); }
+  return castGeos.get(k);
 }
 
 /** the wreck's geometry (shared, never disposed): the boat stove in */

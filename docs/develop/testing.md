@@ -125,7 +125,7 @@ await __thumbs.all()            // every place, as { kind: dataURL }
 
 For each place the tool:
 
-1. finds the nearest one (`finder.js`) and moves the hidden boat there, so that's where the world builds
+1. finds the nearest one (`finder.js`) and moves the (unseen) boat there, so that's where the world builds
 2. waits for the cells to finish
 3. hides the boat, markers and gates, and pushes back the fog
 4. places the camera with the shot from `world/showcase.js`

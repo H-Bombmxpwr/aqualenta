@@ -445,11 +445,12 @@ export class UI {
     }
   }
 
-  /** dim and disable boat buttons for which ok(type) is false */
+  /** dim the boat buttons for which ok(type) is false (still clickable: the switch says why it can't) */
   setBoatRoom(ok) {
     $('m-boat').querySelectorAll('button[data-v]').forEach((b) => {
       const fits = ok(b.dataset.v);
-      b.disabled = !fits;
+      b.classList.toggle('no-room', !fits);
+      b.setAttribute('aria-disabled', String(!fits));
       b.title = fits ? '' : BIG_SHIPS.includes(b.dataset.v) ? 'Needs open water' : 'Not enough room here';
     });
   }

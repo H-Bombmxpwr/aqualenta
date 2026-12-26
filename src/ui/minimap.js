@@ -8,6 +8,7 @@ import { bridgeOnEdge, grandPiazzaAt } from '../world/cell.js';
 import { hash } from '../core/rng.js';
 import { settings } from '../core/settings.js';
 import { regionsNear, regionStyle } from '../world/regions/index.js';
+import { MAP_MARKS } from '../physics/extras.js';
 
 // invented island names (two or three syllables; nothing real)
 const SY1 = ['Ca', 'Sa', 'Mo', 'Ve', 'Ri', 'Lo', 'To', 'Ba', 'Fe', 'Ne', 'Pa', 'Di', 'Ro', 'Ga', 'Se', 'Ar'];
@@ -489,6 +490,14 @@ export class Minimap {
       }
     }
 
+    // the land the scenes leave (an island with a wreck, an iceberg): a round patch of sand and green, or of ice
+    for (const m of MAP_MARKS) {
+      const [x, y] = tx(m.x, m.z);
+      if (!onMap(x, y, m.r * k + 2)) continue;
+      g.beginPath(); g.arc(x, y, Math.max(2.5, m.r * k), 0, Math.PI * 2);
+      g.fillStyle = m.kind === 'ice' ? '#eef6fa' : PAL.isle; g.fill();
+      g.strokeStyle = m.kind === 'ice' ? 'rgba(120,150,170,0.8)' : 'rgba(90,100,50,0.6)'; g.lineWidth = 1; g.stroke();
+    }
     // piers, pontoons and loading docks: a cargo dock in timber brown (its crate marker shows when it has a load),
     // a vaporetto stop in the vaporetto's yellow with a stop sign, so the two never read the same
     const stops = [];

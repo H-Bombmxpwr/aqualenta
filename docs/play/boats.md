@@ -31,7 +31,6 @@ favourite. Your boat's quirk is described in the panel. Where a quirk has an act
   <figure><img src="../_static/shots/boat-garbage.webp" alt="Garbage barge" loading="lazy" /><figcaption>Garbage barge</figcaption></figure>
   <figure><img src="../_static/shots/boat-cruise.webp" alt="Cruise ship" loading="lazy" /><figcaption>Cruise ship</figcaption></figure>
   <figure><img src="../_static/shots/boat-military.webp" alt="Military submarine" loading="lazy" /><figcaption>Military submarine</figcaption></figure>
-  <figure><img src="../_static/shots/boat-liner.webp" alt="Ocean liner" loading="lazy" /><figcaption>Ocean liner</figcaption></figure>
 </div>
 
 <div class="shots">

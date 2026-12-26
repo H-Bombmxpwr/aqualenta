@@ -297,10 +297,51 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['L then 2: the liner; the cinematic camera offers its iceberg scene, and the iceberg stays (saved, solid, shared, on the map) until it plays again', async (page) => {
+    const st = () => page.ev(`(async () => { const { localFx } = await import('/src/net/fx.js'); const { EXTRA_OBSTACLES, MAP_MARKS } = await import('/src/physics/extras.js'); const g = ${G}, f = localFx(g);
+      return JSON.stringify({ type: g.player.type, active: g.voyage.active, q: f.q || null, b: f.b || null, berg: !!g.iceberg.view, saved: !!localStorage.getItem(g.iceberg.key), solid: EXTRA_OBSTACLES.length, marks: MAP_MARKS.map((m) => m.kind) }); })()`).then(JSON.parse);
+    await teleport(page, 'lake');
+    await page.ev(`(localStorage.removeItem(${G}.iceberg.key), ${G}.iceberg.clear(), ${G}.weather.setMode('clear'), ${G}.setBoat('dinghy'), 1)`);
+    await toOpenWater(page, 400);
+    const solid0 = (await st()).solid;
+    await page.ev(`(${G}.action('party'), 1)`);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2' })), 1)`);
+    await sleep(1500);
+    let s = await st();
+    ok(s.type === 'liner' && !s.berg, `2 should give the liner: ${j(s)}`);
+    await page.ev(`(${G}.setCamera('cinematic'), 1)`);
+    await sleep(400);
+    await page.ev(`(document.querySelector('#voyage button[data-v=yes]').click(), 1)`);
+    await sleep(1500);
+    s = await st();
+    ok(s.active && s.q && s.q[0] === 1 && !s.berg, `the scene should play, shared: ${j(s)}`);
+    await page.waitFor(async () => !(await st()).active, 60000, 'the liner to go down');
+    s = await st();
+    ok(s.type === 'dinghy' && s.berg && s.saved && s.b && s.b.length === 3 && s.solid === solid0 + 1 && s.marks.includes('ice'), `after it the iceberg should stay, saved, solid, shared and on the map: ${j(s)}`);
+    const b0 = s.b;
+    // played again: the old berg goes, and a new one is left where she strikes this time
+    await page.ev(`(${G}.setCamera('chase'), 1)`);
+    await page.ev(`(${G}.action('party'), 1)`);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2' })), 1)`);
+    await sleep(1500);
+    await page.ev(`(${G}.setCamera('cinematic'), 1)`);
+    await sleep(400);
+    await page.ev(`(document.querySelector('#voyage button[data-v=yes]').click(), 1)`);
+    await sleep(1500);
+    s = await st();
+    ok(s.active && !s.berg && !s.saved && s.solid === solid0 && !s.marks.includes('ice'), `playing it again should take the old iceberg away: ${j(s)}`);
+    await page.waitFor(async () => !(await st()).active, 60000, 'the second sinking');
+    s = await st();
+    ok(s.berg && s.b && s.b.join() !== b0.join(), `a new iceberg should be left: ${j({ s, b0 })}`);
+    await page.ev(`(localStorage.removeItem(${G}.iceberg.key), ${G}.iceberg.clear(), ${G}.setCamera('chase'), 1)`);
+    await reset(page);
+  }],
+
   ['L then 7: the tour boat; E fires a flare and lights the signal fire; the cinematic camera offers the island, which stays (wreck and all, saved, solid, shared) until the scene plays again', async (page) => {
     const st = () => page.ev(`(async () => { const { localFx } = await import('/src/net/fx.js'); const { EXTRA_OBSTACLES } = await import('/src/physics/extras.js'); const g = ${G}, S = g.abilities.special, sc = g.castScene, f = localFx(g);
+      const { MAP_MARKS } = await import('/src/physics/extras.js');
       return JSON.stringify({ type: g.player.type, flare: !!(S && S.flare && S.flare.on), fire: !!(S && S.fire && S.fire.on), r: f.r || null, q: f.q || null, i: f.i || null, active: sc.active, song: g.minnowMusic.playing, at: g.minnowMusic.el ? g.minnowMusic.el.currentTime : -1, shown: g.player.root.visible,
-        isle: !!g.castaway.view, saved: !!localStorage.getItem(g.castaway.key), solid: EXTRA_OBSTACLES.length }); })()`).then(JSON.parse);
+        isle: !!g.castaway.view, saved: !!localStorage.getItem(g.castaway.key), solid: EXTRA_OBSTACLES.length, mapped: MAP_MARKS.some((m) => m.kind === 'isle'), crew: !!(g.castaway.view && g.castaway.view.camp.lit) }); })()`).then(JSON.parse);
     await teleport(page, 'lake');
     await page.ev(`(localStorage.removeItem(${G}.castaway.key), ${G}.castaway.clear(), ${G}.weather.setMode('clear'), ${G}.setBoat('dinghy'), 1)`);
     await toOpenWater(page, 160);
@@ -324,7 +365,7 @@ export const CHECKS = [
     ok(s.active && s.song && s.at >= 21 && !s.shown && s.q && s.q[0] === 4, `the scene should play with its song (from 21 s in), shared: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 30000, 'the tour boat to run aground');
     s = await st();
-    ok(s.type === 'dinghy' && !s.song && s.shown && s.isle && s.saved && s.i && s.i.length === 3 && s.solid === solid0 + 1, `after it, back in your own boat, the island and wreck there, saved, solid and shared: ${j(s)}`);
+    ok(s.type === 'dinghy' && !s.song && s.shown && s.isle && s.saved && s.i && s.i.length === 3 && s.solid === solid0 + 1 && s.mapped && s.crew, `after it, back in your own boat, the island and wreck there (the pair by their fire), saved, solid, shared and on the map: ${j(s)}`);
     // a reload of the world keeps it; playing the scene again takes it away for the new one
     await page.ev(`(${G}.castaway.reload(), 1)`);
     s = await st();

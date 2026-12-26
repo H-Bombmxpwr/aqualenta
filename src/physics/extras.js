@@ -3,3 +3,5 @@
 // above the water).
 export const EXTRA_OBSTACLES = [];
 export const LANDING_PADS = [];
+// and drawn on the maps: MAP_MARKS ({ x, z, r, kind: 'isle' | 'ice' }), the land the scenes leave (easter/)
+export const MAP_MARKS = [];

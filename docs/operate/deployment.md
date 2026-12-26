@@ -63,8 +63,8 @@ start.
 
 ### What isn't deployed
 
-`.railwayignore` keeps the yacht party's local clip (`public/easter/*.mp3`) out of deploys, since it's a
-commercial song (see {doc}`../credits`).
+`.railwayignore` keeps local music clips (`public/easter/*.mp3`) out of deploys, since they're
+commercial recordings.
 
 ## Anywhere else
 

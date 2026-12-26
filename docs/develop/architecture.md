@@ -32,9 +32,7 @@ src/
   boats/             player physics, boat specs, models, traffic, moored fleets, wakes, spray, paint, funnel smoke,
                      and one file each for the boats with a mechanism of their own (hydrofoil,
                      fireboat, duckboat, seaplane, seaHeli, garbageBarge, submarine; the carrier: carrierModel,
-                     carrier (launch, the parked carrier, landings, crashes) and jet) plus the cruise ship's and the
-                     hidden ocean liner's, Iron Runner's (ironRunner.js, with its ore over the side) and fishing boat's
-                     (fishingBoat.js: the boat, the shark and its barrel, and its chum-and-harpoon quirk) models
+                     carrier (launch, the parked carrier, landings, crashes) and jet) plus the cruise ship's model
   navigation/        routes through the canal graph, open-water courses, the shared pilot, autopilot,
                      the minimap's guide line (guide.js: A* over the canal junctions)
   physics/           capsule collisions and momentum, masses
@@ -45,16 +43,6 @@ src/
   life/              pedestrians, birds, wildlife, quay life, dock workers, festival, radio, schedule
   audio/             synthesized sound, hull sounds, soundscape, music, the adaptive score
   camera/            the camera rig (chase, cockpit, cinematic)
-  easter/            the hidden boats' extras (L): the party yacht's model, galleon.js (the black galleon and its
-                     roll-over), partyMusic.js (their songs), and maidenVoyage.js, the hidden
-                     liner's iceberg scene (cinematic camera in the liner, with public/easter/boat-crash.mp3), and ironStorm.js, the
-                     Iron Runner's storm (cinematic camera aboard it, with public/easter/boat-iron.mp3 from 60 s: a gale, three big
-                     waves from astern, a bow-first dive, the break, the stern keel up); while one plays (game.cutscene) it drives
-                     the ship and the camera, and V ends it; and sharkAttack.js, the fishing boat's shark (public/easter/boat-jaws.mp3:
-                     a fin circling in, the ram, the shark up on the stern tearing it away, the boat going down by the stern).
-                     boatScene.js is what all three scenes share (the offer card, the camera, the time,
-                     weather and song, putting it all back, and a watching copy of another player's: net/fx.js); game.scenes lists every scene. All of them turn the searchlight off and
-                     hide any lion while they play
   input/             keyboard, gamepad and touch, key bindings
   ui/                HUD, menus, minimap, photo mode, album, hints, tutorial, styles
   net/               multiplayer, the game's side: the connection, the other players' boats, chat, the Worlds

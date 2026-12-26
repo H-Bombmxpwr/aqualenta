@@ -22,6 +22,7 @@ import { OrePour, oreHeaps, setHeaps } from '../boats/ironRunner.js';
 import { makeShark, barrelGeo, seatHunter } from '../boats/fishingBoat.js';
 import { Flare, SignalFire } from '../boats/tourBoat.js';
 import { IsleView } from '../easter/castaway.js';
+import { BergView } from '../easter/maidenVoyage.js';
 import { TIDE } from '../environment/tide.js';
 import { PartyMusic } from '../easter/partyMusic.js';
 
@@ -52,6 +53,8 @@ export function localFx(g) {
   if (p.type === 'tourboat' && S && S.net) f.r = S.net;
   const isle = g.castaway && g.castaway.fx;
   if (isle) f.i = isle;
+  const berg = g.iceberg && g.iceberg.fx;
+  if (berg) f.b = berg;
   const sc = g.cutscene;
   if (sc) f.q = [g.scenes.indexOf(sc) + 1, ...sc.fx];
   return f;
@@ -102,7 +105,8 @@ export class RemoteFx {
     if (B && B.type === 'sharkboat' && this.hunterOn !== B) { seatHunter(B.tilt, B.material); this.hunterOn = B; } // (its old hand aft)
     this._shark(dt, near && f.w);
     this._scene(dt, f.q, cam);
-    this._isle(f.i);
+    this._keep('isle', IsleView, f.i, dt);
+    this._keep('berg', BergView, f.b, dt);
     this._flare(dt, B, near && f.r);
     if (B.type === 'jet' && !B.canopy2) B.tilt.add((B.canopy2 = rocketTrim())); // (the canopy and markings the flight adds: jet.js)
   }
@@ -286,11 +290,13 @@ export class RemoteFx {
     if (S.t < S.END) S.update(dt);
   }
 
-  // their castaway island and the wreck on it (fx.i: x, z, heading), solid here too; a new one replaces it
-  _isle(i) {
-    const V = this.isle, ok = Array.isArray(i) && i.length === 3;
-    if (V && (!ok || V.x !== i[0] || V.z !== i[1] || V.h !== i[2])) { V.dispose(); this.isle = null; }
-    if (ok && !this.isle) this.isle = new IsleView(this.g, i[0], i[1], i[2]);
+  // what their scenes left (fx.i the castaway island and its wreck, fx.b the iceberg: x, z, heading), solid here
+  // too; a new one replaces it
+  _keep(k, View, i, dt = 0) {
+    const V = this[k], ok = Array.isArray(i) && i.length === 3;
+    if (V && (!ok || V.at.join() !== i.join())) { V.dispose(); this[k] = null; }
+    if (ok && !this[k]) { this[k] = new View(this.g, i[0], i[1], i[2]); this[k].at = i.slice(); }
+    this[k]?.update?.(dt);
   }
 
   // the tour boat's signal fire in its cockpit, and its flare overhead (fx.r: fire on, and the flare's time and start)
@@ -343,7 +349,7 @@ export class RemoteFx {
     if (this.scene) { this.scene.stopWatching(); this.scene = null; }
     this._ore(0, null, null);
     this._shark(0, null);
-    this._isle(null);
+    this._keep('isle', null, null); this._keep('berg', null, null);
     this._flare(0, null, null);
   }
 }

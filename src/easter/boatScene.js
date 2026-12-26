@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { settings, saveSettings } from '../core/settings.js';
 import { sdfWorld } from '../world/layout.js';
+import { getSeed } from '../core/rng.js';
 
 /** a geometry cut in two at local z = at: [the part ahead, the part behind], each pivoted at the cut */
 export function splitGeo(g, at) {
@@ -231,3 +232,45 @@ export class BoatScene {
     g.ui.toast(played ? `Back in your ${name}. ${this.DONE}` : `Back in your ${name}`, 4500);
   }
 }
+
+/** what a scene leaves behind (the castaway island and its wreck, the liner's iceberg): kept for this world in the
+ *  browser until that scene plays again, solid, and shown to others (net/fx.js). View: new View(g, x, z, heading),
+ *  with dispose() */
+export class Keepsake {
+  constructor(g, name, View) {
+    this.g = g; this.name = name; this.View = View;
+    this.view = null;
+    this.reload();
+  }
+
+  /** this world's, from the browser (again on a new seed: game.regenerate) */
+  reload() {
+    if (this.view) this.view.dispose();
+    this.view = null;
+    try { this.state = JSON.parse(localStorage.getItem(this.key) || 'null'); } catch { this.state = null; }
+    if (this.state) this.view = new this.View(this.g, this.state.x, this.state.z, this.state.h);
+  }
+
+  get key() { return `acqua-lenta-${this.name}-${getSeed()}`; }
+
+  /** a new one (the scene's, at its end) */
+  set(x, z, h) {
+    this.clear();
+    this.state = { x, z, h };
+    try { localStorage.setItem(this.key, JSON.stringify(this.state)); } catch { /* storage full or off: this session only */ }
+    this.view = new this.View(this.g, x, z, h);
+  }
+
+  clear() {
+    if (this.view) this.view.dispose();
+    this.view = null; this.state = null;
+    try { localStorage.removeItem(this.key); } catch { /* ignore */ }
+  }
+
+  /** each frame: whatever moves in it (the castaways' fire) */
+  update(dt) { this.view?.update?.(dt); }
+
+  /** for others in a shared world: [x, z, heading] */
+  get fx() { const s = this.state, r1 = (v) => Math.round(v * 10) / 10; return s ? [r1(s.x), r1(s.z), Math.round(s.h * 1000) / 1000] : null; }
+}
+

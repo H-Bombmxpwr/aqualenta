@@ -6,18 +6,21 @@
 // again, and seen by everyone in a shared world (IsleView, net/fx.js key i).
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
-import { modelTourBoat, wreckGeometry } from '../boats/tourBoat.js';
+import { modelTourBoat, wreckGeometry, castawaysGeometry, castawayGeometry, CREW_AT } from '../boats/tourBoat.js';
 import { TIDE } from '../environment/tide.js';
 import { LOOKS } from '../environment/weather.js';
 import { sdfWorld } from '../world/layout.js';
-import { rngFrom, getSeed } from '../core/rng.js';
-import { EXTRA_OBSTACLES } from '../physics/extras.js';
+import { rngFrom } from '../core/rng.js';
+import { EXTRA_OBSTACLES, MAP_MARKS } from '../physics/extras.js';
 import { BoatScene } from './boatScene.js';
 
 const R = 34; // m: the island's beach, out to the waterline
 const D = 150; // m: from where she starts to the island's middle
 const END = 20;
 const GROUND = 10.6; // s: up on the beach
+const JUMP = 1.6; // s: the pair aboard, off her onto the sand
+const WALK = 3.2; // s: then up the beach to their camp, to sit by the fire
+const SEE = 900; // m: watching someone else's, as close as this you're in its weather too
 const ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 
 /** the island, seeded by where it is: a green hump of palms in a ring of sand, a few rocks on the beach (three of them
@@ -70,6 +73,90 @@ function islandGeometry(x, z, h) {
   return b.build();
 }
 
+
+/** the castaways, by the wreck: on the sand off her other side from the rocks, looking out to sea */
+function placeCastaways(mesh, x, z, h) {
+  const d = R - 9, sx = Math.cos(h), sz = -Math.sin(h);
+  const px = x - Math.sin(h) * d - sx * 4.2, pz = z - Math.cos(h) * d - sz * 4.2;
+  const r = Math.hypot(px - x, pz - z);
+  mesh.position.set(px, TIDE.h + 2.2 * Math.max(0, Math.min(1, 1 - (r - 20) / (R - 20))) - 0.05, pz);
+  mesh.rotation.y = h + Math.PI; // (facing back the way she came, out to sea)
+}
+
+// the camp up the beach where the pair end up: a ring of stones round a driftwood fire, a log either side of it, and
+// the two of them sitting on the logs facing it, warming their hands; the fire flickers and smokes (update(dt)).
+// Placed off her bow quarter on the castaways' side, at the top of the sand; lit = false: no fire, nobody there yet
+const CAMP = [-8, -(R - 12.5)]; // (across, toward their side: -; along her way in: + inland) from the island's middle
+let campGeo = null;
+function campGeometry() {
+  if (campGeo) return campGeo;
+  const b = new MeshBuilder(false), stone = col('#6f6b64'), wood = col('#6b4a30'), ash = col('#2c2724'), log = col('#7a5a3a');
+  for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; b.box(Math.cos(a) * 0.7 - 0.13, 0, Math.sin(a) * 0.7 - 0.13, Math.cos(a) * 0.7 + 0.13, 0.2, Math.sin(a) * 0.7 + 0.13, stone); }
+  b.cyl(0, 0, -0.05, 0.04, 0.6, 0.6, 10, ash, { top: true });
+  for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI + 0.3; b.rod([Math.cos(a) * 0.5, 0.05, Math.sin(a) * 0.5], [-Math.cos(a) * 0.5, 0.25, -Math.sin(a) * 0.5], 0.06, wood); }
+  for (const sg of [-1, 1]) b.rod([sg * 1.7, 0.2, -0.7], [sg * 1.7, 0.2, 0.7], 0.2, log); // the two logs they sit on
+  return (campGeo = b.build());
+}
+
+/** where the camp is in the world: [x, y, z] of the fire (on the sand there), for an island centred (x, z), her heading h */
+function campAt(x, z, h) {
+  const sx = Math.cos(h), sz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h);
+  const px = x + sx * CAMP[0] + fx * CAMP[1], pz = z + sz * CAMP[0] + fz * CAMP[1];
+  const r = Math.hypot(px - x, pz - z);
+  return [px, TIDE.h + 2.2 * Math.max(0, Math.min(1, 1 - (r - 20) / (R - 20))) - 0.05, pz];
+}
+
+class Camp {
+  constructor(g, x, z, h, mat) {
+    this.g = g; this.t = Math.random() * 10;
+    const grp = (this.grp = new THREE.Group());
+    grp.position.set(...campAt(x, z, h));
+    grp.rotation.y = h;
+    grp.add(new THREE.Mesh(campGeometry(), mat));
+    // the pair on their logs, facing the fire across it
+    this.sitters = [['mate', -1.7, Math.PI / 2], ['captain', 1.7, -Math.PI / 2]].map(([who, lx, ry]) => {
+      const m = new THREE.Mesh(castawayGeometry(who, true), mat);
+      m.position.set(lx, 0, 0); m.rotation.y = ry; m.castShadow = true;
+      grp.add(m);
+      return m;
+    });
+    this.flames = [0xff6a1a, 0xffb02e, 0xff3d12].map((c, i) => {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.3 - i * 0.06, 0.9 - i * 0.15, 7), new THREE.MeshBasicMaterial({ color: c }));
+      f.position.set((i - 1) * 0.14, 0.5, (i % 2) * 0.12 - 0.06);
+      grp.add(f);
+      return f;
+    });
+    this.glow = new THREE.PointLight(0xff7a33, 6, 14, 1.6);
+    this.glow.position.y = 0.8;
+    grp.add(this.glow);
+    g.scene.add(grp);
+    this.lit = true;
+  }
+
+  /** the fire burning and the pair sitting there (or not yet) */
+  set lit(v) {
+    this._lit = v;
+    for (const o of [...this.sitters, ...this.flames, this.glow]) o.visible = v;
+  }
+  get lit() { return this._lit; }
+
+  /** where they stand to sit down: beside the fire, between it and the wreck */
+  get standAt() { const p = this.grp.position, h = this.grp.rotation.y; return new THREE.Vector3(p.x - Math.sin(h) * 2.2, p.y, p.z - Math.cos(h) * 2.2); }
+
+  update(dt) {
+    if (!this._lit) return;
+    this.t += dt;
+    this.flames.forEach((f, i) => f.scale.set(1, 0.8 + 0.3 * Math.sin(this.t * (9 + i * 4) + i * 2), 1));
+    this.glow.intensity = 5 + 1.5 * Math.sin(this.t * 13) * Math.sin(this.t * 7);
+    this.grp.updateMatrixWorld(true);
+    this.g.funnelSmoke.emit(this.grp, [[0, 1.2, 0]], 0.8, dt, 0, 0);
+  }
+
+  dispose() {
+    this.grp.removeFromParent();
+    this.flames.forEach((f) => { f.geometry.dispose(); f.material.dispose(); }); // (the camp's and the pair's are shared)
+  }
+}
 /** the island and the wreck on its beach, as shown (yours, or another player's): centre (x, z), h her heading in */
 export class IsleView {
   constructor(g, x, z, h) {
@@ -84,16 +171,24 @@ export class IsleView {
     const [wx, wy, wz] = wreckAt(x, z, h);
     this.wreck.position.set(wx, wy, wz);
     this.wreck.rotation.set(-0.1, h, 0.24); // (bow up the beach, heeled over on her bilge and the rocks)
+    this.camp = new Camp(g, x, z, h, this.mat); // (the pair by their fire)
     g.scene.add(this.island, this.wreck);
     this.obstacle = { x, z, r: R - 3 }; // (solid: you run aground on it too)
+    this.mark = { x, z, r: R, kind: 'isle' }; // (and on the maps)
+    MAP_MARKS.push(this.mark);
     EXTRA_OBSTACLES.push(this.obstacle);
   }
 
+  /** the fire flickering and smoking (each frame, while it's here) */
+  update(dt) { this.camp.update(dt); }
+
   dispose() {
-    this.island.removeFromParent(); this.wreck.removeFromParent();
-    this.island.geometry.dispose(); // (the wreck's is shared)
+    this.island.removeFromParent(); this.wreck.removeFromParent(); this.camp.dispose();
+    this.island.geometry.dispose(); // (the wreck's and the castaways' are shared)
     const i = EXTRA_OBSTACLES.indexOf(this.obstacle);
     if (i >= 0) EXTRA_OBSTACLES.splice(i, 1);
+    const m = MAP_MARKS.indexOf(this.mark);
+    if (m >= 0) MAP_MARKS.splice(m, 1);
   }
 }
 
@@ -101,42 +196,6 @@ export class IsleView {
 function wreckAt(x, z, h) {
   const d = R - 7;
   return [x - Math.sin(h) * d, TIDE.h + 1.35, z - Math.cos(h) * d];
-}
-
-/** your island and wreck: kept for this world (in the browser) until you play the scene again */
-export class CastawayIsle {
-  constructor(g) {
-    this.g = g;
-    this.view = null;
-    this.reload();
-  }
-
-  /** this world's, from the browser (again on a new seed: game.regenerate) */
-  reload() {
-    if (this.view) this.view.dispose();
-    this.view = null;
-    try { this.state = JSON.parse(localStorage.getItem(this.key) || 'null'); } catch { this.state = null; }
-    if (this.state) this.view = new IsleView(this.g, this.state.x, this.state.z, this.state.h);
-  }
-
-  get key() { return `acqua-lenta-castaway-${getSeed()}`; }
-
-  /** a new one (the scene's, at the end) */
-  set(x, z, h) {
-    this.clear();
-    this.state = { x, z, h };
-    try { localStorage.setItem(this.key, JSON.stringify(this.state)); } catch { /* storage full or off: this session only */ }
-    this.view = new IsleView(this.g, x, z, h);
-  }
-
-  clear() {
-    if (this.view) this.view.dispose();
-    this.view = null; this.state = null;
-    try { localStorage.removeItem(this.key); } catch { /* ignore */ }
-  }
-
-  /** for others in a shared world: [x, z, heading] */
-  get fx() { const s = this.state, r1 = (v) => Math.round(v * 10) / 10; return s ? [r1(s.x), r1(s.z), Math.round(s.h * 1000) / 1000] : null; }
 }
 
 export class CastawayScene extends BoatScene {
@@ -208,16 +267,51 @@ export class CastawayScene extends BoatScene {
     // aground: a crunch, sand and spray, and she's stove in
     if (t > GROUND && !this.grounded) {
       this.grounded = true;
+      // the pair aboard step off (from where they stood in her cockpit) and make for the sand
+      this.crew = new THREE.Mesh(castawaysGeometry(), g.boatMat);
+      B.updateMatrixWorld(true);
+      this.crewFrom = B.localToWorld(new THREE.Vector3(...CREW_AT));
+      placeCastaways(this.crew, this.cx, this.cz, this.h);
+      this.crewTo = this.crew.position.clone();
+      this.crew.position.copy(this.crewFrom); this.crew.rotation.y = this.h;
+      g.scene.add(this.crew);
+      this.camp = new Camp(g, this.cx, this.cz, this.h, g.boatMat); // (the fire they'll light up the beach: not yet)
+      this.camp.lit = false;
+      this.campTo = this.camp.standAt;
       B.geometry.dispose();
       B.geometry = wreckGeometry();
       this.shared = true; // (that geometry isn't hers to dispose)
       this.sfx('bump', 4); this.sfx('splash', 12); this.shake(0.6);
       for (let i = 0; i < 6; i++) g.spray.burst(x + (Math.random() - 0.5) * 6, z + (Math.random() - 0.5) * 6, 0, 0, 3);
     }
-    // and the storm blows over
-    if (t > 12.5 && this.near(800)) {
-      const W = g.weather, c = Math.min(1, dt * 0.6);
-      for (const n of Object.keys(W.lv)) W.lv[n] += (LOOKS.clear[n] - W.lv[n]) * c;
+    // the pair aboard jump down off her side and wade up the beach to where they'll stay (a second and a half)
+    if (this.crew && t < GROUND + JUMP + 0.1) {
+      const k = ease((t - GROUND) / JUMP), [a, b] = [this.crewFrom, this.crewTo], C = this.crew;
+      C.position.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k + 1.6 * Math.sin(Math.min(1, k * 1.8) * Math.PI) * (k < 0.56 ? 1 : 0), a.z + (b.z - a.z) * k);
+      C.rotation.y = this.h + Math.PI * ease(k * 1.3 - 0.3);
+    }
+    // then up the sand together to the camp, where they get a fire going and sit down by it
+    if (this.crew && t >= GROUND + JUMP && !this.camp.lit) {
+      const k = Math.min(1, (t - GROUND - JUMP) / WALK), [a, b] = [this.crewTo, this.campTo], C = this.crew;
+      C.position.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k + Math.abs(Math.sin(k * WALK * 7)) * 0.06, a.z + (b.z - a.z) * k);
+      C.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+      if (k >= 1) { this.camp.lit = true; this.crew.visible = false; }
+    }
+    if (this.camp) this.camp.update(dt);
+    // the weather, for everyone in it (your own scene, or near enough someone else's): a squall, rain pelting down,
+    // lightning, until she's ashore; then it blows over and the sky clears
+    if (this.near(SEE)) {
+      const W = g.weather;
+      if (t < 12.5) {
+        const k = Math.min(1, dt * 1.5);
+        for (const n of Object.keys(W.lv)) W.lv[n] += (LOOKS.storm[n] - W.lv[n]) * k;
+        W.downpour = 1;
+        if (W.nextBolt > 4) W.nextBolt = 1.5 + Math.random() * 2.5;
+      } else {
+        const c = Math.min(1, dt * 0.6);
+        for (const n of Object.keys(W.lv)) W.lv[n] += (LOOKS.clear[n] - W.lv[n]) * c;
+        W.downpour = Math.max(0, W.downpour - dt * 0.4);
+      }
     }
   }
 
@@ -240,6 +334,9 @@ export class CastawayScene extends BoatScene {
   end() {
     const g = this.g;
     g.scene.remove(this.boat, this.island);
+    if (this.crew) this.crew.removeFromParent();
+    if (this.camp) this.camp.dispose(); // (the island's own takes over: Keepsake)
+    if (this.near(SEE)) g.weather.downpour = 0;
     if (!this.shared) this.boat.geometry.dispose();
     this.island.geometry.dispose();
     this.mat.dispose();

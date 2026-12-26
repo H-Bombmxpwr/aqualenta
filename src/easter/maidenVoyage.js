@@ -9,6 +9,7 @@ import { modelLiner, LINER, linerGlow } from '../boats/liner.js';
 import { WINDOW_GLOW } from '../environment/nightLights.js';
 import { BoatScene, splitGeo, openRun } from './boatScene.js';
 import { vnoise } from '../core/rng.js';
+import { EXTRA_OBSTACLES, MAP_MARKS } from '../physics/extras.js';
 
 const L = LINER.L, HB = LINER.beam / 2;
 const SPLIT = -L * 0.12; // the break: between the third and fourth funnels
@@ -67,6 +68,31 @@ function iceberg() {
 }
 
 
+/** the iceberg left where she struck it (game.iceberg, a Keepsake: saved for this world until the scene plays
+ *  again, solid, seen by others): at (x, z), turned by the scene's heading h as it was in the scene */
+export class BergView {
+  constructor(g, x, z, h) {
+    this.g = g;
+    this.mesh = iceberg();
+    this.mesh.position.set(x, 0, z);
+    this.mesh.rotation.y = h * 7;
+    g.scene.add(this.mesh);
+    this.obstacle = { x, z, r: 19 }; // (about its waterline)
+    this.mark = { x, z, r: 20, kind: 'ice' }; // (and on the maps)
+    MAP_MARKS.push(this.mark);
+    EXTRA_OBSTACLES.push(this.obstacle);
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose(); this.mesh.material.dispose();
+    const i = EXTRA_OBSTACLES.indexOf(this.obstacle);
+    if (i >= 0) EXTRA_OBSTACLES.splice(i, 1);
+    const m = MAP_MARKS.indexOf(this.mark);
+    if (m >= 0) MAP_MARKS.splice(m, 1);
+  }
+}
+
 export class MaidenVoyage extends BoatScene {
   type = 'liner';
   END = 20; // s after the collision (the story's 46, played quick)
@@ -84,7 +110,9 @@ export class MaidenVoyage extends BoatScene {
 
   plan() {
     const p = this.g.player, run = openRun(p);
-    return run && [p.x, p.z, run[0], run[1]];
+    if (!run) return null;
+    this.g.iceberg.clear(); // (the old berg goes when she sets out again)
+    return [p.x, p.z, run[0], run[1]];
   }
 
   build([x0, z0, bh, bs]) {
@@ -213,6 +241,7 @@ export class MaidenVoyage extends BoatScene {
     for (const h of [this.bow, this.stern]) h.children.forEach((m) => m.geometry.dispose());
     this.mats.forEach((m) => m.dispose());
     this.berg.geometry.dispose(); this.berg.material.dispose();
+    if (!this.watching && this.hit) this.g.iceberg.set(this.bergAt[0], this.bergAt[1], this.h); // (it stays, once she's struck it)
     return this.at;
   }
 }

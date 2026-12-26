@@ -63,68 +63,6 @@ short fade-in.
 The *Adaptive* music style (accordion, strings, pulse, drums, the festa tarantella) is synthesized live in
 `audio/score.js` and `audio/music.js`. No recordings are used.
 
-## The party song
-
-The hidden yacht's party plays **"I'm On A Boat"** by
-[The Lonely Island featuring T-Pain](https://en.wikipedia.org/wiki/I%27m_on_a_Boat), from the album
-*Incredibad* (2009). ℗ 2008 Universal Republic Records, a division of UMG Recordings, Inc.
-[Listen on Spotify](https://open.spotify.com/track/3IQSYqnKsCTMLWn2xE3HFT).
-
-:::{note}
-The song is copyrighted and is **not** part of Acqua Lenta. It isn't licensed for redistribution. The game
-looks for a local clip at `public/easter/boat-party.mp3`, and `.railwayignore` keeps it out of deploys. Without
-the file, the party is silent.
-:::
-
-## A submarine that is yellow
-
-The hidden boat *a submarine that is yellow* is a fan homage to the submarine in the animated film
-[*Yellow Submarine*](https://en.wikipedia.org/wiki/Yellow_Submarine_(film)) (1968), and while you're aboard it plays
-**"Yellow Submarine"** by [The Beatles](https://en.wikipedia.org/wiki/Yellow_Submarine_(song)), from the album
-*Revolver* (1966).
-
-:::{note}
-The song and the film's design are copyrighted and are **not** part of Acqua Lenta, which claims no rights in
-either. The game plays a clip at `public/easter/boat-beatle.mp3`; without the file, the submarine is silent.
-:::
-
-## The black galleon
-
-The hidden *black galleon* is a fan homage to the pirate ship of the film
-[*Pirates of the Caribbean: The Curse of the Black Pearl*](https://en.wikipedia.org/wiki/Black_Pearl) (2003) and
-its sequels, rolling over to sail upside down as the ship does in *At World's End* (2007). While you're aboard it
-plays **"He's a Pirate"** by Klaus Badelt, from the film's soundtrack (2003).
-
-:::{note}
-The music and the film's ship are copyrighted and are **not** part of Acqua Lenta, which claims no rights in
-either. The game plays a clip at `public/easter/boat-pirate.mp3`; without the file, the galleon is silent.
-:::
-
-## The Iron Runner
-
-The hidden *Iron Runner* is drawn from the Great Lakes ore carrier
-[*SS Edmund Fitzgerald*](https://en.wikipedia.org/wiki/SS_Edmund_Fitzgerald), lost with all 29 of her crew in a
-November gale on 10 November 1975. Its storm scene follows the most widely held account of how she went: seas from
-astern, a run of big waves, a bow-first dive and the break, the bow upright and the stern overturned. While it
-plays you hear **"The Wreck of the Edmund Fitzgerald"** by Gordon Lightfoot, from the album *Summertime Dream* (1976).
-In the game the ship carries an invented name.
-
-:::{note}
-The song is copyrighted and is **not** part of Acqua Lenta, which claims no rights in it. The game plays a clip at
-`public/easter/boat-iron.mp3`; without the file, the scene is silent.
-:::
-
-## The fishing boat
-
-The hidden *fishing boat* is a fan homage to the shark-hunting boat of the film
-[*Jaws*](https://en.wikipedia.org/wiki/Jaws_(film)) (1975), and its scene to the film's last attack, when the shark
-comes up onto the stern and the boat goes down. In the game the boat and the shark carry no names from the film.
-
-:::{note}
-The film and its music are copyrighted and are **not** part of Acqua Lenta, which claims no rights in either. The
-game plays a clip at `public/easter/boat-jaws.mp3`; without the file, the scene is silent.
-:::
-
 ## Places
 
 The region kinds are inspired by real places in and around the Venetian lagoon. Only the ideas are borrowed:
@@ -147,15 +85,3 @@ everything is generated, and nothing is copied from maps or photographs.
 The canals, islands, buildings, boats, sky, textures, engine noise, bells, gulls and ambience are generated in
 code as you play. The brass interface icons are hand-drawn SVG in `index.html`. The teleport pictures in these
 docs are screenshots of the game itself.
-
-## The tour boat
-
-The hidden *tour boat* is a fan homage to the little charter boat of the television sitcom
-[*Gilligan's Island*](https://en.wikipedia.org/wiki/Gilligan%27s_Island) (1964–1967), and its scene to the show's
-opening: a storm, a three-hour tour gone wrong, and the boat wrecked on an uncharted island. In the game the boat
-and the island carry no names from the show.
-
-:::{note}
-The show and its theme song are copyrighted and are **not** part of Acqua Lenta, which claims no rights in either.
-The game plays a clip at `public/easter/boat-minnow.mp3`; without the file, the scene is silent.
-:::

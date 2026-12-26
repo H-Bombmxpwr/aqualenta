@@ -49,9 +49,10 @@ import { Deliveries } from '../missions/delivery.js';
 import { Regatta } from '../missions/regatta.js';
 import { Pursuit } from '../missions/pursuit.js';
 import { PhotoMode } from '../ui/photoMode.js';
-import { MaidenVoyage } from '../easter/maidenVoyage.js';
+import { MaidenVoyage, BergView } from '../easter/maidenVoyage.js';
 import { IronStorm } from '../easter/ironStorm.js';
-import { CastawayScene, CastawayIsle } from '../easter/castaway.js';
+import { CastawayScene, IsleView } from '../easter/castaway.js';
+import { Keepsake } from '../easter/boatScene.js';
 import { SharkAttack } from '../easter/sharkAttack.js';
 import { FunnelSmoke } from '../boats/funnelSmoke.js';
 import { Fishing } from '../missions/fishing.js';
@@ -504,7 +505,8 @@ export class Game {
     this.ironStorm = new IronStorm(this); // the Iron Runner's storm scene (cinematic camera, aboard it)
     this.sharkScene = new SharkAttack(this); // the fishing boat's shark (cinematic camera, aboard it)
     this.castScene = new CastawayScene(this); // the tour boat's castaway island (cinematic camera, aboard it)
-    this.castaway = new CastawayIsle(this); // the island and wreck it leaves, kept for this world until it plays again
+    this.castaway = new Keepsake(this, 'castaway', IsleView); // the island and wreck it leaves, kept for this world until it plays again
+    this.iceberg = new Keepsake(this, 'iceberg', BergView); // and the iceberg the liner's scene leaves, the same way
     this.scenes = [this.voyage, this.ironStorm, this.sharkScene, this.castScene]; // (each: type, offer, hideOffer, update, camera, finish, backToChase)
     this.abilities = new Abilities(this);
     this.carrierDeck = new CarrierDeck(this); // (the carrier left behind while you fly its jet)
@@ -587,7 +589,7 @@ export class Game {
     this.ui.resetNews();
     resetLayoutCache();
     this.riverWorks.clear();
-    this.castaway.reload(); // (that world's castaway island, if it has one)
+    this.castaway.reload(); this.iceberg.reload(); // (that world's castaway island and iceberg, if it has them)
     this._regionHere = null;
     this._writeHash();
     this.world.reset();
@@ -1396,6 +1398,7 @@ export class Game {
       }
       this._blend(this.acc / STEP);
       for (const s of this.scenes) s.update(dt);
+      this.castaway.update(dt); // (the castaways' fire)
       // after a scene, the first touch of the throttle brings back the chase camera
       if (this.scenes.some((s) => s.backToChase) && this.input.throttle > 0.1) {
         for (const s of this.scenes) s.backToChase = false;
