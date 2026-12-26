@@ -51,6 +51,7 @@ import { Pursuit } from '../missions/pursuit.js';
 import { PhotoMode } from '../ui/photoMode.js';
 import { MaidenVoyage } from '../easter/maidenVoyage.js';
 import { IronStorm } from '../easter/ironStorm.js';
+import { CastawayScene, CastawayIsle } from '../easter/castaway.js';
 import { SharkAttack } from '../easter/sharkAttack.js';
 import { FunnelSmoke } from '../boats/funnelSmoke.js';
 import { Fishing } from '../missions/fishing.js';
@@ -168,6 +169,7 @@ export class Game {
     this.crashMusic = new PartyMusic(this.audio, { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false });
     this.ironMusic = new PartyMusic(this.audio, { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false }); // (the Iron Runner's scene)
     this.jawsMusic = new PartyMusic(this.audio, { clip: '/easter/boat-jaws.mp3', startAt: 25, loop: false }); // (the fishing boat's scene, from 25 s in)
+    this.minnowMusic = new PartyMusic(this.audio, { clip: '/easter/boat-minnow.mp3', startAt: 21, loop: false }); // (the tour boat's scene, from 21 s in)
     // the background playlist; a quiet note names each track as it starts
     this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`♪ ${t.by} · ${t.title}`, 3200); });
     this.score = new Score(this.audio); // the adaptive score (Settings: Music style)
@@ -501,7 +503,9 @@ export class Game {
     this.voyage = new MaidenVoyage(this); // the liner's movie scene (cinematic camera, in the liner)
     this.ironStorm = new IronStorm(this); // the Iron Runner's storm scene (cinematic camera, aboard it)
     this.sharkScene = new SharkAttack(this); // the fishing boat's shark (cinematic camera, aboard it)
-    this.scenes = [this.voyage, this.ironStorm, this.sharkScene]; // (each: type, offer, hideOffer, update, camera, finish, backToChase)
+    this.castScene = new CastawayScene(this); // the tour boat's castaway island (cinematic camera, aboard it)
+    this.castaway = new CastawayIsle(this); // the island and wreck it leaves, kept for this world until it plays again
+    this.scenes = [this.voyage, this.ironStorm, this.sharkScene, this.castScene]; // (each: type, offer, hideOffer, update, camera, finish, backToChase)
     this.abilities = new Abilities(this);
     this.carrierDeck = new CarrierDeck(this); // (the carrier left behind while you fly its jet)
     this.abilities.onBoat(this.player);
@@ -583,6 +587,7 @@ export class Game {
     this.ui.resetNews();
     resetLayoutCache();
     this.riverWorks.clear();
+    this.castaway.reload(); // (that world's castaway island, if it has one)
     this._regionHere = null;
     this._writeHash();
     this.world.reset();
@@ -1014,7 +1019,7 @@ export class Game {
       }
       return;
     }
-    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.crashMusic.el, this.ironMusic.el, this.jawsMusic.el, ...this.mp.songs.els()].filter(Boolean);
+    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.crashMusic.el, this.ironMusic.el, this.jawsMusic.el, this.minnowMusic.el, ...this.mp.songs.els()].filter(Boolean);
     if (hidden) {
       const p = this.player;
       if (p && !(p.lift > 2)) { // (a seaplane in the air keeps flying: stopping dead would drop it)

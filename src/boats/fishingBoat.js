@@ -220,6 +220,7 @@ export function makeShark(mat) {
 // circles the boat. E then: the harpoon, with a yellow barrel on the line: the shark goes down, and the barrel
 // shows where, bobbing off as it runs, until the line parts. Others in the world see the fin and the barrel too.
 const CIRCLE = 18, SWIM = 4.2, DEEP = -2.6, FIN = -0.5; // (FIN: its back under, only the dorsal up)
+const STRIKE_T = 2.4; // s: up out of the water at the chum and back under
 
 export class SharkBait {
   constructor(g, p) {
@@ -231,7 +232,7 @@ export class SharkBait {
   }
 
   get msg() {
-    return { idle: 'E: chum the water', chum: '', circling: 'E: harpoon it (a barrel on the line)', hooked: '' }[this.state];
+    return { idle: 'E: chum the water', chum: '', strike: '', circling: 'E: harpoon it (a barrel on the line)', hooked: '' }[this.state];
   }
 
   trigger(p) {
@@ -276,13 +277,26 @@ export class SharkBait {
       if (this.slickT > 30) this.slick.visible = false;
     }
     if (this.state === 'chum' && this.t > 5) {
-      // up from the deep, off to one side, coming in
+      // up from the deep under the slick, jaws open, for the chum
       this.shark ||= makeShark(this.mat);
       g.scene.add(this.shark);
-      const a = Math.random() * Math.PI * 2;
-      this.ang = a; this.r = 60;
-      this.state = 'circling'; this.t = 0;
-      g.ui.toast('A fin…', 1600);
+      this.state = 'strike'; this.t = 0;
+      g.ui.toast('Something takes the chum…', 1800);
+    }
+    if (this.state === 'strike') {
+      // out of the water nose first, mouth wide, and back down in a burst of spray; then round the boat
+      const s = this.shark, sl = this.slick ? this.slick.position : { x: p.x, z: p.z }, k = this.t / STRIKE_T;
+      const y = k < 0.45 ? -3 + 3.6 * Math.sin((k / 0.45) * Math.PI / 2) : 0.6 - 3.2 * ((k - 0.45) / 0.55) ** 1.5;
+      s.position.set(sl.x, TIDE.h + y, sl.z);
+      s.rotation.set(-1.1 * Math.sin(Math.min(1, k * 1.4) * Math.PI), Math.atan2(p.x - sl.x, p.z - sl.z), 0);
+      s.userData.jaw.rotation.x = k < 0.5 ? 0.8 * Math.sin((k / 0.5) * Math.PI) : 0;
+      if (!this.broke && y > -0.5) { this.broke = true; g.spray.burst(sl.x, sl.z, 0, 0, 3); g.audio.splash(8); }
+      if (k > 0.75 && !this.fell) { this.fell = true; g.spray.burst(sl.x, sl.z, 0, 0, 4); g.audio.splash(10); }
+      if (k >= 1) {
+        this.state = 'circling'; this.t = 0; this.broke = this.fell = false;
+        this.ang = Math.atan2(sl.z - p.z, sl.x - p.x); this.r = Math.hypot(sl.x - p.x, sl.z - p.z);
+        g.ui.toast('A fin…', 1600);
+      }
     }
     if (this.state === 'circling') {
       // in toward the boat, then round and round it, weaving
@@ -298,7 +312,7 @@ export class SharkBait {
       this.ang += (SWIM * 1.4 / 40) * dt;
       const cx = this.to[0], cz = this.to[1]; // (round where it was struck)
       const tx = cx + Math.cos(this.ang) * Math.min(40, this.t * 4), tz = cz + Math.sin(this.ang) * Math.min(40, this.t * 4);
-      this._at(s.x + (tx - s.x) * Math.min(1, dt * 1.5), Math.max(DEEP, s.y - dt * 1.5), s.z + (tz - s.z) * Math.min(1, dt * 1.5), -this.ang, dt);
+      this._at(s.x + (tx - s.x) * Math.min(1, dt * 1.5), Math.max(DEEP, s.y - TIDE.h - dt * 1.5), s.z + (tz - s.z) * Math.min(1, dt * 1.5), -this.ang, dt);
       const k = Math.min(1, (this.throwT += dt) / 0.8);
       if (k < 1) {
         const [x0, y0, z0] = this.from;

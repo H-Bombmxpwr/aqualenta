@@ -215,7 +215,7 @@ export function modelGalleon(b) {
   return {
     sternZ: -L / 2, gunwale: H(0.5), noOutboard: true, standing: true, hideDriver: true,
     driver: [0, QD, WZ - 0.9], passenger: [1.6, WAIST, 0],
-    eye: [0, QD + 2.4, WZ + 0.8], // at the wheel, over the binnacle, looking forward down the waist
+    eye: [1.2, POOP + 1.9, -15.2], // up at the poop's forward edge behind the wheel, looking over it and down the waist (off the centre line: the mizzen's dead ahead)
     deckY: WAIST,
   };
 }

@@ -26,14 +26,14 @@ played, alone.
 
 - **Each other's boats:** everyone is drawn as the boat they're really in, in their own paint, skipper and
   figurehead, with their name over it. Other players are orange dots on the minimap, named on the big map.
-- **What your E does:** what everyone else sees too: the black galleon rolled over, the Iron Runner's ore going over the side, the fishing boat's shark and barrel, police and ambulance
+- **What your E does:** what everyone else sees too: the black galleon rolled over, the Iron Runner's ore going over the side, the fishing boat's shark and barrel, the tour boat's flare and signal fire (and the island it leaves), police and ambulance
   lights and sirens (louder the closer you are), the fireboat's cannons, the water-skier, the topo's cargo, the
   gondolier's song (heard close by), the cruise ship's helicopter out on its lap, and horns. Rammed a police
   boat? The police boats after you are drawn chasing you on everyone's screen, sirens and all, and they're solid
   for everyone: anyone can bump into them, and they knock other players' boats about as they chase you.
-- **Scenes:** a hidden boat's cinematic scene (the liner's iceberg, the Iron Runner's storm, the fishing boat's shark) plays for everyone near it too, in step, with its storm and rain round you if you're close.
+- **Scenes:** a hidden boat's cinematic scene (the liner's iceberg, the Iron Runner's storm, the fishing boat's shark, the tour boat's island) plays for everyone near it too, in step, with its storm and rain round you if you're close.
 - **Songs:** an easter-egg boat's song (the party yacht's, the submarine that is yellow's, the black galleon's, the
-  liner's film scene, the Iron Runner's storm, the fishing boat's shark) is heard by everyone near it (about 350 m, louder the closer), in step with its player. Playing
+  liner's film scene, the Iron Runner's storm, the fishing boat's shark, the tour boat's island) is heard by everyone near it (about 350 m, louder the closer), in step with its player. Playing
   your own, you hear only yours; with several others' near you, the first one you came near, then the next.
 - **Bumps:** boats knock into each other just as they do with the traffic: by weight and speed, so a dinghy
   glances off a barge, a barge shoulders a dinghy aside, and an off-centre hit sets both spinning.

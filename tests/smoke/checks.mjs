@@ -199,7 +199,7 @@ export const CHECKS = [
     await page.ev(`(${G}.setBoat('dinghy'), 1)`);
     await page.ev(`(${G}.action('party'), 1)`);
     let c = await card();
-    ok(c.open && c.title === 'Hidden boats' && c.b.length === 6 && /Yacht/.test(c.b[0]) && /Ocean liner/.test(c.b[1]) && /A submarine that is yellow/.test(c.b[2]) && /Black galleon/.test(c.b[3]) && /Iron Runner/.test(c.b[4]) && /Fishing boat/.test(c.b[5]), `L should open the hidden boats: ${j(c)}`);
+    ok(c.open && c.title === 'Hidden boats' && c.b.length === 7 && /Yacht/.test(c.b[0]) && /Ocean liner/.test(c.b[1]) && /A submarine that is yellow/.test(c.b[2]) && /Black galleon/.test(c.b[3]) && /Iron Runner/.test(c.b[4]) && /Fishing boat/.test(c.b[5]) && /Tour boat/.test(c.b[6]), `L should open the hidden boats: ${j(c)}`);
     await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit3' })), 1)`);
     await sleep(600);
     let s = await st();
@@ -207,7 +207,7 @@ export const CHECKS = [
     // aboard it, the card offers the way back; L again closes it
     await page.ev(`(${G}.action('party'), 1)`);
     c = await card();
-    ok(c.b.length === 7 && /Back to the/.test(c.b[6]) && /aboard/.test(c.b[2]), `aboard a hidden boat, the card should offer the way back: ${j(c)}`);
+    ok(c.b.length === 8 && /Back to the/.test(c.b[7]) && /aboard/.test(c.b[2]), `aboard a hidden boat, the card should offer the way back: ${j(c)}`);
     await page.ev(`(${G}.action('party'), 1)`);
     ok(!(await card()).open, 'L again should close the card');
     // E, E: periscope depth, then deep, as the other subs; V down there swaps to a small sub, still under
@@ -272,13 +272,16 @@ export const CHECKS = [
     let s = await st();
     ok(s.type === 'sharkboat' && s.state === 'idle', `6 should give the fishing boat: ${j(s)}`);
     await page.ev(`(${G}.action('ability'), 1)`);
-    await sleep(6500);
+    await sleep(5600);
+    s = await st();
+    ok(s.state === 'strike' && s.shark, `it should come up for the chum first: ${j(s)}`);
+    await sleep(2600);
     s = await st();
     ok(s.state === 'circling' && s.shark && s.w && s.w.length === 4, `chum should bring a shark circling, seen by others: ${j(s)}`);
     await page.ev(`(${G}.action('ability'), 1)`);
-    await sleep(2000);
+    await sleep(3000);
     s = await st();
-    ok(s.state === 'hooked' && s.barrel && s.w.length === 6, `E should harpoon it, a barrel on the line: ${j(s)}`);
+    ok(s.state === 'hooked' && s.barrel && s.w.length === 6 && s.w[3] < -1, `E should harpoon it, a barrel on the line, the shark diving (not climbing away): ${j(s)}`);
     await page.ev(`(${G}.setCamera('cinematic'), 1)`);
     await sleep(400);
     const card = await page.ev(`document.getElementById('voyage').innerText`);
@@ -291,6 +294,51 @@ export const CHECKS = [
     s = await st();
     ok(s.type === 'dinghy' && !s.song && s.shown, `after it, back in your own boat: ${j(s)}`);
     await page.ev(`(${G}.setCamera('chase'), 1)`);
+    await reset(page);
+  }],
+
+  ['L then 7: the tour boat; E fires a flare and lights the signal fire; the cinematic camera offers the island, which stays (wreck and all, saved, solid, shared) until the scene plays again', async (page) => {
+    const st = () => page.ev(`(async () => { const { localFx } = await import('/src/net/fx.js'); const { EXTRA_OBSTACLES } = await import('/src/physics/extras.js'); const g = ${G}, S = g.abilities.special, sc = g.castScene, f = localFx(g);
+      return JSON.stringify({ type: g.player.type, flare: !!(S && S.flare && S.flare.on), fire: !!(S && S.fire && S.fire.on), r: f.r || null, q: f.q || null, i: f.i || null, active: sc.active, song: g.minnowMusic.playing, at: g.minnowMusic.el ? g.minnowMusic.el.currentTime : -1, shown: g.player.root.visible,
+        isle: !!g.castaway.view, saved: !!localStorage.getItem(g.castaway.key), solid: EXTRA_OBSTACLES.length }); })()`).then(JSON.parse);
+    await teleport(page, 'lake');
+    await page.ev(`(localStorage.removeItem(${G}.castaway.key), ${G}.castaway.clear(), ${G}.weather.setMode('clear'), ${G}.setBoat('dinghy'), 1)`);
+    await toOpenWater(page, 160);
+    await page.ev(`(${G}.action('party'), 1)`);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit7' })), 1)`);
+    await sleep(1000);
+    let s = await st();
+    ok(s.type === 'tourboat' && !s.flare && !s.fire && !s.isle, `7 should give the tour boat: ${j(s)}`);
+    const solid0 = s.solid;
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await sleep(1500);
+    s = await st();
+    ok(s.flare && s.fire && s.r && s.r.length === 5 && s.r[0] === 1, `E should fire a flare and light the signal fire, both seen by others: ${j(s)}`);
+    await page.ev(`(${G}.setCamera('cinematic'), 1)`);
+    await sleep(400);
+    const card = await page.ev(`document.getElementById('voyage').innerText`);
+    ok(/Take the tour/.test(card), `the cinematic camera aboard should offer the tour: ${j(card)}`);
+    await page.ev(`(document.querySelector('#voyage button[data-v=yes]').click(), 1)`);
+    await sleep(2000);
+    s = await st();
+    ok(s.active && s.song && s.at >= 21 && !s.shown && s.q && s.q[0] === 4, `the scene should play with its song (from 21 s in), shared: ${j(s)}`);
+    await page.waitFor(async () => !(await st()).active, 30000, 'the tour boat to run aground');
+    s = await st();
+    ok(s.type === 'dinghy' && !s.song && s.shown && s.isle && s.saved && s.i && s.i.length === 3 && s.solid === solid0 + 1, `after it, back in your own boat, the island and wreck there, saved, solid and shared: ${j(s)}`);
+    // a reload of the world keeps it; playing the scene again takes it away for the new one
+    await page.ev(`(${G}.castaway.reload(), 1)`);
+    s = await st();
+    ok(s.isle && s.solid === solid0 + 1, `the island should come back from the browser: ${j(s)}`);
+    await page.ev(`(${G}.setCamera('chase'), ${G}.setBoat('tourboat'), 1)`);
+    await sleep(800);
+    await page.ev(`(${G}.setCamera('cinematic'), 1)`);
+    await sleep(400);
+    await page.ev(`(document.querySelector('#voyage button[data-v=yes]').click(), 1)`);
+    await sleep(1500);
+    s = await st();
+    ok(s.active && !s.isle && !s.saved && !s.i && s.solid === solid0, `playing it again should take the old island away: ${j(s)}`);
+    await page.waitFor(async () => !(await st()).active, 30000, 'the second tour to end');
+    await page.ev(`(localStorage.removeItem(${G}.castaway.key), ${G}.castaway.clear(), ${G}.setCamera('chase'), 1)`);
     await reset(page);
   }],
 
@@ -406,7 +454,7 @@ export const CHECKS = [
       await sleep(5500);
       // more than 6 km from it, E then 2 calls the carrier up ahead instead
       const away = await page.ev(`(async () => { const { sdfWorld } = await import('/src/world/layout.js'); const g = ${G}, p = g.player, B = g.carrierDeck.base;
-        for (let r = 7000; r < 20000; r += 500) for (let a = 0; a < 6.28; a += 0.4) { const x = B.x + Math.cos(a) * r, z = B.z + Math.sin(a) * r; if (sdfWorld(x, z) > 600) { p.x = x; p.z = z; g.world.buildAllNow(x, z); g.rig.snap(p); return 1; } }
+        for (let r = 7000; r < 20000; r += 500) for (let a = 0; a < 6.28; a += 0.4) { const x = B.x + Math.cos(a) * r, z = B.z + Math.sin(a) * r; if (sdfWorld(x, z) > 200) { p.x = x; p.z = z; g.world.buildAllNow(x, z); g.rig.snap(p); return 1; } }
         return 0; })()`);
       ok(away, 'no open water 7 km or more from the carrier to try the call from');
       await sleep(500);

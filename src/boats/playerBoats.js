@@ -20,6 +20,7 @@ import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelLiner, LINER, linerGlow } from './liner.js';
 import { modelIronRunner, IRON, ironGlow } from './ironRunner.js';
 import { modelFishingBoat, FISHING } from './fishingBoat.js';
+import { modelTourBoat, TOUR } from './tourBoat.js';
 import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
 import { modelCarrier, CARRIER, carrierGlow } from './carrierModel.js';
 import { modelRocketPlane, JET } from './jet.js';
@@ -393,6 +394,20 @@ PLAYER_BOATS.sharkboat = {
   pitchHz: 0.6, rollHz: 0.7, damp: 0.45, trim: 0.5, bank: 0.5,
   wake: { life: 12, spread: 0.3, scale: 1.6, churn: 0.6 },
   engineSound: { pitch: 0.55, tone: 0.5, gain: 1.4, rumble: 0.7 },
+};
+// a hidden boat (L, then 7): the little white tour boat; its cinematic camera offers the castaway island
+PLAYER_BOATS.tourboat = {
+  lampMode: 'roof', // (the searchlight on the bridge's hood)
+  name: 'Tour boat',
+  blurb: '',
+  model: (b) => modelTourBoat(b),
+  // ~10 kn, a small charter boat's diesel
+  thrust: 1.5, linDrag: 0.03, quadDrag: dragFor(5.2, 1.5, 0.03), latDrag: 1.4, turn: 0.55, response: 1.3,
+  hull: boxPts(TOUR.L / 2, TOUR.beam / 2), halfBeam: TOUR.beam / 2, length: TOUR.L, camDist: 17, camHeight: 6, build: 1.1,
+  hidden: true,
+  pitchHz: 0.7, rollHz: 0.8, damp: 0.42, trim: 0.5, bank: 0.5,
+  wake: { life: 10, spread: 0.3, scale: 1.4, churn: 0.6 },
+  engineSound: { pitch: 0.65, tone: 0.5, gain: 1.2, rumble: 0.6 },
 };
 /** the big ships B cycles through on a lake */
 export const BIG_SHIPS = ['barge', 'garbage', 'cruise', 'military', 'carrier'];

@@ -166,6 +166,7 @@ export class PlayerBoat {
     // the yacht's party: performers and guests dancing on deck
     this.crew = info.partyCrew ? partyCrew(this.material) : null;
     this.partyFocus = info.partyFocus || null;
+    this.roofFocus = info.roofFocus || null;
     if (this.crew) this.tilt.add(this.crew);
     // sail rig: boom + mainsail and jib on their own pivots, plus a masthead pennant
     this.main = this.jib = this.windex = null;

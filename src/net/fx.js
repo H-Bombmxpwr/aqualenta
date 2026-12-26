@@ -20,6 +20,8 @@ import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
 import { rocketTrim } from '../boats/jet.js';
 import { OrePour, oreHeaps, setHeaps } from '../boats/ironRunner.js';
 import { makeShark, barrelGeo, seatHunter } from '../boats/fishingBoat.js';
+import { Flare, SignalFire } from '../boats/tourBoat.js';
+import { IsleView } from '../easter/castaway.js';
 import { TIDE } from '../environment/tide.js';
 import { PartyMusic } from '../easter/partyMusic.js';
 
@@ -47,12 +49,15 @@ export function localFx(g) {
   if (own) f.m = [own[0], r1(own[1].el.currentTime)];
   if (p.type === 'iron' && S && (S.empty || S.pour >= 0)) f.o = [S.empty, S.pour + 1];
   if (p.type === 'sharkboat' && S && S.net) f.w = S.net;
+  if (p.type === 'tourboat' && S && S.net) f.r = S.net;
+  const isle = g.castaway && g.castaway.fx;
+  if (isle) f.i = isle;
   const sc = g.cutscene;
   if (sc) f.q = [g.scenes.indexOf(sc) + 1, ...sc.fx];
   return f;
 }
 /** whether these extras move from packet to packet (then they're sent every packet, not just on a change) */
-export const moving = (f) => !!(f.k || f.h || f.p || f.j || f.w || (f.o && f.o[1]));
+export const moving = (f) => !!(f.k || f.h || f.p || f.j || f.w || (f.o && f.o[1]) || (f.r && f.r.length > 1));
 
 /** another player's extras on their boat (r: their RemoteBoat) */
 export class RemoteFx {
@@ -97,6 +102,8 @@ export class RemoteFx {
     if (B && B.type === 'sharkboat' && this.hunterOn !== B) { seatHunter(B.tilt, B.material); this.hunterOn = B; } // (its old hand aft)
     this._shark(dt, near && f.w);
     this._scene(dt, f.q, cam);
+    this._isle(f.i);
+    this._flare(dt, B, near && f.r);
     if (B.type === 'jet' && !B.canopy2) B.tilt.add((B.canopy2 = rocketTrim())); // (the canopy and markings the flight adds: jet.js)
   }
 
@@ -279,6 +286,22 @@ export class RemoteFx {
     if (S.t < S.END) S.update(dt);
   }
 
+  // their castaway island and the wreck on it (fx.i: x, z, heading), solid here too; a new one replaces it
+  _isle(i) {
+    const V = this.isle, ok = Array.isArray(i) && i.length === 3;
+    if (V && (!ok || V.x !== i[0] || V.z !== i[1] || V.h !== i[2])) { V.dispose(); this.isle = null; }
+    if (ok && !this.isle) this.isle = new IsleView(this.g, i[0], i[1], i[2]);
+  }
+
+  // the tour boat's signal fire in its cockpit, and its flare overhead (fx.r: fire on, and the flare's time and start)
+  _flare(dt, B, r) {
+    if (this.fire && (this.fireOn !== B || !B)) { this.fire.dispose(); this.fire = null; }
+    if (B && B.type === 'tourboat' && !this.fire) { this.fire = new SignalFire(this.g, B.tilt); this.fireOn = B; }
+    if (this.fire) { this.fire.on = !!(r && r[0]); this.fire.update(dt); }
+    if (r && r.length >= 5) { (this.flare ||= new Flare(this.g)).show(r[1] + (performance.now() - this.qAt) / 1000, r[2], r[3], r[4]); this.flare.update(0); }
+    else if (this.flare) { this.flare.dispose(); this.flare = null; }
+  }
+
   // their shark, circling or running off, and the barrel on its line
   _shark(dt, w) {
     const g = this.g;
@@ -320,6 +343,8 @@ export class RemoteFx {
     if (this.scene) { this.scene.stopWatching(); this.scene = null; }
     this._ore(0, null, null);
     this._shark(0, null);
+    this._isle(null);
+    this._flare(0, null, null);
   }
 }
 
@@ -329,13 +354,14 @@ const SONGS = {
   1: { clip: '/easter/boat-party.mp3' }, 2: { clip: '/easter/boat-beatle.mp3' }, 3: { clip: '/easter/boat-pirate.mp3', startAt: 5 },
   4: { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false },
   6: { clip: '/easter/boat-jaws.mp3', startAt: 25, loop: false },
+  7: { clip: '/easter/boat-minnow.mp3', startAt: 21, loop: false },
   5: { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false },
 };
 const SONG_HEAR = 350; // m: past this another player's song isn't heard
 
 /** your own song playing, if any: [its number, its PartyMusic] */
 function ownSong(g) {
-  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic], [5, g.ironMusic], [6, g.jawsMusic]]) if (m && m.playing && m.el) return [id, m];
+  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic], [5, g.ironMusic], [6, g.jawsMusic], [7, g.minnowMusic]]) if (m && m.playing && m.el) return [id, m];
   return null;
 }
 

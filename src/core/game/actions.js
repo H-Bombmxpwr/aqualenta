@@ -72,19 +72,20 @@ export const actionsMethods = {
         break;
       case 'party': {
         // hidden: a card of the hidden boats (L again closes it): 1 the party yacht, 2 the ocean liner, 4 the black galleon, 5 the Iron Runner (each out
-        // where it has room), 3 the yellow submarine and 6 the fishing boat (anywhere they fit); aboard one, 7 takes you back to your boat. Never announced.
+        // where it has room), 3 the yellow submarine, 6 the fishing boat and 7 the tour boat (anywhere they fit); aboard one, 8 takes you back to your boat. Never announced.
         if (!this.started) break;
         if (this.ui.shipPickOpen) { this.ui.closeShipPick(); break; }
         const p = this.player, up = p.lift > 2, under = p.submerged, home = PLAYER_BOATS[this.homeBoat];
         const big = (t) => (up ? 'land first' : under ? 'surface first' : this.roomFor(t) ? '' : 'no room here');
-        const ships = ['yacht', 'liner', 'yellowsub', 'galleon', 'iron', 'sharkboat'].map((t) => {
-          const why = t === p.type ? '' : t === 'yellowsub' || t === 'sharkboat' ? (up ? 'land first' : this.boatFits(t) ? '' : 'no room here') : big(t);
+        const small = (t) => t === 'yellowsub' || t === 'sharkboat' || t === 'tourboat'; // (go anywhere they fit)
+        const ships = ['yacht', 'liner', 'yellowsub', 'galleon', 'iron', 'sharkboat', 'tourboat'].map((t) => {
+          const why = t === p.type ? '' : small(t) ? (up ? 'land first' : this.boatFits(t) ? '' : 'no room here') : big(t);
           return { type: t, name: PLAYER_BOATS[t].name, cur: t === p.type, ok: !why, why };
         });
         if (PLAYER_BOATS[p.type].hidden) ships.push({ type: this.homeBoat, name: `Back to the ${home.name.toLowerCase()}`, ok: true });
         this.ui.openShipPick(ships, (t) => {
           if (t === this.homeBoat) { this.setBoat(t); return; }
-          if (t === 'yellowsub' || t === 'sharkboat') { this.setBoat(t); this.ui.toast(`${PLAYER_BOATS[t].name} · ${QUIRKS[t].name} (E)`); if (t === 'sharkboat') this.jawsMusic.preload(); return; }
+          if (small(t)) { this.setBoat(t); this.ui.toast(`${PLAYER_BOATS[t].name} · ${QUIRKS[t].name} (E)`); if (t === 'sharkboat') this.jawsMusic.preload(); if (t === 'tourboat') this.minnowMusic.preload(); return; }
           if (this._bigShip(t) && t === 'liner') this.crashMusic.preload();
           else if (t === 'iron' && this._bigShip(t)) this.ironMusic.preload();
         }, { title: 'Hidden boats', key: 'L' });

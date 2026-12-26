@@ -206,18 +206,19 @@ export class CameraRig {
         a, spin: (r() < 0.5 ? -1 : 1) * (0.02 + r() * 0.05), // slow orbit
         e: 0.12 + r() * 0.85, // elevation, rad
         r0: 9 + r() * 18, dr: (r() - 0.5) * 1.6, // radius + dolly
+        roof: !!boat.roofFocus && r() < 0.3, // (one shot in three or so: up on the roof with the mermaid and the sea god)
       };
     }
     const s = this.shot;
     s.t += dt;
-    const [px, py, pz] = boat.partyFocus;
+    const roof = s.roof, [px, py, pz] = roof ? boat.roofFocus : boat.partyFocus;
     const a = Math.max(-2.0, Math.min(2.0, s.a + s.spin * s.t));
-    const rad = Math.max(7, s.r0 + s.dr * s.t);
+    const rad = roof ? Math.max(5, 5.5 + s.r0 * 0.15 + s.dr * s.t * 0.4) : Math.max(7, s.r0 + s.dr * s.t);
     // local offset from the party: astern is -z
     let lx = Math.sin(a) * Math.cos(s.e) * rad, lz = pz - Math.cos(a) * Math.cos(s.e) * rad;
-    let ly = py + Math.sin(s.e) * rad;
+    let ly = py + Math.sin(roof ? 0.2 + s.e * 0.35 : s.e) * rad;
     ly = Math.max(py + 1.2, ly); // never below deck level
-    if (Math.abs(lx) < 7.2 && lz > -22) lz = -22; // stay aft of the superstructure
+    if (!roof && Math.abs(lx) < 7.2 && lz > -22) lz = -22; // stay aft of the superstructure
     const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading), rx = fz, rz = -fx;
     const tx = boat.x + rx * lx + fx * lz, tz = boat.z + rz * lx + fz * lz;
     const k = snap || s.t < dt * 1.5 ? 1 : Math.min(1, dt * 3);

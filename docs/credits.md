@@ -147,3 +147,15 @@ everything is generated, and nothing is copied from maps or photographs.
 The canals, islands, buildings, boats, sky, textures, engine noise, bells, gulls and ambience are generated in
 code as you play. The brass interface icons are hand-drawn SVG in `index.html`. The teleport pictures in these
 docs are screenshots of the game itself.
+
+## The tour boat
+
+The hidden *tour boat* is a fan homage to the little charter boat of the television sitcom
+[*Gilligan's Island*](https://en.wikipedia.org/wiki/Gilligan%27s_Island) (1964–1967), and its scene to the show's
+opening: a storm, a three-hour tour gone wrong, and the boat wrecked on an uncharted island. In the game the boat
+and the island carry no names from the show.
+
+:::{note}
+The show and its theme song are copyrighted and are **not** part of Acqua Lenta, which claims no rights in either.
+The game plays a clip at `public/easter/boat-minnow.mp3`; without the file, the scene is silent.
+:::
