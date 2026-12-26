@@ -226,7 +226,7 @@ export const CHECKS = [
 
   ['L then 5: the Iron Runner; the cinematic camera offers its storm: a gale, its song from 60 s, the searchlight out, it sinks and you are back in your own boat', async (page) => {
     const st = () => page.ev(`JSON.stringify((() => { const g = ${G}, S = g.ironStorm, m = g.ironMusic;
-      return { type: g.player.type, active: S.active, storm: g.weather.kind, song: m.playing, at: m.el ? +m.el.currentTime.toFixed(1) : -1, lamp: g.searchlight.on, lit: g.searchlight.light.intensity, shown: g.player.root.visible, fish: g._canFish, t: S.t, said: document.getElementById('toast').innerText }; })())`).then(JSON.parse);
+      return { type: g.player.type, active: S.active, storm: g.weather.kind, song: m.playing, at: m.el ? +m.el.currentTime.toFixed(1) : -1, lamp: g.searchlight.on, lit: g.searchlight.light.intensity, shown: g.player.root.visible, fish: g._canFish, t: S.t, rain: g.weather.downpour, q: g.cutscene && [g.scenes.indexOf(g.cutscene) + 1, ...g.cutscene.fx] }; })())`).then(JSON.parse);
     await page.ev(`(${G}._tpHistory = {}, ${G}.player.place(0, 0, 0), 1)`); // (from the start, the lake teleport gives first: the storm wants a long run of open water)
     await teleport(page, 'lake');
     await page.ev(`(${G}.weather.setMode('clear'), ${G}.setBoat('dinghy'), 1)`);
@@ -237,14 +237,14 @@ export const CHECKS = [
     let s = await st();
     ok(s.type === 'iron' && !s.fish, `5 should give the Iron Runner (no fishing from it): ${j(s)}`);
     // E: a hold of ore over the side, and she rides higher and quicker (others see it: fx o)
-    const ore = () => page.ev(`(async () => { const { localFx } = await import('/src/net/fx.js'); const g = ${G}, S = g.abilities.special; return JSON.stringify({ empty: S.empty, pour: S.pour, rise: +S.rise.toFixed(2), thrust: g.player.mods.thrust, o: localFx(g).o }); })()`).then(JSON.parse);
+    const ore = () => page.ev(`(async () => { const { localFx } = await import('/src/net/fx.js'); const g = ${G}, S = g.abilities.special; return JSON.stringify({ heaps: S.heaps.userData.holds.map((m) => (m.visible ? +m.scale.y.toFixed(2) : 0)), empty: S.empty, pour: S.pour, rise: +S.rise.toFixed(2), thrust: g.player.mods.thrust, o: localFx(g).o }); })()`).then(JSON.parse);
     await page.ev(`(${G}.action('ability'), 1)`);
     await sleep(500);
     let o = await ore();
     ok(o.pour === 0 && o.o && o.o[1] === 1, `E should start the first hold pouring, sent to others: ${j(o)}`);
     await sleep(4500);
     o = await ore();
-    ok(o.empty === 1 && o.pour === -1 && o.rise > 0.2 && o.thrust > 1.2, `a hold gone, she should ride higher and drive harder: ${j(o)}`);
+    ok(o.empty === 1 && o.pour === -1 && o.rise > 0.2 && o.thrust > 1.2 && j(o.heaps) === '[0,1,1]', `a hold gone (its heap of ore with it), she should ride higher and drive harder: ${j(o)}`);
     await page.ev(`(${G}.searchlight.on = true, ${G}.setCamera('cinematic'), 1)`);
     await sleep(400);
     const card = await page.ev(`document.getElementById('voyage').innerText`);
@@ -252,17 +252,17 @@ export const CHECKS = [
     await page.ev(`(document.querySelector('#voyage button[data-v=yes]').click(), 1)`);
     await sleep(3000);
     s = await st();
-    ok(s.active && s.storm === 'storm' && s.song && s.at >= 60 && !s.lamp && s.lit === 0 && !s.shown, `the scene should play in a storm, its song from 60 s in, the searchlight out: ${j(s)}`);
+    ok(s.active && s.storm === 'storm' && s.rain === 1 && s.song && s.at >= 60 && !s.lamp && s.lit === 0 && !s.shown && s.q && s.q[0] === 2, `the scene should play in a storm, pouring, its song from 60 s in, the searchlight out, sent to others: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 40000, 'the Iron Runner to sink');
     s = await st();
-    ok(s.type === 'dinghy' && s.storm === 'clear' && !s.song && s.lamp && s.shown, `after it, back in your own boat, the weather and searchlight as they were: ${j(s)}`);
+    ok(s.type === 'dinghy' && s.storm === 'clear' && !s.rain && !s.song && s.lamp && s.shown, `after it, back in your own boat, the weather and searchlight as they were: ${j(s)}`);
     await page.ev(`(${G}.setCamera('chase'), 1)`);
     await reset(page);
   }],
 
   ['L then 6: the fishing boat; E chums up a shark and harpoons it with a barrel; the cinematic camera offers its shark scene, and you are back in your own boat after', async (page) => {
     const st = () => page.ev(`(async () => { const { localFx } = await import('/src/net/fx.js'); const g = ${G}, S = g.abilities.special, sc = g.sharkScene;
-      return JSON.stringify({ type: g.player.type, state: S && S.state, shark: !!(S && S.shark && S.shark.parent), barrel: !!(S && S.barrel && S.barrel.parent), w: localFx(g).w || null, active: sc.active, song: g.jawsMusic.playing, shown: g.player.root.visible }); })()`).then(JSON.parse);
+      return JSON.stringify({ type: g.player.type, state: S && S.state, shark: !!(S && S.shark && S.shark.parent), barrel: !!(S && S.barrel && S.barrel.parent), w: localFx(g).w || null, active: sc.active, song: g.jawsMusic.playing, at: g.jawsMusic.el ? g.jawsMusic.el.currentTime : -1, shown: g.player.root.visible }); })()`).then(JSON.parse);
     await teleport(page, 'lake');
     await page.ev(`(${G}.weather.setMode('clear'), ${G}.setBoat('dinghy'), 1)`);
     await toOpenWater(page, 120);
@@ -286,7 +286,7 @@ export const CHECKS = [
     await page.ev(`(document.querySelector('#voyage button[data-v=yes]').click(), 1)`);
     await sleep(2000);
     s = await st();
-    ok(s.active && s.song && !s.shown && !s.shark, `the scene should play with its song, the boat's own shark put away: ${j(s)}`);
+    ok(s.active && s.song && s.at >= 25 && !s.shown && !s.shark, `the scene should play with its song (from 25 s in), the boat's own shark put away: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 35000, 'the fishing boat to sink');
     s = await st();
     ok(s.type === 'dinghy' && !s.song && s.shown, `after it, back in your own boat: ${j(s)}`);
@@ -332,7 +332,7 @@ export const CHECKS = [
   ['the aircraft carrier: on the B card; E catapults a jet off the bow, over twice the seaplane, Shift faster; lands itself back aboard; a crash puts you back on the carrier; V trades it for the seaplane; the cameras follow', async (page) => {
     const st = () => page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special || {}, B = g.carrierDeck.base, c = g.camera.position;
       return JSON.stringify({ type: p.type, phase: S.phase, mode: S.mode, kn: +(p.forwardSpeed * 1.944).toFixed(0), lift: +(p.lift || 0).toFixed(1), flame: !!(S.flame && S.flame.visible),
-        base: B ? [Math.round(B.x), Math.round(B.z)] : null, toBase: B ? Math.round(Math.hypot(B.x - p.x, B.z - p.z)) : null, cam: Math.round(Math.hypot(c.x - p.x, c.y - (p.lift || 0), c.z - p.z)), x: Math.round(p.x), z: Math.round(p.z) }); })()`).then(JSON.parse);
+        base: B ? [Math.round(B.x), Math.round(B.z)] : null, toBase: B ? Math.round(Math.hypot(B.x - p.x, B.z - p.z)) : null, out: !!S.out, pick: !!g.ui.shipPickOpen, cam: Math.round(Math.hypot(c.x - p.x, c.y - (p.lift || 0), c.z - p.z)), x: Math.round(p.x), z: Math.round(p.z) }); })()`).then(JSON.parse);
     const key = (type, code) => page.ev(`(window.dispatchEvent(new KeyboardEvent('${type}', { code: '${code}' })), 1)`);
     const at = JSON.parse(await page.ev(`JSON.stringify({ x: ${G}.player.x, z: ${G}.player.z, h: ${G}.player.heading, tp: JSON.stringify(${G}._tpHistory || {}) })`));
     try {
@@ -386,10 +386,29 @@ export const CHECKS = [
       for (let i = 0; i < 6; i++) { await sleep(500); far = Math.max(far, (await st()).cam); }
       ok(far < 2500, `cinematic shots of the jet lose it: ${far} m away`);
       await page.ev(`(${G}.rig.setMode('chase'), 1)`);
-      // E over open water: the card, 2 for the automatic landing; the carrier comes ahead and it lands itself on the wire
+      // E near its own carrier (here, right over it): no card and no new carrier called up, but in to this one,
+      // flown out and round onto its approach first; it lands itself on the wire
       await throttle(page, 0);
-      // (back over the water where the carrier lay: always room there; the jet may by now be far over the city)
       await page.ev(`(() => { const g = ${G}, p = g.player, B = g.carrierDeck.base; p.x = B.x; p.z = B.z; g.world.buildAllNow(p.x, p.z); g.rig.snap(p); return 1; })()`);
+      await sleep(500);
+      const home0 = (await st()).base;
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await sleep(300);
+      s = await st();
+      ok(s.phase === 'land' && s.mode === 'auto' && s.out && !s.pick && j(s.base) === j(home0), `E over its own carrier should head in to it where it is, out and round first: ${j(s)}`);
+      const landAt = s.base;
+      const jetState = () => page.ev(`(() => { const S = ${G}.abilities.special; return JSON.stringify(S && { out: S.out, toGo: Math.round(S.toGo), msg: S.msg2, alt: Math.round(S.alt) }); })()`);
+      try { await page.waitFor(async () => (await st()).type === 'carrier', 180000, 'landing'); } catch { ok(false, `the automatic landing never put it down on the carrier: ${j(await st())} ${await jetState()}`); }
+      s = await st();
+      ok(s.type === 'carrier' && !s.base && Math.hypot(s.x - landAt[0], s.z - landAt[1]) < 2, `after the landing you should be driving the carrier, where it was: ${j(s)}`);
+      // a crash: back on the carrier
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await sleep(5500);
+      // more than 6 km from it, E then 2 calls the carrier up ahead instead
+      const away = await page.ev(`(async () => { const { sdfWorld } = await import('/src/world/layout.js'); const g = ${G}, p = g.player, B = g.carrierDeck.base;
+        for (let r = 7000; r < 20000; r += 500) for (let a = 0; a < 6.28; a += 0.4) { const x = B.x + Math.cos(a) * r, z = B.z + Math.sin(a) * r; if (sdfWorld(x, z) > 600) { p.x = x; p.z = z; g.world.buildAllNow(x, z); g.rig.snap(p); return 1; } }
+        return 0; })()`);
+      ok(away, 'no open water 7 km or more from the carrier to try the call from');
       await sleep(500);
       let called = false;
       for (let k = 0; k < 8 && !called; k++) {
@@ -401,15 +420,8 @@ export const CHECKS = [
         if (!called) await page.ev(`(${G}.ui.closeShipPick(), 1)`);
       }
       s = await st();
-      ok(called && s.mode === 'auto' && s.toBase < 11000, `E then 2 should call the carrier ahead and start an automatic landing: ${j(s)}`);
-      const landAt = s.base;
-      const jetState = () => page.ev(`(() => { const S = ${G}.abilities.special; return JSON.stringify(S && { out: S.out, toGo: Math.round(S.toGo), msg: S.msg2, alt: Math.round(S.alt) }); })()`);
-      try { await page.waitFor(async () => (await st()).type === 'carrier', 180000, 'landing'); } catch { ok(false, `the automatic landing never put it down on the carrier: ${j(await st())} ${await jetState()}`); }
-      s = await st();
-      ok(s.type === 'carrier' && !s.base && Math.hypot(s.x - landAt[0], s.z - landAt[1]) < 2, `after the landing you should be driving the carrier, where it was: ${j(s)}`);
-      // a crash: back on the carrier
-      await page.ev(`(${G}.action('ability'), 1)`);
-      await sleep(5500);
+      ok(called && s.mode === 'auto' && s.toBase < 11000, `far from its carrier, E then 2 should call it up ahead: ${j(s)}`);
+      await page.ev(`(${G}.action('ability'), 1)`); // (called off)
       await page.ev(`(${G}.abilities.special.alt = 0.2, 1)`);
       await sleep(600);
       s = await st();
@@ -843,6 +855,20 @@ export const CHECKS = [
       ok(!sg.id && !sg.src, `with your own song playing you should hear only yours: ${j(sg)}`);
       await own(false); await sleep(300);
       ok((await song()).id === 3, 'once your own song stops, the other player\'s should come back');
+      // their cinematic scene (each of the three): played here where theirs is, as far in, their boat hidden meanwhile
+      const errs0 = page.errors.length;
+      for (const [id, at] of [[1, -2], [2, 12], [3, 9]]) {
+        say({ t: 'fx', fx: { q: [id, p0.x + 15, p0.z, p0.h, 1, at] } });
+        await sleep(700);
+        const sc = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], S = r.fx.scene; return JSON.stringify({ kind: S && S.kind, active: S && S.active, watching: S && S.watching, t: S && S.t, shown: r.boat.root.visible, mine: !!${G}.cutscene }); })()`));
+        ok(sc.kind === id && sc.active && sc.watching && Math.abs(sc.t - at) < 1.5 && !sc.shown && !sc.mine, `the other player's scene ${id} isn't played here in step, their boat hidden: ${j(sc)}`);
+      }
+      say({ t: 'fx', fx: {} });
+      for (let i = 0; i < 5; i++) { say({ t: 's', d: [p0.x + 15, p0.z, p0.h, 0, 0, 0, 0] }); await sleep(100); }
+      await sleep(500);
+      const sc0 = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0]; return JSON.stringify({ scene: !!r.fx.scene, shown: r.boat.root.visible }); })()`));
+      ok(!sc0.scene && sc0.shown, `once their scene stops, it should go and their boat come back: ${j(sc0)}`);
+      ok(page.errors.length === errs0, `errors playing their scenes: ${j(page.errors.slice(errs0))}`);
       say({ t: 'fx', fx: {} });
       await sleep(500);
       const fx0 = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copSiren: !!F.copSiren, skier: !!F.skier, carrier: !!F.carrier }); })()`));

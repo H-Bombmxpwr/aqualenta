@@ -367,7 +367,7 @@ export class Festival {
     const with_ = on.d < JOIN_R && along > 0.5 && player.speed < 4.5;
     if (with_) {
       this.joinT += dt;
-      if (!this.joined) { this.joined = true; this.h.ui.toast('🏮 You\'ve joined the circle: round the barge with the lanterns, nice and slow', 3000); }
+      if (!this.joined) { this.joined = true; this.h.ui.toast('You\'ve joined the circle: round the barge with the lanterns, nice and slow', 3000); }
     } else if (this.joined && (on.d > JOIN_R * 2 || along < -0.5)) {
       this.joined = false;
       this.joinT = Math.max(0, this.joinT - 10);
@@ -376,11 +376,11 @@ export class Festival {
       this.rewarded = true;
       this.h.jobs.earn(15);
       this.h.audio.fanfare(true);
-      this.h.ui.toast('🏮 The crowd cheers the procession round the barge, and you with it! +€15', 4000);
+      this.h.ui.toast('The crowd cheers the procession round the barge, and you with it! +€15', 4000);
       if (this.h.onJoined) this.h.onJoined();
     }
-    if (this.joined && !this.rewarded) return `🏮 In the circle ${Math.min(JOIN_T, Math.round(this.joinT))}/${JOIN_T} s: keep with the lanterns`;
-    if (!this.joined && !this.rewarded && nearest < 150) return '🏮 The lantern procession circles the barge: join the circle, going its way, slowly';
+    if (this.joined && !this.rewarded) return `In the circle ${Math.min(JOIN_T, Math.round(this.joinT))}/${JOIN_T} s: keep with the lanterns`;
+    if (!this.joined && !this.rewarded && nearest < 150) return 'The lantern procession circles the barge: join the circle, going its way, slowly';
     return null;
   }
 }

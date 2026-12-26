@@ -31,6 +31,7 @@ played, alone.
   gondolier's song (heard close by), the cruise ship's helicopter out on its lap, and horns. Rammed a police
   boat? The police boats after you are drawn chasing you on everyone's screen, sirens and all, and they're solid
   for everyone: anyone can bump into them, and they knock other players' boats about as they chase you.
+- **Scenes:** a hidden boat's cinematic scene (the liner's iceberg, the Iron Runner's storm, the fishing boat's shark) plays for everyone near it too, in step, with its storm and rain round you if you're close.
 - **Songs:** an easter-egg boat's song (the party yacht's, the submarine that is yellow's, the black galleon's, the
   liner's film scene, the Iron Runner's storm, the fishing boat's shark) is heard by everyone near it (about 350 m, louder the closer), in step with its player. Playing
   your own, you hear only yours; with several others' near you, the first one you came near, then the next.

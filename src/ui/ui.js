@@ -37,7 +37,8 @@ export function medalSVG(a, won = true) {
 
 const $ = (id) => document.getElementById(id);
 const UNIT = { kn: ['kn', 1.94384], kmh: ['km/h', 3.6], mph: ['mph', 2.23694] };
-const MEDAL_ICON = { Gold: '🥇', Silver: '🥈', Bronze: '🥉' };
+// the result card's medal: a struck coin with the lion on it in the tier's metal; no medal, a plain one with the flag
+const medalHtml = (m) => `<span class="coin ${m ? m.toLowerCase() : 'none'}"><svg class="ic"><use href="#i-${m ? 'lion' : 'flag'}"/></svg></span>`;
 
 export function fmtTime(t) {
   t = Math.max(0, t);
@@ -1028,7 +1029,7 @@ export class UI {
   // ---- the daily challenge panel ----
   renderDaily(d) {
     $('dl-day').innerHTML = `${d.today ? 'Today' : 'Challenge for'}: <b>${d.pretty}</b> · in the <b>${d.boat}</b>`;
-    $('dl-streak').textContent = d.streak ? `🔥 ${d.streak}-day streak${d.playedToday ? '' : ': play today to keep it'}` : 'Play today to start a streak';
+    $('dl-streak').innerHTML = d.streak ? `<svg class="ic"><use href="#i-flame"/></svg> ${d.streak}-day streak${d.playedToday ? '' : ': play today to keep it'}` : 'Play today to start a streak'; // (only numbers in it)
     for (const ev of ['sprint', 'delivery']) {
       const b = d.best[ev], f = d.friend[ev];
       $(`dl-${ev}`).textContent = (b ? `best ${fmtTime(b)}` : 'not played yet') + (f ? ` · to beat ${fmtTime(f)}` : '');
@@ -1046,7 +1047,7 @@ export class UI {
     if (!b) { el.innerHTML = '<div class="none">Loading the day’s board…</div>'; return; }
     if (b.error) { el.innerHTML = `<div class="none">${b.error === 'offline' || b.error === 404 ? 'No shared board here (offline, or a server without one): your times stay on this device.' : 'The board isn’t answering just now.'}</div>`; return; }
     const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    el.innerHTML = [['sprint', '⏱ Time trial'], ['delivery', '📦 Delivery run']].map(([ev, title]) => {
+    el.innerHTML = [['sprint', '<svg class="ic"><use href="#i-watch"/></svg> Time trial'], ['delivery', '<svg class="ic"><use href="#i-crate"/></svg> Delivery run']].map(([ev, title]) => {
       const rows = (b[ev] || []).map((e) => `<li class="${myName && e.name === myName ? 'me' : ''}">${esc(e.name)}${e.ghost ? `<button class="race" data-race="${esc(e.id)}" title="Race their ghost" aria-label="Race ${esc(e.name)}'s ghost"><svg class="ic"><use href="#i-watch"/></svg></button>` : ''}<span class="t">${fmtTime(e.time)}</span></li>`).join('');
       return `<div><h4>${title}</h4>${rows ? `<ol>${rows}</ol>` : '<div class="none">Nobody yet: be the first</div>'}</div>`;
     }).join('');
@@ -1183,7 +1184,7 @@ export class UI {
     this._lastTrial = r.type;
     this.resultOpen = true;
     document.body.classList.add('menu-open');
-    $('res-medal').textContent = r.medal ? MEDAL_ICON[r.medal] : '🚤';
+    $('res-medal').innerHTML = medalHtml(r.medal);
     $('res-title').textContent = r.medal ? `${r.name}: ${r.medal}` : `${r.name} complete`;
     $('res-time').textContent = r.gates !== undefined ? `${r.gates} gates` : fmtTime(r.time);
     $('res-detail').textContent = r.detail;
@@ -1215,7 +1216,7 @@ export class UI {
       // out of it (quit, off course, or the time ran out): a card with just the board
       this.resultOpen = true;
       document.body.classList.add('menu-open');
-      $('res-medal').textContent = '🏁';
+      $('res-medal').innerHTML = medalHtml(null);
       $('res-title').textContent = `${o.name} race`;
       $('res-time').textContent = o.out ? 'Out' : '—';
       $('res-detail').textContent = o.out ? 'You’re out of this one' : '';

@@ -25,6 +25,7 @@ export class Weather {
     this.mode = 'auto';
     this.nextChange = 300 + Math.random() * 300;
     this.flash = 0;
+    this.downpour = 0; // (0..1: a scene's driving rain, heavier than any weather's: easter/ironStorm.js)
     // lightning bolts: a jagged, forked line from the cloud base to the water, lit for a moment
     // (ribbons a few metres wide facing you, not 1-pixel lines: they have to show a kilometre off)
     this.boltMat = new THREE.MeshBasicMaterial({ color: 0xeef2ff, transparent: true, opacity: 0, fog: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
@@ -133,11 +134,11 @@ export class Weather {
     g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
     this.rainU = {
       uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uAmount: { value: 0 },
-      uWind: { value: new THREE.Vector2(1.5, 0.6) }, uColor: { value: new THREE.Color(0.75, 0.8, 0.88) },
+      uWind: { value: new THREE.Vector2(1.5, 0.6) }, uColor: { value: new THREE.Color(0.75, 0.8, 0.88) }, uHeavy: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: this.rainU,
-      vertexShader: `attribute vec3 aSeed; uniform float uTime; uniform vec3 uCam; uniform float uAmount; uniform vec2 uWind;
+      vertexShader: `attribute vec3 aSeed; uniform float uTime; uniform vec3 uCam; uniform float uAmount; uniform vec2 uWind; uniform float uHeavy;
         varying float vA;
         void main() {
           // only the first uAmount of the drops fall: lighter rain is sparser
@@ -146,18 +147,18 @@ export class Weather {
           // world-fixed columns that wrap around the camera
           float x = uCam.x + mod(aSeed.x * B - uCam.x, B) - B * 0.5;
           float z = uCam.z + mod(aSeed.y * B - uCam.z, B) - B * 0.5;
-          float fall = mod(aSeed.z * H * 7.0 + uTime * 13.0, H);
+          float fall = mod(aSeed.z * H * 7.0 + uTime * 13.0 * (1.0 + uHeavy * 0.6), H);
           float y = uCam.y + H * 0.55 - fall;
-          float len = 0.55;
+          float len = 0.55 + uHeavy * 1.1; // (a downpour: longer, faster streaks, driven slantwise)
           vec3 p = vec3(x + uWind.x * position.y * len * 0.08, y + position.y * len, z + uWind.y * position.y * len * 0.08);
-          p.xz += uWind * (H * 0.55 - fall) * 0.06;
+          p.xz += uWind * (H * 0.55 - fall) * (0.06 + uHeavy * 0.12);
           vA = on * mix(0.0, 1.0, position.y) * smoothstep(-1.0, 1.5, y);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           vA *= smoothstep(${(BOX * 0.55).toFixed(1)}, 4.0, -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
-      fragmentShader: `uniform vec3 uColor; varying float vA;
-        void main() { if (vA < 0.01) discard; gl_FragColor = vec4(uColor, vA * 0.6); }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uHeavy; varying float vA;
+        void main() { if (vA < 0.01) discard; gl_FragColor = vec4(uColor, vA * (0.6 + uHeavy * 0.3)); }`,
     });
     this.rain = new THREE.LineSegments(g, mat);
     this.rain.frustumCulled = false;
@@ -189,6 +190,7 @@ export class Weather {
     const r = this.lv.rain;
     this.rain.visible = r > 0.02;
     this.rainU.uAmount.value = r;
+    this.rainU.uHeavy.value += (this.downpour - this.rainU.uHeavy.value) * Math.min(1, dt * 2);
     this.rainU.uTime.value = this.time;
     this.rainU.uCam.value.copy(camera.position);
     this.dome.position.copy(camera.position);

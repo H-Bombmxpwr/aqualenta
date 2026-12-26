@@ -52,8 +52,8 @@ src/
                      waves from astern, a bow-first dive, the break, the stern keel up); while one plays (game.cutscene) it drives
                      the ship and the camera, and V ends it; and sharkAttack.js, the fishing boat's shark (public/easter/boat-jaws.mp3:
                      a fin circling in, the ram, the shark up on the stern tearing it away, the boat going down by the stern).
-                     boatScene.js is what the Iron Runner's and the fishing boat's scenes share (the offer card, the camera, the time,
-                     weather and song, putting it all back); game.scenes lists every scene. All of them turn the searchlight off and
+                     boatScene.js is what all three scenes share (the offer card, the camera, the time,
+                     weather and song, putting it all back, and a watching copy of another player's: net/fx.js); game.scenes lists every scene. All of them turn the searchlight off and
                      hide any lion while they play
   input/             keyboard, gamepad and touch, key bindings
   ui/                HUD, menus, minimap, photo mode, album, hints, tutorial, styles

@@ -1,7 +1,7 @@
 // The Iron Runner: a hidden boat (L, then 5, on a big lake), a 222 m Great Lakes ore carrier after the 1975 wreck
 // (its storm scene: easter/ironStorm.js). Built life-size and deep laden with iron ore: a long rust-red hull with
 // little freeboard, a white forecastle with the pilothouse right forward (two white tiers, a band of windows, a
-// mast with the radar on top), 21 hatches down the long red deck (a few open on heaps of ore, their covers set
+// mast with the radar on top), 21 hatches down the long red deck, all open on heaps of ore (their covers set
 // beside them, the hatch crane on its rails over one), and the engine house at the stern: two white tiers, a
 // black funnel with a yellow band, lifeboats under davits. The invented name goes on the bow, nothing real.
 import * as THREE from 'three';
@@ -11,12 +11,14 @@ import { WINDOW_GLOW } from '../environment/nightLights.js';
 
 export const IRON = { L: 222, beam: 23 };
 const DECK = 5; // the spar deck over the water, laden (she floated deep: ~4 m of freeboard)
+// the hatch run along the deck: 21 hatches, 7 to a hold
+const HATCH0 = -IRON.L / 2 + 0.16 * IRON.L, HATCH1 = -IRON.L / 2 + 0.86 * IRON.L - 6, HATCHES = 21, HATCH_Z = 1.7, HATCH_W = 7.3;
 let WINS = null, glowGeo = null;
 
 export function modelIronRunner(b) {
   const L = IRON.L, HB = IRON.beam / 2;
   const red = col('#8b2c21'), below = col('#4e1a15'), deckRed = col('#6f281f'), white = col('#ece8dc'), hatchC = col('#d6d0c2');
-  const glass = col('#26313a'), black = col('#161718'), yellow = col('#e0b02a'), ore = col('#4d3029'), steel = col('#7d8286');
+  const glass = col('#26313a'), black = col('#161718'), yellow = col('#e0b02a'), steel = col('#7d8286');
   const orange = col('#d9622b');
   const wins = [];
   const win = (x0, y0, z0, x1, y1, z1) => { b.box(x0, y0, z0, x1, y1, z1, glass); wins.push([x0, y0, z0, x1, y1, z1]); };
@@ -59,19 +61,16 @@ export function modelIronRunner(b) {
   b.box(-2.4, QY + 11, Q0 + 2.8, 2.4, QY + 11.4, Q0 + 3.2, steel);
   for (const sg of [-1, 1]) b.rod([0, QY + 3.2, Q0 + 0.5], [sg * 1.6, QY + 8, Q0 + 3], 0.06, red); // its stays
 
-  // the hatches: 21 down the deck, each a coaming with a pale cover; a few open, on heaps of ore
-  const H0 = zAt(0.16), H1 = F0 - 6, N = 21, pitch = (H1 - H0) / N, open = new Set([3, 8, 9, 14, 18]);
+  // the hatches: 21 down the deck, every one open on the ore (oreHeaps: heaped up as she's laden, gone as a hold
+  // goes over the side), a coaming round each with the hold's dark floor down in it, its cover set beside it
+  const H0 = HATCH0, H1 = HATCH1, N = HATCHES, pitch = (H1 - H0) / N;
   for (let i = 0; i < N; i++) {
-    const z = H0 + (i + 0.5) * pitch, hz = 1.7, hw = 7.3;
-    b.box(-hw, DECK, z - hz, hw, DECK + 0.75, z + hz, deckRed);
-    if (!open.has(i)) { b.box(-hw - 0.15, DECK + 0.75, z - hz - 0.15, hw + 0.15, DECK + 0.95, z + hz + 0.15, hatchC); continue; }
-    // open: the ore heaped up in the hold, and the cover set down across the deck beside it
-    b.box(-hw + 0.3, DECK + 0.5, z - hz + 0.3, hw - 0.3, DECK + 0.72, z + hz - 0.3, ore);
-    for (let k = 0; k < 3; k++) {
-      const cx = -4.6 + k * 4.6, r = 2.2;
-      b.quad([cx - r, DECK + 0.72, z - hz + 0.4], [cx + r, DECK + 0.72, z - hz + 0.4], [cx + 0.4, DECK + 1.6, z], [cx - 0.4, DECK + 1.6, z], shade(ore, 1.1), [0, 1, -1]);
-      b.quad([cx + r, DECK + 0.72, z + hz - 0.4], [cx - r, DECK + 0.72, z + hz - 0.4], [cx - 0.4, DECK + 1.6, z], [cx + 0.4, DECK + 1.6, z], shade(ore, 0.95), [0, 1, 1]);
+    const z = H0 + (i + 0.5) * pitch, hz = HATCH_Z, hw = HATCH_W;
+    for (const sg of [-1, 1]) {
+      b.box(-hw, DECK, z + sg * hz - 0.2, hw, DECK + 0.75, z + sg * hz + 0.2, deckRed);
+      b.box(sg * hw - 0.2, DECK, z - hz, sg * hw + 0.2, DECK + 0.75, z + hz, deckRed);
     }
+    b.box(-hw + 0.2, DECK - 0.6, z - hz + 0.2, hw - 0.2, DECK - 0.5, z + hz - 0.2, below); // (the hold, emptied)
     const nz = z + pitch * 0.5;
     b.box(-hw - 0.15, DECK + 0.05, nz - 1.0, hw + 0.15, DECK + 0.25, nz + 1.0, hatchC);
   }
@@ -133,12 +132,59 @@ export function ironGlow() {
   return m;
 }
 
+// ---- the cargo: the ore heaped up in her three holds ----
+// One mesh a hold (7 hatches each, from the stern end forward, the order E tips them in), each a row of red-brown
+// mounds standing well up out of the hatches; scaled down into the hold as it pours (base just under the coaming,
+// so an empty one is the hold's dark floor). Her own (the quirk), other players' (net/fx.js) and the storm's ship.
+const HEAP_Y = DECK + 0.55, HEAP_H = 2.6; // the heaps' base, and how high they stand above it laden
+let heapGeos = null;
+function heapGeo(hold) {
+  const b = new MeshBuilder(false), ore = col('#5a3a2e'), pitch = (HATCH1 - HATCH0) / HATCHES;
+  for (let i = hold * 7; i < hold * 7 + 7; i++) {
+    const z = HATCH0 + (i + 0.5) * pitch, hw = HATCH_W - 0.3, hz = HATCH_Z - 0.25;
+    // a long ridge across the hatch, a cone of pellets poured on top of it at each of three spouts
+    const top = HEAP_H * 0.55, rx = hw - 2.6;
+    b.quad([-hw, 0, z - hz], [hw, 0, z - hz], [rx, top, z], [-rx, top, z], shade(ore, 1.08), [0, 1, -1]);
+    b.quad([hw, 0, z + hz], [-hw, 0, z + hz], [-rx, top, z], [rx, top, z], shade(ore, 0.92), [0, 1, 1]);
+    b.tri([-hw, 0, z + hz], [-hw, 0, z - hz], [-rx, top, z], shade(ore, 0.85), [-1, 1, 0]);
+    b.tri([hw, 0, z - hz], [hw, 0, z + hz], [rx, top, z], shade(ore, 1.0), [1, 1, 0]);
+    for (let k = 0; k < 3; k++) {
+      const cx = -4.4 + k * 4.4 + ((i * 7 + k * 3) % 5 - 2) * 0.25, h = HEAP_H * (0.82 + ((i + k) % 3) * 0.09);
+      b.cyl(cx, z, 0, h, 2.5, 0.15, 9, shade(ore, 0.9 + ((i + k) % 4) * 0.06));
+    }
+  }
+  return b.build();
+}
+
+/** the three holds' heaps, a group for the boat's tilt; userData.holds: the three meshes */
+export function oreHeaps(material) {
+  heapGeos ||= [0, 1, 2].map(heapGeo); // (shared, never disposed)
+  const g = new THREE.Group();
+  g.userData.holds = heapGeos.map((geo) => {
+    const m = new THREE.Mesh(geo, material);
+    m.position.y = HEAP_Y;
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  });
+  return g;
+}
+
+/** how full each hold is (0..1) */
+export function setHeaps(g, levels) {
+  g.userData.holds.forEach((m, i) => {
+    const k = Math.max(0, Math.min(1, levels[i]));
+    m.visible = k > 0.01;
+    m.scale.y = Math.max(0.01, k);
+  });
+}
+
 // ---- its quirk (E): over the side with the ore ----
 // Three holds, laden to the hatches (about 26,000 tonnes of iron ore pellets, as the real ship carried on her
 // last run). E tips one hold's ore over the side in a red-brown torrent: lighter, she rides higher and runs
 // faster (~14 kn laden, ~18 kn empty). With all three empty, E loads her again and she settles back down.
 const HOLDS = 3, RISE = 0.45, POUR_T = 3.2; // m higher a hold, s a hold takes to go
-const H0 = -IRON.L / 2 + 0.16 * IRON.L, H1 = -IRON.L / 2 + 0.86 * IRON.L - 6; // the hatches' run along the deck
+const H0 = HATCH0, H1 = HATCH1;
 
 /** the ore going over the side: chunks off one hold's length, both sides, splashing in. Its own and other players' */
 export class OrePour {
@@ -190,12 +236,14 @@ export class OrePour {
 }
 
 export class OreDump {
-  constructor(g) {
+  constructor(g, p) {
     this.g = g;
     this.empty = 0; // holds emptied
     this.pour = -1; this.pourT = 0; // the hold going over, and for how long yet
     this.rise = 0;
     this.fx = new OrePour(g);
+    this.heaps = oreHeaps(p.material); // (the cargo itself, going down as it pours)
+    p.tilt.add(this.heaps);
   }
 
   get msg() {
@@ -230,7 +278,11 @@ export class OreDump {
     this.rise += (want - this.rise) * Math.min(1, dt * 0.8);
     p.tilt.position.y += this.rise; // (after updateVisual set it this frame)
     this.fx.update(dt, p, this.pour, DECK + this.rise);
+    setHeaps(this.heaps, this.levels);
   }
 
-  dispose() { this.fx.dispose(); }
+  /** how full each hold is now (0..1): the heaps, here and for other players */
+  get levels() { return [0, 1, 2].map((i) => (i < this.empty ? 0 : i === this.pour ? this.pourT / POUR_T : 1)); }
+
+  dispose() { this.fx.dispose(); this.heaps.removeFromParent(); }
 }

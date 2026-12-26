@@ -18,6 +18,7 @@ const MIN_V = 90, CRUISE_V = 278, AB_V = 402; // m/s: slowest (175 kn), full thr
 const APPROACH_V = 80; // m/s (155 kn) over the wire
 const SLOW_K = 0.07; // 1/s: on the way in, m/s of speed kept per m still to go (flat out from about 3.3 km off)
 const GLIDE = Math.tan((3.5 * Math.PI) / 180); // the glide slope's gradient
+const HOME = 6000; // m: your own carrier this near, E lands you on it where it is (no new one called up ahead)
 const CAT_HOLD = 1.6, CAT_A = 26; // s held in tension on the catapult; m/s² down the stroke
 const WIRE_A = 30; // m/s²: the arrestor wire's pull
 const NOZZLE_Z = -7.5;
@@ -297,11 +298,30 @@ export class Jet {
     if (g.ui.shipPickOpen) return g.ui.closeShipPick();
     if (this.phase === 'land') { this.phase = 'fly'; return g.ui.toast('Landing called off', 1800); }
     if (this.phase !== 'fly') return;
+    // your own carrier still near (the one you were flung off): land on it where it is, flown in automatically,
+    // out and round onto its approach first if you're over it or past it (calling one up ahead would put a second
+    // deck a few km off the first)
+    const B = g.carrierDeck.base;
+    if (B && Math.hypot(B.x - p.x, B.z - p.z) < HOME) return this.landHome(B);
     if (sdfWorld(p.x, p.z) < 40) return g.ui.toast('Over open water to call the carrier', 2200);
     g.ui.openShipPick([
       { type: 'guided', name: 'Guided landing', ok: true },
       { type: 'auto', name: 'Automatic landing', ok: true },
     ], (mode) => this.land(mode), { title: 'Landing · the carrier comes to you', key: 'E' });
+  }
+
+  /** in to your own carrier where it lies (B: its CarrierBase): the automatic approach, from wherever you are */
+  landHome(B) {
+    const g = this.g, p = g.player, T = B.touch(), dx = Math.sin(T.h), dz = Math.cos(T.h);
+    const s = (p.x - T.x) * dx + (p.z - T.z) * dz, lat = (p.x - T.x) * dz - (p.z - T.z) * dx;
+    this.phase = 'land';
+    this.mode = 'auto';
+    // (already well out on its approach and headed in: straight in; anything else: out and round first)
+    this.out = !(s < -2500 && Math.abs(lat) < 400 && Math.abs(angle(p.heading - T.h)) < 0.6);
+    g.audio.whoosh();
+    const km = (Math.hypot(B.x - p.x, B.z - p.z) / 1000).toFixed(1);
+    g.ui.toast(this.out ? `Your carrier, ${km} km off. Automatic landing: out and round onto its approach, then in`
+      : `Your carrier, ${km} km dead ahead. Automatic landing: sit back, it flies you in`, 4200);
   }
 
   /** call the carrier ahead, lined up with the landing deck, and come in: 'guided' or 'auto' */

@@ -101,6 +101,7 @@ export class PlayerBoat {
     const hb = new MeshBuilder(false);
     applyPaint(hb, this.type);
     const info = this.spec.model(hb);
+    if (this.spec.hidden) info.hideDriver = true; // (the hidden boats bring their own people: no customisable driver)
     hb.remap = null;
     const sc = this.spec.scale || 1;
     this.tilt.scale.setScalar(sc);

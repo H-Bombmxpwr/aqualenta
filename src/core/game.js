@@ -163,11 +163,11 @@ export class Game {
     this.hull = new HullSounds(this.audio);
     this.partyMusic = new PartyMusic(this.audio);
     this.subMusic = new PartyMusic(this.audio, { clip: '/easter/boat-beatle.mp3' }); // (the yellow sub's song)
-    this.pirateMusic = new PartyMusic(this.audio, { clip: '/easter/boat-pirate.mp3' }); // (the black galleon's)
+    this.pirateMusic = new PartyMusic(this.audio, { clip: '/easter/boat-pirate.mp3', startAt: 5 }); // (the black galleon's, from 5 s in)
     // the liner's movie scene: public/easter/boat-crash.mp3, from 3:23 in
     this.crashMusic = new PartyMusic(this.audio, { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false });
     this.ironMusic = new PartyMusic(this.audio, { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false }); // (the Iron Runner's scene)
-    this.jawsMusic = new PartyMusic(this.audio, { clip: '/easter/boat-jaws.mp3', loop: false }); // (the fishing boat's scene)
+    this.jawsMusic = new PartyMusic(this.audio, { clip: '/easter/boat-jaws.mp3', startAt: 25, loop: false }); // (the fishing boat's scene, from 25 s in)
     // the background playlist; a quiet note names each track as it starts
     this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`♪ ${t.by} · ${t.title}`, 3200); });
     this.score = new Score(this.audio); // the adaptive score (Settings: Music style)
@@ -813,7 +813,7 @@ export class Game {
     if (event === 'sprint') {
       this.startTrial('sprint', ghost, seededRandom(seed ^ 0x5eed));
       if (!this.trials.active) { this.dailyRun = null; return; }
-      this.ui.toast(`📅 Daily time trial: ${prettyDay(key)}`, 2500);
+      this.ui.toast(`Daily time trial: ${prettyDay(key)}`, 2500);
       return;
     }
     // the delivery: crates aboard at the start, to the same quay for everyone
@@ -831,7 +831,7 @@ export class Game {
     const [dist, dest] = cands[Math.floor(rnd() * cands.length)];
     this.deliveries.startFixed(p, dest, dist, { daily: true });
     this.audio.chime(2);
-    this.ui.toast(`📅 Daily delivery: crates for ${dest.name}, ${Math.round(dist)} m away. The clock's running, and every knock costs ${KNOCK_S} s`, 4200);
+    this.ui.toast(`Daily delivery: crates for ${dest.name}, ${Math.round(dist)} m away. The clock's running, and every knock costs ${KNOCK_S} s`, 4200);
   }
 
   _dailyDone(event, score) {
@@ -840,12 +840,12 @@ export class Game {
     if (!run) return;
     const r = this.daily.record(run.key, event, score);
     const vs = r.friend ? (r.beatFriend ? ` · beat your friend's ${fmtTime(r.friend)}!` : ` · your friend's ${fmtTime(r.friend)} still stands`) : '';
-    setTimeout(() => this.ui.toast(`📅 Daily ${DAILY_EVENTS[event].toLowerCase()}: ${fmtTime(score)}${r.improved ? ' (your best today)' : ` (best ${fmtTime(r.best)})`} · 🔥 ${r.streak}-day streak${vs}`, 5500), 600);
+    setTimeout(() => this.ui.toast(`Daily ${DAILY_EVENTS[event].toLowerCase()}: ${fmtTime(score)}${r.improved ? ' (your best today)' : ` (best ${fmtTime(r.best)})`} · ${r.streak}-day streak${vs}`, 5500), 600);
     // up on the shared board (the sprint with its ghost, so others can race it)
     if (r.improved) {
       const ghost = event === 'sprint' && this._lastCourse ? encodeChallenge(this._lastCourse.run) : null;
       Leaderboard.submit(run.key, event, score, ghost).then((res) => {
-        if (res && res.rank) setTimeout(() => this.ui.toast(`🏆 ${res.rank === 1 ? 'Top of the board' : `#${res.rank} of ${res.of}`} on the day's ${DAILY_EVENTS[event].toLowerCase()} board`, 3500), 6500);
+        if (res && res.rank) setTimeout(() => this.ui.toast(`${res.rank === 1 ? 'Top of the board' : `#${res.rank} of ${res.of}`} on the day's ${DAILY_EVENTS[event].toLowerCase()} board`, 3500), 6500);
       });
     }
   }

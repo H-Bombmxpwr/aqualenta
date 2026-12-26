@@ -1,22 +1,24 @@
 // "Go after the shark?": switch to the cinematic camera aboard the fishing boat and you're asked. Say yes and, in
 // about 20 s on a calm afternoon: a fin comes in from far off and circles the boat, closing; it goes under,
 // comes round astern and rams her; then it heaves itself up out of the water onto the stern, jaws wide, the deck
-// tipping under its weight, bites and thrashes, and tears the back of the boat away, dragging it under,
+// tipping under its weight, and the old hand who sat aft with his harpoon slides down into its jaws; it bites
+// and thrashes, and tears the back of the boat away, dragging it under,
 // barrels and all; and she goes down by the stern. Then you're back in your own boat (boatScene.js), its song
 // (public/easter/boat-jaws.mp3) playing over it all.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
-import { modelFishingBoat, FISHING, makeShark } from '../boats/fishingBoat.js';
+import { modelFishingBoat, FISHING, makeShark, makeHunter, HUNTER_AT, SHARK } from '../boats/fishingBoat.js';
 import { TIDE } from '../environment/tide.js';
 import { sdfWorld } from '../world/layout.js';
-import { splitGeo } from './maidenVoyage.js';
-import { BoatScene } from './boatScene.js';
+
+import { BoatScene, splitGeo } from './boatScene.js';
 
 const L = FISHING.L, HB = FISHING.beam / 2;
 const SPLIT = -L / 2 + 3.4; // what it tears away: the transom, the fighting chair, the barrels
 const END = 20;
 // up on the stern: its middle this far astern of the cut, nose up, so its head comes in over the transom
 const PERCH = 4.75, NOSE_UP = 0.7;
+const SLIDE0 = 9.0, SLIDE1 = 9.9; // s: the old hand sliding down the tipped deck into its mouth
 
 const ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 const mix = (a, b, k) => a + (b - a) * ease(k);
@@ -36,34 +38,46 @@ function key(frames, t) {
 export class SharkAttack extends BoatScene {
   type = 'sharkboat';
   END = END;
-  DONE = 'She went down by the stern';
+  DONE = 'They needed a bigger boat';
   cardHtml = '<div class="tut-t">Go after the shark?</div><div class="tut-x">Out after a big one, the barrels ready on deck… or just the usual cinematic camera.</div>'
     + '<div class="tut-b"><button data-v="yes" class="primary">Take her out</button><button data-v="no">No, just watch</button></div>';
   get music() { return this.g.jawsMusic; }
   // a calm, clear afternoon
   get setting() { return { clock: (this.g.atmosphere.night || 0) > 0.3 ? 16 : null, weather: 'clear', snap: true }; }
 
-  begin() {
+  plan() {
     const g = this.g, p = g.player;
-    if (sdfWorld(p.x, p.z) < 25) return false;
-    this.h = p.heading; this.x = p.x; this.z = p.z;
-    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), sx = fz, sz = -fx;
+    if (sdfWorld(p.x, p.z) < 25) return null;
+    const sx = Math.cos(p.heading), sz = -Math.sin(p.heading);
     // the camera's side: the one with more open water
     const open = (sg) => [20, 40, 70].reduce((n, d) => n + (sdfWorld(p.x + sx * d * sg, p.z + sz * d * sg) > 8), 0);
-    const sg = open(1) >= open(-1) ? 1 : -1;
-    this.f = [fx, fz]; this.r = [sx * sg, sz * sg];
     if (g.abilities.special && g.abilities.special.clear) g.abilities.special.clear(); // (its own chum and fin)
+    return [p.x, p.z, p.heading, open(1) >= open(-1) ? 1 : -1];
+  }
+
+  build([px, pz, h, sg]) {
+    const g = this.g;
+    this.h = h; this.x = px; this.z = pz;
+    const fx = Math.sin(h), fz = Math.cos(h), sx = fz, sz = -fx;
+    this.f = [fx, fz]; this.r = [sx * sg, sz * sg];
     // the boat, cut where the shark will bite
     const b = new MeshBuilder(false);
     modelFishingBoat(b);
     const geo = b.build(), [front, back] = splitGeo(geo, SPLIT);
     geo.dispose();
-    this.mat = p.material.clone();
+    this.mat = g.player.material.clone();
     this.root = new THREE.Group();
     this.bow = new THREE.Group(); this.stern = new THREE.Group();
-    [[this.bow, front], [this.stern, back]].forEach(([h, gm]) => { const m = new THREE.Mesh(gm, this.mat); m.castShadow = true; h.add(m); h.position.z = SPLIT; this.root.add(h); });
-    this.root.position.set(p.x, TIDE.h, p.z);
-    this.root.rotation.y = p.heading;
+    [[this.bow, front], [this.stern, back]].forEach(([hh, gm]) => { const m = new THREE.Mesh(gm, this.mat); m.castShadow = true; hh.add(m); hh.position.z = SPLIT; this.root.add(hh); });
+    this.root.position.set(px, TIDE.h, pz);
+    this.root.rotation.y = h;
+    // the old hand aft, on the part that goes (its pivot is the cut)
+    this.hunter = makeHunter(this.mat);
+    this.hunter.position.set(HUNTER_AT[0], HUNTER_AT[1], HUNTER_AT[2] - SPLIT);
+    this.hunter.rotation.y = -Math.PI / 2;
+    this.stern.add(this.hunter);
+    this.seat = this.hunter.position.clone();
+    this.eaten = false;
     this.shark = makeShark(g.boatMat);
     this.shark.rotation.order = 'YXZ';
     this.a0 = Math.atan2(sz * sg, sx * sg) + 0.9; // (it comes in from the camera's side, ahead)
@@ -87,11 +101,11 @@ export class SharkAttack extends BoatScene {
       const r = mix(70, 13, t / 6);
       this.ang += (9 / r) * dt; // (~9 m/s round the boat, whatever the distance)
       const a = this.ang;
-      x = this.x + Math.cos(a) * r; z = this.z + Math.sin(a) * r; y = -0.3; // (its back just under: the fin up)
+      x = this.x + Math.cos(a) * r; z = this.z + Math.sin(a) * r; y = -0.5; // (its back under: only the dorsal up)
     } else if (t < 7.2) {
       // down, and round to come in astern
       const [ax, , az] = this.aft(16), k = (t - 6) / 1.2, o = this.last;
-      x = mix(o[0], ax, k); z = mix(o[2], az, k); y = mix(-0.3, -2.6, k);
+      x = mix(o[0], ax, k); z = mix(o[2], az, k); y = mix(-0.5, -2.6, k);
     } else {
       // the run in at the stern, underwater
       const [ax, , az] = this.aft(16), [bx, , bz] = this.aft(PERCH), k = (t - 7.2) / 0.6;
@@ -108,15 +122,14 @@ export class SharkAttack extends BoatScene {
   }
 
   play(t, dt) {
-    const g = this.g, p = g.player;
-    p.x = this.x; p.z = this.z; p.heading = this.h;
+    const g = this.g;
     // the boat: rocking gently, knocked by the ram, then dragged down by the stern
     const [, by, bp] = key(BOAT, t), roll = 0.03 * Math.sin(t * 1.3) + (t > 7.8 && t < 9.5 ? 0.12 * Math.sin((t - 7.8) * 9) * (9.5 - t) : 0);
     for (const h of [this.bow, ...(this.ripped ? [] : [this.stern])]) { h.position.y = by; h.rotation.x = bp; h.rotation.z = roll; }
     if (t < 7.8) this.sharkAt(t, dt);
     if (t >= 7.8 && !this.hit) {
       this.hit = true;
-      g.rig.addShake(0.5); g.audio.bump(3); g.audio.splash(12);
+      this.shake(0.5); this.sfx('bump', 3); this.sfx('splash', 12);
       const [x, , z] = this.aft(0.5);
       g.spray.burst(x, z, 0, 0, 4);
     }
@@ -130,15 +143,26 @@ export class SharkAttack extends BoatScene {
       s.rotation.x = -mix(0, NOSE_UP, k) + thrash * 0.06; // (nose up)
       s.rotation.z = thrash * 0.18;
       s.userData.jaw.rotation.x = t < 9.8 ? mix(0, 0.75, k) : 0.35 + 0.35 * Math.abs(Math.sin(t * 7));
-      if (!this.lunged) { this.lunged = true; g.audio.splash(20); g.spray.burst(x, z, 0, 0, 6); g.rig.addShake(0.3); }
-      if (t > 9.8 && Math.random() < dt * 8) { g.spray.burst(x, z, 0, 0, 2); g.rig.addShake(0.06); }
+      if (!this.lunged) { this.lunged = true; this.sfx('splash', 20); g.spray.burst(x, z, 0, 0, 6); this.shake(0.3); }
+      if (t > 9.8 && Math.random() < dt * 8) { g.spray.burst(x, z, 0, 0, 2); this.shake(0.06); }
     }
+    // the old hand: easy on the gunwale until it comes up over the stern; then the deck tips and he slides,
+    // grabbing at nothing, down into its open jaws, which close on him
+    const H = this.hunter;
+    if (t >= SLIDE0 && !this.eaten) {
+      const k = ease((t - SLIDE0) / (SLIDE1 - SLIDE0));
+      const m = this.stern.worldToLocal(s.localToWorld(this._v.set(0, -0.45, SHARK.L * 0.38))); // (its mouth)
+      H.position.lerpVectors(this.seat, m, k);
+      H.rotation.set(k * 1.2, -Math.PI / 2 + k * 0.8, k * 0.5);
+      if (t >= SLIDE1) { this.eaten = true; s.updateMatrixWorld(true); s.attach(H); this.sfx('splash', 6); }
+    }
+    if (this.eaten && t > SLIDE1 + 0.5) H.visible = false;
     if (t >= 12.2 && !this.ripped) {
       // torn away: the stern goes with it
       this.ripped = true;
       s.updateMatrixWorld(true); this.root.updateMatrixWorld(true);
       s.attach(this.stern);
-      g.rig.addShake(0.6); g.audio.bump(4); g.audio.splash(25);
+      this.shake(0.6); this.sfx('bump', 4); this.sfx('splash', 25);
       const [x, , z] = this.aft(0);
       for (let i = 0; i < 4; i++) g.spray.burst(x + (Math.random() - 0.5) * 4, z + (Math.random() - 0.5) * 4, 0, 0, 5);
     }
@@ -183,6 +207,7 @@ export class SharkAttack extends BoatScene {
 
   /** over (BoatScene.finish): all of it gone; you're put back where she was */
   end() {
+    this.hunter.removeFromParent(); // (his geometry is shared: not disposed with the boat's)
     this.g.scene.remove(this.root, this.shark);
     this.stern.removeFromParent();
     for (const h of [this.bow, this.stern]) h.children.forEach((m) => m.geometry.dispose());

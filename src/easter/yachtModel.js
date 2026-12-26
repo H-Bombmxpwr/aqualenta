@@ -152,10 +152,54 @@ function bikiniGeo(i) {
   return b.build();
 }
 
+/** a mermaid, up on her tail: scales of sea green to a fin, a shell top, long hair, arms up */
+function mermaidGeo() {
+  const b = new MeshBuilder(false);
+  const skin = SKINS[1], tail = col('#2fa58f'), dark = col('#1f7a6a'), shell = col('#b07ad0'), hair = col('#b8432a');
+  // the tail: narrowing down from the hips in bands of scales, a fin spread at the bottom
+  for (let k = 0; k < 6; k++) {
+    const y0 = 0.15 + k * 0.13, w = 0.07 + k * 0.018;
+    b.box(-w, y0, -0.07, w, y0 + 0.14, 0.07, k % 2 ? tail : dark);
+  }
+  b.quad([-0.28, 0, 0.02], [0.28, 0, 0.02], [0.06, 0.2, 0], [-0.06, 0.2, 0], tail, [0, 0, 1]);
+  b.quad([0.28, 0, -0.02], [-0.28, 0, -0.02], [-0.06, 0.2, 0], [0.06, 0.2, 0], tail, [0, 0, -1]);
+  b.box(-0.155, 0.92, -0.085, 0.155, 1.16, 0.085, skin); // waist
+  for (const sg of [-1, 1]) b.box(sg * 0.085 - 0.075, 1.15, 0.06, sg * 0.085 + 0.075, 1.27, 0.11, shell); // the shells
+  b.box(-0.17, 1.16, -0.09, 0.17, 1.38, 0.09, skin); // shoulders
+  b.box(-0.26, 1.2, -0.04, -0.18, 1.85, 0.04, skin);
+  b.box(0.18, 1.2, -0.04, 0.26, 1.82, 0.04, skin);
+  head(b, skin, hair);
+  b.box(-0.14, 1.05, -0.15, 0.14, 1.72, -0.06, hair); // hair down to her waist
+  return b.build();
+}
+
+/** the sea god himself: tall, white-bearded, a gold crown, a sea-blue robe over one shoulder, the trident held high */
+function poseidonGeo() {
+  const b = new MeshBuilder(false);
+  const skin = SKINS[2], robe = col('#2c6f9e'), white = col('#efeee8'), gold = col('#e1b437');
+  b.box(-0.15, 0, -0.08, -0.03, 0.85, 0.08, skin); // legs, bare under the robe
+  b.box(0.03, 0, -0.08, 0.15, 0.85, 0.08, skin);
+  b.box(-0.25, 0.55, -0.14, 0.25, 1.15, 0.14, robe); // the robe's skirt
+  b.box(-0.24, 1.1, -0.13, 0.24, 1.48, 0.13, skin); // a broad chest
+  b.box(-0.25, 1.05, -0.14, 0.05, 1.5, 0.14, robe); // over the left shoulder
+  b.box(-0.34, 1.05, -0.06, -0.24, 1.45, 0.06, skin); // the left arm, down
+  b.box(0.24, 1.3, -0.06, 0.34, 2.0, 0.06, skin); // the right, up with the trident
+  b.cyl(0, 0, 1.48, 1.78, 0.13, 0.12, 8, skin);
+  b.cyl(0, -0.02, 1.68, 1.84, 0.135, 0.11, 8, white); // white hair
+  b.box(-0.12, 1.42, 0.06, 0.12, 1.62, 0.16, white); // and the beard
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; b.box(Math.sin(a) * 0.12 - 0.025, 1.8, Math.cos(a) * 0.12 - 0.025, Math.sin(a) * 0.12 + 0.025, 1.95, Math.cos(a) * 0.12 + 0.025, gold); } // the crown's points
+  b.cyl(0, 0, 1.78, 1.83, 0.14, 0.14, 10, gold);
+  // the trident: a gold shaft up from his raised hand, three prongs on top
+  b.box(0.27, 0.4, -0.02, 0.31, 2.6, 0.02, gold);
+  b.box(0.15, 2.55, -0.02, 0.43, 2.6, 0.02, gold);
+  for (const x of [0.15, 0.29, 0.43]) b.box(x - 0.02, 2.6, -0.02, x + 0.02, 2.9, 0.02, gold);
+  return b.build();
+}
+
 /**
  * The people aboard, as a Group in yacht space: three performers centre stage
  * by the DJ booth, the top-hat guy a little off to the side, and guests in
- * bikinis dancing on the aft deck and lounging by the hot tub. Each mesh's
+ * bikinis dancing on the aft deck; up on the roof by the hot tub, a mermaid and the sea god. Each mesh's
  * userData drives the dancing (see danceCrew).
  */
 export function partyCrew(material) {
@@ -178,8 +222,9 @@ export function partyCrew(material) {
     const row = i < 7 ? 0 : 1, k = i % 7;
     add(bikiniGeo(i), -3.6 + k * 1.2 + row * 0.6, H, P0 + 3.2 + row * 1.6, (Math.random() - 0.5) * 0.8);
   }
-  add(bikiniGeo(3), -2.8, YACHT.deckY + 6.47, -9, Math.PI * 0.6);
-  add(bikiniGeo(8), 2.8, YACHT.deckY + 6.47, -11, -Math.PI * 0.6);
+  // up on the roof, from the song: a mermaid and the sea god
+  add(mermaidGeo(), -2.8, YACHT.deckY + 6.47, -9, Math.PI * 0.6);
+  add(poseidonGeo(), 2.8, YACHT.deckY + 6.47, -11, -Math.PI * 0.6);
   return g;
 }
 

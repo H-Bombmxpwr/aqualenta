@@ -254,7 +254,7 @@ export class Multiplayer {
       const flags = p.submerged ? 1 : 0;
       this._send({ t: 's', d: [p.x, p.z, p.heading, p.lift || 0, p.speed || 0, p.throttle || 0, flags] });
       // what your E shows: with each packet while something in it moves, else when it changes (and now and then)
-      const fx = localFx(g), key = JSON.stringify({ ...fx, m: fx.m && fx.m[0] }); // (a song's place in it isn't a change)
+      const fx = localFx(g), key = JSON.stringify({ ...fx, m: fx.m && fx.m[0], q: fx.q && fx.q.slice(0, 5) }); // (a song's or a scene's place in it isn't a change)
       this.fxT -= 1 / SEND_HZ;
       if (moving(fx) || key !== this.fxKey || (key !== '{}' && this.fxT <= 0)) { this.fxKey = key; this.fxT = FX_EVERY; this._send({ t: 'fx', fx }); }
     }

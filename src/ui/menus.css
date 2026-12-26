@@ -386,3 +386,11 @@
 #worlds-menu .wd-list + .row.hint { margin-top: 0.9rem; }
 #worlds-menu .primary { background: linear-gradient(180deg, #f6dfa6, #c9a45a); color: #2a1a06; }
 #worlds-menu .wd-note { color: #ffcf8a; }
+/* the result card's medal: a coin in the tier's metal, struck with the lion (ui.js medalHtml) */
+#trial-result .coin { width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center; color: rgba(60, 38, 8, 0.85);
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.22), inset 0 0 0 6px rgba(255, 255, 255, 0.25), 0 2px 4px rgba(0, 0, 0, 0.4); }
+#trial-result .coin .ic { width: 2.2rem; height: 2.2rem; }
+#trial-result .coin.gold { background: radial-gradient(circle at 35% 30%, #fff3c0, #e0b13e 55%, #8f6716); }
+#trial-result .coin.silver { background: radial-gradient(circle at 35% 30%, #ffffff, #c4c9cf 55%, #6f767d); color: rgba(30, 36, 42, 0.8); }
+#trial-result .coin.bronze { background: radial-gradient(circle at 35% 30%, #ffd9b0, #c27a3e 55%, #6e3c15); color: rgba(50, 22, 6, 0.85); }
+#trial-result .coin.none { background: radial-gradient(circle at 35% 30%, #ffffff, #e4dfd2 60%, #a49c88); color: rgba(20, 40, 68, 0.8); }

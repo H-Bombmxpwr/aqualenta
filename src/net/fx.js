@@ -11,19 +11,22 @@
 //   m  an easter-egg song playing: [song, seconds into it] (SONGS; SongMix decides which one each player hears)
 //   o  the Iron Runner's ore: [holds empty, hold pouring + 1 (0: none)]
 //   w  the fishing boat's shark: [x, z, heading, depth], and its barrel's [x, z] once harpooned
+//   q  a cinematic scene playing (easter/boatScene.js): [scene (1 liner, 2 Iron Runner, 3 fishing boat), x, z, heading,
+//      side, seconds in]; everyone near plays a copy of it there, in step, their boat hidden meanwhile
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
 import { rocketTrim } from '../boats/jet.js';
-import { OrePour } from '../boats/ironRunner.js';
-import { makeShark, barrelGeo } from '../boats/fishingBoat.js';
+import { OrePour, oreHeaps, setHeaps } from '../boats/ironRunner.js';
+import { makeShark, barrelGeo, seatHunter } from '../boats/fishingBoat.js';
 import { TIDE } from '../environment/tide.js';
 import { PartyMusic } from '../easter/partyMusic.js';
 
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const HEAR = 600; // m: past this another player's siren or horn isn't heard
 const SEE = 900; // m: past this their extras (the jets, the skier, the police after them) aren't drawn
+const SCENE_SEE = 1500; // m: past this their cinematic scene isn't played here
 
 /** your own boat's extras, as RemoteFx wants them; {} when there's nothing to show */
 export function localFx(g) {
@@ -44,6 +47,8 @@ export function localFx(g) {
   if (own) f.m = [own[0], r1(own[1].el.currentTime)];
   if (p.type === 'iron' && S && (S.empty || S.pour >= 0)) f.o = [S.empty, S.pour + 1];
   if (p.type === 'sharkboat' && S && S.net) f.w = S.net;
+  const sc = g.cutscene;
+  if (sc) f.q = [g.scenes.indexOf(sc) + 1, ...sc.fx];
   return f;
 }
 /** whether these extras move from packet to packet (then they're sent every packet, not just on a change) */
@@ -71,6 +76,7 @@ export class RemoteFx {
     // (their song, and where they were in it when this left: SongMix plays it on from there)
     const m = this.fx.m;
     this.song = Array.isArray(m) && SONGS[m[0]] ? { id: m[0], pos: +m[1] || 0, at: performance.now() } : null;
+    this.qAt = performance.now(); // (when their scene's place in it left them)
   }
 
   update(dt, cam) {
@@ -88,7 +94,9 @@ export class RemoteFx {
     this._sing(!!f.g && d < 80);
     this._carrier(dt, f.a || null);
     this._ore(dt, B, near && f.o);
+    if (B && B.type === 'sharkboat' && this.hunterOn !== B) { seatHunter(B.tilt, B.material); this.hunterOn = B; } // (its old hand aft)
     this._shark(dt, near && f.w);
+    this._scene(dt, f.q, cam);
     if (B.type === 'jet' && !B.canopy2) B.tilt.add((B.canopy2 = rocketTrim())); // (the canopy and markings the flight adds: jet.js)
   }
 
@@ -231,12 +239,44 @@ export class RemoteFx {
 
   // their Iron Runner riding higher for each hold of ore gone over the side, and the ore going while it pours
   _ore(dt, B, o) {
+    // its cargo, heaped in the holds: a hold pours away (as long as it takes on their screen), all back on a reload
+    if (B && B.type === 'iron') {
+      if (this.heapsOn !== B) { this.heaps = oreHeaps(B.material); B.tilt.add(this.heaps); this.heapsOn = B; this.levels = [1, 1, 1]; }
+      const empty = (o && o[0]) || 0, pour = o && o[1] ? o[1] - 1 : -1;
+      this.levels = this.levels.map((k, i) => (i < empty || i === pour ? Math.max(0, k - dt / 3.2) : 1));
+      setHeaps(this.heaps, this.levels);
+    }
     if (!o && !(this.ore && this.ore.busy)) { if (this.ore) { this.ore.dispose(); this.ore = null; } this.oreRise = 0; return; }
     this.ore ||= new OrePour(this.g);
     const want = 0.45 * ((o && o[0]) || 0);
     this.oreRise = (this.oreRise || 0) + (want - (this.oreRise || 0)) * Math.min(1, dt * 0.8);
-    if (B.type === 'iron') B.tilt.position.y += this.oreRise; // (after its updateVisual this frame)
+    if (B && B.type === 'iron') B.tilt.position.y += this.oreRise; // (after its updateVisual this frame)
     this.ore.update(dt, B, o && o[1] ? o[1] - 1 : -1, 5 + this.oreRise);
+  }
+
+  // their cinematic scene, played here as a copy where it is and as far in as they are (their boat hidden: the
+  // scene has its own); a new one, or one gone out of step by more than a second and a half, starts again from there
+  _scene(dt, q, cam) {
+    const r = this.r, ok = Array.isArray(q) && this.g.scenes[q[0] - 1] && Math.hypot(cam.x - q[1], cam.z - q[2]) < SCENE_SEE;
+    const S = this.scene;
+    if (!ok) {
+      if (S) { S.stopWatching(); this.scene = null; }
+      r.hidden = false;
+      return;
+    }
+    r.hidden = true;
+    r.boat.root.visible = false;
+    const at = q[5] + (performance.now() - this.qAt) / 1000; // (where they are in it by now)
+    const pose = q.slice(1, 5);
+    if (!S || S.kind !== q[0] || pose.some((v, i) => Math.abs(v - S.pose[i]) > 1) || Math.abs(S.t - at) > 1.5) {
+      if (S) S.stopWatching();
+      const K = this.g.scenes[q[0] - 1].constructor;
+      this.scene = new K(this.g, true);
+      this.scene.kind = q[0];
+      this.scene.watch(pose, at);
+      return;
+    }
+    if (S.t < S.END) S.update(dt);
   }
 
   // their shark, circling or running off, and the barrel on its line
@@ -277,6 +317,7 @@ export class RemoteFx {
     this._cops(0, null, { x: 0, z: 0 });
     this._sing(false);
     this._carrier(0, null);
+    if (this.scene) { this.scene.stopWatching(); this.scene = null; }
     this._ore(0, null, null);
     this._shark(0, null);
   }
@@ -285,9 +326,9 @@ export class RemoteFx {
 // the easter-egg songs, by the number fx.m sends: the yacht's party, the yellow sub's, the black galleon's, and
 // the liner's film scene (from 3:23, once through)
 const SONGS = {
-  1: { clip: '/easter/boat-party.mp3' }, 2: { clip: '/easter/boat-beatle.mp3' }, 3: { clip: '/easter/boat-pirate.mp3' },
+  1: { clip: '/easter/boat-party.mp3' }, 2: { clip: '/easter/boat-beatle.mp3' }, 3: { clip: '/easter/boat-pirate.mp3', startAt: 5 },
   4: { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false },
-  6: { clip: '/easter/boat-jaws.mp3', loop: false },
+  6: { clip: '/easter/boat-jaws.mp3', startAt: 25, loop: false },
   5: { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false },
 };
 const SONG_HEAR = 350; // m: past this another player's song isn't heard

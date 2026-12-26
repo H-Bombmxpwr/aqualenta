@@ -207,7 +207,8 @@ export function modelCarrier(b) {
   const jersey = ['#e8c330', '#3a9a46', '#c0322b', '#2f5fb0', '#7a3aa0', '#ecebe6', '#7a5232'].map(col), skin = col('#c99a76'), trousers = col('#3a3d3f');
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const crewAt = [[-12, -160], [-14, -120], [-22, -92], [-16, -60], [2, 60], [-4, 66], [-14, 70], [6, 92], [14, 96], [18, 140], [-20, 30], [-22, 8], [-10, -20], [30, -30], [32, 0], [-26, 60], [-24, 140], [0, 170]];
+  // (none on the angled landing deck: the line from (6, -188) at 9 degrees to port, 12 m either side, where the jet comes down)
+  const crewAt = [[-12, -160], [-14, -120], [-22, -92], [-16, -60], [2, 60], [-4, 66], [-14, 70], [6, 92], [14, 96], [18, 140], [-20, 30], [-22, 8], [-10, -20], [6, -34], [10, 4], [-26, 60], [-24, 140], [0, 170]];
   for (const [cx, cz] of crewAt) {
     const n = 1 + Math.floor(rnd() * 3);
     for (let k = 0; k < n; k++) {

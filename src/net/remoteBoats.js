@@ -90,7 +90,7 @@ export class RemoteBoat {
     const [x, z, h, lift, speed, throttle, flags] = d;
     this.snaps.push({ t, x, z, h, lift, speed, throttle, flags });
     while (this.snaps.length > 2 && t - this.snaps[0].t > KEEP) this.snaps.shift();
-    if (!this.boat.root.visible) { this.boat.root.visible = true; Object.assign(this, { x, z, heading: h, lift }); }
+    if (!this.boat.root.visible && !this.hidden) { this.boat.root.visible = true; Object.assign(this, { x, z, heading: h, lift }); } // (hidden: their scene plays instead, net/fx.js)
   }
 
   /** a collision on your screen moved it by (dx, dz) and changed its speed by (dvx, dvz) */

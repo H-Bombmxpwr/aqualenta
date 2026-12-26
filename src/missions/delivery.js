@@ -132,7 +132,7 @@ export class Deliveries {
     const left = j.par - j.t;
     const intact = Math.max(0, 1 - j.broken / j.crates);
     this.ui.jobUpdate({
-      title: j.daily ? `📅 Daily delivery: ${j.dest.name}` : `Delivery: ${j.dest.name}`,
+      title: j.daily ? `Daily delivery: ${j.dest.name}` : `Delivery: ${j.dest.name}`,
       time: j.daily ? j.t : left > 0 ? left : null, up: !!j.daily, dist: d, at: [wx, wz], bearing: Math.atan2(dx, dz) - player.heading,
       sub: j.daily ? `${j.knocks || 0} knock${j.knocks === 1 ? '' : 's'} (+${(j.knocks || 0) * 5} s) · stop at the quay to finish` : `${j.crates} crate${j.crates > 1 ? 's' : ''} · ${Math.round(intact * 100)}% intact · €${Math.round(j.pay * intact)}${left > 0 ? ' + speed bonus' : ''}`,
     });

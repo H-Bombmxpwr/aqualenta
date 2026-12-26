@@ -89,6 +89,51 @@ function barrel(b, x, y, z, c = col('#e5b821')) {
 }
 
 let BARREL = null;
+// the old shark hunter aft: sitting easy on the port gunwale, facing in, his harpoon stood up in his right hand.
+// Its own mesh (on your boat, others' and the scene's, where he goes into the shark's mouth); his seat at its origin
+export const HUNTER_AT = [1.8, GUN, -4.4]; // (on the boat: port gunwale, by the fighting chair)
+let hunterGeo = null;
+function hunterGeometry() {
+  const b = new MeshBuilder(false), skin = col('#c99a76'), coat = col('#2b3846'), trousers = col('#4a4438'), boot = col('#1e1e1e');
+  const cap = col('#5a3a24'), wood = col('#8a6a48'), steel = col('#9aa0a4');
+  for (const sg of [-1, 1]) {
+    b.box(sg * 0.12 - 0.07, -0.07, -0.05, sg * 0.12 + 0.07, 0.08, 0.45, trousers); // thighs, out over the deck
+    b.box(sg * 0.13 - 0.065, -0.85, 0.36, sg * 0.13 + 0.065, -0.05, 0.5, trousers); // shins, hanging
+    b.box(sg * 0.13 - 0.07, -0.92, 0.32, sg * 0.13 + 0.07, -0.82, 0.62, boot);
+  }
+  b.box(-0.21, 0, -0.12, 0.21, 0.6, 0.12, coat); // a heavy coat, leaning back a little
+  b.box(0.2, 0.15, -0.05, 0.3, 0.58, 0.07, coat); // the left arm, easy on his knee
+  b.box(0.2, 0.08, 0.05, 0.3, 0.17, 0.4, coat);
+  b.box(-0.3, 0.3, -0.05, -0.2, 0.58, 0.07, coat); // the right, out to the harpoon
+  b.box(-0.32, 0.26, 0.05, -0.22, 0.36, 0.3, coat);
+  b.cyl(0, 0, 0.6, 0.84, 0.11, 0.1, 8, skin);
+  b.box(-0.09, 0.6, 0.06, 0.09, 0.7, 0.12, col('#8a8378')); // a grizzled beard
+  b.cyl(0, 0, 0.82, 0.92, 0.13, 0.12, 8, cap);
+  b.box(-0.12, 0.83, 0.08, 0.12, 0.86, 0.24, cap); // its peak
+  // the harpoon, its butt on the deck: a long pole, the iron head up top
+  b.rod([-0.3, -0.92, 0.34], [-0.3, 1.9, 0.34], 0.025, wood);
+  b.rod([-0.3, 1.9, 0.34], [-0.3, 2.25, 0.34], 0.015, steel);
+  b.tri([-0.3, 2.25, 0.27], [-0.3, 2.25, 0.41], [-0.3, 2.45, 0.34], steel, [1, 0, 0]);
+  b.tri([-0.3, 2.25, 0.41], [-0.3, 2.25, 0.27], [-0.3, 2.45, 0.34], steel, [-1, 0, 0]);
+  return b.build();
+}
+
+/** the shark hunter, a mesh (shared geometry, never disposed), seated at the origin facing +z */
+export function makeHunter(material) {
+  const m = new THREE.Mesh((hunterGeo ||= hunterGeometry()), material);
+  m.castShadow = true;
+  return m;
+}
+
+/** him in his place aboard a boat's tilt group */
+export function seatHunter(tilt, material) {
+  const m = makeHunter(material);
+  m.position.set(...HUNTER_AT);
+  m.rotation.y = -Math.PI / 2; // (facing in, across the deck)
+  tilt.add(m);
+  return m;
+}
+
 /** one barrel on its own, standing on its base (shared geometry: never dispose it) */
 export function barrelGeo() {
   if (!BARREL) { const b = new MeshBuilder(false); barrel(b, 0, -0.42, 0); BARREL = b.build(); }
@@ -104,10 +149,12 @@ export function modelShark() {
   const b = new MeshBuilder(false);
   // a round body thickest about a third of the way back from the nose, narrowing to the tail and a blunt snout
   const R = (t) => Math.max(0.06, 0.82 * (t ** 1.3 * (1 - t) ** 0.7) / (0.65 ** 1.3 * 0.35 ** 0.7));
+  // the spine dips toward the tail, so the tail stock rides well under the back: swimming, only the dorsal is up
+  const sag = (t) => -0.8 * Math.max(0, 1 - t / 0.4) ** 2;
   const N = 22, S = 12, ring = [];
   for (let i = 0; i <= N; i++) {
     const t = i / N, z = -L / 2 + t * L, r = Math.max(0.02, R(t)), pts = [];
-    for (let k = 0; k < S; k++) { const a = (k / S) * Math.PI * 2; pts.push([Math.cos(a) * r * 0.82, -r + Math.sin(a) * r * 0.95 + 0.0, z]); }
+    for (let k = 0; k < S; k++) { const a = (k / S) * Math.PI * 2; pts.push([Math.cos(a) * r * 0.82, sag(t) - r + Math.sin(a) * r * 0.95, z]); }
     ring.push(pts);
   }
   for (let i = 0; i < N; i++) for (let k = 0; k < S; k++) {
@@ -116,17 +163,17 @@ export function modelShark() {
     const nx = (a[0] + c[0]) / 2, ny = my - ry;
     b.quad(a, e, d, c, my > ry - 0.12 ? grey : belly, [nx, ny, 0]);
   }
-  const zt = (t) => -L / 2 + t * L, top = (t) => -R(t) + R(t) * 0.95; // the back's height at t
+  const zt = (t) => -L / 2 + t * L, top = (t) => sag(t) - R(t) + R(t) * 0.95; // the back's height at t
   // fins: the tall dorsal, the pectorals swept down and back, the crescent tail, a small second dorsal
   const fin = (p0, p1, p2, c) => { b.tri(p0, p1, p2, c, [1, 0, 0]); b.tri(p0, p2, p1, c, [-1, 0, 0]); };
-  fin([0, top(0.5) - 0.05, zt(0.46)], [0, top(0.6) - 0.05, zt(0.62)], [0, top(0.5) + 1.05, zt(0.44)], grey);
+  fin([0, top(0.5) - 0.05, zt(0.46)], [0, top(0.6) - 0.05, zt(0.62)], [0, top(0.5) + 1.25, zt(0.44)], grey);
   fin([0, top(0.25), zt(0.2)], [0, top(0.28), zt(0.26)], [0, top(0.22) + 0.28, zt(0.19)], grey);
   for (const sg of [-1, 1]) {
     const p0 = [sg * 0.55, -0.95, zt(0.66)], p1 = [sg * 0.6, -0.95, zt(0.56)], p2 = [sg * 1.65, -1.55, zt(0.5)];
     b.tri(p0, p1, p2, dark, [0, -1, 0]); b.tri(p0, p2, p1, grey, [0, 1, 0]);
   }
   const tz = -L / 2 + 0.1, ty = top(0) - 0.25;
-  fin([0, ty, tz + 0.35], [0, ty - 0.05, tz - 0.25], [0, ty + 1.35, tz - 1.05], grey); // the upper lobe
+  fin([0, ty, tz + 0.35], [0, ty - 0.05, tz - 0.25], [0, ty + 1.2, tz - 1.05], grey); // the upper lobe (its tip stays under, swimming)
   fin([0, ty - 0.05, tz + 0.3], [0, ty - 0.1, tz - 0.25], [0, ty - 1.05, tz - 0.75], grey); // the lower
   // the eyes, the gill slits, and the upper jaw's mouth and teeth (seen when the jaw drops)
   for (const sg of [-1, 1]) {
@@ -172,14 +219,15 @@ export function makeShark(mat) {
 // E: chum over the side, a red slick spreading astern; a few seconds later a fin comes up out of the deep and
 // circles the boat. E then: the harpoon, with a yellow barrel on the line: the shark goes down, and the barrel
 // shows where, bobbing off as it runs, until the line parts. Others in the world see the fin and the barrel too.
-const CIRCLE = 18, SWIM = 4.2, DEEP = -2.6, FIN = -0.3; // (FIN: its back just under, the fin up)
+const CIRCLE = 18, SWIM = 4.2, DEEP = -2.6, FIN = -0.5; // (FIN: its back under, only the dorsal up)
 
 export class SharkBait {
-  constructor(g) {
+  constructor(g, p) {
     this.g = g;
     this.state = 'idle'; this.t = 0;
     this.mat = g.boatMat;
     this.shark = null; this.barrel = null; this.slick = null;
+    this.hunter = seatHunter(p.tilt, p.material); // (the old hand aft, harpoon in hand)
   }
 
   get msg() {
@@ -296,6 +344,7 @@ export class SharkBait {
 
   dispose() {
     this.clear();
+    this.hunter.removeFromParent();
     if (this.slick) { this.slick.removeFromParent(); this.slick.geometry.dispose(); this.slick.material.dispose(); }
   }
 }
