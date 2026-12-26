@@ -1236,11 +1236,13 @@ export const CHECKS = [
     const shift = (type) => page.ev(`(window.dispatchEvent(new KeyboardEvent('${type}', { code: 'ShiftLeft' })), 1)`);
     await throttle(page, 1);
     await shift('keydown');
-    try { await page.waitFor(async () => JSON.parse(await st()).kn > 1095, 60000, 'full burn'); } catch { /* (said below) */ }
-    s = JSON.parse(await st());
+    const shown = () => page.ev(`document.getElementById('hud-speed').textContent + ' ' + document.getElementById('fl-kn').textContent`);
+    try { await page.waitFor(async () => (await shown()) === '1111 1111', 60000, 'full burn'); } catch { /* (said below) */ }
+    await sleep(1500);
+    s = await shown();
     await shift('keyup');
     await throttle(page, 0);
-    ok(s.kn > 1095 && s.kn < 1125, `on full burn the rocket plane should go about 1111 kn: ${j(s)}`);
+    ok(s === '1111 1111', `on full burn the rocket plane should go 1111 kn, and both readouts say so: ${s}`);
     // back near the fortress, E: a choice of its runway or a carrier. Its runway: flown in, on the centreline all the
     // way down the last kilometre, no slide and no angle
     const landAt = async (type) => {
@@ -1251,7 +1253,8 @@ export const CHECKS = [
       s = JSON.parse(await st());
       ok(s.pick && s.pick[0] === 'fort' && s.pick.includes('auto'), `E near the fortress should offer its runway or a carrier: ${j(s)}`);
       await page.ev(`(() => { document.querySelector('#ship-pick button[data-v="fort"]').click(); const g = ${G}, p = g.player, S = g.abilities.special, T = S.dest.touch(); window.__in = [];
-        const u = S.update.bind(S); S.update = (dt, q) => { if (S.phase === 'land' && S.toGo < 1000) window.__in.push([(p.x - T.x) * Math.cos(T.h) - (p.z - T.z) * Math.sin(T.h), Math.atan2(Math.sin(p.heading - T.h), Math.cos(p.heading - T.h))]); return u(dt, q); }; return 1; })()`);
+        window.__roll = [0, 0]; // (s from the touchdown to being back in the boat; s of it stood still)
+        const u = S.update.bind(S); S.update = (dt, q) => { if (S.phase === 'wire') { window.__roll[0] += dt; if (p.speed < 0.5) window.__roll[1] += dt; window.__end = S.dest.places.uv(p.x, p.z)[0] / S.dest.places.RL; } if (S.phase === 'land' && S.toGo < 1000) window.__in.push([(p.x - T.x) * Math.cos(T.h) - (p.z - T.z) * Math.sin(T.h), Math.atan2(Math.sin(p.heading - T.h), Math.cos(p.heading - T.h))]); return u(dt, q); }; return 1; })()`);
       await sleep(300);
       s = JSON.parse(await st());
       ok(s.phase === 'land' && s.mode === 'auto' && s.runway, `choosing the runway should fly you in to it: ${j(s)}`);
@@ -1260,7 +1263,11 @@ export const CHECKS = [
       ok(back && back.type === 'dinghy' && back.berth < 3, `down on the runway and stopped, you should be back in your boat at the berth: ${j(back || JSON.parse(await st()))}`);
       const way = JSON.parse(await page.ev(`JSON.stringify([window.__in.length, Math.max(...window.__in.map((q) => Math.abs(q[0]))), Math.max(...window.__in.map((q) => Math.abs(q[1])))])`));
       ok(way[0] > 50 && way[1] < 0.5 && way[2] < 0.01, `the last kilometre should be flown straight down the centreline: [samples, m off it, rad] ${j(way)}`);
+      const roll = JSON.parse(await page.ev(`JSON.stringify([...window.__roll, window.__end])`));
+      ok(roll[0] > 9 && roll[1] > 2.5 && Math.abs(roll[2]) < 0.97, `the landing should be watched to a stand, on the runway: [s, s stood, how far down it] ${j(roll)}`);
     };
+    // (as if it had taken off from some other fortress: the boat's to be at the one it lands at all the same)
+    await page.ev(`(${G}.fortress.flightLine.flight = { places: { id: 'elsewhere', berth: { x: 0, z: 0, h: 0 } } }, 1)`);
     await landAt('rocket');
     // no fishing in there
     ok(await page.ev(`${G}.fortress.inside(${G}.player.x, ${G}.player.z) && !${G}._canFish`), 'no fishing inside the fortress');
@@ -1764,8 +1771,16 @@ export const CHECKS = [
     await lower(-3.1 + 1.2, 11);
     s = await st();
     ok(s.put === 2 && s.points === 4, `one set down crooked should be worth less: ${JSON.stringify(s)}`);
-    await page.ev(`(() => { const o = ${G}.attractions.on; o.points = 20; o.left = 0.05; return 1; })()`);
-    await page.waitFor(() => page.ev(`!${G}.attractions.on`), 3000, 'the time to run out');
+    // between two places: it goes to the nearer one. And one on its way down as the time runs out still counts
+    await lower(9.3, -6.5);
+    await lower(6.4, 12.5);
+    s = await st();
+    ok(s.put === 3 && s.points === 5, `one let go between two places should still go aboard: ${JSON.stringify(s)}`);
+    ok(await page.ev(`${G}.attractions.on.tally === '1 neat, 0 fair, 2 crooked'`), 'and the panel should count each kind');
+    await lower(-9.3, -6.5);
+    await page.ev(`(() => { const o = ${G}.attractions.on; Object.assign(o.S, { x: -9.3, z: 11, ox: 0, oz: 0 }); o.vx = o.vz = o.sx = o.sz = 0; o.points = 18; window.__crane = o; o.press(); o.left = 0.05; return 1; })()`);
+    await page.waitFor(() => page.ev(`!${G}.attractions.on`), 5000, 'the time to run out');
+    ok(await page.ev(`window.__crane.put === 4 && window.__crane.points === 21`), 'the last crate, already going down, should count');
     ok(await won(page, 'gantryCrane'), 'and win its trophy');
     await reset(page);
   }],

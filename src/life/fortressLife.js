@@ -236,7 +236,7 @@ export class FortressLife {
     g.wakes.forEach((w) => w.clear());
     g.world.buildAllNow(b.x, b.z);
     g.rig.snap(p);
-    if (why === 'landed') g.ui.toast('Down and stopped. Back in your boat at the flight line: E to take out the rocket plane', 3200);
+    if (why === 'landed') g.ui.toast(`Back in your boat, at ${P.name}’s flight line: E to take out the rocket plane`, 3200);
   }
 
   _crash(p, msg) {

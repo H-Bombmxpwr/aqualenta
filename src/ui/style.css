@@ -1216,8 +1216,8 @@ body.photo-mode #lead { visibility: hidden !important; }
 
 body.touch #wind { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 3.6rem); }
 
-/* the cabinet: the fifteen lions named, and this world's silver one */
-.lion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.4rem; margin: 0.5rem 0 0.3rem; }
+/* the cabinet: the bronze lions named, and this world's silver one */
+.lion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 1fr; gap: 0.4rem; margin: 0.5rem 0 0.3rem; }
 .lt { display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 0.5rem; align-items: center; padding: 0.35rem 0.5rem; border-radius: 10px; background: rgba(255, 245, 230, 0.04); border: 1px solid rgba(255, 245, 230, 0.08); }
 .lt .lion { grid-row: 1 / 3; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255, 245, 230, 0.06); color: rgba(255, 245, 230, 0.25); }
 .lt .lion svg.ic { width: 24px; height: 24px; }
@@ -1228,7 +1228,12 @@ body.touch #wind { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) +
 .lt em { font-size: 0.72rem; opacity: 0.65; font-style: normal; line-height: 1.2; }
 .lt.got { border-color: rgba(214, 178, 106, 0.35); }
 .lion-world { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.4rem 0 0.2rem; }
-.lion-world .lt { max-width: 420px; }
+/* (one lion to itself: the full width of the shelf, as its tally below, with room to read) */
+.lion-world .lt { grid-template-columns: 56px 1fr; column-gap: 0.9rem; row-gap: 0.2rem; padding: 0.8rem 0.95rem; }
+.lion-world .lt .lion { width: 56px; height: 56px; }
+.lion-world .lt .lion svg.ic { width: 38px; height: 38px; }
+.lion-world .lt b { align-self: end; font-size: 1.08rem; }
+.lion-world .lt em { align-self: start; font-size: 0.86rem; line-height: 1.4; opacity: 0.8; }
 .gold-tally { font-size: 0.82rem; opacity: 0.85; }
 .gold-tally b { color: #e6edf7; font-size: 1rem; }
 .gold-tally code { font-size: 0.75rem; padding: 0.05rem 0.35rem; border-radius: 6px; background: rgba(255, 245, 230, 0.08); }

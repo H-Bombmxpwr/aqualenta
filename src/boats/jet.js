@@ -22,7 +22,7 @@ const CRUISE = 160; // m: cruising height
 // m/s: slowest, full throttle, full burn with Shift
 const SPEEDS = {
   jet: { min: 80, cruise: 206, ab: 309 }, // the fighter: 155, 400 and 600 kn
-  rocket: { min: 90, cruise: 278, ab: 571.5 }, // the rocket plane: 175, 540 and 1111 kn
+  rocket: { min: 90, cruise: 278, ab: 571.9 }, // the rocket plane: 175, 540 and 1111 kn (its drag takes the odd quarter of a m/s off again)
 };
 /** the planes you fly (both this file's Jet) */
 export const PLANES = ['jet', 'rocket'];
@@ -39,7 +39,7 @@ const WAY_IN = {
 const TURN = 0.4; // rad/s: the hardest it banks round on the way in (so a wider turn, started faster)
 export const HOME = 6000; // m: your own carrier (or a fortress) this near, E lands you on it where it is
 const ROLL_A = 12, ROLL_V = 92; // the rocket plane's take-off run: m/s² down the runway, and m/s it lifts off at
-const STOP_A = 12; // m/s²: braking down a runway after touching down
+const STOP_A = 8.5, STAND = 3; // m/s²: braking down a runway after touching down (most of what's left of it); s stood there at the end
 const CAT_HOLD = 1.6, CAT_A = 26; // s held in tension on the catapult; m/s² down the stroke
 const WIRE_A = 30; // m/s²: the arrestor wire's pull
 const NOZZLE_Z = -7.5;
@@ -460,7 +460,7 @@ export class Jet {
     const C = this.home;
     if (this.phase === 'cat') return this._cat(dt, p, C);
     if (this.phase === 'roll') return this._roll(dt, p);
-    if (this.phase === 'wire') return this._wire(p);
+    if (this.phase === 'wire') return this._wire(dt, p);
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading), v = Math.max(1, p.forwardSpeed);
     // the height it holds: cruising, well clear of the ground ahead (looking further the faster it goes)
     let ground = 0;
@@ -527,11 +527,22 @@ export class Jet {
     }
   }
 
-  // caught by the wire (or braking down a runway): pulled up short, then back where it came from
-  _wire(p) {
+  // caught by the wire and pulled up short, or rolling all the way out down a runway and standing there a moment; then
+  // back where it came from
+  _wire(dt, p) {
+    const g = this.g, runway = this.dest.runway, k = Math.min(1, dt * 4);
+    this.alt += (this.dest.deckY - this.alt) * k;
+    this.nose -= this.nose * k * 0.5; this.bank -= this.bank * k;
     p.lift = this.alt;
-    p.pitch = p.roll = 0;
-    if (p.forwardSpeed < 0.5) (this.dest.runway ? this.g.fortress.flightLine : this.g.carrierDeck).home(p, 'landed');
+    p.pitch = this.nose; p.roll = this.bank;
+    p.camExtra += (0 - p.camExtra) * k * 0.3;
+    if (p.forwardSpeed >= 0.5) return;
+    if (runway) {
+      if (!this.stood) g.ui.toast('Down and stopped', 2200);
+      this.stood = (this.stood || 0) + dt;
+      if (this.stood < STAND) return;
+    }
+    (runway ? g.fortress.flightLine : g.carrierDeck).home(p, 'landed');
   }
 
   // a guided landing (always on a carrier): you steer for the landing deck's centreline, the panel saying which way;
@@ -580,7 +591,6 @@ export class Jet {
     const g = this.g, runway = this.dest.runway;
     this.phase = 'wire';
     this.way = null;
-    this.alt = p.lift = this.dest.deckY;
     p.heading = h;
     g.audio.bump(runway ? 1.5 : 2.5);
     g.rig.addShake(runway ? 0.35 : 0.6);
@@ -594,7 +604,7 @@ export class Jet {
     let status;
     if (this.phase === 'cat') status = this.t < CAT_HOLD ? 'On the catapult' : 'Launch!';
     else if (this.phase === 'roll') status = 'Take-off run';
-    else if (this.phase === 'wire') status = this.dest.runway ? 'Down: braking' : 'Trapped: on the wire';
+    else if (this.phase === 'wire') status = !this.dest.runway ? 'Trapped: on the wire' : this.stood ? 'Down and stopped' : 'Down: braking';
     else if (this.phase === 'land') status = `${this.mode === 'auto' ? 'Auto landing' : 'Guided landing'}${this.msg2 ? ' · ' + this.msg2 : ''}`;
     else status = this.ab > 0.5 ? (this.rocket ? 'Full burn' : 'Afterburner') : this.climb > 1 ? 'Climbing' : this.climb < -1 ? 'Descending' : 'Cruising';
     return {

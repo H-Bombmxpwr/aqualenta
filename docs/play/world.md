@@ -184,7 +184,7 @@ Sea fortress
     over it (it's on the maps too). Dark green, long and slim with stubby wings,
     it runs down the runway and takes off. It flies at about 540 kn, and {kbd}`Shift` for full burn takes it to
     about 1111. {kbd}`E` asks where to land: within 6 km of any sea fortress, on its runway, and once down and
-    stopped you're back in your boat at the berth; or on a carrier that comes to you, and then you drive the
+    stopped you're back in your boat, at that fortress's own berth, whichever one you took off from; or on a carrier that comes to you, and then you drive the
     carrier. The flight panel counts down to the touchdown. A crash puts you back in your boat at the berth, and
     {kbd}`V` trades the plane for the seaplane, still flying, on the spot. The carrier's fighter can land on the
     runway too.

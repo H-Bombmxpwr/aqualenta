@@ -41,7 +41,7 @@ const UNIT = { kn: ['kn', 1.94384], kmh: ['km/h', 3.6], mph: ['mph', 2.23694] };
 const medalHtml = (m) => `<span class="coin ${m ? m.toLowerCase() : 'none'}"><svg class="ic"><use href="#i-${m ? 'lion' : 'flag'}"/></svg></span>`;
 
 export function fmtTime(t) {
-  t = Math.max(0, t);
+  t = Math.round(Math.max(0, t) * 10) / 10; // (to what's shown, first: or 9.96 s is "010.0", and 59.96 "60.0")
   const m = Math.floor(t / 60), s = t - m * 60;
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
 }
@@ -847,7 +847,7 @@ export class UI {
       return `<div class="medal-card${a.won ? ' won' : ''}">${medalSVG(a, a.won)}<b>${name}</b><span>${text}</span>${a.won ? `<em>${new Date(a.at).toLocaleDateString()}</em>` : ''}</div>`;
     }).join('');
     const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
-    // the fifteen, each named, with where it's found
+    // the bronze ones, each named, with where it's found
     $('cab-lions').innerHTML = lions.collection.map((c) =>
       `<div class="lt${c.got ? ' got' : ''}" title="${esc(c.how)}"><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'In your collection' : c.here === false ? 'Not in this world' : c.need ? `Needs ${c.need === 'seaplane' ? 'the seaplane' : c.need === 'gondola' ? 'the gondola' : c.need === 'minisub' ? 'a submarine' : 'the duck boat'}` : 'Still to find'}</em></div>`).join('');
     // this world: its own silver lion, and the silver lions of every world you've found
@@ -857,7 +857,7 @@ export class UI {
     $('cab-n-bronze').textContent = `${lions.count}/${lions.total}`;
     $('cab-n-gold').textContent = `${lions.luck || 0}`;
     const ln = lions.luck || 0;
-    $('cab-gold').innerHTML = `<div class="lt luck${ln ? ' got' : ''}"><span class="lion luck${ln ? ' got' : ''}">${icon}</span><b>Gold lions</b><em>The rarest: no chart shows them. Now and then one washes up adrift on a bit of wreckage, somewhere near a shore, and glints in the sun (it glows at night). Get to it before it drifts off again: +€250.</em></div>`
+    $('cab-gold').innerHTML = `<div class="lt luck${ln ? ' got' : ''}"><span class="lion luck${ln ? ' got' : ''}">${icon}</span><b>Gold lions</b><em>The rarest, and on no chart. Now and then one drifts by on a bit of wreckage near a shore, glinting in the sun or glowing at night. Reach it before it drifts off: +€250.</em></div>`
       + this._tally('gold', ln, GOLD_FIGURE, 'gold lion');
     $('cab-n-silver').textContent = `${lions.goldCount}`;
     if (!this._cabTabs) {

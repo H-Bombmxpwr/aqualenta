@@ -22,23 +22,23 @@ const AT = [12, 20, 28], PAY = [0, 50, 100, 170], EACH = 6; // points for the me
 const NEAT = 0.45, FAIR = 0.9; // m off the middle
 const COLOURS = ['#9a4a34', '#4f6a72', '#b98a46', '#5e6e48'];
 
-/** which of the hold's places (0…11) a crate let go at x, z would go to, and how far off its middle; null: none */
+/** which of the hold's places (0…11) a crate let go at x, z would go to: the nearest, wherever over the hold that is; and
+ *  how far off its middle; null: not over the hold */
 export function slotAt(x, z) {
-  let best = null;
-  COLS.forEach((cx, i) => ROWS.forEach((cz, j) => {
-    const dx = x - cx, dz = z - cz;
-    if (Math.abs(dx) < 1.6 && Math.abs(dz) < 1.1) best = { k: i * 3 + j, x: cx, z: cz, dx, dz, off: Math.hypot(dx, dz * 1.5) };
-  }));
-  return best;
+  if (Math.abs(x) > COLS[3] + 1.6 || Math.abs(z - SHIP) > 4.4) return null;
+  const near = (list, v) => list.reduce((b, c, i) => (Math.abs(v - c) < Math.abs(v - list[b]) ? i : b), 0);
+  const i = near(COLS, x), j = near(ROWS, z), dx = x - COLS[i], dz = z - ROWS[j];
+  return { k: i * 3 + j, x: COLS[i], z: ROWS[j], dx, dz, off: Math.hypot(dx, dz * 1.5) };
 }
-/** 3 points for a crate set down neatly, 2 for a fair one, 1 for one that's merely aboard */
+/** the points for a crate: 3 set down neatly, 2 fairly, 1 crooked */
 export const worth = (off) => (off < NEAT ? 3 : off < FAIR ? 2 : 1);
+const WORDS = ['', 'Crooked: +1 point', 'Fair: +2 points', 'Neat: +3 points'], LIT = [0xf2ede2, 0xff6a3a, 0xffb52e, 0x5fe08a];
 
 export class GantryCrane extends Attraction {
   static id = 'gantryCrane';
   static kind = 'port';
   static verb = 'Climb up to the gantry’s cab';
-  static how = { goal: 'Crates off the wagons and into the ship’s hold, against the clock. The load swings: let it settle. The neater it’s set down, the more points.', keys: [
+  static how = { goal: 'Crates off the wagons and into the ship’s hold, against the clock. The load swings: let it settle. Each crate scores by how near the middle of its place it’s set down: neat 3 points (the frame under it is green), fair 2 (gold), crooked 1 (orange).', keys: [
     ['A D', 'move the crane'],
     ['W S', 'move the trolley'],
     ['Shift', 'slowly'],
@@ -56,7 +56,7 @@ export class GantryCrane extends Attraction {
     const mesh = (b) => { const m = new THREE.Mesh(b.build(), g.boatMat); m.castShadow = m.receiveShadow = true; return m; };
     const crane = mesh(portal()), trolley = mesh(carriage()), hook = mesh(spreader()), held = box(0), ship = new THREE.Group(), cargo = new THREE.Group(), train = mesh(wagons()), quay = mesh(track());
     const ropeGeo = new THREE.CylinderGeometry(0.05, 0.05, 1, 5).translate(0, -0.5, 0), ropeMat = new THREE.MeshBasicMaterial({ color: 0x1d1b19 });
-    const ropes = [-1, 1].map(() => new THREE.Mesh(ropeGeo, ropeMat)), loads = COLS.map((x, k) => { const m = box(k); m.position.set(x, WAGON, 0); train.add(m); return m; });
+    const ropes = [-1, 1].map(() => new THREE.Mesh(ropeGeo, ropeMat)), loads = COLS.map((x, k) => { const m = box(k); m.position.set(x, WAGON, 0); m.userData.n = k; train.add(m); return m; });
     held.position.y = -H; hook.add(held);
     ship.add(mesh(coaster()), cargo); ship.position.z = SHIP;
     train.position.z = TRACK;
@@ -66,10 +66,12 @@ export class GantryCrane extends Attraction {
     g.scene.add(root);
     const D = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
     const S = {
-      root, cargo, train, loads, box, x: 0, z: -3, hy: HIGH, ox: 0, oz: 0, load: -1, t: 0,
+      root, cargo, train, loads, x: 0, z: -3, hy: HIGH, ox: 0, oz: 0, load: -1, t: 0,
       /** hold n crates of the colour k at the place given (in the ship's frame) */
       stow(k, x, y, z) { const m = box(k); m.position.set(x, y, z - SHIP); cargo.add(m); },
-      clear() { cargo.clear(); loads.forEach((m) => { m.visible = true; }); train.position.x = 0; },
+      /** a full train, its crates' colours n on from the last one's (a crate keeps its own from wagon to hold) */
+      fill(n) { loads.forEach((m, k) => { m.visible = true; m.userData.n = k + n; m.geometry = geos[(k + n) % geos.length]; }); },
+      clear() { cargo.clear(); S.fill(0); train.position.x = 0; },
       update(dt, on) {
         S.t += dt;
         const V = on ? null : [...g.attractions.shown.values()].find((q) => q.K === GantryCrane && q.prop && Math.hypot(q.prop.position.x - place.ox, q.prop.position.z - place.oz) < 40);
@@ -101,7 +103,7 @@ export class GantryCrane extends Attraction {
     scenery.clear();
     Object.assign(scenery, { x: 0, z: -3, hy: HIGH, ox: 0, oz: 0, load: -1 });
     this.vx = 0; this.vz = 0; this.sx = 0; this.sz = 0; // the crane's and trolley's speeds; the load's swing
-    this.left = TIME; this.points = 0; this.put = 0; this.neat = 0; this.go = 0; // (go: -1 lowering, 1 hoisting)
+    this.left = TIME; this.points = 0; this.set = [0, 0, 0, 0]; this.go = 0; // (set: how many went down worth 1, 2 and 3) // (go: -1 lowering, 1 hoisting)
     this.stack = new Array(COLS.length * ROWS.length).fill(0);
     this.away = 0; // s: a train changing
     const b = new MeshBuilder(false), W = col('#ffffff');
@@ -113,14 +115,17 @@ export class GantryCrane extends Attraction {
 
   start() { this.say('A and D run the crane, W and S the trolley. E lowers: take a crate off a wagon, set it in the hold. Let it stop swinging first', 5000); }
 
-  press() { if (this.go === 0) { this.go = -1; this.sound(2); } }
+  /** crates aboard */
+  get put() { return this.set[1] + this.set[2] + this.set[3]; }
+
+  press() { if (this.go === 0 && this.left > 0) { this.go = -1; this.sound(2); } }
 
   /** what's under the hook (or under the crate on it): its height, and what it is */
   under() {
     const S = this.S, x = S.x + S.ox, z = S.z + S.oz, sea = seaY();
     if (Math.abs(z - TRACK) < HZ * 2 && this.away <= 0) {
-      const k = COLS.findIndex((cx, i) => Math.abs(x - cx) < 1.6 && S.loads[i].visible);
-      if (k >= 0) return { y: WAGON + H, wagon: k, ok: S.load < 0 && Math.abs(z - TRACK) < 1.1 };
+      const k = COLS.findIndex((cx, i) => Math.abs(x - cx) < HX && S.loads[i].visible);
+      if (k >= 0) return { y: WAGON + H, wagon: k, ok: S.load < 0 && Math.abs(z - TRACK) < HZ };
       return { y: WAGON };
     }
     if (z < 1.5) return { y: QUAY };
@@ -128,10 +133,10 @@ export class GantryCrane extends Attraction {
     if (Math.abs(x) > 25 || Math.abs(z - SHIP) > 6.6) return { y: sea };
     const s = slotAt(x, z);
     if (s && this.stack[s.k] < TIERS) return { y: sea + FLOOR + this.stack[s.k] * H, slot: s, ok: S.load >= 0 };
-    // astride two places, on a full one, or over the edge of the hold: the highest thing it would touch
+    // on a full place, or over the edge of the hold: the highest thing it would touch
     let y = inX > HOLD[0] || inZ > HOLD[1] ? DECK : FLOOR;
     COLS.forEach((cx, i) => ROWS.forEach((cz, j) => { if (Math.abs(x - cx) < HX * 2 && Math.abs(z - cz) < HZ * 2) y = Math.max(y, FLOOR + this.stack[i * 3 + j] * H); }));
-    return { y: sea + y };
+    return { y: sea + y, full: !!s };
   }
 
   update(dt, k) {
@@ -149,8 +154,9 @@ export class GantryCrane extends Attraction {
     this._train(dt);
     const u = this.under();
     this.mark.position.set(S.x + S.ox, u.y + 0.06, S.z + S.oz);
-    this.mark.material.color.setHex(!u.ok ? 0xf2ede2 : u.slot && worth(u.slot.off) < 3 ? 0xffb52e : 0x5fe08a);
-    if (this.left <= 0 || this.put === this.stack.length * TIERS) this.finish();
+    this.mark.material.color.setHex(LIT[!u.ok ? 0 : u.slot ? worth(u.slot.off) : 3]);
+    // (a crate already on its way down when the time runs out still counts)
+    if ((this.left <= 0 && !(this.go < 0 && S.load >= 0)) || this.put === this.stack.length * TIERS) this.finish();
   }
 
   _hoist(dt) {
@@ -162,14 +168,15 @@ export class GantryCrane extends Attraction {
     if (S.hy > to) return;
     S.hy = to; this.go = 1;
     this.sound(1);
-    if (!u.ok) { this.say(S.load >= 0 ? 'No room for it there' : 'Nothing to take there', 1100); return; }
-    if (S.load < 0) { S.load = u.wagon; S.loads[u.wagon].visible = false; return; }
+    if (!u.ok) { this.say(S.load < 0 ? 'Nothing to take there' : u.full ? 'That place is full: two high is all she takes' : 'Not over the hold', 1100); return; }
+    if (S.load < 0) { S.load = S.loads[u.wagon].userData.n; S.loads[u.wagon].visible = false; return; }
     const { k, x, z, dx, dz, off } = u.slot, n = worth(off);
-    S.stow(S.load, x + clamp(dx, -0.38, 0.38), FLOOR + this.stack[k] * H, z + clamp(dz, -0.24, 0.24));
-    this.stack[k]++; this.put++; this.points += n; if (n === 3) this.neat++; this.reached(this.points, AT);
+    // (it slides into its place, but the worse it was the more crooked it's left)
+    S.stow(S.load, x + clamp(dx * 0.4, -0.38, 0.38), FLOOR + this.stack[k] * H, z + clamp(dz * 0.35, -0.24, 0.24));
+    this.stack[k]++; this.set[n]++; this.points += n; this.reached(this.points, AT);
     S.load = -1;
     this.g.audio.chime(n);
-    this.say(['Aboard, just about: 1', 'Fair: 2', 'Neat: 3'][n - 1], 900);
+    this.say(WORDS[n], 1100);
     if (S.loads.every((m) => !m.visible) && this.away <= 0) this.away = 3.4;
   }
 
@@ -179,7 +186,7 @@ export class GantryCrane extends Attraction {
     if (this.away <= 0) { if (S.load >= 0 && S.loads.every((m) => !m.visible)) this.away = 3.4; return; }
     const was = this.away;
     this.away = Math.max(0, this.away - dt);
-    if (was > 1.7 && this.away <= 1.7) S.loads.forEach((m, k) => { m.visible = true; m.geometry = S.box(k + this.put).geometry; });
+    if (was > 1.7 && this.away <= 1.7) S.fill(this.put);
     const f = this.away > 1.7 ? (3.4 - this.away) / 1.7 : this.away / 1.7;
     S.train.position.x = (this.away > 1.7 ? 1 : -1) * 48 * f * f;
   }
@@ -192,10 +199,14 @@ export class GantryCrane extends Attraction {
     if (why !== 'done') return;
     const n = medalFor(p, AT), [better, top] = this.best(p), eur = this.pay(p * EACH + PAY[n]);
     if (n) { this.trophy(); this.g.audio.fanfare(true); } else this.g.audio.fail();
-    this.say(`${this.put} crate${this.put === 1 ? '' : 's'} aboard, ${this.neat} neatly: ${p} points${n ? `, ${MEDALS[n - 1]}` : ''}.${eur}${better ? '. Your best loading' : ` (your best: ${top})`}`, 5200);
+    this.say(`${this.put} crate${this.put === 1 ? '' : 's'} aboard (${this.tally}): ${p} point${p === 1 ? '' : 's'}${n ? `, ${MEDALS[n - 1]}` : ''}.${eur}${better ? '. Your best loading' : ` (your best: ${top})`}`, 5200);
   }
 
-  get panel() { return { title: 'Loading', rows: [this.medals(this.points, AT)], time: Math.max(0, this.left), low: this.left < 15, sub: `${this.put} aboard, ${this.neat} neatly` }; }
+  get tally() { const [, c, f, n] = this.set; return `${n} neat, ${f} fair, ${c} crooked`; }
+  get panel() {
+    return { title: 'Loading', time: Math.max(0, this.left), low: this.left < 15, sub: this.tally,
+      rows: [this.medals(this.points, AT), { label: 'Crates aboard', value: `${this.put} of ${this.stack.length * TIERS}` }] };
+  }
   get hint() { return '<kbd>A</kbd> <kbd>D</kbd> crane  <kbd>W</kbd> <kbd>S</kbd> trolley  <kbd>Shift</kbd> slowly  <kbd>E</kbd> lower  <kbd>T</kbd> back to your boat'; }
   _at(x, z) { const { ox, oz, yaw } = this.place, c = Math.cos(yaw), s = Math.sin(yaw); return [ox + x * c + z * s, oz - x * s + z * c]; }
   get pose() { const S = this.S, [x, z] = this._at(S.x + S.ox, S.z + S.oz); return [x, S.hy, z, this.place.yaw, 0, S.load >= 0 ? 1 : 0]; }

@@ -126,7 +126,7 @@ The first time at each, a card says how it's played and waits for you. Best scor
 | Grand bridge | **The bungee jump.** Off one of the towers: dive with {kbd}`W`, spread out with {kbd}`S`, touch the water, and take the flag off the little boat going by beneath. |
 | Grand bridge | **The bridge keeper.** The middle of the bridge opens. {kbd}`W` shuts the gates and raises it for the tall ships, {kbd}`S` lowers it for the people. Keep neither waiting, or the grumbling loses you the job. |
 | Walled shipyard | **The giant's gun.** One of the old ship's guns still works. The ring is inside the ship: steer in through the breach in its side, to the flooded hold. Lay the gun on targets towed across the basin and lead them: the ring shows where the ball will fall. |
-| Mainland port | **The gantry crane.** Load the coaster against the clock: crates off the wagons, into the hold. The load swings, and the neater you set it down the more it pays. |
+| Mainland port | **The gantry crane.** Load the coaster against the clock: crates off the wagons, into the hold. The load swings, and each crate scores by how neatly it goes down: 3 points neat, 2 fair, 1 crooked. |
 | River & locks | **The lock keeper.** Boats queue above and below. {kbd}`W` works the upper gates, {kbd}`S` the lower, {kbd}`E` fills or empties the chamber. The quicker they're through, the more they pay. |
 | Sea fortress | **The rocket plane,** from the berth on the quay. See [the sea fortress](world.md). |
 | Ore dock | **Loading ore** under the chutes, to sell or to dump. See [the ore dock](world.md). |

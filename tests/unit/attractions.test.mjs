@@ -7,6 +7,7 @@ import { setSeed } from '../../src/core/rng.js';
 import { regionSpots, resetRegions } from '../../src/world/regions/index.js';
 import { LIST } from '../../src/attractions/attractions.js';
 import { medalFor } from '../../src/attractions/game.js';
+import { slotAt, worth } from '../../src/attractions/gantryCrane.js';
 import { TROPHIES } from '../../src/missions/achievements.js';
 
 test('every game says how it’s played, and has its trophy', () => {
@@ -39,6 +40,18 @@ test('every attraction has its trophy and a prompt', () => {
     assert.ok(K.verb && /^[A-Z]/.test(K.verb), `${K.id} has no prompt`);
   }
   assert.equal(new Set(LIST.map((K) => K.id)).size, LIST.length);
+});
+
+test('the port’s crane: every spot over the hold has a place, and its points fall off from the middle', () => {
+  const seen = new Set();
+  for (let x = -10.8; x <= 10.8; x += 0.1) for (let z = 6.7; z <= 15.3; z += 0.1) {
+    const s = slotAt(x, z);
+    assert.ok(s, `nowhere to put it at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    seen.add(s.k);
+  }
+  assert.equal(seen.size, 12);
+  assert.equal(slotAt(0, 5.2), null); // (the edge of the deck)
+  assert.deepEqual([0, 0.4, 0.5, 0.8, 1, 3].map(worth), [3, 3, 2, 2, 1, 1]);
 });
 
 test('medals: more is better, or less when the marks fall', () => {
