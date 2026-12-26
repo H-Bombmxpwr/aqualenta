@@ -995,12 +995,22 @@ export const CHECKS = [
         await sleep(700);
         const sc = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], S = r.fx.scene; return JSON.stringify({ kind: S && S.kind, active: S && S.active, watching: S && S.watching, t: S && S.t, shown: r.boat.root.visible, mine: !!${G}.cutscene }); })()`));
         ok(sc.kind === id && sc.active && sc.watching && Math.abs(sc.t - at) < 1.5 && !sc.shown && !sc.mine, `the other player's scene ${id} isn't played here in step, their boat hidden: ${j(sc)}`);
+        // the liner's and the Iron Runner's are set at night: near one, it's night here too (whose world it is)
+        const night = { 1: 23.2, 2: 19.4 }[id], clock = await page.ev(`${G}.clock`);
+        if (night) ok(Math.abs(clock - night) < 0.05, `near the other player's scene ${id} it should be its night here (${night}), not ${clock}`);
       }
       say({ t: 'fx', fx: {} });
       for (let i = 0; i < 5; i++) { say({ t: 's', d: [p0.x + 15, p0.z, p0.h, 0, 0, 0, 0] }); await sleep(100); }
       await sleep(500);
       const sc0 = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0]; return JSON.stringify({ scene: !!r.fx.scene, shown: r.boat.root.visible }); })()`));
       ok(!sc0.scene && sc0.shown, `once their scene stops, it should go and their boat come back: ${j(sc0)}`);
+      const back = JSON.parse(await page.ev(`JSON.stringify({ clock: ${G}.clock, sky: ${G}.mp.sky && ${G}.mp.sky.clock, held: !!${G}._skyHeld })`));
+      ok(!back.held && Math.abs(back.clock - 23.2) > 0.1 && Math.abs(back.clock - 19.4) > 0.1, `after their scene, the world's own hour should come back: ${j(back)}`);
+      // your own night-time scene in someone else's world keeps its hour (the opener's sky no longer pulls it back)
+      // (the liner scene marked as playing and the clock stepped on half a minute, in one go: no frame between)
+      const mine = JSON.parse(await page.ev(`(() => { const g = ${G}, S = g.scenes[0]; S.active = true; g.clock = 23.2;
+        const own = g._sceneNight(); for (let k = 0; k < 30; k++) g._timeOfDay(1); const c = g.clock; S.active = false; return JSON.stringify({ own, c, sky: !!g.mp.sky }); })()`));
+      ok(mine.sky && mine.own === 'own' && Math.abs(mine.c - 23.2) < 0.01, `your own night-time scene in someone else's world lost its hour: ${j(mine)}`);
       ok(page.errors.length === errs0, `errors playing their scenes: ${j(page.errors.slice(errs0))}`);
       say({ t: 'fx', fx: {} });
       await sleep(500);

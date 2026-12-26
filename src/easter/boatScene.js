@@ -125,6 +125,7 @@ export class BoatScene {
 
   /** the scene's time and weather: { clock (an hour, or null to leave it), weather, snap (straight into it) } */
   get setting() { return { clock: null, weather: null }; }
+  NIGHT = null; // the hour a scene set at night plays at (MaidenVoyage, IronStorm), here and for players near it
 
   /** what others need to play it along with you (net/fx.js): [x, z, heading, side, seconds in] */
   get fx() { const [x, z, h, s] = this.pose; return [r1(x), r1(z), r3(h), s, r1(this.t)]; }
@@ -146,7 +147,7 @@ export class BoatScene {
     this.active = true;
     this.extras = hideExtras(g);
     const W = g.weather, s = this.setting;
-    this.saved = { clock: g.clock, mode: settings.timeMode, hour: settings.hour, weather: { mode: W.mode, kind: W.kind, next: W.nextChange, plan: W.plan } };
+    this.saved = { clock: g.clock, at: performance.now(), mode: settings.timeMode, hour: settings.hour, weather: { mode: W.mode, kind: W.kind, next: W.nextChange, plan: W.plan } };
     if (s.clock != null) { g.clock = s.clock; g.setTimeMode('custom', true); g._timeOfDay(0); }
     if (s.weather) { W.setMode(s.weather); if (s.snap) W.snap(); } // (or it blows up as the scene plays)
     p.root.visible = false;

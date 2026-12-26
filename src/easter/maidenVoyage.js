@@ -101,7 +101,8 @@ export class MaidenVoyage extends BoatScene {
     + '<div class="tut-b"><button data-v="yes" class="primary">Full speed ahead</button><button data-v="no">No, just watch</button></div>';
   get music() { return this.g.crashMusic; }
   // it happened at night: make it night for the scene (the clock is put back after)
-  get setting() { return { clock: (this.g.atmosphere.night || 0) < 0.6 ? 23.2 : null, weather: null }; }
+  NIGHT = 23.2; // (the hour it plays at, for you and for players near it: core/game.js)
+  get setting() { return { clock: (this.g.atmosphere.night || 0) < 0.6 ? this.NIGHT : null, weather: null }; }
 
   constructor(g, watching) {
     super(g, watching);

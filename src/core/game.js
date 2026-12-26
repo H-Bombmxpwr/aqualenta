@@ -100,6 +100,7 @@ import { Chat } from '../net/chat.js';
 import { Lobby } from '../net/lobby.js';
 
 const STEP = 1 / 60;
+const NIGHT_NEAR = 900; // m: as near another player's night-time cinematic scene as gives you its night too
 
 export class Game {
   constructor(container) {
@@ -1157,12 +1158,35 @@ export class Game {
     return settings.timeMode === 'cycle' ? 24 / (60 * (settings.dayMinutes || 30)) : 0;
   }
 
+  /** the hour a cinematic scene set at night wants here: 'own' while you play one, another player's scene's hour
+   *  when you're near it (NIGHT_NEAR), else null */
+  _sceneNight() {
+    if (this.scenes.some((s) => s.active && !s.watching && s.NIGHT != null)) return 'own';
+    for (const r of this.mp.others.values()) {
+      const S = r.fx && r.fx.scene;
+      if (S && S.active && S.NIGHT != null && S.near(NIGHT_NEAR)) return S.NIGHT;
+    }
+    return null;
+  }
+
   // the clock, and everything that follows it: sky, light, lamps, nav lights
   _timeOfDay(dt) {
-    // in someone else's world, their clock; otherwise your own
-    const theirs = this.mp.skyClock(dt, this.clock);
-    if (theirs != null) this.clock = theirs;
-    else if (settings.timeMode === 'cycle') this.clock = (this.clock + (dt * 24) / (60 * (settings.dayMinutes || 30))) % 24;
+    // a cinematic scene set at night: yours holds the hour it set (whoever's world it is); another player's, near
+    // you, gives you its hour too, and your own back after. Otherwise: in someone else's world, their clock; or yours
+    const sc = this._sceneNight();
+    if (sc === 'own') { /* (the scene put the clock where it wants it, and puts it back after) */ } else if (sc != null) {
+      if (!this._skyHeld) this._skyHeld = { clock: this.clock, at: performance.now() };
+      this.clock = sc;
+    } else {
+      if (this._skyHeld) { // (theirs is over: your own clock again, as far on as it would have gone)
+        const away = (performance.now() - this._skyHeld.at) / 1000;
+        this.clock = (this._skyHeld.clock + away * this._hourRate()) % 24;
+        this._skyHeld = null;
+      }
+      const theirs = this.mp.skyClock(dt, this.clock);
+      if (theirs != null) this.clock = theirs;
+      else if (settings.timeMode === 'cycle') this.clock = (this.clock + (dt * 24) / (60 * (settings.dayMinutes || 30))) % 24;
+    }
     const a = this.atmosphere;
     a.setHour(this.clock);
     // weather on top of the hour's light

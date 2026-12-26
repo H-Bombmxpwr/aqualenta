@@ -220,7 +220,9 @@ export class Multiplayer {
     const first = !this.sky;
     this.sky = { ...sky, got: performance.now() / 1000 };
     const W = this.g.weather, T = this.g.tide;
-    if (W.mode !== sky.wx) W.setMode(sky.wx);
+    // (not while you play a cinematic scene: it has its own weather, and puts the world's back after)
+    const inScene = this.g.scenes.some((s) => s.active && !s.watching);
+    if (W.mode !== sky.wx && !inScene) W.setMode(sky.wx);
     if (T.mode !== sky.tide) T.setMode(sky.tide);
     if (first) this.g.ui.toast('The sky, the weather and the tide follow the world’s opener now', 3000);
   }
@@ -269,7 +271,12 @@ export class Multiplayer {
       this.skyT -= dt;
       if (this.skyT <= 0) {
         this.skyT = SKY_EVERY;
-        this._send({ t: 'sky', sky: { clock: g.clock, cycle: settings.timeMode === 'cycle', dm: settings.dayMinutes || 30, wx: g.weather.kind, tide: g.tide.mode } });
+        // (playing a scene, the hour and weather it put you in are yours alone: the world keeps what you had, the
+        // clock running on from where it was)
+        const sc = g.scenes.find((s) => s.active && !s.watching && s.saved), S = sc && sc.saved, dm = settings.dayMinutes || 30;
+        const mode = S ? S.mode : settings.timeMode, cycle = mode === 'cycle';
+        const clock = S ? (S.clock + (cycle ? ((performance.now() - S.at) / 1000) * 24 / (60 * dm) : 0)) % 24 : g.clock;
+        this._send({ t: 'sky', sky: { clock, cycle, dm, wx: S ? S.weather.kind : g.weather.kind, tide: g.tide.mode } });
       }
     }
     this.whereT -= dt;

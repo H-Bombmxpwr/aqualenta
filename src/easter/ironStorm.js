@@ -121,7 +121,8 @@ export class IronStorm extends BoatScene {
     + '<div class="tut-b"><button data-v="yes" class="primary">Into the storm</button><button data-v="no">No, just watch</button></div>';
   get music() { return this.g.ironMusic; }
   // dusk going on dark (she went down at about ten past seven), in a full gale from the first moment
-  get setting() { return { clock: (this.g.atmosphere.night || 0) < 0.4 ? 19.4 : null, weather: 'storm', snap: true }; }
+  NIGHT = 19.4; // (the hour it plays at, for you and for players near it: core/game.js)
+  get setting() { return { clock: (this.g.atmosphere.night || 0) < 0.4 ? this.NIGHT : null, weather: 'storm', snap: true }; }
 
   plan() {
     const p = this.g.player, run = openRun(p);
