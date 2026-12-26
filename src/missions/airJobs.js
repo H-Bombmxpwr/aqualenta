@@ -280,7 +280,7 @@ export class AirJobs {
     this._drop(o, true);
     if (o.kind === 'rescue') {
       const boat = o.wreck || this._wreck(o.x, o.z);
-      this.job = { kind: 'rescue', stage: 'winch', target: { x: o.x, z: o.z }, boat, prog: 0, left: 300, t: 0 };
+      this.job = { kind: 'rescue', stage: 'winch', target: { x: o.x, z: o.z }, boat, prog: 0, left: 480, t: 0 };
       ui.toast('🚁 Mayday! Come down (E) over the boat, or beside it on the water, and hold still for the winch', 3600);
     } else if (o.kind === 'taxi') {
       this.job = { kind: 'taxi', stage: 'pickup', target: { x: o.x, z: o.z }, left: 240, t: 0 };
@@ -324,7 +324,7 @@ export class AirJobs {
           const pad = this._pad(player);
           j.stage = 'deliver';
           j.target = pad;
-          j.left = Math.max(j.left, 90 + Math.hypot(pad.x - player.x, pad.z - player.z) / 40);
+          j.left = Math.max(j.left, 180 + Math.hypot(pad.x - player.x, pad.z - player.z) / 25);
           this._padMesh(pad);
           ui.toast('🚑 Everyone’s aboard! Fly them to the hospital pad and land on it', 3200);
           this.h.audio.radioBlip(true);
@@ -409,8 +409,8 @@ export class AirJobs {
   }
 
   _pay(base, j) {
-    // a bonus for time to spare
-    return Math.round(base + (j.left != null ? Math.max(0, j.left) * 0.4 : 0));
+    // a bonus for time to spare (a rescue's clock is a generous one, so each second left is worth less)
+    return Math.round(base + (j.left != null ? Math.max(0, j.left) * (j.kind === 'rescue' ? 0.25 : 0.4) : 0));
   }
 
   _done(msg, base, j) {

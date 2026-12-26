@@ -67,7 +67,8 @@ earns three stars.
 
 Take the fireboat and, now and then, a building somewhere in the city catches fire. A flame on the map shows
 where. Get within range, turn on the cannons with {kbd}`E` (the bow one covers what's ahead, the stern one what's behind), with a clear line to the fire (the water stops at the first wall in its way), and keep the water on it until the smoke turns to
-steam. The quicker you put it out, the more it pays. A fire left too long burns out and pays nothing.
+steam. The quicker you put it out, the more it pays. You have over five minutes; after that another brigade takes it and
+the call is over (unless your water's on it: then you can finish).
 
 ## Salvage
 

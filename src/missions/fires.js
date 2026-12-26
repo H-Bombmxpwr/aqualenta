@@ -9,7 +9,7 @@ import { S, toGrid, toWorld } from '../world/layout.js';
 import { taxiStands } from './places.js';
 
 const FIRST = 14, GAP = [35, 70]; // s before the first fire, then between fires
-const LIMIT = 190; // s before the mainland brigade gets there first
+const LIMIT = 320; // s before the mainland brigade gets there first
 const HP = 1; // how much hosing a fresh fire takes (it grows while it burns)
 
 function glowTexture(inner, outer) {
@@ -114,9 +114,10 @@ export class Fires {
       f.hp = Math.min(2.2, f.hp + dt * 0.006); // left alone, it spreads
       f.hosed = Math.max(0, (f.hosed || 0) - dt);
       this.markers.push({ x: f.x, z: f.z, kind: 'fire' });
-      if (f.left <= 0) {
+      // out of time: the call's over (but not while your water's on it: then you may finish)
+      if (f.left <= 0 && !f.hosed) {
         this.audio.fail();
-        this.ui.toast(`The mainland fire brigade got to ${f.name} first`, 3000);
+        this.ui.toast(`Out of time: the mainland fire brigade got to ${f.name} first. Another call will come`, 3600);
         f.out = true;
         f.fade = 3;
       }

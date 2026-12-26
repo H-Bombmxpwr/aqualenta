@@ -634,6 +634,25 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['emergency calls: time enough to get there; the ambulance delivers late for half; a fire out of time is over', async (page) => {
+    await teleport(page, 'grand');
+    await page.ev(`(${G}.switchBoat('ambulance'), 1)`); await sleep(500);
+    const run = async (left) => JSON.parse(await page.ev(`(async () => { const g = ${G}, J = g.jobs, p = g.player; if (!J.dispatch(p, 'emergency')) return 'null';
+      const f = J.taxi, r = { pace: f.dist / f.total, full: Math.round(f.fare * (p.spec.fareMult || 1)) }; ${left === null ? '' : `f.time = ${left};`}
+      await new Promise((q) => setTimeout(q, 400)); r.on = J.taxi === f; r.sub = document.getElementById('job').textContent;
+      const was = J.earned; J._dropoff(p); r.paid = J.earned - was; return JSON.stringify(r); })()`));
+    const quick = await run(null), late = await run(-20);
+    ok(quick && quick.pace < 4 && quick.paid > quick.full, `an ambulance call should leave time for the canals’ bends, and pay a bonus: ${j(quick)}`);
+    ok(late.on && /half/.test(late.sub) && late.paid === Math.round(late.full / 2), `late, the patient should still be delivered, for half: ${j(late)}`);
+    await page.ev(`(${G}.switchBoat('fireboat'), 1)`); await sleep(500);
+    await page.ev(`(${G}.fires.timer = 0, 1)`);
+    await page.waitFor(() => page.ev(`!!${G}.fires.fire`), 12000, 'a fire to break out');
+    ok(await page.ev(`${G}.fires.fire.left > 300`), 'there should be over five minutes to get to it');
+    await page.ev(`(${G}.fires.fire.left = 0.1, ${G}.fires.fire.hosed = 0, 1)`);
+    await page.waitFor(() => page.ev(`!${G}.fires.fire && document.getElementById('job').classList.contains('hidden')`), 6000, 'the call to end, and its panel to go');
+    await reset(page);
+  }],
+
   ['the fireboat’s cannons: the water stops at a house front in its way, and flies clear over open water', async (page) => {
     await teleport(page, 'grand'); // (the city's main canal, houses along it: wherever the last check left off)
     await page.ev(`(${G}.switchBoat('fireboat'), 1)`); await sleep(800);

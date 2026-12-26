@@ -303,7 +303,7 @@ export class Jobs {
       this.ui.jobUpdate({
         title: f.kind === 'emergency' ? `🚑 Emergency: ${f.dest.name}` : f.kind === 'ferry' ? `🌊 Ferry to the passerelle, ${f.dest.name}` : `Taxi to ${f.dest.name}`,
         time: f.time, dist: d, bearing: Math.atan2(dx, dz) - player.heading, at: f.dest.water,
-        sub: f.kind === 'emergency' ? (f.time > 0 ? 'Hurry: the bonus runs out with the clock' : 'Late! Get there anyway')
+        sub: f.kind === 'emergency' ? (f.time > 0 ? `€${Math.round(f.fare * (player.spec.fareMult || 1))} + a bonus for speed; half once the clock runs out` : `Late: get there anyway, for half (€${this._fee(f, player)})`)
           : P ? P.sub(f.time == null || f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : 'Late: no tip')
             : f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : `Late: fare €${f.fare}, no tip`,
       });
@@ -381,7 +381,7 @@ export class Jobs {
   }
 
   // a fare from `from` to a stand 250-900 m away (computed from the seed, built or not).
-  // kind: taxi, or emergency (the ambulance: a tighter clock and a bigger fee)
+  // kind: taxi, or emergency (the ambulance: a bigger fee, half of it if you're late)
   _book(from, player, kind) {
     const cands = [];
     this._around(from.quay[0], from.quay[1], 12, (c) => {
@@ -395,7 +395,7 @@ export class Jobs {
     if (!cands.length) return false;
     const [dist, dest] = cands[Math.floor(Math.abs(Math.sin(from.quay[0] * 3.1 + this.t)) * cands.length) % cands.length];
     const emergency = kind === 'emergency';
-    const time = emergency ? Math.round(dist * 1.3 / 10 + 16) : Math.round(dist * 1.75 / 10 + 25);
+    const time = emergency ? Math.round(dist * 2.4 / 10 + 40) : Math.round(dist * 1.75 / 10 + 25);
     this.taxi = { kind, from, dest, dist, time, total: time, fare: emergency ? Math.round(18 + dist / 22) : kind === 'ferry' ? Math.round(12 + dist / 22) : Math.round(6 + dist / 40) };
     player.setPassenger(true);
     this.audio.chime(1);
@@ -464,11 +464,15 @@ export class Jobs {
     if (say) this._say(P, say);
   }
 
+  /** what a fare pays, tip aside: more in the taxi and the gondola (their quirks), and half for a patient brought in late */
+  _fee(f, player) {
+    return Math.round(f.fare * (player.spec.fareMult || 1) * (f.kind === 'emergency' && f.time <= 0 ? 0.5 : 1));
+  }
+
   _dropoff(player) {
     const f = this.taxi;
-    // the taxi's and the gondola's quirks: their fares pay more
     const mult = player.spec.fareMult || 1;
-    const fare = Math.round(f.fare * mult);
+    const fare = this._fee(f, player);
     const onTime = f.time == null || f.time > 0;
     let tip = f.time == null ? 0 : f.time > 0 ? Math.round((2 + (f.time / f.total) * f.fare * 0.8) * mult) : 0;
     let line = null;
@@ -483,7 +487,7 @@ export class Jobs {
     this.audio.fanfare(tip > 0);
     if (this.onFare) setTimeout(() => this.onFare(player), 4800); // (a word from the passenger, after the thanks)
     if (f.kind === 'ferry') this.ui.toast(`🌊 Dry feet at last! “Grazie mille!” €${fare}${tip ? ` + €${tip}` : ''} (€${this.earned} earned)`, 3800);
-    else if (f.kind === 'emergency') this.ui.toast(tip ? `Patient delivered in time! €${fare} + €${tip} bonus (€${this.earned} earned)` : `Patient delivered, but late. €${fare} (€${this.earned} earned)`, 3500);
+    else if (f.kind === 'emergency') this.ui.toast(tip ? `Patient delivered in time! €${fare} + €${tip} bonus (€${this.earned} earned)` : `Patient delivered, but late: half pay, €${fare} (€${this.earned} earned)`, 3500);
     else if (f.pax) this.ui.toast(`💬 ${f.pax.name}: “${line}” · Fare €${fare}${tip ? ` + €${tip} tip` : ', no tip'} (€${this.earned} earned)`, 4500);
     else this.ui.toast(tip ? `Fare €${fare} + €${tip} tip! (€${this.earned} earned)` : `Fare €${fare}. A bit late, no tip. (€${this.earned} earned)`, 3500);
   }
