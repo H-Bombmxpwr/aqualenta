@@ -1,0 +1,42 @@
+// The attractions' rings (src/attractions/): in every world, each has to be out on the water with room for a boat,
+// near its place; and there has to be one, with a trophy, at every kind of place with a bronze lion.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { sdfWorld, resetLayoutCache, toWorld } from '../../src/world/layout.js';
+import { setSeed } from '../../src/core/rng.js';
+import { regionSpots, resetRegions } from '../../src/world/regions/index.js';
+import { LIST } from '../../src/attractions/attractions.js';
+import { medalFor } from '../../src/attractions/game.js';
+import { TROPHIES } from '../../src/missions/achievements.js';
+
+test('every ring is on open water by its place, whatever the world', () => {
+  for (const seed of [0x715b8c74, 1, 99, 0xbeef]) {
+    setSeed(seed); resetLayoutCache(); resetRegions();
+    for (const K of LIST) {
+      if (!K.kind) continue; // (not at a region: checked in the smoke tests)
+      for (const reg of regionSpots(K.kind, 0, 0, 4).slice(0, 3)) {
+        const P = K.place(reg), [cx, cz] = toWorld(reg.cx, reg.cz), at = `${K.id} in ${seed.toString(16)}`;
+        assert.ok(Number.isFinite(P.h), `${at}: no heading`);
+        assert.ok(sdfWorld(P.x, P.z) > 4, `${at}: the ring is ${sdfWorld(P.x, P.z).toFixed(1)} m from land`);
+        assert.ok(Math.hypot(P.x - cx, P.z - cz) < reg.ext + 60, `${at}: the ring is ${Math.round(Math.hypot(P.x - cx, P.z - cz))} m off its place`);
+      }
+    }
+  }
+});
+
+test('every attraction has its trophy and a prompt', () => {
+  const ids = new Set(TROPHIES.map((a) => a.id));
+  for (const K of LIST) {
+    assert.ok(ids.has(K.id), `no trophy for ${K.id}`);
+    assert.ok(K.verb && /^[A-Z]/.test(K.verb), `${K.id} has no prompt`);
+  }
+  assert.equal(new Set(LIST.map((K) => K.id)).size, LIST.length);
+});
+
+test('medals: more is better, or less when the marks fall', () => {
+  assert.equal(medalFor(5, [10, 20, 30]), 0);
+  assert.equal(medalFor(20, [10, 20, 30]), 2);
+  assert.equal(medalFor(31, [10, 20, 30]), 3);
+  assert.equal(medalFor(61, [60, 50, 40]), 0);
+  assert.equal(medalFor(45, [60, 50, 40]), 2);
+});

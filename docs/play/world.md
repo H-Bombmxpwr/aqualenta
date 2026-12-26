@@ -52,7 +52,7 @@ close to one another. Herons, cormorants and jumping fish live out there.
 
 ## Regions
 
-Further out, the world grows thirteen kinds of **region**: places with a character of their own. Each one sits in
+Further out, the world grows fourteen kinds of **region**: places with a character of their own. Each one sits in
 water of its own that hugs its land and blends into the city around it. Now and then two regions sit side by
 side in shared water: a marsh beside the fish farms, or the port beside a shipyard. Two towns never pair up:
 each town stands on its own, with open water round it, and the three kinds of town are equally common.
@@ -71,6 +71,7 @@ each town stands on its own, with open water round it, and the three kinds of to
   <figure><img src="../_static/tp/grandBridge.jpg" alt="" /><figcaption>Grand bridge</figcaption></figure>
   <figure><img src="../_static/tp/deepTrench.jpg" alt="" /><figcaption>Deep trench</figcaption></figure>
   <figure><img src="../_static/tp/seaFortress.jpg" alt="" /><figcaption>Sea fortress</figcaption></figure>
+  <figure><img src="../_static/tp/oreDock.jpg" alt="" /><figcaption>Ore dock</figcaption></figure>
 </div>
 
 ### Towns
@@ -182,9 +183,26 @@ Sea fortress
     plane on its sign, a line of yellow buoys leading over to it, a gold ring on the water and a column of light
     over it (it's on the maps too). Dark green, long and slim with stubby wings,
     it runs down the runway and takes off. It flies at about 540 kn, and {kbd}`Shift` for full burn takes it to
-    about 780. Within 6 km of any sea fortress, {kbd}`E` flies you in to its runway, and once down and stopped
-    you're back in your boat at the berth. Further out, {kbd}`E` calls a carrier to land on, and then you drive
-    the carrier. A crash, or {kbd}`V`, puts you back in your boat at the berth.
+    about 1111. {kbd}`E` asks where to land: within 6 km of any sea fortress, on its runway, and once down and
+    stopped you're back in your boat at the berth; or on a carrier that comes to you, and then you drive the
+    carrier. The flight panel counts down to the touchdown. A crash puts you back in your boat at the berth, and
+    {kbd}`V` trades the plane for the seaplane, still flying, on the spot. The carrier's fighter can land on the
+    runway too.
+  - **The runway:** dead straight, and lit after dark: white lamps down its edges and centreline, green at the
+    near end, red at the far one.
+  - **Submarines:** two dark grey navy submarines lie moored in the inner harbour, along the outer wall.
+  - **No fishing** inside the walls.
+
+Ore dock
+: A steel dock 380 m long and as high as a house of eight floors, standing out into deep water on braced legs.
+  Red-brown pockets full of ore run its whole length, with a chute at the foot of each down both sides. On shore
+  there are heaps of ore, sidings, a brick engine shed and a water tower among firs, and a long trestle carries
+  the ore train up and out along the top. The lamps make a long string of lights over the water after dark.
+  - **Loading:** bring the barge in close alongside, in line with the dock (there's a gold line round the berth on
+    each side, and a mark on the maps), stop, and press {kbd}`E`. The chutes over the hold swing down and the ore
+    comes roaring in. A loaded barge carries heaps of it in place of her crates.
+  - **Selling:** with ore aboard, {kbd}`E` at the dock sells it: €600 for a full barge. The dock then needs five
+    minutes to fill its pockets again. Or tip the ore out: that pays nothing, but there's more straight away.
 
 ## Teleporting
 
@@ -194,7 +212,7 @@ The *Teleport* panel (top bar, left) jumps to the nearest place of any kind. It'
 - **City:** grand canal, campo, cathedral, covered bridge, boatyard.
 - **Towns:** fishing town, painted village, glassworks.
 - **Lagoon:** open water, lighthouse, salt marsh, fish farms, abandoned islands.
-- **Shores:** big island, barrier beach, walled shipyard, mainland port, river & locks, sea fortress.
+- **Shores:** big island, barrier beach, walled shipyard, mainland port, river & locks, sea fortress, ore dock.
 
 Each place has a picture. Pressing the same place again goes to the next one along. A jump costs **€150** from your
 purse (the same for **Teleport within 1.5 km** on a chart's guide panel). Every picture carries its price tag,

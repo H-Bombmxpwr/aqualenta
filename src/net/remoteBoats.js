@@ -124,7 +124,7 @@ export class RemoteBoat {
       o.vx *= fade; o.vz *= fade; o.x *= fade; o.z *= fade;
     }
     x += o.x; z += o.z;
-    if (Math.hypot(x - this.x, z - this.z) > 30) { this.vx = this.vz = this.yawRate = 0; } // (a teleport, not a speed)
+    if (Math.hypot(x - this.x, z - this.z) > 30 + b.speed * dt) { this.vx = this.vz = this.yawRate = 0; } // (a teleport, not a speed)
     else if (dt > 0) {
       // its velocity and spin, eased (frame-to-frame differences jitter), for the collisions
       const k = Math.min(1, dt * 12);

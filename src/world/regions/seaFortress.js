@@ -6,10 +6,11 @@
 // cannon still stand on the bastions. By the gate, a marked flight-line berth on the quay: stop in it and you can
 // take out the fortress's rocket plane.
 //
-// This file is the stone and brick (and the carrier's hull, solid to boats); what moves or is a ship or an
-// aircraft (the carrier itself, the parked and flying planes and helicopters, the searchlights, the flag and the
-// flight line) is life/fortressLife.js, near the fortress only, placed from fortressPlaces() below.
-import { frame, boxSdf, polySdf, buildPlanned, quaySlab, col, shade, GLOW, STONE, BRICK, IRON } from './kit.js';
+// This file is the stone and brick (and the hulls, solid to boats); what moves or is a ship or an aircraft (the
+// carrier itself, the two submarines moored along the outer wall, the parked and flying planes and helicopters, the
+// runway's lights, the searchlights, the flag and the flight line) is life/fortressLife.js, near the fortress only,
+// placed from fortressPlaces() below.
+import { frame, boxSdf, polySdf, segDist, buildPlanned, quaySlab, col, shade, GLOW, STONE, BRICK, IRON } from './kit.js';
 import { planYard, WATCH } from './fortressYard.js';
 import { toWorld, toGrid } from '../layout.js';
 
@@ -80,10 +81,51 @@ const HULL = (() => {
 const toCarrier = (F, wx, wz) => { const dx = wx - F.cx, dz = wz - F.cz; return [dx * F.c - dz * F.s, dx * F.s + dz * F.c]; };
 const fromCarrier = (F, x, z) => [F.cx + x * F.c + z * F.s, F.cz - x * F.s + z * F.c];
 function hull(r, gx, gz) {
-  const F = carrierFrame(r), [x, z] = toCarrier(F, ...toWorld(gx, gz));
+  const [wx, wz] = toWorld(gx, gz), [x, z] = toCarrier(carrierFrame(r), wx, wz);
   const box = boxSdf(x, z, CHB + 1, CHL + 1);
-  return box > 6 ? box : polySdf(HULL, x, z);
+  let d = box > 6 ? box : polySdf(HULL, x, z);
+  // and the two submarines along the outer wall: long ovals (their hulls taper to points)
+  for (const S of subBerths(r)) {
+    const dx = wx - S.x, dz = wz - S.z, s = Math.sin(S.h), c = Math.cos(S.h);
+    d = Math.min(d, segDist(dx * c - dz * s, dx * s + dz * c, 0, -44, 0, 44) - 5.4);
+  }
+  return d;
 }
+
+/** where the two military submarines lie, end to end along the harbour's outer wall: { x, z, h } in the world */
+const SUBS = [[4, -B + T + 9], [128, -B + T + 9]];
+function subBerths(r) {
+  if (r._subs) return r._subs;
+  const W = (u, v) => toWorld(...r.f.grid(u, v));
+  return (r._subs = SUBS.map(([u, v]) => { const [x, z] = W(u, v), a = W(u - 40, v), b = W(u + 40, v); return { x, z, h: Math.atan2(a[0] - b[0], a[1] - b[1]) }; })); // (bows to the gate)
+}
+
+// the runway: rigid in the world too (through the warp it bowed by 5 to 20 m, and its ends pointed up to 7 degrees
+// off it): the straight line that fits its middle line best. Its frame: u along it, v across, as the fortress's own
+function runwayFrame(r) {
+  if (r._runway) return r._runway;
+  const pts = [];
+  for (let u = -RL; u <= RL; u += 20) pts.push([u, ...toWorld(...r.f.grid(u, RV))]);
+  const cx = pts.reduce((s, p) => s + p[1], 0) / pts.length, cz = pts.reduce((s, p) => s + p[2], 0) / pts.length;
+  const sx = pts.reduce((s, p) => s + p[0] * p[1], 0), sz = pts.reduce((s, p) => s + p[0] * p[2], 0), L = Math.hypot(sx, sz);
+  const du = [sx / L, sz / L], [qx, qz] = toWorld(...r.f.grid(0, RV + 40));
+  const side = Math.sign((qx - cx) * -du[1] + (qz - cz) * du[0]), dv = [-du[1] * side, du[0] * side];
+  return (r._runway = {
+    h: Math.atan2(du[0], du[1]),
+    local: (u, v) => [cx + du[0] * u + dv[0] * (v - RV), cz + du[1] * u + dv[1] * (v - RV)],
+    uv: (x, z) => [(x - cx) * du[0] + (z - cz) * du[1], RV + (x - cx) * dv[0] + (z - cz) * dv[1]],
+  });
+}
+// its lamps after dark, [u, v, colour]: white down both edges and the middle, green across the near end, red across
+// the far one (life/fortressLife.js lights them, so they're seen from kilometres off)
+const LAMPS = (() => {
+  const L = [];
+  for (let u = -RL; u <= RL; u += 30) for (const sg of [-1, 1]) L.push([u, RV + sg * (RW + 1), 'white']);
+  for (let u = -RL + 45; u < RL - 30; u += 30) L.push([u, RV, 'white']);
+  for (let v = -RW + 3; v <= RW - 3; v += 4.75) { L.push([-RL - 2, RV + v, 'green']); L.push([RL + 2, RV + v, 'red']); }
+  return L;
+})();
+const LAMP_COL = { white: GLOW, green: col('#1fd860'), red: col('#ff2a1a') };
 
 function sdf(r, gx, gz) {
   const [u, v] = r.f.local(gx, gz);
@@ -108,10 +150,13 @@ export default {
   mapShapes(r) {
     if (r._shapes) return r._shapes;
     const f = r.f, box = (u0, u1, v0, v1) => [f.grid(u0, v0), f.grid(u1, v0), f.grid(u1, v1), f.grid(u0, v1)];
+    const run = runwayFrame(r), strip = (u, v) => toGrid(...run.local(u, v));
+    const sub = subBerths(r).map((S) => ({ poly: [[0, -50], [4.5, -30], [5.2, 25], [3, 44], [0, 50], [-3, 44], [-5.2, 25], [-4.5, -30]].map(([x, z]) => toGrid(S.x + x * Math.cos(S.h) + z * Math.sin(S.h), S.z - x * Math.sin(S.h) + z * Math.cos(S.h))), fill: '#3a4046' }));
     const F = carrierFrame(r), deck = [[-41, -188], [30, -188], [46, -40], [46, 40], [30, 150], [18, 190], [-14, 190], [-41, 120]];
     r._shapes = [
       { poly: box(-RL - 10, RL + 10, 66, RV + RW), fill: '#b9b0a0' }, // the apron and taxiways
-      { poly: box(-RL, RL, RV - RW, RV + RW), fill: '#5d5b57' }, // the runway
+      { poly: [strip(-RL, RV - RW), strip(RL, RV - RW), strip(RL, RV + RW), strip(-RL, RV + RW)], fill: '#5d5b57' }, // the runway
+      ...sub,
       ...HANGARS.map((u) => ({ poly: box(u - HW, u + HW, HV - HD, HV + HD), fill: '#5f8c75' })),
       { poly: box(-6, 6, 34, 46), fill: '#e4dccb' }, // the tower
       { poly: deck.map(([x, z]) => toGrid(...fromCarrier(F, x, z))), fill: '#6d747b', stroke: 'rgba(30,30,30,0.6)' },
@@ -141,12 +186,14 @@ export function fortressPlaces(r) {
   if (r._places) return r._places;
   const f = r.f, W = (u, v) => toWorld(...f.grid(u, v));
   const at = (u, v, du, dv) => { const [x, z] = W(u, v), [x1, z1] = W(u + du, v + dv); return { x, z, h: Math.atan2(x1 - x, z1 - z) }; };
-  const F = carrierFrame(r), y0 = QY;
+  const F = carrierFrame(r), run = runwayFrame(r), y0 = QY;
   r._places = {
     id: r.id, name: r.name, y: y0, pave: y0 + PAVE_Y,
     carrier: { x: F.cx, z: F.cz, h: F.yaw },
-    // the runway, along +u: its two ends, the threshold a plane takes off from and where one lands
-    runway: { a: at(-RL, RV, 1, 0), b: at(RL, RV, 1, 0), y: y0, half: RW, len: RL * 2 },
+    subs: subBerths(r),
+    // the runway's own straight frame, for all that flies from it: local(u, v) -> world, uv(x, z) back, h its heading
+    // (+u, the way planes take off and land), and its lamps
+    runway: { ...run, lamps: LAMPS.map(([u, v, c]) => { const [x, z] = run.local(u, v); return { x, z, c }; }) },
     stands: STANDS.map(([u, v]) => at(u, v, 0, -1)), // (nose to the hangar doors: they face the runway)
     pads: PADS.map(([u, v]) => at(u, v, 0, 1)),
     rocket: at(ROCKET[0], ROCKET[1], 0, 1),
@@ -156,7 +203,7 @@ export function fortressPlaces(r) {
     // the corner watch towers' lamps, and the hangars they look over (life/fortressGuard.js)
     watch: [[-A, -B], [A, -B], [-A, B], [A, B]].map(([u, v]) => ({ ...at(u, v, 0, -Math.sign(v)), y: WY + WATCH.lamp })),
     hangars: HANGARS.map((u) => ({ u, v: HV, hw: HW, hd: HD })),
-    // the fortress's own (u, v) frame, for the flights (fortressLife works out their paths in it)
+    // the fortress's own (u, v) frame, bent with the world as its walls are
     local: (u, v) => W(u, v), uv: (x, z) => f.local(...toGrid(x, z)),
     RV, RL, A, B, VQ,
   };
@@ -191,14 +238,40 @@ function plan(r) {
       push(cu, cv, (out) => { const [x, z] = f.grid(cu, cv); out.plain.obox(x, z, ux, uz, hl, hw, y - 0.08, y, c); });
     }
   };
-  lay(-RL - 10, RL + 10, 66, RV - RW, PAVE); // the apron and the taxiway to the runway
-  lay(-RL, RL, RV - RW, RV + RW, TARMAC); // the runway
-  // its markings: the centreline dashes, the threshold bars at each end, the touchdown blocks
-  for (let u = -RL + 60; u < RL - 60; u += 30) lay(u, u + 14, RV - 0.5, RV + 0.5, WHITE, QY + PAVE_Y + 0.1);
-  for (const sg of [-1, 1]) {
-    for (let k = -4; k <= 4; k++) lay(sg * (RL - 14) - 9, sg * (RL - 14) + 9, RV + k * 4.4 - 1.2, RV + k * 4.4 + 1.2, WHITE, QY + PAVE_Y + 0.1);
-    for (const dv of [-9, 9]) lay(sg * (RL - 70) - 15, sg * (RL - 70) + 15, RV + dv - 2, RV + dv + 2, WHITE, QY + PAVE_Y + 0.1);
+  // the runway: dead straight in the world, its corners worked back through the warp; and the apron, in tiles whose far
+  // edge follows it
+  const run = runwayFrame(r), onRun = (u, v) => toGrid(...run.local(u, v)), py = QY + PAVE_Y;
+  const flat = (P, c, y) => {
+    const x = (P[0][0] + P[2][0]) / 2, z = (P[0][1] + P[2][1]) / 2;
+    S.push({ x, z, build: (out) => out.plain.quad(...P.map(([gx, gz]) => [gx, y, gz]), c, [0, 1, 0]) });
+  };
+  const strip = (u0, u1, v0, v1, c, y = py + 0.1) => {
+    const n = Math.max(1, Math.ceil((u1 - u0) / 20)), d = (u1 - u0) / n;
+    for (let k = 0; k < n; k++) flat([onRun(u0 + k * d, v0), onRun(u0 + (k + 1) * d, v0), onRun(u0 + (k + 1) * d, v1), onRun(u0 + k * d, v1)], c, y);
+  };
+  for (let u = -RL - 10; u < RL + 10; u += 20) for (const [t0, t1] of [[0, 0.5], [0.5, 1]]) {
+    const at = (uu, t) => { const p = f.grid(uu, 66), q = onRun(uu, RV - RW); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
+    flat([at(u, t0), at(u + 20, t0), at(u + 20, t1), at(u, t1)], PAVE, py);
   }
+  strip(-RL, RL, RV - RW, RV, TARMAC, py); strip(-RL, RL, RV, RV + RW, TARMAC, py);
+  // its markings: the centreline dashes, the threshold bars at each end, the touchdown blocks, and the edge lines
+  for (let u = -RL + 60; u < RL - 60; u += 30) strip(u, u + 14, RV - 0.5, RV + 0.5, WHITE);
+  for (const sg of [-1, 1]) {
+    for (let k = -4; k <= 4; k++) strip(sg * (RL - 14) - 9, sg * (RL - 14) + 9, RV + k * 4.4 - 1.2, RV + k * 4.4 + 1.2, WHITE);
+    for (const dv of [-9, 9]) strip(sg * (RL - 70) - 15, sg * (RL - 70) + 15, RV + dv - 2, RV + dv + 2, WHITE);
+    strip(-RL, RL, RV + sg * (RW - 1) - 0.25, RV + sg * (RW - 1) + 0.25, WHITE);
+  }
+  for (const [u, v, c] of LAMPS) {
+    const [x, z] = onRun(u, v);
+    S.push({ x, z, build: (out) => out.glow.box(x - 0.18, py, z - 0.18, x + 0.18, py + (v === RV ? 0.12 : 0.4), z + 0.18, LAMP_COL[c]) });
+  }
+  // the submarines' moorings: bollards on the outer wall's quay, and a line out to each end of each hull
+  for (const [k, Sb] of subBerths(r).entries()) for (const e of [-34, -12, 12, 34]) push(SUBS[k][0] - e, -B + T - 1.2, (out) => {
+    const b = out.plain, [x, z] = f.grid(SUBS[k][0] - e, -B + T - 1.2), a = e * 0.9;
+    b.cyl(x, z, QY, QY + 0.8, 0.35, 0.3, 8, IRON);
+    const [hx, hz] = toGrid(Sb.x + Math.sin(Sb.h) * a, Sb.z + Math.cos(Sb.h) * a);
+    b.rod([x, QY + 0.6, z], [hx, 3.2, hz], 0.08, col('#3a3226'));
+  });
   // the helicopter pads: a white ring and an H; the stands' yellow lines
   for (const [pu, pv] of PADS) push(pu, pv, (out) => {
     const b = out.plain, [x, z] = f.grid(pu, pv), y = QY + PAVE_Y + 0.1;
@@ -397,6 +470,6 @@ function plan(r) {
 
   // the garrison's things and people, the watch towers, the berth's gantry and buoys (those on the move:
   // life/fortressGuard.js; no townspeople stroll in here)
-  planYard(push, { f, A, B, VQ, QY, WY, PAVE: QY + PAVE_Y, RV, RW, BERTH, HANGARS, yawU, yawV });
+  planYard(push, { f, A, B, VQ, QY, WY, PAVE: py, BERTH, HANGARS, yawU, yawV });
   return S;
 }

@@ -4,9 +4,9 @@ import { setSeed, getSeed } from '../core/rng.js';
 import { resetLayoutCache } from './layout.js';
 import { cellParts } from './cell.js';
 
-onmessage = ({ data: { seed, gen, a, b, detail } }) => {
+onmessage = ({ data: { seed, gen, a, b, detail, coat, paint } }) => {
   if (seed !== getSeed()) { setSeed(seed); resetLayoutCache(); }
-  const cell = cellParts(a, b, detail);
+  const cell = cellParts(a, b, detail, paint);
   // (the arrays are handed over, not copied)
-  postMessage({ gen, a, b, detail, cell }, cell.parts.flatMap((p) => Object.values(p.attrs).map(([array]) => array.buffer)));
+  postMessage({ gen, a, b, detail, coat, cell }, cell.parts.flatMap((p) => Object.values(p.attrs).map(([array]) => array.buffer)));
 };

@@ -109,7 +109,8 @@ function plan(r) {
         const cu = u0 + PU * (0.5 + rng()), cv = side < 0 ? v0 - 4 - 9 : v0 + 2 * PV + 4 + 9;
         const [x, z] = f.grid(cu, cv);
         const [hx, hz] = f.grid(cu, side < 0 ? v0 - 2 : v0 + 2 * PV + 2);
-        T.push({ x, z, build(out) {
+        const G = greatNet(r); // (room left for the one you work yourself)
+        if (Math.hypot(cu - G.u, cv - G.v + 9) > 38) T.push({ x, z, build(out) {
           const b = out.plain, net = col('#4a5a48');
           // the net: a square frame hung from a long boom, poles at the corners
           for (const [a, c] of [[-4, -4], [4, -4], [4, 4], [-4, 4]]) {
@@ -136,6 +137,13 @@ function plan(r) {
     }
   }
   return T;
+}
+
+/** the one great lift net you can work yourself (attractions/liftNet.js): by the sluice in the middle of a dike, over the
+ *  channel. In the farm's frame: u, v at the water's edge there, the channel toward -v */
+export function greatNet(r) {
+  for (const [iu, iv] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) if (inFarm(r, iu, iv)) return { u: iu * SU + CH / 2 + PU / 2, v: iv * SV + CH / 2 - DW };
+  return { u: CH / 2 + PU / 2, v: CH / 2 - DW };
 }
 
 export { PU as FARM_PU, PV as FARM_PV, CH as FARM_CH };

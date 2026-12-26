@@ -79,7 +79,7 @@ pushed back round the giant islands, where the far LOD takes over. Cells beyond 
 It's built in chunks of 8 × 8 cells, a chunk or two per frame. Where the full-detail cells are, the shader cuts
 a hole, so the two never overlap.
 
-In the planes (the rocket plane about 780 kn on full burn, a cell every fifth of a second) the full detail is only
+In the planes (the rocket plane about 1111 kn on full burn, a cell every eighth of a second) the full detail is only
 built 3 cells to each side of its path (`World.cap`, so `World.reach`; set in `core/game.js`), so the builder keeps up, and the fog
 stands back to 2.8 km (just inside the camera's 3 km) for the far scenery's houses out to the horizon.
 

@@ -183,7 +183,7 @@ export function setHeaps(g, levels) {
 // Three holds, laden to the hatches (about 26,000 tonnes of iron ore pellets, as the real ship carried on her
 // last run). E tips one hold's ore over the side in a red-brown torrent: lighter, she rides higher and runs
 // faster (~14 kn laden, ~18 kn empty). With all three empty, E loads her again and she settles back down.
-const HOLDS = 3, RISE = 0.45, POUR_T = 3.2; // m higher a hold, s a hold takes to go
+const HOLDS = 3, RISE = 0.45, POUR_T = 3.2, DOCK_T = 6; // m higher a hold, s a hold takes to go over the side, and at a dock
 const H0 = HATCH0, H1 = HATCH1;
 
 /** the ore going over the side: chunks off one hold's length, both sides, splashing in. Its own and other players' */
@@ -238,22 +238,35 @@ export class OrePour {
 export class OreDump {
   constructor(g, p) {
     this.g = g;
-    this.empty = 0; // holds emptied
+    this.empty = g.oreDock?.wait > 0 ? HOLDS : 0; // holds emptied (ore sold not long ago: none to come aboard with yet)
     this.pour = -1; this.pourT = 0; // the hold going over, and for how long yet
-    this.rise = 0;
+    this.dir = 0; this.part = 0; // at an ore dock (life/oreDockLife.js): 1 loading, -1 unloading, and how far into a hold
+    this.rise = RISE * this.empty;
     this.fx = new OrePour(g);
     this.heaps = oreHeaps(p.material); // (the cargo itself, going down as it pours)
     p.tilt.add(this.heaps);
   }
 
+  // ---- what an ore dock asks of a hold ----
+  worth = 1500; // €, full
+  span = [H0, H1]; // where along the ship it is
+  get full() { return this.levels.reduce((a, v) => a + v, 0) / HOLDS; }
+  get busy() { return this.dir !== 0 || this.pour >= 0; }
+  work(dir) { this.dir = dir; this.part = 0; }
+  /** the stretch of it being worked now */
+  get at() { const k = this.dir > 0 ? this.empty - 1 : this.empty, L = (H1 - H0) / HOLDS; return [H0 + k * L, H0 + (k + 1) * L]; }
+  tip() { this.trigger(); }
+
   get msg() {
-    return this.pour >= 0 ? '' : this.empty >= HOLDS ? 'E: load the ore again' : `E: ore over the side (hold ${this.empty + 1} of ${HOLDS})`;
+    return this.busy ? '' : this.empty >= HOLDS ? 'E: load the ore again' : `E: ore over the side (hold ${this.empty + 1} of ${HOLDS})`;
   }
 
   trigger() {
     const g = this.g;
-    if (this.pour >= 0) return;
+    if (this.busy) return;
     if (this.empty >= HOLDS) {
+      const s = g.oreDock.wait;
+      if (s > 0) return g.ui.toast(`The ore’s sold: more in ${g.oreDock.clock(s)}`, 2600);
       this.empty = 0;
       g.audio.bump(1.5);
       g.ui.toast('Laden again: 26,000 tonnes of iron ore pellets, and down she settles', 2600);
@@ -265,7 +278,7 @@ export class OreDump {
   }
 
   pre(dt, p, m) {
-    m.thrust *= 1 + 0.25 * (this.empty + (this.pour >= 0 ? 1 - this.pourT / POUR_T : 0)); // (v ~ sqrt(thrust): ~14 kn laden, ~18 empty)
+    m.thrust *= 1 + 0.25 * HOLDS * (1 - this.full); // (v ~ sqrt(thrust): ~14 kn laden, ~18 empty)
   }
 
   update(dt, p) {
@@ -274,7 +287,12 @@ export class OreDump {
       if (Math.random() < dt * 3) this.g.audio.splash(8);
       if (this.pourT <= 0) { this.empty++; this.pour = -1; }
     }
-    const want = RISE * (this.empty + (this.pour >= 0 ? 1 - this.pourT / POUR_T : 0));
+    if (this.dir) {
+      // at the dock, a hold at a time, so what's empty is always the first of them
+      if (this.dir > 0 ? this.empty <= 0 : this.empty >= HOLDS) this.dir = 0;
+      else if ((this.part += dt / DOCK_T) >= 1) { this.part = 0; this.empty -= this.dir; if (this.empty <= 0 || this.empty >= HOLDS) this.dir = 0; }
+    }
+    const want = RISE * HOLDS * (1 - this.full);
     this.rise += (want - this.rise) * Math.min(1, dt * 0.8);
     p.tilt.position.y += this.rise; // (after updateVisual set it this frame)
     this.fx.update(dt, p, this.pour, DECK + this.rise);
@@ -282,7 +300,10 @@ export class OreDump {
   }
 
   /** how full each hold is now (0..1): the heaps, here and for other players */
-  get levels() { return [0, 1, 2].map((i) => (i < this.empty ? 0 : i === this.pour ? this.pourT / POUR_T : 1)); }
+  get levels() {
+    return [0, 1, 2].map((i) => (i < this.empty ? (this.dir > 0 && i === this.empty - 1 ? this.part : 0)
+      : i === this.pour ? this.pourT / POUR_T : this.dir < 0 && i === this.empty ? 1 - this.part : 1));
+  }
 
   dispose() { this.fx.dispose(); this.heaps.removeFromParent(); }
 }

@@ -15,8 +15,11 @@ import { frame, buildPlanned, smooth, col, shade, WOOD, WOOD_DARK, IRON, GLOW } 
 const RIM = 55; // m: the rim's width, from where the floor starts down to where it is all the way down
 const DECK = 0.55; // the station's deck over the water
 const SU = 7, SV = 4.5; // the raft: half long, half wide
+/** the diving bell under the derrick: where on the raft, its rim's height at rest and the block's it hangs from (over
+ *  the water). The bell itself is attractions/divingBell.js: you can take it down */
+export const BELL = { u: 1.6, v: SV + 2.1, y: DECK + 2.3, block: DECK + 5.7 };
 const TAR = col('#2b241d'), PLANK = col('#8a6a48'), PLANK2 = col('#7a5c3e'), OCHRE = col('#c98a4b');
-const OXIDE = col('#8e4a32'), TILES = col('#9a4f36'), BRONZE = col('#8a6a3a'), BRASS = col('#b8913f');
+const OXIDE = col('#8e4a32'), TILES = col('#9a4f36'), BRASS = col('#b8913f');
 const ROPE = col('#b59a6a'), CHAIN = col('#3a3632'), CANVAS = col('#d8ccb0'), FLAG = col('#a8322a');
 
 /** the trench's own floor at grid point (gx, gz): m against the datum (0 outside, where the seabed is its own) */
@@ -137,22 +140,12 @@ function station(out, r, quality) {
       if (s < 0) rod(b, [H1 + 0.8, DECK + 0.9, v], [SU - 0.2, DECK + 0.9, v], 0.025, ROPE);
       else { rod(b, [H1 + 0.8, DECK + 0.9, v], [-0.3, DECK + 0.9, v], 0.025, ROPE); rod(b, [3.5, DECK + 0.9, v], [SU - 0.2, DECK + 0.9, v], 0.025, ROPE); }
     }
-    // the derrick: two timber sheerlegs leaning out over the side, a block at their head, the bell hung below
-    const hu = 1.6, hv = SV + 2.1, hy = DECK + 6.2;
+    // the derrick: two timber sheerlegs leaning out over the side, a block at their head for the bell
+    const hu = BELL.u, hv = BELL.v, hy = BELL.block + 0.5;
     for (const du of [-1.6, 1.6]) rod(b, [hu + du, DECK, SV - 0.6], [hu, hy, hv], 0.11, WOOD);
     rod(b, [hu, hy, hv], [hu, DECK, -0.6], 0.06, ROPE); // the backstay to a deck ring
     box(b, hu - 0.18, hy - 0.5, hv - 0.15, hu + 0.18, hy, hv + 0.15, IRON); // the block
-    const bellTop = DECK + 2.3;
-    rod(b, [hu, hy - 0.5, hv], [hu, bellTop + 1.45, hv], 0.03, ROPE);
-    const [bx, bz] = f.grid(su + hu, sv + hv);
-    b.cyl(bx, bz, bellTop, bellTop + 1.1, 0.95, 0.72, 12, BRONZE, { noTop: true });
-    b.dome(bx, bz, bellTop + 1.1, 0.72, BRONZE, 12, 3, 0.45);
-    b.cyl(bx, bz, bellTop - 0.08, bellTop + 0.06, 1.0, 1.0, 12, BRASS, { noTop: true }); // its rim
-    for (let k = 0; k < 4; k++) { // round ports of thick glass
-      const a = (k / 4) * 6.283 + 0.4, px = bx + Math.cos(a) * 0.86, pz = bz + Math.sin(a) * 0.86;
-      gl.cyl(px, pz, bellTop + 0.45, bellTop + 0.7, 0.12, 0.12, 6, col('#9fd6c8'));
-    }
-    // the hand-cranked air pump: a chest with a big flywheel each side, and the hose down to the bell
+    // the hand-cranked air pump: a chest with a big flywheel each side, and the hose to the side
     const pu = 4.2, pv = 1.6;
     box(b, pu - 0.6, DECK, pv - 0.4, pu + 0.6, DECK + 1.0, pv + 0.4, OXIDE, { top: BRASS });
     for (const s of [-1, 1]) {
@@ -165,7 +158,6 @@ function station(out, r, quality) {
       rod(b, [pu + R, cy, cv], [pu + R, cy, cv + s * 0.25], 0.03, WOOD); // the crank's handle
     }
     rod(b, [pu - 0.6, DECK + 0.5, pv], [hu + 0.4, DECK + 0.2, SV - 0.4], 0.05, col('#3d3a30'));
-    rod(b, [hu + 0.4, DECK + 0.2, SV - 0.4], [hu + 0.3, bellTop + 1.3, hv - 0.5], 0.05, col('#3d3a30'));
     // coils of rope, a sea chest, a diver's copper helmet on it, a canvas-covered heap
     for (const [u, v, rr] of [[2.2, -2.6, 0.6], [5.6, -2.9, 0.45]]) { const [cx, cz] = f.grid(su + u, sv + v); b.cyl(cx, cz, DECK, DECK + 0.32, rr, rr, 10, ROPE); }
     box(b, -1.2, DECK, -3.6, 0.2, DECK + 0.6, -2.7, WOOD_DARK, { top: shade(WOOD_DARK, 1.2) });

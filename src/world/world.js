@@ -51,6 +51,8 @@ export class World {
     this.queue = [];
     this.asked = new Set(); // cells the worker is on
     this.done = []; // ...and those it has finished, waiting to be put in the scene
+    this.paintOf = () => null; // the houses painted in a cell (attractions/housePaint.js): 'ci,cj' -> { house: [wall, shutters, door] }
+    this.repainted = new Map(); // 'ci,cj' -> times, so that one worked out before the last coat is done again
     this.gen = 0; // (goes up with every reset: what was asked for before it is thrown away)
     this._startWorker();
     this._initBeams();
@@ -298,7 +300,7 @@ export class World {
   }
 
   /** put a worked-out cell (cellParts) in the scene, in place of the one that stood there */
-  _place(ci, cj, detail, { data, parts }) {
+  _place(ci, cj, detail, { data, parts }, coat = this.repainted.get(`${ci},${cj}`) || 0) {
     const k = `${ci},${cj}`, old = this.cells.get(k);
     if (old) this._dispose(old);
     const meshes = [];
@@ -352,7 +354,7 @@ export class World {
     // painted lamplight, seen from afar after dark
     const lampGlow = lampGlowMesh(data.lampsW);
     if (lampGlow) { this.scene.add(lampGlow); trackLampGroup(lampGlow, true); }
-    const c = { ci, cj, meshes, beams, data, lampGlow, detail, shown: true };
+    const c = { ci, cj, meshes, beams, data, lampGlow, detail, coat, shown: true };
     // built hidden if it's past the fog: at speed the city ahead is built out there, and shown until the next
     // cull its buildings stand as flat fog-coloured shapes against the sky, then vanish, then come back (a blink)
     if (this._fog && !this._inSight(c, false)) this._setShown(c, false);
@@ -409,26 +411,26 @@ export class World {
     const t0 = performance.now();
     while (this.queue.length && performance.now() - t0 < budget) {
       const [, a, b] = this.queue.shift(), old = this.cells.get(`${a},${b}`), want = this._want(a, b, old);
-      if (old && old.detail === want) continue;
-      this._place(a, b, want, cellParts(a, b, want));
+      if (this._built(old, want)) continue;
+      this._place(a, b, want, cellParts(a, b, want, this.paintOf(`${a},${b}`)));
     }
   }
 
   /** the worker's finished cells into the scene, and the next few asked for */
   _stream() {
     for (let n = 0; this.done.length && n < PLACED;) {
-      const { a, b, detail, cell } = this.done.shift(), k = `${a},${b}`, old = this.cells.get(k);
+      const { a, b, detail, coat, cell } = this.done.shift(), k = `${a},${b}`, old = this.cells.get(k);
       this.asked.delete(k);
-      if ((old && old.detail === this._want(a, b, old)) || this._gone(a, b)) continue; // (built meanwhile by a jump, or left behind)
-      this._place(a, b, detail, cell);
-      if (this._want(a, b, this.cells.get(k)) !== detail) this.queue.push([0, a, b]); // (you came closer meanwhile)
+      if (this._built(old, this._want(a, b, old)) || this._gone(a, b)) continue; // (built meanwhile by a jump, or left behind)
+      this._place(a, b, detail, cell, coat);
+      if (!this._built(this.cells.get(k), this._want(a, b, this.cells.get(k)))) this.queue.push([0, a, b]); // (you came closer meanwhile, or painted)
       n++;
     }
     while (this.queue.length && this.asked.size < ASKED) {
       const [, a, b] = this.queue.shift(), k = `${a},${b}`, old = this.cells.get(k), detail = this._want(a, b, old);
-      if (this.asked.has(k) || (old && old.detail === detail) || this._gone(a, b)) continue;
+      if (this.asked.has(k) || this._built(old, detail) || this._gone(a, b)) continue;
       this.asked.add(k);
-      this.worker.postMessage({ seed: getSeed(), gen: this.gen, a, b, detail });
+      this.worker.postMessage({ seed: getSeed(), gen: this.gen, a, b, detail, coat: this.repainted.get(k) || 0, paint: this.paintOf(k) });
     }
   }
 
@@ -450,6 +452,17 @@ export class World {
     const d = this._off(a, b);
     if (c && c.detail > 0 && d <= LOD_R + LOD_KEEP) return c.detail; // keep what it has
     return this._detailAt(d);
+  }
+
+  /** does cell c stand as it should: at this detail, and with its last coat of paint? */
+  _built(c, detail) {
+    return !!c && c.detail === detail && c.coat === (this.repainted.get(`${c.ci},${c.cj}`) || 0);
+  }
+
+  /** a house in cell k ('ci,cj') has been painted: build the cell again, ahead of the rest */
+  repaint(k) {
+    this.repainted.set(k, (this.repainted.get(k) || 0) + 1);
+    this.queue.unshift([0, ...k.split(',').map(Number)]);
   }
 
   _setShown(c, on) {

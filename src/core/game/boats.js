@@ -23,7 +23,7 @@ export const boatsMethods = {
     if (!PLAYER_BOATS[type]) return;
     if (this.fishing) this.fishing.cancel(null);
     if (this.deliveries.job && type !== this.player.type) this.deliveries.cancel('Delivery cancelled: the crates stay with the old boat');
-    if (!PLAYER_BOATS[type].openWaterOnly && !PLAYER_BOATS[type].hidden) { // (a hidden boat is never your own boat)
+    if (!PLAYER_BOATS[type].openWaterOnly && !PLAYER_BOATS[type].hidden && !PLAYER_BOATS[type].loan) { // (a hidden boat, or an attraction's, is never your own boat)
       settings.boat = type;
       this.homeBoat = type;
       saveSettings();
@@ -52,6 +52,7 @@ export const boatsMethods = {
   /** no changing boats in a trial, solo or shared (its time belongs to one boat), nor while waiting for a shared
    * race to start (you'll be put in the starter's boat). true (and says so) when locked */
   boatLocked() {
+    if (this.attractions.on) { this.ui.toast('Leave this first (T): your boat’s waiting for you'); return true; }
     if (!this.trials.active && !this.race.pending) return false;
     this.ui.toast(this.trials.active ? 'No changing boats during a trial' : 'No changing boats: you’re waiting for a race');
     return true;
@@ -161,7 +162,7 @@ export const boatsMethods = {
         for (let k = 0; k < n; k++) { const t = (k / (n - 1) - 0.5) * 2 * m.segHalf; obs.push({ x: m.x + fx * t, z: m.z + fz * t, r: m.radius }); }
       }
     });
-    this.traffic.obstacles(p.x, p.z, obs);
+    if (!(p.lift < -8)) this.traffic.obstacles(p.x, p.z, obs); // (deep down, the boats passing overhead aren't in the way)
     for (const [lx, lz] of pts) {
       const x = p.x + rx * lx + fx * lz, z = p.z + rz * lx + fz * lz;
       if (sdf(x, z) < 0.15) return false;

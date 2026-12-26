@@ -165,8 +165,8 @@ export class CameraRig {
   _carry(boat, dt, look = false) {
     const f = this._from;
     let mx = f ? boat.x - f.x : 0, mz = f ? boat.z - f.z : 0;
-    // (a jump, or another subject: not a move to follow)
-    if (Math.hypot(mx, mz) > 30) { mx = (boat.vx || 0) * dt; mz = (boat.vz || 0) * dt; }
+    // (a jump, or another subject: not a move to follow. The rocket plane flat out really does go 28 m in a slow frame)
+    if (Math.hypot(mx, mz) > 30 + (boat.speed || 0) * dt) { mx = (boat.vx || 0) * dt; mz = (boat.vz || 0) * dt; }
     this.pos.x += mx; this.pos.z += mz;
     if (look) { this.look.x += mx; this.look.z += mz; }
   }

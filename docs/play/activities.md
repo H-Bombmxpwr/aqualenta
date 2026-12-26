@@ -104,6 +104,32 @@ out on the radio.
 
 Outside its hours a board tells you when it opens. Tap a board on the big map to see its job and hours.
 
+## Something to do at every famous place
+
+Every kind of place with a bronze lion has something of its own to do. Look for a gold ring on the water with a
+column of light over it; the maps mark it too. Stop in the ring and press {kbd}`E`. Your boat waits there while you
+play (or comes with you, where the game is played from it), {kbd}`T` leaves at any time, and each has its trophy.
+Best scores are kept. In a shared world the others see and hear you at it, and each of you plays your own game.
+
+| Place | What there is to do |
+| --- | --- |
+| Deep trench | **The diving bell.** You're at the winch. {kbd}`W` and {kbd}`S` lower and raise the bell, {kbd}`A` and {kbd}`D` set it swinging. Touch the relics on the wreck to take them, three to a trip, and wind it up before the air runs out. |
+| Great island | **Cable car and hang glider.** Ride up to the summit and jump off. {kbd}`A` and {kbd}`D` turn, {kbd}`W` dives, {kbd}`S` slows. The air rises over the slopes and wherever birds circle. Come down on the water by your boat. |
+| Barrier beach | **The jet ski.** A slalom round the buoys and over two breaking waves, against the clock. A missed gate costs three seconds, and a wave taken flat out gives one back. |
+| Glassworks | **Glassblowing.** Choose two colours, then blow ({kbd}`W`), draw ({kbd}`S`), move the hot spot ({kbd}`A`, {kbd}`D`) and spin ({kbd}`Shift`) the glass into any shape you like. What you make stands on the raft's shelf. |
+| Fishing town | **The trawler.** Shoot the net with {kbd}`E` and drag it slowly under the gulls. The fuller it is the harder it pulls; haul it before it tears, and sell the catch at the market's pontoon. |
+| Painted village | **House painting.** Take the brushes, stop by any house on the water and choose its walls, shutters and doors. The village keeps your colours in that world. |
+| Salt marsh | **The punt and the bird book.** Pole quietly up the creeks. Birds fly if you come fast or close. Raise the camera with {kbd}`E`, frame one and take its picture. |
+| Fish farms | **The great lift net.** Raise the sluice and the fish come out with the water. {kbd}`E` lifts the net: a small shoal now, or wait for a big one. |
+| Abandoned islands | **The ghost light.** After dark a pale light comes out over the water. Follow it from ruin to ruin and dig where it sinks. Each thing you find tells a little more of the story. |
+| Grand bridge | **The bungee jump.** Off one of the towers: dive with {kbd}`W`, spread out with {kbd}`S`, touch the water, and take the flag off the little boat going by beneath. |
+| Grand bridge | **The bridge keeper.** The middle of the bridge opens. {kbd}`W` shuts the gates and raises it for the tall ships, {kbd}`S` lowers it for the people. Keep neither waiting, or the grumbling loses you the job. |
+| Walled shipyard | **The giant's gun.** One of the old ship's guns still works. Lay it on targets towed across the basin and lead them: the ring shows where the ball will fall. |
+| Mainland port | **The gantry crane.** Load the coaster against the clock: crates off the wagons, into the hold. The load swings, and the neater you set it down the more it pays. |
+| River & locks | **The lock keeper.** Boats queue above and below. {kbd}`W` works the upper gates, {kbd}`S` the lower, {kbd}`E` fills or empties the chamber. The quicker they're through, the more they pay. |
+| Sea fortress | **The rocket plane,** from the berth on the quay. See [the sea fortress](world.md). |
+| Ore dock | **Loading ore** under the chutes, to sell or to dump. See [the ore dock](world.md). |
+
 ## Fishing
 
 Stop on open water and press {kbd}`J` to cast. Wait for a bite, strike, then reel the fish in. The catch is
@@ -120,16 +146,16 @@ The *Pescatore* trophy asks for five different kinds.
 ## Lions
 
 Collecting the lions is the game's long quest. The badge at the top-left corner of the minimap shows your
-collection (3/13, say); click it to open the trophy cabinet and the cartographer.
+collection (3/17, say); click it to open the trophy cabinet and the cartographer.
 
 <figure class="shot narrow"><img src="../_static/shots/panel-lead.webp" alt="The guidance panel: the lion, an arrow, the distance and its coordinate" loading="lazy" /><figcaption>Following a chart: arrow, distance and the coordinate it leads to</figcaption></figure>
 
-- **The sixteen bronze lions** (bronze, on grey stone) stand in every world (every seed), each with a name. Find one and it goes
+- **The seventeen bronze lions** (bronze, on grey stone) stand in every world (every seed), each with a name. Find one and it goes
   into your collection for good: find the salt-marsh lion in one world and it's yours in all of them.
   Each pays €25. Hover a lion in the cabinet to see where it stands.
-  - **Twelve region lions,** one for each kind of region with a shore: the salt marsh, the glassworks, the
+  - **Thirteen region lions,** one for each kind of region with a shore: the salt marsh, the glassworks, the
     fishing town, the painted village, the barrier beach, the walled shipyard, the abandoned islands, the fish
-    farms, the mainland port, the river and locks, the grand bridge and the sea fortress. Each rides aboard a little crimson-and-gilt boat of
+    farms, the mainland port, the river and locks, the grand bridge, the sea fortress and the ore dock. Each rides aboard a little crimson-and-gilt boat of
     its own, with a lantern and a pennant, moored just off the nearest region of its kind, usually
     4–8 km from the start, so you'll have to go exploring (or teleport there). Steer close by.
     The shipyard's is the exception: its boat is moored inside the giant old ship's flooded hold, so steer in
@@ -145,7 +171,7 @@ collection (3/13, say); click it to open the trophy cabinet and the cartographer
     from the foot of the diving station's anchor chain, so the arrow and the charts lead you to the station.
     Over it in a boat you're told it's down there and needs a submarine; dive deep beside the chain to reach it.
 - **The silver lion:** every world hides one silver lion of its own on a black obsidian plinth, worth €100.
-  It can take the form of any of the sixteen bronze lions, whichever the world picks: aboard a gilded boat
+  It can take the form of any of the seventeen bronze lions, whichever the world picks: aboard a gilded boat
   moored off one of the kinds of region (often a far-off one, 6–10 km out, since regions of a kind are few), on
   the floor of a far-off deep trench (dive to it in a submarine), up an island's slope (drive ashore in the duck boat), atop a tall column (fly past it in the seaplane) or up a
   narrow canal (only a gondolier sees it). If its kind can't be placed, it rides a small raft against a quay.
@@ -249,10 +275,11 @@ raised walkways for a fare. The *Tide planner* shows when the next acqua alta is
 
 <figure class="shot narrow"><img src="../_static/shots/panel-cabinet.webp" alt="The trophy cabinet, with the lions at the top" loading="lazy" /><figcaption>The trophy cabinet, with the lions at the top</figcaption></figure>
 
-The trophy cabinet (*Log → cup*) holds 28 medals in bronze, silver and gold. They cover:
+The trophy cabinet (*Log → cup*) holds nearly fifty medals in bronze, silver and gold. They cover:
 - **Work and play:** fares, deliveries, three-star parking, a trial gold, a regatta win.
 - **The police:** escaping a chase, and escaping at three stars.
 - **Exploring:** daily streaks, lions, distance, taking out every boat.
+- **Places:** one for the thing to do at each famous place.
 - **Driving:** a run through a storm, a long fan-boat drift, ten perfect gondola strokes, joining the festa.
 - **One secret.**
 

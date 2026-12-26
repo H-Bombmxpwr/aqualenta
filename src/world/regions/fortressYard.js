@@ -144,10 +144,10 @@ export function modelStanding(b, pose = 'attention', k = 0) {
 
 /**
  * The yard's things, into seaFortress.js's plan. push(u, v, build(out)) puts one on the cell it stands in; F: its
- * figures { f (its frame), A, B, VQ, QY, WY, PAVE (the apron's height), RW, RV, BERTH, HANGARS, yawU, yawV }.
+ * figures { f (its frame), A, B, VQ, QY, WY, PAVE (the apron's height), BERTH, HANGARS, yawU, yawV }.
  */
 export function planYard(push, F) {
-  const { f, A, B, VQ, QY, WY, PAVE, RV, RW, BERTH, HANGARS, yawU, yawV } = F;
+  const { f, A, B, VQ, QY, WY, PAVE, BERTH, HANGARS, yawU, yawV } = F;
   // a model at (u, v), turned from facing +v by `turn`
   const put = (u, v, y, turn, model) => push(u, v, (out) => { const [x, z] = f.grid(u, v); out.plain.withPlacement(x, y, z, yawV + turn, () => model(out.plain)); });
 
@@ -246,8 +246,6 @@ export function planYard(push, F) {
     const [x, z] = f.grid(u, v), top = buoy(out, x, z, { lit: true, big: true, tint: BUOY.yellow });
     out.glow.afloat(() => out.glow.box(x - 0.18, top, z - 0.18, x + 0.18, top + 0.36, z + 0.18, GLOW));
   });
-  // the edge of the runway: low lamps down both sides
-  for (let u = -290; u <= 290; u += 29) for (const sg of [-1, 1]) push(u, RV + sg * (RW + 1), (out) => { const [x, z] = f.grid(u, RV + sg * (RW + 1)); out.glow.box(x - 0.15, PAVE, z - 0.15, x + 0.15, PAVE + 0.35, z + 0.15, GLOW); });
   // the harbour side of the airfield: a painted line and copper-capped bollards where the quay meets the berth
   push(BERTH[0], VQ + 0.8, (out) => {
     const b = out.plain, [x, z] = f.grid(BERTH[0], VQ + 0.6);

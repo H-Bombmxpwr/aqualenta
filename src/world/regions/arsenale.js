@@ -759,4 +759,12 @@ function giantHold({ b, rr, tone, side }) {
   return flot;
 }
 
+/** the one gun still served aboard the giant (attractions/giantGuns.js): on the main deck between the main and mizzen shrouds,
+ *  firing over the rail on the side away from the breach. In world space: { x, z, y (the deck there, over the water), yaw (square
+ *  off the side), reach (m from the giant's middle) } */
+export function giantGun(r) {
+  const F = giantFrame(r), t = -0.24, sg = -F.side, x = sg * (gW(t) * gP(gSheer(t)) - 3), z = gZ(t, gSheer(t));
+  return { x: F.cx + x * F.c + z * F.s, z: F.cz - x * F.s + z * F.c, y: gDeck(t), yaw: F.yaw + sg * Math.PI / 2, reach: Math.abs(x) };
+}
+
 export { T as ARSENALE_WALL, GATE as ARSENALE_GATE };

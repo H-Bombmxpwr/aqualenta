@@ -26,7 +26,7 @@ export const hudMethods = {
     const delMsg = this.deliveries.update(dt, this.player, !this.trials.active, bumped);
     // stopped out on open water: a line over the side
     // (never from the big ships: no line reaches the water from up on their decks)
-    this._fishT = this._openWater && !BIG_SHIPS.includes(this.player.type) && !this.player.spec.noFish && !this._onDryLand() && !(this.player.lift < -0.5) && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
+    this._fishT = this._openWater && !this.fortress.inside(this.player.x, this.player.z) && !BIG_SHIPS.includes(this.player.type) && !this.player.spec.noFish && !this._onDryLand() && !(this.player.lift < -0.5) && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;
     this._canFish = this._fishT > 1.5;
     { // the top bar's live badges: a route set, a trial running, the quirk ready, today's daily still to do
       const q = QUIRKS[this.player.type], ap0 = this.abilities.prompt;
@@ -41,6 +41,7 @@ export const hudMethods = {
       this.ui.setSonar(!!(this.abilities.special && this.abilities.special.ping));
       document.getElementById('touch-chat').classList.toggle('hidden', !this.mp.on);
     }
+    if (this.attractions.on) return this.ui.setPrompt(this.attractions.on.hint || null);
     if (this.abilities.driftMsg) return this.ui.setPrompt(this.abilities.driftMsg);
     if (this.trials.active) return this.ui.setPrompt(null);
     // first-run shortcut hints come first: nothing else bumps them off the pill
@@ -56,6 +57,8 @@ export const hudMethods = {
     if (parkMsg) return this.ui.setPrompt(parkMsg);
     if (this.player.type === 'yacht') return this.ui.setPrompt(null); // the hidden yacht: no prompts at all
     if (this.fishing.active) return this.ui.setPrompt(null);
+    const play = this.attractions.prompt(this.player); // (in an attraction's gold ring: that before the fishing)
+    if (play) return this.ui.setPrompt(`${play.key ? key('E') : ''}${play.text}`, play.key ? 'ability' : null);
     if (this._festMsg) return this.ui.setPrompt(this._festMsg);
     if (this._canFish) return this.ui.setPrompt(`${key('J')}Cast a line`, 'fish');
     const ap = this.abilities.prompt;

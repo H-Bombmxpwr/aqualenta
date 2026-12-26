@@ -124,8 +124,9 @@ export function bridgePoint(b, a, w) {
  * { data: its gameplay data, parts: [{ key, attrs: { name: [array, itemSize] }, sphere: [x, y, z, r] }] }.
  * It touches nothing on the page, so the same code runs there and in the worker (cellWorker.js).
  */
-export function cellParts(ci, cj, detail) {
-  const data = buildCell(ci, cj, detail), parts = [];
+export function cellParts(ci, cj, detail, paint = null) {
+  const data = buildCell(ci, cj, detail, paint), parts = [];
+  delete data.paint;
   for (const key of ['facade', 'plain', 'glow', 'terrain', 'cloth', 'afloat']) {
     const b = data[key];
     delete data[key]; // (the builder's own lists are done with: only the finished arrays go on)
@@ -144,13 +145,14 @@ export function cellParts(ci, cj, detail) {
   return { data, parts };
 }
 
-function buildCell(ci, cj, quality) {
+function buildCell(ci, cj, quality, paint) {
   const facade = new MeshBuilder();
   const plain = new MeshBuilder();
   const glow = new MeshBuilder();
   const terrain = new MeshBuilder(); // single-sided ground (island hills)
   const out = {
     facade, plain, glow, terrain,
+    paint, fronts: [], // the coats of paint you've given its houses, and the houses you could (attractions/housePaint.js)
     walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], lamps: [], cafes: [], parking: [], loaders: [], piers: [],
     navLights: [], // channel markers that light up after dark and in fog: { g, y, kind: 'red'|'green'|'amber' }
     cloth: new MeshBuilder(), // washing hung out to dry: sways in the wind (uv.y = how far below the line)
@@ -297,6 +299,7 @@ function buildCell(ci, cj, quality) {
         else building(out, rng, corners, NRM[s], {
           base,
           frontDetails: side.canal || side.openBeyond,
+          paintable: town?.paintable && side.canal,
           quality,
           ...opts,
         });
@@ -734,6 +737,34 @@ function towerHouses(out, rng, x0, x1, z0, z1, quality) {
   }
 }
 
+/** a house you've painted: its shutters and doors in their own colours, as slatted boards laid over the ones drawn in the
+ *  facade's texture (the numbers are that texture's, 256 to a bay and 256 to a floor: textures.js) */
+function joinery(b, A, B, n, o, bays, [, shutters, door]) {
+  const len = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len, bay = len / bays;
+  const board = (k, u0, u1, y0, y1, off, c) => {
+    const at = (u, y) => [A[0] + ux * bay * (k + u / 256) + n[0] * off, y, A[1] + uz * bay * (k + u / 256) + n[1] * off];
+    b.quad(at(u0, y0), at(u1, y0), at(u1, y1), at(u0, y1), c, [n[0], 0, n[1]]);
+  };
+  if (shutters) {
+    const c = col(shutters), slat = shade(c, 0.72), [pairs, t, u] = o.style === 1 ? [[[48, 87], [169, 208]], 78, 201] : [[[91, 128], [167, 204]], 69, 191];
+    for (let fl = 1; fl < o.floors; fl++) {
+      const y1 = SLAB_TOP + GROUND_H + fl * FLOOR_H, Y = (v) => y1 - (v / 256) * FLOOR_H;
+      for (let k = 0; k < bays; k++) for (const [a, d] of pairs) {
+        board(k, a, d, Y(u), Y(t), 0.13, c);
+        for (let q = 0; q < 6; q++) { const v = t + ((u - t) * (q + 0.6)) / 6; board(k, a + 4, d - 4, Y(v + 5), Y(v), 0.15, slat); }
+      }
+    }
+  }
+  if (door) {
+    // (on a quay the ground floor's texture is cut off a little at the foot)
+    const c = col(door), y1 = SLAB_TOP + GROUND_H, h = (y1 - o.base) / (o.base > 0 ? 210 : 256), foot = Math.max(o.base, y1 - 246 * h);
+    for (let k = 0; k < bays; k++) {
+      board(k, 100, 156, foot, y1 - 153 * h, 0.05, c);
+      for (const [a, d] of [[106, 125], [131, 150]]) board(k, a, d, foot + 0.15, y1 - 162 * h, 0.07, shade(c, 0.76));
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Building: corners c0..c3 in grid space (c0->c1 is the front facade, front
 // normal nf). Floors are textured quads; roof, cornice, chimneys in plain.
@@ -746,7 +777,7 @@ function building(out, _rng, c, nf, o) {
   const k0 = Math.round(c[0][0] * 8), k1 = Math.round(c[0][1] * 8), k2 = Math.round(c[2][0] * 8), k3 = Math.round(c[2][1] * 8);
   const rng = rngFrom(k0, k1, k2, k3), drng = rngFrom(k0 + 1, k1, k2, k3 ^ 0x5bd1), irng = rngFrom(k0 + 3, k1, k2, k3 ^ 0x1e1e);
   const { facade, plain } = out;
-  const tint = o.color;
+  const coat = out.paint?.[`${k0},${k1}`], tint = coat?.[0] ? col(coat[0]) : o.color;
   const base = o.base;
   const top = SLAB_TOP + GROUND_H + (o.floors - 1) * FLOOR_H;
   const edges = [[c[0], c[1]], [c[1], c[2]], [c[2], c[3]], [c[3], c[0]]];
@@ -777,6 +808,10 @@ function building(out, _rng, c, nf, o) {
           [[bays * t0, v0], [bays * t1, v0], [bays * t1, v1], [bays * t0, v1]],
         );
       }
+    }
+    if (isFront && o.paintable) {
+      out.fronts.push({ id: `${k0},${k1}`, a: A, b: B, n: nf, top });
+      if (coat) joinery(plain, A, B, nf, o, bays, coat);
     }
     // ivy up a wall here and there (its own rng: the same walls at every level of detail)
     if (irng() < 0.14 && len > 3) {

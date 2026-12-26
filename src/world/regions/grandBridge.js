@@ -12,10 +12,11 @@ import { frame, boxSdf, buildPlanned, rngFor, quaySlab, col, shade, mix, IRON, G
 const ISTRIA = col('#e9e1cf'), PAVING = col('#a89a84'), GRAVEL = col('#d6c7a6'), BRICK = col('#b0664a');
 const TILES = col('#9a4f36'), HEDGE = col('#4f6a36'), WATERC = col('#5f8ea0'), BRONZE = col('#6f6a4e');
 const HOUSES = ['#e9c98f', '#e3a77a', '#efe2c6', '#d98f6f', '#f1d8a8', '#c97b5a', '#e8cfa0', '#dcb88e'].map(col);
-const BW = 7; // the deck's half width
+export const BW = 7; // the deck's half width
 const H = 19.5; // the deck at the crown, above the water
 const WQ = 300, HQ = 200; // a quarter's land: this deep (u) from its quay, this half wide (v)
 const SLAB = 1.4; // the paving's top
+export const LEAF = 17; // the middle of the suspended span opens for tall ships: two leaves, each this long (drawn and worked by attractions/bridgeKeeper.js)
 const G0 = 34, G1 = 200, GV = 90; // the garden courtyard: from u = L + G0 to L + G1, half wide GV
 
 /** the deck's top at u (it comes down to the paving at ±E) */
@@ -380,7 +381,7 @@ function plan(r) {
     T.push({ x, z, build(out) {
       const b = out.plain;
       b.withPlacement(x, 0, z, yawU, () => {
-        if (sp.main) { deck(b, uc, -SL / 2, SL / 2, true); return; }
+        if (sp.main) { for (const sg of [-1, 1]) deck(b, uc, sg > 0 ? LEAF : -SL / 2, sg > 0 ? SL / 2 : -LEAF, true); return; }
         // a round stone arch springing near the water, brick soffit, Istrian ring, stone spandrels
         const m = 18, spring = 1.0, crown = Ya(uc) - 2.2;
         const z0 = -SL / 2 + (sp.ua <= -r.L + 0.1 ? 0 : 2.4), z1 = SL / 2 - (sp.ub >= r.L - 0.1 ? 0 : 2.4);
@@ -397,9 +398,12 @@ function plan(r) {
         deck(b, uc, -SL / 2, SL / 2, false);
       });
       // people walking over: the deck as a path that climbs and falls with it
-      const pts = [];
-      for (let q = 0; q <= 10; q++) { const u = sp.ua + (q / 10) * SL, [gx, gz] = f.grid(u, 0); pts.push([gx, gz, deckY(r, u)]); }
-      out.walkPaths.push({ type: 'poly', pts, w: BW - 1.2 });
+      // (on the span that opens, up to the leaves on either side: over them they go when the keeper lets them)
+      for (const [ua, ub] of sp.main ? [[sp.ua, -LEAF - 5], [LEAF + 5, sp.ub]] : [[sp.ua, sp.ub]]) {
+        const pts = [];
+        for (let q = 0; q <= 10; q++) { const u = ua + (q / 10) * (ub - ua), [gx, gz] = f.grid(u, 0); pts.push([gx, gz, deckY(r, u)]); }
+        out.walkPaths.push({ type: 'poly', pts, w: BW - 1.2 });
+      }
     } });
   }
   // the supports
@@ -464,20 +468,22 @@ function plan(r) {
       T.push({ x: lx, z: lz, build(out) { out.glow.box(lx - 0.25, yp + 4.9, lz - 0.25, lx + 0.25, yp + 5.5, lz + 0.25, GLOW); } });
     }
   });
-  // the chains: over the towers in a hanging curve across the main span, and down to anchor blocks on the
+  // the chains: over the towers and down in a curve to the hinges of the opening leaves, and to anchor blocks on the
   // deck beyond each tower; hangers every 6 m carry the suspended deck. Built in short pieces (each its cell)
   {
     const towers = LAY.sup.filter((p) => p.tower).map((p) => p.u).sort((a, b) => a - b);
-    const ut = towers[1], TT = LAY.T - 0.2, low = Ya(0) + 2.4, cx = BW + 2.2;
+    const ut = towers[1], TT = LAY.T - 0.2, low = Ya(LEAF) + 1.4, cx = BW + 2.2;
     const chainY = (u) => {
       const a = Math.abs(u);
-      if (a <= ut) return low + (TT - low) * (a / ut) ** 2;
+      if (a <= ut) return low + (TT - low) * (Math.max(0, a - LEAF) / (ut - LEAF)) ** 2; // (down to the deck at the leaves' hinges, so nothing hangs over the opening)
       const ua = ut + 70; // the back span, straight down to the anchor on the deck
       return TT + (Ya(ua) + 1.2 - TT) * Math.min(1, (a - ut) / (ua - ut));
     };
     const ends = ut + 70;
-    for (let u0 = -ends; u0 < ends - 0.1; u0 += 12) {
-      const u1 = Math.min(ends, u0 + 12), um = (u0 + u1) / 2, [x, z] = f.grid(um, 0);
+    const pieces = [];
+    for (let a = LEAF; a < ends - 0.1; a += 12) { const c = Math.min(ends, a + 12); pieces.push([-c, -a], [a, c]); }
+    for (const [u0, u1] of pieces) {
+      const um = (u0 + u1) / 2, [x, z] = f.grid(um, 0);
       T.push({ x, z, build(out) {
         const b = out.plain;
         for (const sx of [-1, 1]) {

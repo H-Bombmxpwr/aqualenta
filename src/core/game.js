@@ -37,6 +37,8 @@ import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../boats/playerBoats.js';
 import { Abilities } from '../boats/abilities.js';
 import { CarrierDeck } from '../boats/carrier.js';
 import { FortressLife } from '../life/fortressLife.js';
+import { OreDockLife } from '../life/oreDockLife.js';
+import { Attractions } from '../attractions/attractions.js';
 import { Trials, TRIALS, TRIAL_ORDER } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
@@ -514,6 +516,8 @@ export class Game {
     this.abilities = new Abilities(this);
     this.carrierDeck = new CarrierDeck(this); // (the carrier left behind while you fly its fighter)
     this.fortress = new FortressLife(this); // (the sea fortress near you: its flights, flag and lights, and the rocket plane's flight line)
+    this.oreDock = new OreDockLife(this); // (the ore dock near you: its chutes, its train and the loading)
+    this.attractions = new Attractions(this); // (something to play at each of the other places with a bronze lion)
     this.abilities.onBoat(this.player);
     this.homeBoat = settings.boat;
     this.ui.setReady(false);
@@ -588,6 +592,7 @@ export class Game {
 
   regenerate(seed) {
     this._tpHistory = null; // a new city: teleport spots start fresh
+    this.attractions.clear();
     this.trials.cancel(null);
     this.ui.hideResult();
     setSeed(seed);
@@ -804,6 +809,7 @@ export class Game {
     if (!this.started || !DAILY_EVENTS[event]) return;
     this.ui.closeMenu();
     this.ui.hideResult();
+    this.attractions.stop('teleport');
     this.trials.cancel(null);
     this.deliveries.cancel(null);
     this.jobs.cancelTaxi(null, this.player);
@@ -1301,7 +1307,9 @@ export class Game {
     }
     p.unlimitedBoost = !this.trials.active;
     if (p.unlimitedBoost) p.boost = 1;
-    if (this.cutscene) { ctrl.throttle = 0; ctrl.steer = 0; ctrl.boost = false; }
+    const held = this.attractions.on?.hold; // (a game at an attraction has the controls: attractions/)
+    if (this.cutscene || held) { ctrl.throttle = 0; ctrl.steer = 0; ctrl.boost = false; }
+    if (held) this.attractions.moor(p, STEP);
     p.step(STEP, this.abilities.preStep(STEP, p, ctrl));
     this.mp.step(STEP, p); // (another player's boat: knocked like any other)
     this.deepSubs.step(STEP, p);
@@ -1513,6 +1521,8 @@ export class Game {
       this.heliEscorts.update(dt, this.player, this.abilities.special && this.abilities.special.flying, this.atmosphere.night || 0);
       this.carrierDeck.update(dt);
       this.fortress.update(dt, { player: this.player, clock: this.clock, night: this.atmosphere.night || 0 });
+      this.oreDock.update(dt, { player: this.player, night: this.atmosphere.night || 0 });
+      this.attractions.update(dt);
       {
         // wakes reaching the moored boats, the traffic and you
         const P = this.player, src = (this._waveSrc ||= []);
@@ -1603,11 +1613,12 @@ export class Game {
     // without the city's worker the cells are built here, so many ms a frame. Flying at 200 kn the city goes by a
     // cell every two thirds of a second: double time, so it keeps up
     const fast = this.player.speed > 45 ? 2 : 1;
-    // a plane goes by a cell in a fifth of a second: the full detail only close round it, so the builder
+    // a plane goes by a cell in as little as an eighth of a second: the full detail only close round it, so the builder
     // keeps up, and the far scenery's blocks of houses carry the city out to the fog (pushed well back, below)
     const cap = PLANES.includes(this.player.type) ? 3 : Infinity;
     if (cap !== this.world.cap) { this.world.cap = cap; this.world.center = [NaN, NaN]; } // (queue it all again)
-    this.world.update(this.player.x, this.player.z, this.started ? 5 * fast : 12, this.player.vx, this.player.vz);
+    const here = this.attractions.focus || this.player; // (a hang glider's away from its boat: attractions/)
+    this.world.update(here.x, here.z, this.started ? 5 * fast : 12, here.vx, here.vz);
     if (!this.started) {
       const pct = this.world.loading;
       this.ui.setLoading(pct ? `Building the city… ${pct}` : '');
@@ -1634,6 +1645,7 @@ export class Game {
     this.rig.holdOrbit = this._fishHold;
     if (this.photo.active) this.photo.update(dt);
     else if (this.cutscene) this.cutscene.camera(dt);
+    else if (this.attractions.on?.hold) this.attractions.on.camera(this.camera, this.ui.menuOpen && !this._shared ? 0 : dt);
     else { const cdt = this.ui.menuOpen && !this._shared ? 0 : dt; this.rig.update(cdt, this._cineSubject(this._viewBody(), cdt), this.autopilot.enabled ? this.autopilot.path : null); } // (a menu holds the camera still too, playing alone)
     // on the title the autopilot cruises on: on a camera cut, bring it quietly back near the start if it has
     // wandered off, so you begin near 0, 0 (in whichever world is showing) without a jump when you press start
@@ -1644,18 +1656,18 @@ export class Game {
     this.mp.update(dt);
     this.deepSubs.update(dt);
     this._timeOfDay(paused ? 0 : dt);
-    this.atmosphere.update(paused ? 0 : dt, this.camera, this.player); // (a menu stops the clouds)
+    this.atmosphere.update(paused ? 0 : dt, this.camera, here); // (a menu stops the clouds)
     {
       // around the giant islands the air clears: push the fog right back and
       // fill the distance with low-detail scenery
-      const [pgx, pgz] = toGrid(this.player.x, this.player.z);
+      const [pgx, pgz] = toGrid(here.x, here.z);
       const base = this.atmosphere.baseFog;
       let far = nearGiant(pgx, pgz, 900) ? Math.max(base, 1500) : base;
       // aboard the 380 m carrier the fog stands well back, or it swallows the far end of your own ship
       if (this.player.type === 'carrier') far = Math.max(far, 1600);
       // up in the seaplane: the view opens out with height (to ~2 km at cruise), the far scenery filling in
       // the lagoons, islands and city beyond. Only in clear air, though: in fog or a storm you fly in it, blind
-      const alt = this.player.noWalls ? this.player.lift || 0 : 0;
+      const alt = here !== this.player ? here.lift : this.player.noWalls ? this.player.lift || 0 : 0;
       if (alt > 8) far = Math.max(far, base + (Math.min(2100, base + alt * 17) - base) * this.weather.clearAir);
       // (the planes: further still, near the camera's 3 km reach, for the whole city spread out below)
       if (PLANES.includes(this.player.type) && alt > 8) far = Math.max(far, base + (2800 - base) * this.weather.clearAir);

@@ -6,6 +6,7 @@ import { wind, windNow, turnWind, changeWind } from '../../environment/wind.js';
 import { PLAYER_BOATS, BOAT_ORDER, BIG_SHIPS } from '../../boats/playerBoats.js';
 import { QUIRKS } from '../../boats/abilities.js';
 import { SUBS } from '../../boats/submarine.js';
+import { PLANES } from '../../boats/jet.js';
 import { seabedDepth } from '../../world/below/seabed.js';
 import { TIDE } from '../../environment/tide.js';
 
@@ -24,6 +25,7 @@ export const actionsMethods = {
       if (a === 'cycleBoat') this.cutscene.finish();
       if (!['menu', 'pause', 'fullscreen', 'mute', 'cycleBoat'].includes(a)) return;
     }
+    if (this.attractions.action(a)) return; // (a game at an attraction: E is its button, T or Esc leaves it)
     if (['cycleBoat', 'favBoat', 'barge', 'party'].includes(a) && this.boatLocked()) return;
     switch (a) {
       case 'accept':
@@ -94,16 +96,17 @@ export const actionsMethods = {
       }
       case 'cycleBoat': {
         const S = this.abilities.special;
-        // in the rocket plane, V takes you back to your boat at the flight line it came from (life/fortressLife.js)
-        if (this.player.type === 'rocket' && S) { this.fortress.flightLine.home(this.player, 'back'); break; }
-        // in the fighter, V trades it for the seaplane (the helicopter if the seaplane's off in your V list),
-        // still flying: one way, as the carrier goes too (carrier.js drops it once you're out of the plane)
-        if (this.player.type === 'jet' && S && (S.phase === 'fly' || S.phase === 'land')) {
+        // in the fighter or the rocket plane, V trades it for the seaplane (the helicopter if the seaplane's off in
+        // your V list), still flying, right where you are: one way, as the carrier goes too (carrier.js drops it once
+        // you're out of the plane)
+        if (PLANES.includes(this.player.type) && S) {
+          if (S.phase !== 'fly' && S.phase !== 'land') { this.ui.toast(S.phase === 'wire' ? 'Wait until it stops' : 'Take off first'); break; }
+          const from = this.player.type === 'jet' ? 'the fighter' : 'the rocket plane', gone = this.carrierDeck.base ? 'the carrier\'s gone, and ' : '';
           const next = (settings.skipBoats || []).includes('seaplane') && !(settings.skipBoats || []).includes('heli') ? 'heli' : 'seaplane';
           const p = this.player, v = Math.hypot(p.vx, p.vz), top = 100; // m/s: about the seaplane's best
           if (v > top) { p.vx *= top / v; p.vz *= top / v; }
           this.setBoat(next);
-          this.ui.toast(`${PLAYER_BOATS[next].name} · the carrier's gone, and there's no going back to the fighter`, 3200);
+          this.ui.toast(`${PLAYER_BOATS[next].name} · ${gone}there's no going back to ${from}`, 3200);
           break;
         }
         // in the air, V swaps between the two fliers, still flying
@@ -222,6 +225,7 @@ export const actionsMethods = {
         if (this.trials.active) break;
         if (BIG_SHIPS.includes(p.type) || p.spec.noFish) this.ui.toast('No fishing from the big ships: take a smaller boat (V)');
         else if (this._onDryLand()) this.ui.toast('🎣 Not on dry land: fishing is from the water');
+        else if (this.fortress.inside(p.x, p.z)) this.ui.toast('No fishing inside the fortress');
         else if (!this._openWater) this.ui.toast('🎣 Fishing is out on open water, away from the canals');
         else if (p.speed > 0.8) this.ui.toast('🎣 Stop the boat to cast a line');
         else if (this.jobs.taxi) this.ui.toast('🎣 Not with a passenger aboard');

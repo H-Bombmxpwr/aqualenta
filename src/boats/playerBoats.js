@@ -25,6 +25,7 @@ import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
 import { modelCarrier, CARRIER, carrierGlow } from './carrierModel.js';
 import { modelRocketPlane, modelJet, JET } from './jet.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
+import { VEHICLES } from '../attractions/vehicles.js';
 
 const hullPts = (hl, hw) => [
   [0, hl], [hw * 0.58, hl * 0.72], [-hw * 0.58, hl * 0.72], [hw, hl * 0.2], [-hw, hl * 0.2],
@@ -505,6 +506,7 @@ PLAYER_BOATS.jet = {
     return {
       sternZ: -7.5, gunwale: 2.4, deckY: 2.4, noOutboard: true, searchlight: [0, 1.5, 6.2],
       driver: [0, 1.9, 2.4], eye: [0, 3.4, 3.4], // (you: in the bubble canopy, just ahead of the pilot's head)
+      sideLights: [4.72, 2.2, -3.1], sternLight: [0, 5.45, -7.1], // (on the wingtips, and the top of the fin)
     };
   },
   thrust: 5, linDrag: 0.04, quadDrag: dragFor(60, 5, 0.04), spool: 1.2, latDrag: 1.6, turn: 0.6, response: 2.8, speedDamp: 0, // (it turns tighter than the rocket plane)
@@ -524,12 +526,16 @@ PLAYER_BOATS.rocket = {
     return {
       sternZ: -7.5, gunwale: 2.4, deckY: 2.4, noOutboard: true, searchlight: [0, 1.3, 5.2],
       driver: [0, 1.9, 3.7], eye: [0, 3.3, 4.7], // (you: in the canopy, just ahead of the pilot's head, over the nose)
+      sideLights: [3.4, 2.05, -2.1], sternLight: [0, 4.8, -7.2], // (on the wingtips, and the top of the fin)
     };
   },
   turn: 0.42, response: 2.4,
   hull: [[0, 7.5], [1, 4], [-1, 4], [3.4, -2.6], [-3.4, -2.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 3.4,
   engineSound: { rocket: true }, // (a rocket's roar, rumble and crackle: audio/engineVoice.js)
 };
+
+// the attractions' own boats (the jet ski, the trawler, the punt): never chosen, only lent while you play
+Object.assign(PLAYER_BOATS, VEHICLES);
 
 // collision mass (kg) and yaw inertia from each hull's size (see physics/mass.js)
 for (const s of Object.values(PLAYER_BOATS)) {

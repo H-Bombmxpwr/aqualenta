@@ -17,6 +17,7 @@ const CRANE = col('#7a3a26'), CRANE2 = col('#3f5a44'), HULLS = ['#24282c', '#3a2
 const BRICKW = col('#a8644a'), TILES = col('#9a4f36'), CANVAS = col('#cdbf98'), PLANK = col('#8a6a48'), FUNNEL = col('#c9a45a');
 const Q = 200; // the quay line, this far from the centre (v)
 const DOCKS = [-330, 260], DOCK_W = 52, DOCK_L = 360;
+const GANTRY = 455; // (u) the working gantry and the coaster under it, drawn and worked by attractions/gantryCrane.js
 const SPAN = 24, DECK = 7, BW = 7; // the causeway: pier spacing, deck height, half width
 
 // the port's land, as rectangles (u0, u1, v0, v1): the land behind the quay, cut by the docks
@@ -69,6 +70,7 @@ function sdf(r, gx, gz) {
   const [u, v] = r.f.local(gx, gz);
   let d = Math.min(bridgeSdf(r, u, v), terminalSdf(r, u, v));
   for (const q of rects(r)) d = Math.min(d, rectSdf(u, v, q));
+  d = Math.min(d, boxSdf(u - GANTRY, v - (Q - 11), 25, 6.6)); // (the coaster loading under the gantry)
   for (const [su, sv, hl, hb, au] of ships(r)) d = Math.min(d, au ? boxSdf(u - su, v - sv, hl, hb) : boxSdf(u - su, v - sv, hb, hl));
   return d;
 }
@@ -494,6 +496,7 @@ function plan(r) {
 }
 
 export { Q as PORT_QUAY, DOCKS as PORT_DOCKS };
+export { GANTRY as PORT_GANTRY };
 
 /**
  * What the map draws over the port's land (grid-space polygons and lines): the

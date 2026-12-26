@@ -456,6 +456,14 @@ body.touch #countdown { top: 52%; }
 body.menu-open #job { visibility: hidden; }
 #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 60; }
 #flash.on { animation: flash 0.6s ease-out; }
+/* the bird camera's finder, over the marsh (attractions/marshPunt.js): gold once the bird's sharp and near the middle */
+.viewfinder { position: fixed; inset: 0; pointer-events: none; z-index: 5; color: rgba(255, 255, 255, 0.75); box-shadow: inset 0 0 22vmin 6vmin rgba(0, 0, 0, 0.6); }
+.viewfinder[hidden] { display: none; }
+.viewfinder i { position: absolute; left: 50%; top: 50%; width: 46vmin; height: 46vmin; transform: translate(-50%, -50%); background:
+  linear-gradient(currentColor 0 0) 0 0 / 14% 2px, linear-gradient(currentColor 0 0) 0 0 / 2px 14%, linear-gradient(currentColor 0 0) 100% 0 / 14% 2px, linear-gradient(currentColor 0 0) 100% 0 / 2px 14%,
+  linear-gradient(currentColor 0 0) 0 100% / 14% 2px, linear-gradient(currentColor 0 0) 0 100% / 2px 14%, linear-gradient(currentColor 0 0) 100% 100% / 14% 2px, linear-gradient(currentColor 0 0) 100% 100% / 2px 14%; background-repeat: no-repeat; }
+.viewfinder b { position: absolute; left: 50%; top: calc(50% + 25vmin); transform: translateX(-50%); font-weight: 500; font-size: 15px; text-shadow: 0 1px 3px #000; }
+.viewfinder.sharp { color: #ffc65a; }
 @keyframes flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
 .lg { font-weight: bold; }
 .lg.taxi { color: #ffd24a; } .lg.bottle { color: #7fe3a0; } .lg.view { color: #ff9a55; } .lg.park { color: #6fa8e8; }

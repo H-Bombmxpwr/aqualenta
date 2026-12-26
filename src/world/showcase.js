@@ -18,6 +18,7 @@ import { lidoHalfWidth, LIDO_GAP } from './regions/lido.js';
 import { PORT_QUAY } from './regions/port.js';
 import { ARSENALE_WALL } from './regions/arsenale.js';
 import { FORT } from './regions/seaFortress.js';
+import { oreDockPlaces } from './regions/oreDock.js';
 import { FARM_PU, FARM_PV, FARM_CH } from './regions/fishFarms.js';
 import { hash } from '../core/rng.js';
 import { bridgeOnEdge } from './cell.js';
@@ -133,6 +134,11 @@ const REGION = {
   seaFortress(r) {
     const eye = r.f.grid(-FORT.A - 170, FORT.VG - 120), at = r.f.grid(-FORT.A + 60, FORT.VG + 30);
     return G([eye[0], 16, eye[1]], [at[0], 14, at[1]], 56);
+  },
+  // the ore dock: off its head to one side, the whole length of it running back to the shore
+  oreDock(r) {
+    const P = oreDockPlaces(r), eye = toGrid(...P.local(P.D1 + 70, -120)), at = toGrid(...P.local(P.D1 - 170, 0));
+    return G([eye[0], 11, eye[1]], [at[0], 14, at[1]], 52);
   },
   // the port: the gantry cranes over the quay, from the water in front
   port(r) {

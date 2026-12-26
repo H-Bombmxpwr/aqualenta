@@ -4,39 +4,42 @@
 // plane (type 'rocket'), in the X-15's mould and dark green (modelRocketPlane), belongs to the sea fortresses: stop in
 // a fortress's flight-line berth and E rolls it down the runway (life/fortressLife.js). Both fly like the other fliers,
 // holding their height by themselves, only much faster: the fighter about 400 kn (Shift about 600) and turning tighter,
-// the rocket plane about 540 kn (Shift for full burn about 780). E over water calls the carrier ahead of you and offers
-// the landing: 1 guided (it comes up dead ahead on your heading; you hold it, it holds the glide slope and the wire
-// catches you) or 2 automatic; your own carrier within 6 km, or for the rocket plane a fortress, is flown in to where it
-// lies. Fly into anything (a tower, a mountain, the water, a ship, a carrier) and you're put back where you came from.
+// the rocket plane about 540 kn (Shift for full burn about 1111). E lands: on your own carrier or a sea fortress's
+// runway within 6 km, flown in to where it lies, or (with no carrier of yours that near) on one called up ahead of you
+// over open water, guided (it comes up dead ahead on your heading; you hold it, it holds the glide slope and the wire
+// catches you) or automatic. With more than one to choose from, it asks. An automatic landing is planned whole before
+// it's flown (landingPath.js). Fly into anything (a tower, a mountain, the water, a ship, a carrier) and you're put back
+// where you came from.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { sdfWorld } from '../world/layout.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { hitAhead, terrainAt } from './seaplane.js';
+import { planLanding, timeIn } from './landingPath.js';
 
 export const JET = { L: 15, span: 9.6 };
 const CRUISE = 160; // m: cruising height
 // m/s: slowest, full throttle, full burn with Shift
 const SPEEDS = {
   jet: { min: 80, cruise: 206, ab: 309 }, // the fighter: 155, 400 and 600 kn
-  rocket: { min: 90, cruise: 278, ab: 402 }, // the rocket plane: 175, 540 and 781 kn
+  rocket: { min: 90, cruise: 278, ab: 571.5 }, // the rocket plane: 175, 540 and 1111 kn
 };
 /** the planes you fly (both this file's Jet) */
 export const PLANES = ['jet', 'rocket'];
 const APPROACH_V = 80; // m/s (155 kn) over the wire
 const SLOW_K = 0.07; // 1/s: on the way in, m/s of speed kept per m still to go (flat out from about 3.3 km off)
 const GLIDE = Math.tan((3.5 * Math.PI) / 180); // the glide slope's gradient
-// the automatic landing's circuit, sized to each plane's speed: how far out behind the wire it aims to line up from
-// (out) and how far off the line (off), where it may turn in (gate: m out, within `wide` of the line), and the
-// speed it flies round at. The fighter is slower and turns tighter, so its circuit stays close to the deck
-const CIRCUIT = {
-  jet: { out: 1900, off: 330, gate: 1350, wide: 700, v: 150 },
-  rocket: { out: 5200, off: 600, gate: 3800, wide: 900, v: 260 },
+const BRAKE = 40, GATHER = 24; // m/s²: air brakes out to land, and gathering speed
+// the automatic landing's shape, sized to each plane's speed: how tightly it turns (m), and how long its last straight
+// down the centreline is (and at the very least). The fighter is slower and turns tighter, so it stays close to the deck
+const WAY_IN = {
+  jet: { R: 480, final: 1500, least: 1000 },
+  rocket: { R: 800, final: 2500, least: 1500 },
 };
-export const HOME = 6000; // m: your own carrier (or for the rocket plane a fortress) this near, E lands you on it where it is
+const TURN = 0.4; // rad/s: the hardest it banks round on the way in (so a wider turn, started faster)
+export const HOME = 6000; // m: your own carrier (or a fortress) this near, E lands you on it where it is
 const ROLL_A = 12, ROLL_V = 92; // the rocket plane's take-off run: m/s² down the runway, and m/s it lifts off at
 const STOP_A = 12; // m/s²: braking down a runway after touching down
-const RUNWAY_OVER = 250; // m of runway past the touchdown point it may come down on
 const CAT_HOLD = 1.6, CAT_A = 26; // s held in tension on the catapult; m/s² down the stroke
 const WIRE_A = 30; // m/s²: the arrestor wire's pull
 const NOZZLE_Z = -7.5;
@@ -299,7 +302,8 @@ export class Jet {
     this.g = g;
     this.rocket = p.type === 'rocket';
     this.V = SPEEDS[this.rocket ? 'rocket' : 'jet'];
-    this.circuit = CIRCUIT[this.rocket ? 'rocket' : 'jet'];
+    this.dest = null; // what it's landing on: a carrier (CarrierBase), or a fortress's runway (RunwayBase)
+    this.way = null; this.flown = 0; // an automatic landing's planned way in, and how far along it (m)
     const G = geos(), parts = this.rocket ? G.rocket : G.jet;
     this.gear = new THREE.Mesh(parts.gear, g.boatMat);
     this.gear.userData.shared = true;
@@ -324,50 +328,69 @@ export class Jet {
     p.fixedAttitude = true;
   }
 
-  /** what it lands on and goes home to: a carrier (always, for the fighter; for the rocket plane once it has called one
-   *  up), else the rocket plane's fortress (life/fortressLife.js: the same base / home / crash as carrier.js) */
+  /** where a crash puts you: the carrier (always, for the fighter; for the rocket plane once it has called one up),
+   *  else the rocket plane's fortress (life/fortressLife.js: the same base / home / crash as carrier.js) */
   get home() {
     return !this.rocket || this.g.carrierDeck.base ? this.g.carrierDeck : this.g.fortress.flightLine;
   }
 
   get msg() {
     if (this.phase === 'land') return 'E: call off the landing';
-    if (this.phase !== 'fly') return null;
-    return this.rocket && !this.g.carrierDeck.base ? 'E: land (on a fortress within 6 km, else a carrier comes to you)' : 'E: land on the carrier';
+    return this.phase === 'fly' ? 'E: land' : null;
   }
 
   trigger(p) {
     const g = this.g;
     if (g.ui.shipPickOpen) return g.ui.closeShipPick();
-    if (this.phase === 'land') { this.phase = 'fly'; return g.ui.toast('Landing called off', 1800); }
+    if (this.phase === 'land') { this.phase = 'fly'; this.way = null; return g.ui.toast('Landing called off', 1800); }
     if (this.phase !== 'fly') return;
-    // your own carrier still near (the one you were flung off, or called up): land on it where it is, flown in
-    // automatically, out and round onto its approach first if you're over it or past it (calling one up ahead would put
-    // a second deck a few km off the first); for the rocket plane with no carrier, a fortress's runway that near
-    const near = (b) => (b && Math.hypot(b.x - p.x, b.z - p.z) < HOME ? b : null);
-    const B = near(this.home.base) || (this.rocket && !g.carrierDeck.base ? g.fortress.runwayNear(p.x, p.z, HOME) : null);
-    if (B) return this.landHome(B);
-    if (sdfWorld(p.x, p.z) < 40) return g.ui.toast('Over open water to call the carrier', 2200);
-    g.ui.openShipPick([
-      { type: 'guided', name: 'Guided landing', ok: true },
-      { type: 'auto', name: 'Automatic landing', ok: true },
-    ], (mode) => this.land(mode), { title: 'Landing · the carrier comes to you', key: 'E' });
+    // your own carrier still near (the one you were flung off, or called up) is landed on where it is: calling one up
+    // ahead would put a second deck a few km off the first. A fortress that near has its runway too
+    const km = (b) => Math.hypot(b.x - p.x, b.z - p.z) / 1000;
+    const own = g.carrierDeck.base && km(g.carrierDeck.base) * 1000 < HOME ? g.carrierDeck.base : null;
+    const fort = g.fortress.runwayNear(p.x, p.z, HOME);
+    if (own && !fort) return this.landHome(own);
+    const wet = sdfWorld(p.x, p.z) >= 40, why = wet ? '' : 'over open water only';
+    if (!fort && !wet) return g.ui.toast('Over open water to call the carrier', 2200);
+    const to = [];
+    if (fort) to.push({ type: 'fort', name: `${fort.label} · ${km(fort).toFixed(1)} km`, ok: true });
+    if (own) to.push({ type: 'own', name: `Your carrier · ${km(own).toFixed(1)} km`, ok: true });
+    else to.push({ type: 'guided', name: 'Call a carrier: guided landing', ok: wet, why }, { type: 'auto', name: 'Call a carrier: automatic landing', ok: wet, why });
+    g.ui.openShipPick(to, (t) => (this.phase !== 'fly' ? 0 : t === 'fort' ? this.landHome(fort) : t === 'own' ? this.landHome(own) : this.land(t)),
+      { title: 'Where to land', key: 'E' });
   }
 
   /** in to a carrier or a fortress's runway where it lies (B: its base): the automatic approach, from wherever you are */
   landHome(B) {
-    const g = this.g, p = g.player, T = B.touch(), dx = Math.sin(T.h), dz = Math.cos(T.h);
-    const s = (p.x - T.x) * dx + (p.z - T.z) * dz, lat = (p.x - T.x) * dz - (p.z - T.z) * dx;
-    if (B.runway) g.fortress.flightLine.base = B;
-    this.phase = 'land';
-    this.mode = 'auto';
-    // (already well out on its approach and headed in: straight in; anything else: out and round first)
-    this.out = !(s < -this.circuit.gate && Math.abs(lat) < 400 && Math.abs(angle(p.heading - T.h)) < 0.6);
-    g.audio.whoosh();
-    const km = (Math.hypot(B.x - p.x, B.z - p.z) / 1000).toFixed(1), what = B.label || 'Your carrier';
-    g.ui.toast(this.out ? `${what}, ${km} km off. Automatic landing: out and round onto its approach, then in`
-      : `${what}, ${km} km dead ahead. Automatic landing: sit back, it flies you in`, 4200);
+    const g = this.g, p = g.player;
+    this._start('auto', B);
+    g.ui.toast(`${B.label || 'Your carrier'}, ${(Math.hypot(B.x - p.x, B.z - p.z) / 1000).toFixed(1)} km off. Automatic landing: sit back, it flies you in`, 4200);
   }
+
+  _start(mode, B) {
+    this.phase = 'land';
+    this.mode = mode;
+    this.dest = B;
+    if (B.runway) this.g.fortress.flightLine.base = B;
+    this.toGo = 1e4;
+    this.way = null;
+    if (mode === 'auto') this._plan(this.g.player);
+    this.g.audio.whoosh();
+  }
+
+  /** the whole way in, from where it is now to the touchdown (landingPath.js); in fast, its turns are wider and its
+   *  last straight long enough to slow down in */
+  _plan(p) {
+    const W = WAY_IN[this.rocket ? 'rocket' : 'jet'], v = Math.max(0, p.forwardSpeed);
+    const stop = Math.max(0, v * v - APPROACH_V * APPROACH_V) / (2 * BRAKE) + 400;
+    this.way = planLanding({ x: p.x, z: p.z, h: p.heading }, this.dest.touch(), Math.max(W.R, v / TURN), Math.max(W.final, stop), Math.max(W.least, stop));
+    this.flown = 0;
+    this.toGo = this.way.L;
+  }
+
+  /** the speed it wants `d` m from the touchdown: flat out until a few km off, then slowing in step with the distance
+   *  left, so it's at its landing speed only for the last few hundred metres */
+  _speedAt(d) { return Math.min(this.V.cruise, APPROACH_V + Math.max(0, d - 400) * SLOW_K); }
 
   /** call the carrier ahead, lined up with the landing deck, and come in: 'guided' or 'auto' */
   land(mode) {
@@ -379,10 +402,7 @@ export class Jet {
       return g.ui.toast(mode === 'auto' ? 'No open water near enough for the carrier: fly out over the sea'
         : 'No open water dead ahead for the carrier: fly out over the sea, or turn, and try again', 3200);
     }
-    this.phase = 'land';
-    this.mode = mode;
-    this.out = false;
-    g.audio.whoosh();
+    this._start(mode, g.carrierDeck.base);
     // where it came up: how far, and which way (the automatic one may be off to a side, or turned)
     const km = (at.D / 1000).toFixed(1), off = Math.abs(at.left) > 150 ? (at.left > 0 ? ', off to your left' : ', off to your right') : ' dead ahead';
     const turned = Math.abs(angle(at.turn)) > 0.2 ? ', its deck turned across your way' : ', lined up with you';
@@ -402,21 +422,23 @@ export class Jet {
       else if (this.t > CAT_HOLD) v = Math.min(APPROACH_V + 8, v + CAT_A * dt); else v = 0;
     } else if (this.phase === 'wire') {
       m.turn = 0; p.yawRate = 0;
-      v = Math.max(0, v - (this.home.base?.runway ? STOP_A : WIRE_A) * dt);
+      v = Math.max(0, v - (this.dest.runway ? STOP_A : WIRE_A) * dt);
     } else {
       // the throttle sets the speed between the slowest and full; Shift's full burn goes past it
       let want = V.min + (V.cruise - V.min) * Math.max(0, p.throttle);
       if (p.boosting) want = V.ab;
-      if (this.phase === 'land') {
-        const far = this.toGo ?? 1e4;
-        // (in fast, faster than any real approach: flat out until a few km off, then slowing in step with the
-        // distance left, so it's at its landing speed only for the last few hundred metres; flying out round a
-        // circuit to line up, near flat out too)
-        want = this.out ? Math.min(this.circuit.v, V.cruise) : Math.min(V.cruise, APPROACH_V + Math.max(0, far - 400) * SLOW_K);
-        if (this.mode === 'auto') { m.turn = 0; m.response = 0; } // (it steers itself: update sets the turn rate)
+      const landing = this.phase === 'land';
+      if (landing) want = this._speedAt(this.toGo);
+      v = want > v ? Math.min(want, v + (p.boosting && !landing ? 36 : GATHER) * dt) : Math.max(want, v - (landing ? BRAKE : 14) * dt);
+      if (landing && this.way) {
+        // flown for you: along the planned way in, exactly (and the turn rate it goes round at, for the bank)
+        const at = this.way.at(this.flown), next = this.way.at(this.flown + v * dt);
+        p.x = at.x; p.z = at.z; p.heading = at.h;
+        p.yawRate = (next.h - at.h) / dt;
+        m.turn = 0; m.response = 0;
+        this.flown += v * dt;
+        this.toGo = this.way.L - this.flown;
       }
-      const up = p.boosting ? 36 : 24; // m/s²
-      v = want > v ? Math.min(want, v + up * dt) : Math.max(want, v - (this.phase === 'land' ? 26 : 14) * dt); // (air brakes out to land)
     }
     p.vx = Math.sin(p.heading) * v;
     p.vz = Math.cos(p.heading) * v;
@@ -434,25 +456,26 @@ export class Jet {
     const going = this.phase === 'fly' || this.phase === 'land' || this.phase === 'roll' || (this.phase === 'cat' && this.t > CAT_HOLD);
     this.flame.visible = this.rocket ? going : this.ab > 0.05;
     this.flame.scale.set(0.8 + this.ab * 0.3, 0.8 + this.ab * 0.3, (this.rocket ? 1.2 + (p.throttle > 0 ? p.throttle : 0) * 1.5 + this.ab * 4.5 : this.ab * 3.2) * (0.9 + Math.random() * 0.2));
-    this.gear.visible = this.phase === 'cat' || this.phase === 'roll' || this.phase === 'wire' || (this.phase === 'land' && (this.toGo ?? 1e4) < 3000);
+    this.gear.visible = this.phase === 'cat' || this.phase === 'roll' || this.phase === 'wire' || (this.phase === 'land' && this.toGo < 3000);
     const C = this.home;
     if (this.phase === 'cat') return this._cat(dt, p, C);
     if (this.phase === 'roll') return this._roll(dt, p);
-    if (this.phase === 'wire') return this._wire(dt, p, C);
+    if (this.phase === 'wire') return this._wire(p);
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading), v = Math.max(1, p.forwardSpeed);
     // the height it holds: cruising, well clear of the ground ahead (looking further the faster it goes)
     let ground = 0;
     const la = Math.max(1, v / 25);
-    for (const d of [0, 60, 140, 260]) ground = Math.max(ground, terrainAt(p.x + fx * d * la, p.z + fz * d * la));
+    for (const d of [0, 30, 60, 100, 140, 200, 260]) ground = Math.max(ground, terrainAt(p.x + fx * d * la, p.z + fz * d * la));
     let target = Math.max(CRUISE, ground + 60);
     this.msg2 = null;
-    if (this.phase === 'land') target = this._approach(dt, p, C, ground) ?? target;
+    if (this.phase === 'land') target = (this.way ? this._flyIn(p) : this._guide(p, ground)) ?? target;
+    if (this.phase === 'wire') return; // (down)
     // into a tower, a palazzo, a mountainside, a ship or a carrier? (not while it climbs away off a runway, its
     // wheels still in the ray's way)
     const len = v * dt * 1.5 + 8;
     if (!(this.liftoff > 0) && hitAhead(g.world, p.x, this.alt + 1.5, p.z, fx * v, this.climb, fz * v, len, g.traffic)) return C.crash(p, 'Crash! You flew straight into it');
     this.liftoff = Math.max(0, (this.liftoff || 0) - dt);
-    if (C.base && C.base.hits(p.x, this.alt, p.z)) return C.crash(p, 'Crash! Straight into the carrier');
+    if (g.carrierDeck.base?.hits(p.x, this.alt, p.z)) return C.crash(p, 'Crash! Straight into the carrier');
     if (this.alt < terrainAt(p.x, p.z) + 0.5 || this.alt < 0.5) return C.crash(p, 'Crash! Into the water');
     const was = this.alt;
     const rate = target > this.alt ? 30 : this.phase === 'land' ? 25 : 15;
@@ -505,68 +528,64 @@ export class Jet {
   }
 
   // caught by the wire (or braking down a runway): pulled up short, then back where it came from
-  _wire(dt, p, C) {
+  _wire(p) {
     p.lift = this.alt;
     p.pitch = p.roll = 0;
-    if (p.forwardSpeed < 0.5) C.home(p, 'landed');
+    if (p.forwardSpeed < 0.5) (this.dest.runway ? this.g.fortress.flightLine : this.g.carrierDeck).home(p, 'landed');
   }
 
-  // on the way in: steer (automatic) or guide (guided) onto the landing deck's (or the runway's) centreline; down the
-  // glide slope; caught by the wire (or down on the runway), or waved off. Returns the height to hold
-  _approach(dt, p, C, ground) {
-    const g = this.g, B = C.base;
-    if (!B) { this.phase = 'fly'; return null; }
+  // a guided landing (always on a carrier): you steer for the landing deck's centreline, the panel saying which way;
+  // it holds the glide slope; caught by the wire, or waved off. Returns the height to hold
+  _guide(p, ground) {
+    const g = this.g, B = this.dest;
     const T = B.touch(), dx = Math.sin(T.h), dz = Math.cos(T.h);
     const rx = p.x - T.x, rz = p.z - T.z;
     const s = rx * dx + rz * dz, lat = rx * dz - rz * dx; // along the landing line (negative before the wire), and to its left
-    const over = B.runway ? RUNWAY_OVER : 40; // (how far past the touchdown point it may still come down)
     this.toGo = -s;
-    if (this.mode === 'auto') {
-      const K = this.circuit;
-      // fly out first if it's past the carrier or well off to one side; then follow a point running ahead on the line
-      // (out: past the carrier, or coming at it from too far off to one side; never once it's on its final approach)
-      if (!this.out && (s > 60 || Math.abs(lat) > Math.max(250, (-s / K.gate) * K.wide + 100))) this.out = true;
-      // (it swings out to a point off to the side it's on, well inside the width it turns in from, so it always comes round)
-      if (this.out && s < -K.gate && Math.abs(lat) < K.wide) this.out = false;
-      const side = K.off * Math.sign(lat || 1);
-      const goal = this.out
-        ? [T.x - dx * K.out + dz * side, T.z - dz * K.out - dx * side]
-        : [T.x + dx * Math.min(s + 700, 400), T.z + dz * Math.min(s + 700, 400)];
-      const want = Math.atan2(goal[0] - p.x, goal[1] - p.z);
-      p.yawRate = Math.max(-0.45, Math.min(0.45, angle(want - p.heading) * (this.out ? 1 : 1.6)));
-      if (!this.out && s > -600) {
-        // on short final: eased onto the centreline and the deck's heading, so it always comes down on the wire
-        const k = Math.min(1, dt * 1.5);
-        p.x -= dz * lat * k; p.z += dx * lat * k;
-        p.heading += angle(T.h - p.heading) * Math.min(1, dt * 2); p.yawRate = 0;
-      }
-    }
     // the guide on the panel
     const side = Math.abs(lat) < 6 ? 'on the centreline' : `come ${lat > 0 ? 'right' : 'left'} ${Math.round(Math.abs(lat))} m`;
-    this.msg2 = s > 0 ? (B.runway ? 'Over the runway' : 'Over the deck') : `${(-s / 1000).toFixed(1)} km · ${side}`;
-    // the wire (or the runway): crossing it low and lined up
-    if (s > -3 && s < over && this.alt < B.deckY + 4) {
-      if (Math.abs(lat) < (B.runway ? 15 : 12) && Math.abs(angle(p.heading - T.h)) < 0.25) { // (between the landing deck's edge lines)
-        this.phase = 'wire';
-        this.alt = B.deckY;
-        p.lift = this.alt;
-        p.heading = T.h;
-        g.audio.bump(B.runway ? 1.5 : 2.5);
-        g.rig.addShake(B.runway ? 0.35 : 0.6);
-        g.ui.toast(B.runway ? 'Touchdown! Braking' : 'Trapped! Caught the wire', 2200);
-        return null;
-      }
+    this.msg2 = s > 0 ? 'Over the deck' : `${(-s / 1000).toFixed(1)} km · ${side}`;
+    // the wire: crossing it low and lined up, between the landing deck's edge lines
+    if (s > -3 && s < 40 && this.alt < B.deckY + 4 && Math.abs(lat) < 12 && Math.abs(angle(p.heading - T.h)) < 0.25) return this._down(p, T.h);
+    if (s > 40 || (s > -3 && Math.abs(lat) > 30)) {
+      this.phase = 'fly';
+      g.ui.toast(`${Math.abs(lat) < 25 ? 'Bolter! Missed the wires' : 'Waved off: not lined up'}. E to try again`, 3000);
+      return null;
     }
-    if (!this.out && (s > over || (s > -3 && Math.abs(lat) > 30))) {
-      // past the wires (or the runway's end), or alongside: round again (by itself in an automatic landing; E again if guided)
-      const why = Math.abs(lat) < 25 ? (B.runway ? 'Too long: past the runway' : 'Bolter! Missed the wires') : 'Waved off: not lined up';
-      if (this.mode === 'auto') { this.out = true; g.ui.toast(`${why}: going round`, 2600); }
-      else { this.phase = 'fly'; g.ui.toast(`${why}. E to try again`, 3000); return null; }
+    // the glide slope down to the deck (land under it keeps it 40 m clear)
+    return Math.max(B.deckY, Math.min(CRUISE * 1.5, B.deckY + Math.max(0, -s) * GLIDE), ground > 0.5 ? ground + 40 : 0);
+  }
+
+  /** an automatic landing, along its planned way in (pre moves it): the countdown on the panel, and the height to hold */
+  _flyIn(p) {
+    const B = this.dest, W = this.way, left = this.toGo;
+    if (left <= 0) {
+      if (this.alt < B.deckY + 6) return this._down(p, B.touch().h);
+      this.g.ui.toast('Too high: going round', 2600); // (something under the way in held it up)
+      this._plan(p);
+      return CRUISE;
     }
-    // the glide slope down to the deck (out at cruising height, or over whatever's in the way)
-    const out = this.mode === 'auto' && this.out;
-    // (land under the approach keeps it 40 m clear; over the water it's the glide slope alone)
-    return out ? Math.max(CRUISE, ground + 60) : Math.max(B.deckY, Math.min(CRUISE * 1.5, B.deckY + Math.max(0, -s) * GLIDE), ground > 0.5 ? ground + 40 : 0);
+    const t = Math.ceil(timeIn(left, Math.max(1, p.forwardSpeed), (d) => this._speedAt(d), GATHER, BRAKE));
+    this.msg2 = `touchdown in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · ${(left / 1000).toFixed(1)} km`;
+    // the ground under the way ahead, no further than the touchdown (what lies past it is nothing to climb over)
+    let ground = 0;
+    for (let d = 0; d <= Math.min(left, p.forwardSpeed * 8); d += 80) { const q = W.at(this.flown + d); ground = Math.max(ground, terrainAt(q.x, q.z)); }
+    // cruising height round the turns, and down the glide slope on the last straight
+    const glide = left > W.final ? CRUISE : Math.min(CRUISE, B.deckY + left * GLIDE);
+    return Math.max(glide, ground > 0.5 ? ground + 40 : 0);
+  }
+
+  // on the wire, or the runway
+  _down(p, h) {
+    const g = this.g, runway = this.dest.runway;
+    this.phase = 'wire';
+    this.way = null;
+    this.alt = p.lift = this.dest.deckY;
+    p.heading = h;
+    g.audio.bump(runway ? 1.5 : 2.5);
+    g.rig.addShake(runway ? 0.35 : 0.6);
+    g.ui.toast(runway ? 'Touchdown! Braking' : 'Trapped! Caught the wire', 2200);
+    return null;
   }
 
   /** for the flight panel (game._flightPanel) */
@@ -575,13 +594,13 @@ export class Jet {
     let status;
     if (this.phase === 'cat') status = this.t < CAT_HOLD ? 'On the catapult' : 'Launch!';
     else if (this.phase === 'roll') status = 'Take-off run';
-    else if (this.phase === 'wire') status = this.home.base?.runway ? 'Down: braking' : 'Trapped: on the wire';
+    else if (this.phase === 'wire') status = this.dest.runway ? 'Down: braking' : 'Trapped: on the wire';
     else if (this.phase === 'land') status = `${this.mode === 'auto' ? 'Auto landing' : 'Guided landing'}${this.msg2 ? ' · ' + this.msg2 : ''}`;
     else status = this.ab > 0.5 ? (this.rocket ? 'Full burn' : 'Afterburner') : this.climb > 1 ? 'Climbing' : this.climb < -1 ? 'Descending' : 'Cruising';
     return {
       kn, alt: this.alt, agl: Math.max(0, this.alt - (this.ground || 0)),
       climb: this.climb, heading: ((p.heading * 180) / Math.PI + 360) % 360, flying: true, status,
-      below: whereAmI(p.x, p.z).label, warn: this.phase === 'land' && this.mode === 'guided' && /come/.test(this.msg2 || '') && (this.toGo ?? 1e4) < 1500,
+      below: whereAmI(p.x, p.z).label, warn: this.phase === 'land' && this.mode === 'guided' && /come/.test(this.msg2 || '') && this.toGo < 1500,
     };
   }
 

@@ -202,4 +202,4 @@ function plan(r) {
   });
   return T;
 }
-export { isles };
+export { isles, height as ruinsHeight };

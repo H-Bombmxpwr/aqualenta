@@ -1,4 +1,4 @@
-// Regions: thirteen kinds of place that break up the endless canals and lagoon,
+// Regions: fourteen kinds of place that break up the endless canals and lagoon,
 // each a pure function of the seed, placed on a coarse grid (one candidate per
 // RG x RG block, most blocks get one) and kept well clear of the start and the
 // giant islands, and of each other.
@@ -10,7 +10,7 @@
 //  - lagoon places ('lagoon'): a lagoon of their own with land of their own
 //    in it: salt marsh, barrier beach, walled shipyard, abandoned islands,
 //    fish farms, mainland port, river with locks, the grand bridge, the sea
-//    fortress with its airfield and moored carrier; and the
+//    fortress with its airfield and moored carrier, the ore dock; and the
 //    deep trench, which has no land at all, only its own floor far down
 //    (bed: world/below/seabed.js takes the deepest). Their land joins the
 //    layout's distance field (islandLayout.islandSdf), so collisions, the
@@ -36,9 +36,10 @@ import riverLocks from './riverLocks.js';
 import grandBridge from './grandBridge.js';
 import deepTrench from './deepTrench.js';
 import seaFortress from './seaFortress.js';
+import oreDock from './oreDock.js';
 
 export const RG = 2700; // region grid (m): close enough that one is never far away
-export const KINDS = { fishingTown, paintedVillage, glassworks, marsh, lido, arsenale, ruins, fishFarms, port, riverLocks, grandBridge, deepTrench, seaFortress };
+export const KINDS = { fishingTown, paintedVillage, glassworks, marsh, lido, arsenale, ruins, fishFarms, port, riverLocks, grandBridge, deepTrench, seaFortress, oreDock };
 const ORDER = Object.keys(KINDS);
 
 const memo = new Map();
@@ -72,11 +73,12 @@ const PAIRS = {
   ruins: ['marsh', 'town'],
   lido: ['ruins', 'town'],
   arsenale: ['port', 'town', 'seaFortress'],
-  port: ['arsenale', 'riverLocks', 'seaFortress'],
-  riverLocks: ['port', 'marsh'],
+  port: ['arsenale', 'riverLocks', 'seaFortress', 'oreDock'],
+  riverLocks: ['port', 'marsh', 'oreDock'],
   grandBridge: ['marsh', 'ruins', 'fishFarms'],
   deepTrench: ['ruins', 'lido', 'town'],
   seaFortress: ['port', 'arsenale', 'town'],
+  oreDock: ['port', 'riverLocks', 'town'],
 };
 const TOWNS = ['fishingTown', 'paintedVillage', 'glassworks'], TOWN_W = [0.37, 0.25];
 const P_PAIR = 0.5;
@@ -97,7 +99,7 @@ function makeRegion(kind, id, I, J, cx, cz, salt) {
 // What kinds block (I, J) holds, decided before anything is built, so that no kind turns up twice in a block
 // and the eight around it. Two passes, each settled by rank (hash 9806): a block steers clear of the neighbours
 // that rank above it, and they of theirs; the ranks only climb, so the chain always ends.
-//  1. its main kind: one no higher neighbour has as its main kind (thirteen kinds, eight neighbours: always one);
+//  1. its main kind: one no higher neighbour has as its main kind (fourteen kinds, eight neighbours: always one);
 //  2. its partner, if it has one: no neighbour's main kind, and no higher neighbour's partner. If its pick is
 //     taken, it stands alone.
 const rankOf = (I, J) => hash(I, J, 9806);

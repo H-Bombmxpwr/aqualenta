@@ -10,6 +10,9 @@
 //   a  the aircraft carrier left behind while its jet flies: [x, z, heading] (the jet itself is their boat)
 //   m  an easter-egg song playing: [song, seconds into it] (SONGS; SongMix decides which one each player hears)
 //   o  the Iron Runner's ore: [holds empty, hold pouring + 1 (0: none)]
+//   e  how full of ore the barge is (0..1; none: its crates)
+//   l  at an ore dock's chutes: [x, z, heading, hold from, to (m along the boat), side, 1 loading / -1 unloading]
+//   t  playing at an attraction (attractions/): [which, its moving part's x, y, z, yaw, pitch, roll, its sounds so far]
 //   w  the fishing boat's shark: [x, z, heading, depth], and its barrel's [x, z] once harpooned
 //   q  a cinematic scene playing (easter/boatScene.js): [scene (1 liner, 2 Iron Runner, 3 fishing boat), x, z, heading,
 //      side, seconds in]; everyone near plays a copy of it there, in step, their boat hidden meanwhile
@@ -20,6 +23,7 @@ import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
 import { rocketTrim, fighterTrim } from '../boats/jet.js';
 import { OrePour, oreHeaps, setHeaps } from '../boats/ironRunner.js';
+import { showOre } from '../life/oreDockLife.js';
 import { makeShark, barrelGeo, seatHunter } from '../boats/fishingBoat.js';
 import { Flare, SignalFire } from '../boats/tourBoat.js';
 import { IsleView } from '../easter/castaway.js';
@@ -50,6 +54,11 @@ export function localFx(g) {
   const own = ownSong(g);
   if (own) f.m = [own[0], r1(own[1].el.currentTime)];
   if (p.type === 'iron' && S && (S.empty || S.pour >= 0)) f.o = [S.empty, S.pour + 1];
+  if (p.type === 'barge' && S && (S.level > 0 || S.dir)) f.e = Math.round(S.level * 20) / 20;
+  const ore = g.oreDock && g.oreDock.fx;
+  if (ore) f.l = ore;
+  const play = g.attractions && g.attractions.fx;
+  if (play) f.t = play;
   if (p.type === 'sharkboat' && S && S.net) f.w = S.net;
   if (p.type === 'tourboat' && S && S.net) f.r = S.net;
   const isle = g.castaway && g.castaway.fx;
@@ -61,7 +70,7 @@ export function localFx(g) {
   return f;
 }
 /** whether these extras move from packet to packet (then they're sent every packet, not just on a change) */
-export const moving = (f) => !!(f.k || f.h || f.p || f.j || f.w || (f.o && f.o[1]) || (f.r && f.r.length > 1));
+export const moving = (f) => !!(f.k || f.h || f.p || f.j || f.w || f.t || (f.o && f.o[1]) || (f.r && f.r.length > 1));
 
 /** another player's extras on their boat (r: their RemoteBoat) */
 export class RemoteFx {
@@ -103,6 +112,9 @@ export class RemoteFx {
     this._sing(!!f.g && d < 130);
     this._carrier(dt, f.a || null);
     this._ore(dt, B, near && f.o);
+    this.g.attractions.show(this, near ? f.t : null, dt);
+    if (B && B.type === 'barge') showOre(B.oreShown ||= { shown: null }, B, f.e || 0, f.e != null);
+    if (f.l && Array.isArray(f.l) && f.l.length === 7) this.g.oreDock.others.set(this, f.l); else this.g.oreDock.others.delete(this);
     if (B && B.type === 'sharkboat' && this.hunterOn !== B) { seatHunter(B.tilt, B.material); this.hunterOn = B; } // (its old hand aft)
     this._shark(dt, near && f.w);
     this._scene(dt, f.q, cam);
@@ -266,7 +278,7 @@ export class RemoteFx {
     if (B && B.type === 'iron') {
       if (this.heapsOn !== B) { this.heaps = oreHeaps(B.material); B.tilt.add(this.heaps); this.heapsOn = B; this.levels = [1, 1, 1]; }
       const empty = (o && o[0]) || 0, pour = o && o[1] ? o[1] - 1 : -1;
-      this.levels = this.levels.map((k, i) => (i < empty || i === pour ? Math.max(0, k - dt / 3.2) : 1));
+      this.levels = this.levels.map((k, i) => (i < empty || i === pour ? Math.max(0, k - dt / 3.2) : Math.min(1, k + dt / 3.2)));
       setHeaps(this.heaps, this.levels);
     }
     if (!o && !(this.ore && this.ore.busy)) { if (this.ore) { this.ore.dispose(); this.ore = null; } this.oreRise = 0; return; }
@@ -353,6 +365,8 @@ export class RemoteFx {
   }
 
   dispose() {
+    this.g.oreDock.others.delete(this);
+    this.g.attractions.show(this, null, 0);
     this._clearBoat();
     this._skier(0, null, null);
     this._heli(0, null, null);

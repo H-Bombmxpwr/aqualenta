@@ -315,3 +315,51 @@ function landHeight(isl, gx, gz) {
   return h;
 }
 
+/** a giant island's cable car, from the shore beside its town to the best summit near (attractions/hangGlider.js runs
+ *  it): { base, top: { x, z, y (its ground) }, dx, dz (from base to top), len, line: [[metres along, height]] }: the
+ *  cable's supports, a pylon at each between the ends; or null, if no shore of it will do */
+export function cableway(isl) {
+  return cached(`w${isl.id}`, () => {
+    let best = null;
+    const T = isl.town;
+    for (let k = -12; k <= 12; k++) {
+      const th = (T ? T.th : 0) + (k * (T ? T.r : 200) * 0.32) / isl.R, r = shoreRadius(isl, th) - 16;
+      const x = isl.cx + Math.cos(th) * r, z = isl.cz + Math.sin(th) * r;
+      if (riverEdge(isl, x, z) < 40 || isl.towns.some((t) => Math.hypot(t.x - x, t.z - z) < t.r * 1.15 + 20)) continue;
+      for (let d = 240; d <= 1000; d += 40) for (let a = -4; a <= 4; a++) {
+        const q = th + Math.PI + a * 0.14, tx = x + Math.cos(q) * d, tz = z + Math.sin(q) * d, y = islandHeight(isl, tx, tz);
+        const s = y - d * 0.1 - Math.abs(k) * 1.5;
+        if (y > 90 && (!best || s > best.s)) best = { s, x, z, tx, tz, y, d };
+      }
+    }
+    if (!best) return null;
+    const { x, z, tx, tz, d } = best, dx = (tx - x) / d, dz = (tz - z) / d, y0 = islandHeight(isl, x, z);
+    // the supports: a rope pulled tight over the ground with trees' room under it (the upper hull of the slope)
+    const over = (u) => islandHeight(isl, x + dx * u, z + dz * u) + 15, line = [[0, y0 + 5.5]];
+    while (line[line.length - 1][0] < d) {
+      const [u0, h0] = line[line.length - 1];
+      let to = [d, best.y + 5.5], m = (to[1] - h0) / (d - u0);
+      for (let u = u0 + 60; u < d - 25; u += 10) { const h = over(u), n = (h - h0) / (u - u0); if (n > m) { m = n; to = [u, h]; } }
+      line.push(to);
+    }
+    return { base: { x, z, y: y0 }, top: { x: tx, z: tz, y: best.y }, dx, dz, len: d, line };
+  });
+}
+
+/** the cable's height u metres along */
+export function cableY(W, u) {
+  const L = W.line;
+  let i = 1;
+  while (i < L.length - 1 && L[i][0] < u) i++;
+  const [a, ha] = L[i - 1], [b, hb] = L[i];
+  return ha + ((hb - ha) * (u - a)) / (b - a);
+}
+
+/** kept clear of trees and houses for it: the cut under the cable, and round the two stations (and the glider's run) */
+export function cableCut(isl, gx, gz) {
+  const W = cableway(isl);
+  if (!W) return false;
+  const u = (gx - W.base.x) * W.dx + (gz - W.base.z) * W.dz, v = Math.abs((gx - W.base.x) * W.dz - (gz - W.base.z) * W.dx);
+  return (u > -20 && u < W.len + 20 && v < 7) || Math.hypot(gx - W.base.x, gz - W.base.z) < 16 || Math.hypot(gx - W.top.x, gz - W.top.z) < 34;
+}
+

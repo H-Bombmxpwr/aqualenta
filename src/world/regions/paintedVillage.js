@@ -23,6 +23,7 @@ export default {
       color: (rng) => BRIGHT[Math.floor(rng() * BRIGHT.length)],
       floors: (rng) => 2 + Math.floor(rng() * 2),
       noSpecial: true,
+      paintable: true, // (you can paint them yourself: attractions/housePaint.js)
       laundry: 0.9,
       heart: ci === r.heart[0] && cj === r.heart[1],
     };

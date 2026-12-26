@@ -20,13 +20,14 @@ import { GalleonFlip } from '../easter/galleon.js';
 import { CarrierLaunch } from './carrier.js';
 import { Jet } from './jet.js';
 import { OreDump } from './ironRunner.js';
+import { BargeHold } from '../life/oreDockLife.js';
 import { SharkBait } from './fishingBoat.js';
 import { FlareFire } from './tourBoat.js';
 import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet, rocket: Jet, iron: OreDump, sharkboat: SharkBait, tourboat: FlareFire };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet, rocket: Jet, iron: OreDump, barge: BargeHold, sharkboat: SharkBait, tourboat: FlareFire };
 // the hidden boats with no cinematic scene: using their E wins their trophy
 const E_TROPHY = { yellowsub: 'hidSub', galleon: 'hidGalleon' };
 
@@ -63,12 +64,12 @@ export const QUIRKS = {
   iron: { name: 'Over the side', key: 'ore', text: 'E: a hold of iron ore goes over the side, and lighter, she rides higher and runs faster: about 14 kn laden, 18 empty. With all three holds empty, E loads her again. Switch to the cinematic camera for something special. L: the hidden boats, or back to your boat.' },
   sharkboat: { name: 'Chum and barrels', key: 'chum', text: 'Out on open water, E: chum over the side, and before long a fin comes up and circles the boat. E then: the harpoon, a yellow barrel on the line, and the barrel shows where it runs until the line parts. Switch to the cinematic camera for something special. L: the hidden boats, or back to your boat.' },
   tourboat: { name: 'Flare and signal fire', key: 'flare', text: 'E: a red flare up over the boat, hanging there burning, and a smoky signal fire lit in the cockpit for half a minute; E again for another flare. Others see them both. Switch to the cinematic camera for something else.' },
-  barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes.' },
+  barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes. Alongside an ore dock, E loads a hold of ore to sell.' },
   yacht: { name: 'Party', text: 'The music and the dancers come with it. L: the hidden boats, or back to your boat.' },
   galleon: { name: 'Up is down', key: 'flip', text: 'E: it rolls right over and sails on upside down, masts under the water and keel to the sky, the view rolling with it; E again rolls it back. Its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
   carrier: { name: 'Launch the fighter', key: 'launch', text: 'E: the fighter on the bow catapult is flung off the deck and you fly it: W/S for speed, Shift for the afterburner. E over open water brings the carrier to you, lined up to land: 1 guided (it comes up dead ahead: hold your heading, it holds the glide slope) or 2 automatic. Crash, and you are back aboard. B: the next big ship; V: back to your boat.' },
-  jet: { name: 'Carrier landing', key: 'land', text: 'Faster than the seaplane, and it turns tight: about 400 kn, 600 with Shift on the afterburner. It holds its height by itself. E over open water: the carrier comes to you, then 1 for a guided landing (dead ahead, hold your heading), 2 for an automatic one. Fly into anything and you are back on the carrier. V: the seaplane, still flying (one way: the carrier goes).' },
-  rocket: { name: 'Fortress landing', key: 'land', text: 'Over twice the seaplane: about 540 kn, 780 with Shift on full burn. It holds its height by itself. E within 6 km of a sea fortress flies you in to its runway; further out, a carrier comes to you to land on (then you drive the carrier). Fly into anything and you are back in your boat at the flight line. V: back to your boat.' },
+  jet: { name: 'Carrier landing', key: 'land', text: 'Faster than the seaplane, and it turns tight: about 400 kn, 600 with Shift on the afterburner. It holds its height by itself. E: where to land. Within 6 km, your own carrier or a sea fortress’s runway (then you are back in your last small boat, at its berth); or call the carrier to you, for a guided landing (dead ahead, hold your heading) or an automatic one. Fly into anything and you are back on the carrier. V: the seaplane, still flying (one way: the carrier goes).' },
+  rocket: { name: 'Fortress landing', key: 'land', text: 'The fastest thing in the sky: about 540 kn, 1111 with Shift on full burn. It holds its height by itself. E: where to land. Within 6 km of a sea fortress, its runway; or a carrier comes to you to land on (then you drive the carrier). Fly into anything and you are back in your boat at the flight line. V: the seaplane, still flying.' },
   yellowsub: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up, as the other subs do; its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
 };
 
@@ -154,6 +155,10 @@ export class Abilities {
     const s = this.special;
     const berth = this.g.fortress?.prompt(this.g.player); // (stopped in a sea fortress's flight-line berth: life/fortressLife.js)
     if (berth) return berth;
+    const ore = this.g.oreDock?.prompt(this.g.player); // (alongside an ore dock: life/oreDockLife.js)
+    if (ore) return ore;
+    const play = this.g.attractions?.prompt(this.g.player); // (stopped in an attraction's ring: attractions/)
+    if (play) return play;
     if (s && s.msg) return { text: s.msg, key: !!s.msgKey };
     return this.g.player.type === 'market' ? this._sellPrompt(this.g.player) : null;
   }
@@ -173,6 +178,8 @@ export class Abilities {
   trigger(p) {
     const g = this.g, ui = g.ui, q = QUIRKS[p.type];
     if (g.fortress?.launch(p)) return; // (in a sea fortress's flight-line berth: the rocket plane)
+    if (g.oreDock?.trigger(p)) return; // (under an ore dock's chutes: load, or sell)
+    if (g.attractions?.trigger(p)) return; // (in an attraction's ring: play it)
     if (E_TROPHY[p.type]) g.achievements.unlock(E_TROPHY[p.type]); // (a hidden boat's E: missions/achievements.js)
     if (this.special && this.special.trigger) return this.special.trigger(p);
     switch (q && q.key) {

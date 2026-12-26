@@ -1,5 +1,5 @@
 // Life at the sea fortress nearest you (world/regions/seaFortress.js builds its stone): the carrier moored in its
-// inner harbour (solid, and a helicopter sets down on its deck), fighters on their stands and helicopters on their
+// inner harbour (solid, and a helicopter sets down on its deck), two submarines along the outer wall, fighters on their stands and helicopters on their
 // pads, the rocket plane by its shed, the flag on the tower, and after dark the searchlights on the bastions.
 //
 // The flights keep to the wall clock (Date.now()), not to anything of yours, so everyone in a shared world sees
@@ -12,7 +12,7 @@
 //
 // The flight line: a marked berth on the quay by the gate (on the maps). Stop in it and E takes out the rocket
 // plane down the runway (boats/jet.js); `flightLine` is where it comes home to, as carrier.js is the fighter's: back
-// in your own boat at the berth after a landing on a fortress's runway, a crash, or V.
+// in your own boat at the berth after a landing on a fortress's runway, or a crash. The fighter can land there too.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { toGrid } from '../world/layout.js';
@@ -22,6 +22,8 @@ import { FortressGuard } from './fortressGuard.js';
 import { CarrierBase } from '../boats/carrier.js';
 import { CARRIER, DECK_OUTLINE, inPoly } from '../boats/carrierModel.js';
 import { modelJet, modelRocketPlane, PLANES } from '../boats/jet.js';
+import { modelMilitarySub } from '../boats/submarine.js';
+import { glowTexture } from '../environment/nightLights.js';
 import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { modelHeli, modelRotor, ROTOR } from '../boats/cruiseHeli.js';
 import { beamTexture } from '../boats/searchlight.js';
@@ -38,7 +40,7 @@ const BUGLE_R = 1500; // m: near enough to hear the bugle
 const DAWN = 6.5, DUSK = 19.5; // the flag goes up and comes down (hours)
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-// ---- a flight path: legs one after another in the fortress's own frame (u, v, y; heading phi: forward = cos, sin) ----
+// ---- a flight path: legs one after another in the runway's straight frame (u, v, y; heading phi: forward = cos, sin) ----
 class Track {
   constructor() { this.legs = []; this.T = 0; this.end = null; }
   _add(dur, at, kind) { this.legs.push({ t0: this.T, dur, at, kind }); this.T += dur; this.end = at(dur); return this; }
@@ -111,7 +113,7 @@ function geos() {
   GEO = {
     fighter: part((b) => modelJet(b)), fighterUp: part((b) => modelJet(b, { gear: false })),
     heli: part((b) => modelHeli(b, { body: '#5d6b4f', trim: '#e9dcc0' })), rotor: part((b) => modelRotor(b, 5.4, 0.16)),
-    rocket: part((b) => modelRocketPlane(b)),
+    rocket: part((b) => modelRocketPlane(b)), sub: part((b) => modelMilitarySub(b)),
     // the beam: a long cone, its tip at the lamp (z = 0), opening along +z
     beam: new THREE.ConeGeometry(30, 260, 18, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 130),
   };
@@ -140,13 +142,12 @@ class RunwayBase {
   constructor(P) {
     this.places = P;
     this.runway = true;
-    const [x, z] = P.local(0, P.RV);
+    const [x, z] = P.runway.local(0, P.RV);
     this.x = x; this.z = z;
     this.label = `${P.name}'s runway`;
   }
   get deckY() { return this.places.pave - TIDE.h; }
-  touch() { const P = this.places, [x, z] = P.local(-P.RL + TOUCH, P.RV); return { x, z, h: P.runway.a.h }; }
-  hits() { return false; }
+  touch() { const P = this.places, [x, z] = P.runway.local(-P.RL + TOUCH, P.RV); return { x, z, h: P.runway.h }; }
 }
 
 export class FortressLife {
@@ -156,7 +157,8 @@ export class FortressLife {
     this.check = 0;
     this.warned = new Set();
     this.engines = []; // (its aircraft with their engines running, for audio/engineVoice.js)
-    // where the rocket plane comes home to (as game.carrierDeck is the fighter's): its fortress and your boat
+    // where the rocket plane comes home to (as game.carrierDeck is the fighter's), and either plane landed on a
+    // fortress's runway (base); flight: the fortress it took off from
     this.flightLine = {
       base: null, stroke: 0, flight: null,
       home: (p, why) => this._home(p, why),
@@ -168,10 +170,17 @@ export class FortressLife {
   runwayNear(x, z, r) {
     const [gx, gz] = toGrid(x, z);
     for (const reg of regionSpots('seaFortress', gx, gz, 3).slice(0, 3)) {
-      const P = fortressPlaces(reg), [cx, cz] = P.local(0, P.RV);
-      if (Math.hypot(cx - x, cz - z) < r) return new RunwayBase(P);
+      const B = new RunwayBase(fortressPlaces(reg));
+      if (Math.hypot(B.x - x, B.z - z) < r) return B;
     }
     return null;
+  }
+
+  /** inside the walls of the fortress round you? (no fishing in there) */
+  inside(x, z) {
+    if (!this.at) return false;
+    const P = this.at.P, [u, v] = P.uv(x, z);
+    return Math.abs(u) < P.A && Math.abs(v) < P.B;
   }
 
   /** for the maps: the flight-line berth of the fortress round you */
@@ -197,9 +206,9 @@ export class FortressLife {
   launch(p) {
     const g = this.g, P = this.atBerth(p);
     if (!P || p.speed > 1.5) return false;
-    this.flightLine.flight = { places: P, boat: g.homeBoat || p.type };
+    this.flightLine.flight = { places: P };
     this.flightLine.base = null;
-    const h = P.runway.a.h, [x, z] = P.local(-P.RL + 12, P.RV);
+    const h = P.runway.h, [x, z] = P.runway.local(-P.RL + 12, P.RV);
     g._jetLaunch = { runway: true, deckY: P.pave - TIDE.h, heading: h };
     g.setBoat('rocket');
     p.place(x, z, h);
@@ -209,16 +218,16 @@ export class FortressLife {
     g.rig.snap(p);
     g.audio.whoosh();
     g.ui.toast('The rocket plane: full power, down the runway', 2400);
+    g.achievements.unlock('rocketPlane');
     return true;
   }
 
-  /** back in your own boat at the berth (why: 'landed' on a fortress's runway, 'crash', 'back' (V) or 'teleport') */
+  /** back in your own boat at the berth (why: 'landed' on a fortress's runway, 'crash' or 'teleport') */
   _home(p, why) {
     const g = this.g, F = this.flightLine;
     const P = why === 'landed' && F.base ? F.base.places : F.flight?.places || F.base?.places;
-    const boat = F.flight?.boat || g.homeBoat || 'dinghy';
     F.base = null; F.flight = null;
-    g.setBoat(boat);
+    g.setBoat(g.homeBoat);
     if (why === 'teleport' || !P) return; // (a teleport puts you where you're going)
     const b = P.berth;
     p.place(b.x, b.z, b.h);
@@ -227,8 +236,7 @@ export class FortressLife {
     g.wakes.forEach((w) => w.clear());
     g.world.buildAllNow(b.x, b.z);
     g.rig.snap(p);
-    if (why === 'landed') g.ui.toast('Down and stopped. Back in your boat at the flight line: E to fly again', 3200);
-    else if (why === 'back') g.ui.toast('Back in your boat at the flight line', 2400);
+    if (why === 'landed') g.ui.toast('Down and stopped. Back in your boat at the flight line: E to take out the rocket plane', 3200);
   }
 
   _crash(p, msg) {
@@ -286,6 +294,9 @@ export class FortressLife {
     this._berthMark(p, now);
     // the searchlights, after dark: slow sweeps out over the water, each its own way
     const on = Math.max(0, Math.min(1, (night - 0.35) / 0.3));
+    A.lamps.visible = on > 0.01;
+    A.lamps.material.opacity = on;
+    for (const s of A.subs) s.position.y = TIDE.h;
     for (const L of A.lights) {
       L.mesh.visible = on > 0.01;
       if (!L.mesh.visible) continue;
@@ -316,7 +327,7 @@ export class FortressLife {
 
   /** a moving aircraft (S: { mesh, root }) to a track state: placed in the world, turned, banked into turns, nose up in climbs */
   _pose(S, st, dt) {
-    const P = this.at.P, [x, z] = P.local(st.u, st.v), [x1, z1] = P.local(st.u + Math.cos(st.phi) * 4, st.v + Math.sin(st.phi) * 4);
+    const R = this.at.P.runway, [x, z] = R.local(st.u, st.v), [x1, z1] = R.local(st.u + Math.cos(st.phi) * 4, st.v + Math.sin(st.phi) * 4);
     const h = Math.atan2(x1 - x, z1 - z), r = S.root;
     r.position.set(x, st.y, z);
     // (yaw: in the world, turning anticlockwise in (u, v) is turning the other way: heading = atan2(x, z))
@@ -330,7 +341,7 @@ export class FortressLife {
     if (!['roll', 'climb', 'final', 'rollout'].includes(kind) || this.warned.has(id)) return;
     const g = this.g, S = g.abilities.special;
     if (!S || !S.flying || p.lift > 160 || p.type === 'rocket') return;
-    const P = this.at.P, [u, v] = P.uv(p.x, p.z);
+    const P = this.at.P, [u, v] = P.runway.uv(p.x, p.z);
     if (Math.abs(v - P.RV) > 160 || Math.abs(u) > P.RL + 2500) return;
     this.warned.add(id);
     g.audio.radioBlip(true);
@@ -380,12 +391,12 @@ export class FortressLife {
       return { root: r, mesh };
     };
     const stands = P.stands.map((s) => {
-      const [su, sv] = P.uv(s.x, s.z), S = craft(G.fighter);
+      const [su, sv] = P.runway.uv(s.x, s.z), S = craft(G.fighter);
       S.track = fighterTrack(P, su, sv, Y);
       return S;
     });
     const pads = P.pads.map((s) => {
-      const [pu, pv] = P.uv(s.x, s.z), H = craft(G.heli), rotor = new THREE.Mesh(G.rotor, g.boatMat);
+      const [pu, pv] = P.runway.uv(s.x, s.z), H = craft(G.heli), rotor = new THREE.Mesh(G.rotor, g.boatMat);
       rotor.position.set(...ROTOR);
       H.root.add(rotor);
       H.rotor = rotor;
@@ -396,6 +407,22 @@ export class FortressLife {
     rocket.position.set(P.rocket.x, P.y, P.rocket.z);
     rocket.rotation.y = P.rocket.h;
     root.add(rocket);
+    // the submarines at their moorings, riding the tide (their hulls are in the fortress's sdf)
+    const subs = P.subs.map((s) => {
+      const m = new THREE.Mesh(G.sub, g.boatMat);
+      m.position.set(s.x, 0, s.z);
+      m.rotation.y = s.h;
+      m.castShadow = true;
+      root.add(m);
+      return m;
+    });
+    // the runway's lights: a glow on each lamp, to be seen from the air kilometres off
+    const at = new THREE.BufferGeometry(), tint = { white: [1, 0.86, 0.6], green: [0.15, 1, 0.45], red: [1, 0.2, 0.12] };
+    at.setAttribute('position', new THREE.Float32BufferAttribute(P.runway.lamps.flatMap((L) => [L.x, Y + 0.6, L.z]), 3));
+    at.setAttribute('color', new THREE.Float32BufferAttribute(P.runway.lamps.flatMap((L) => tint[L.c]), 3));
+    const lamps = new THREE.Points(at, new THREE.PointsMaterial({ map: glowTexture(), vertexColors: true, size: 5, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    lamps.visible = false;
+    root.add(lamps);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.8).translate(2.2, 0, 0), flagMat());
     flag.position.set(P.tower.x, P.tower.top, P.tower.z);
     root.add(flag);
@@ -421,7 +448,7 @@ export class FortressLife {
     const deck = (x, z) => { const [lx, lz] = carrier.local(x, z); return inPoly(lx, lz, DECK_OUTLINE) ? TIDE.h + CARRIER.deckY : -Infinity; };
     GROUNDS.push(deck);
     const guard = new FortressGuard(g, P, carrier, root);
-    this.at = { P, root, stands, pads, rocket, flag, flagAt: clockUp(g.clock), flagUp: null, lights, carrier, deck, salt, G, guard, mark, ring, column, told: false };
+    this.at = { P, root, stands, pads, rocket, flag, flagAt: clockUp(g.clock), flagUp: null, lights, lamps, subs, carrier, deck, salt, G, guard, mark, ring, column, told: false };
   }
 
   _drop() {
@@ -429,9 +456,9 @@ export class FortressLife {
     this.at = null;
     this.g.scene.remove(A.root);
     A.guard.dispose();
-    for (const o of [A.flag, A.ring, A.column]) o.geometry.dispose();
+    for (const o of [A.flag, A.ring, A.column, A.lamps]) o.geometry.dispose();
     A.column.material.map.dispose();
-    for (const o of [A.ring, A.column]) o.material.dispose();
+    for (const o of [A.ring, A.column, A.lamps]) o.material.dispose();
     A.carrier.dispose();
     const i = GROUNDS.indexOf(A.deck);
     if (i >= 0) GROUNDS.splice(i, 1);

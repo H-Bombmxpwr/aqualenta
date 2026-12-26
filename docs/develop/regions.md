@@ -1,6 +1,6 @@
 # Regions
 
-<p class="lede">The thirteen kinds of place beyond the city, and how to add a fourteenth (the full checklist is `ADDING_A_LOCATION.md` in the repository root).</p>
+<p class="lede">The fourteen kinds of place beyond the city, and how to add a fifteenth (the full checklist is `ADDING_A_LOCATION.md` in the repository root).</p>
 
 Each region kind is one file in `src/world/regions/`. A kind is a plain object that answers a handful of
 questions about itself. `regions/index.js` places the regions and asks those questions on behalf of the rest of
@@ -18,6 +18,8 @@ src/world/regions/
                      there (the carrier, the flights, the flag, the searchlights) is life/fortressLife.js, and
                      the marching squad and the watch towers' lights life/fortressGuard.js
   fortressYard.js    the fortress's vehicles, soldiers, barracks, watch towers and the marked flight-line berth
+  oreDock.js         a long steel dock, straight in the world rather than the grid (a rigid frame, taken back through
+                     the warp); its chutes, train and loading are life/oreDockLife.js
   riverWorks.js      the working lock gates and swing bridges
 ```
 
@@ -35,6 +37,7 @@ src/world/regions/
   <figure><img src="../_static/tp/grandBridge.jpg" alt="" loading="lazy" /><figcaption>grandBridge</figcaption></figure>
   <figure><img src="../_static/tp/deepTrench.jpg" alt="" loading="lazy" /><figcaption>deepTrench</figcaption></figure>
   <figure><img src="../_static/tp/seaFortress.jpg" alt="" loading="lazy" /><figcaption>seaFortress</figcaption></figure>
+  <figure><img src="../_static/tp/oreDock.jpg" alt="" loading="lazy" /><figcaption>oreDock</figcaption></figure>
 </div>
 
 ## The kind interface
@@ -119,6 +122,25 @@ distance field reads that map, so a shut gate is a wall across the river.
   opening the far gate → leaving → shutting.
 - **Bridges:** they swing aside as a boat comes up the river.
 - **State:** it writes the open fractions into `MOVING`.
+- **By hand:** `hand` names a lock somebody is working (`attractions/lockKeeper.js`) and how open each end
+  should be; the state machine leaves that one alone meanwhile.
+
+## Something to do there: the attractions
+
+Every kind with a bronze lion has a game of its own in `src/attractions/`. `attractions.js` finds the places
+round you, draws the gold ring and the column of light, offers the game when you stop in the ring, and runs the
+one you're playing. A game is a class over `Attraction` (`game.js`, whose first comment lists every part):
+- **On the class:** `id`, `kind`, `verb` (the prompt), `place(reg)` (where the ring goes), `scenery(g, place)`
+  (what stands there while you're near) and `prop(g)` (what it moves, which the others are sent).
+- **On each go:** `update(dt, keys)`, `press()` for {kbd}`E`, `camera(cam, dt)`, `panel`, `hint`, `pose` and `over(why)`.
+- **Holding the boat:** with `hold` true (as it starts) your boat stays moored in the ring while you play.
+
+To add one: write the file, put it at the end of `LIST`, and give it a trophy with the same `id` in
+`missions/achievements.js`. `tests/unit/attractions.test.mjs` then checks its ring is on open water in several
+worlds. Add a smoke check that plays it (`playAt` and `won` in `checks.mjs`).
+
+Some of the scenery is drawn there and not in the region, because it moves: the grand bridge's opening span
+(`bridgeKeeper.js`), the port's gantry and the coaster under it (`gantryCrane.js`).
 
 ## Adding a region kind
 

@@ -8,7 +8,7 @@ the game in a headless browser. Run both before committing.</p>
 ```bash
 npm run lint      # eslint's recommended rules (eslint.config.js): a name declared twice, used but never defined…
 npm test          # unit tests (Node's own runner, a second or so)
-npm run smoke     # smoke test in headless Chrome (about five minutes)
+npm run smoke     # smoke test in headless Chrome (about a quarter of an hour)
 npm run smoke -- seaplane   # only the checks whose names contain "seaplane"
 npm run check     # lint, unit tests, a production build, then the smoke test
 npm run shots -- minisub tourist   # pictures of boats from set angles, to look over after a model change
@@ -17,12 +17,12 @@ npm run shots -- minisub tourist   # pictures of boats from set angles, to look 
 - **Unit tests** (`tests/unit/*.test.mjs`) import the world modules straight into Node: the same seed makes
   the same world, every voyage starts on the water, the three towns are equally common, two towns never share
   a block, the seabed's depths and dive limits, natural shores shelving up, footings reaching the bed (and
-  floating hulls left alone), the touch wording, every hand-placed lion standing on its boat and each sub's cockpit eye in open air, the chat filter and the
+  floating hulls left alone), the touch wording, the planes' way in to a runway (smooth, and dead on the centreline), every attraction's ring out on open water with a trophy to its name, every hand-placed lion standing on its boat and each sub's cockpit eye in open air, the chat filter and the
   multiplayer relay with real sockets (two players, chat, the sky, removing someone, full worlds), and so on. Anything that needs no browser can be tested here.
 - **The smoke test** (`tests/smoke/`) starts the Vite dev server and a muted headless Chrome on spare ports,
   loads one fixed world and runs each check in `checks.mjs` through `window.__game`: every boat, every
   teleport, the seaplane and helicopter flights, the submarines (diving, the canal limit, passing under a taxi but
-  not a cruise ship, the underwater view and the military sub, its chase camera following it down and its sonar ping), crashing into a ship, the big-ship picker, the aircraft carrier (the fighter off the catapult, its roar, about 400 kn, the afterburner, an automatic landing on the wire, a crash back aboard, its cameras), the 5 km map, a map pin with
+  not a cruise ship, the underwater view and the military sub, its chase camera following it down and its sonar ping), crashing into a ship, the big-ship picker, the aircraft carrier (the fighter off the catapult, its roar, about 400 kn, the afterburner, an automatic landing on the wire, a crash back aboard, its cameras), the sea fortress and its rocket plane, the ore dock, the thing to do at each famous place (played by a bot, its trophy won), the 5 km map, a map pin with
   the autopilot following it (in the city and on open water), an air job (a ring race), a town job (the
   market, shut and then open), multiplayer (a scripted second player on a WebSocket: joining, its sky, its
   boat drawn alongside, a bump, chat both ways, what its E shows and the police after it, your siren and horn, the paid jump to it, leaving) and the guided voyage (last, as it reloads the page into the practice world and

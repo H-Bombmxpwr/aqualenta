@@ -228,6 +228,19 @@ export class AudioEngine {
     }
   }
 
+  /** a camera's shutter: two small ticks */
+  click(at) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime, src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), env = ctx.createGain();
+    src.buffer = this.white;
+    hp.type = 'highpass'; hp.frequency.value = 2400;
+    env.gain.value = 0;
+    for (const t of [0, 0.075]) { env.gain.setValueAtTime(0.35, t0 + t); env.gain.exponentialRampToValueAtTime(0.001, t0 + t + 0.03); }
+    src.connect(hp).connect(env);
+    this._play(env, at, 0.3, { ref: 5, max: 60 });
+    src.start(t0); src.stop(t0 + 0.2);
+  }
+
   flutter(at) {
     if (!this.ctx) return;
     const ctx = this.ctx;

@@ -11,7 +11,27 @@ async function boatState(page) {
 }
 const reset = (page) => page.ev(`(${G}.setBoat('dinghy'), ${G}.input.lever = 0, 1)`);
 const throttle = (page, v) => page.ev(`(() => { const i = ${G}.input; i.lever = ${v}; i.leverUsed = true; return 1; })()`);
+/** back to the start, so that a teleport after it gives the same place whatever was played before */
+const home = (page) => page.ev(`(${G}._tpHistory = {}, ${G}.player.place(0, 0, 0), 1)`);
 const teleport = async (page, kind) => { await page.ev(`(${G}.teleport('${kind}'), 1)`); await sleep(2500); };
+
+/** at an attraction (src/attractions/): off to the nearest, into its ring, and E starts it */
+const playAt = async (page, kind, id, boat = 'dinghy') => {
+  await page.ev(`(${G}.setBoat('${boat}'), ${G}.input.lever = 0, ${G}._tpHistory = {}, 1)`);
+  await teleport(page, kind);
+  const at = `[...${G}.attractions.near.values()].find((A) => A.K.id === '${id}')`;
+  await page.waitFor(() => page.ev(`!!${at}`), 8000, `the ring of ${id}`);
+  await page.ev(`(() => { const g = ${G}, P = ${at}.place; g.player.place(P.x, P.z, P.h); g.player.updateVisual(0); g.world.buildAllNow(P.x, P.z); g.rig.snap(g.player); return 1; })()`);
+  await sleep(900);
+  const pr = JSON.parse(await page.ev(`JSON.stringify(${G}.abilities.prompt)`));
+  ok(pr && pr.key, `stopped in the ring, the prompt should offer it: ${j(pr)}`);
+  await page.ev(`(${G}.action('ability'), 1)`);
+  await sleep(300);
+  ok((await page.ev(`${G}.attractions.on && ${G}.attractions.on.C.id`)) === id, `E should start ${id}`);
+};
+const won = (page, id) => page.ev(`!!${G}.achievements.got['${id}']`);
+/** hold these controls down in the game being played: { up, side, shift } */
+const keys = (page, k) => page.ev(`(() => { const o = ${G}.attractions.on; window.__keys = ${j({ up: 0, side: 0, shift: false, ...k })}; if (o && !o.__held) { o.__held = 1; const u = o.update.bind(o); o.update = (dt) => u(dt, window.__keys); } return 1; })()`);
 
 export const CHECKS = [
   ['the game starts', async (page) => {
@@ -23,11 +43,13 @@ export const CHECKS = [
   ['at speed, the city ahead appears once (built past the fog, it starts hidden, with no blink)', async (page) => {
     // a fast boat's streaming builds cells out past the fog: shown until the next cull, they stood as flat
     // fog-coloured shapes against the sky, vanished, then came back
-    const r = JSON.parse(await page.ev(`(() => { const W = ${G}.world, p = ${G}.player;
+    const r = JSON.parse(await page.ev(`(async () => { const { cellParts } = await import('/src/world/cell.js'); const W = ${G}.world, p = ${G}.player;
       W.cull({ x: p.x, z: p.z }, 300);
-      const c = W._build(W.center[0] + 30, W.center[1], 0); // (a cell some 2 km out, well past the fog)
+      const a = W.center[0] + 30, b = W.center[1]; // (a cell some 2 km out, well past the fog)
+      W._place(a, b, 0, cellParts(a, b, 0));
+      const k = a + ',' + b, c = W.cells.get(k);
       const out = { shown: c.shown, meshes: c.meshes.every((m) => !m.visible) };
-      W._dispose(c);
+      W._dispose(c); W.cells.delete(k);
       W.cull(${G}.camera.position, ${G}.atmosphere.fogFar);
       return JSON.stringify(out); })()`));
     ok(!r.shown && r.meshes, `a cell built past the fog was drawn until the next cull: ${j(r)}`);
@@ -195,6 +217,7 @@ export const CHECKS = [
   ['L: the card of hidden boats; 3 is the yellow submarine, with its song, and it dives as the other subs do', async (page) => {
     const card = () => page.ev(`JSON.stringify({ open: ${G}.ui.shipPickOpen, title: document.querySelector('#ship-pick small').textContent, b: [...document.querySelectorAll('#ship-pick .sp-row button')].map((e) => e.textContent) })`).then(JSON.parse);
     const st = () => page.ev(`(async () => { const { settings } = await import('/src/core/settings.js'); const p = ${G}.player, s = ${G}.abilities.special; return JSON.stringify({ type: p.type, lift: +(p.lift || 0).toFixed(1), level: s && s.level, sub: !!p.submerged, song: ${G}.subMusic.playing, party: ${G}.partyMusic.playing, home: settings.boat }); })()`).then(JSON.parse);
+    await home(page);
     await teleport(page, 'lake');
     await page.ev(`(${G}.setBoat('dinghy'), 1)`);
     await page.ev(`(${G}.action('party'), 1)`);
@@ -426,7 +449,7 @@ export const CHECKS = [
   ['the aircraft carrier: on the B card; E catapults a fighter off the bow, about 400 kn, Shift faster; lands itself back aboard; a crash puts you back on the carrier; V trades it for the seaplane; the cameras follow', async (page) => {
     const st = () => page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special || {}, B = g.carrierDeck.base, c = g.camera.position;
       return JSON.stringify({ type: p.type, phase: S.phase, mode: S.mode, kn: +(p.forwardSpeed * 1.944).toFixed(0), lift: +(p.lift || 0).toFixed(1), flame: !!(S.flame && S.flame.visible),
-        base: B ? [Math.round(B.x), Math.round(B.z)] : null, toBase: B ? Math.round(Math.hypot(B.x - p.x, B.z - p.z)) : null, out: !!S.out, pick: !!g.ui.shipPickOpen, cam: Math.round(Math.hypot(c.x - p.x, c.y - (p.lift || 0), c.z - p.z)), x: Math.round(p.x), z: Math.round(p.z) }); })()`).then(JSON.parse);
+        base: B ? [Math.round(B.x), Math.round(B.z)] : null, toBase: B ? Math.round(Math.hypot(B.x - p.x, B.z - p.z)) : null, pick: !!g.ui.shipPickOpen, cam: Math.round(Math.hypot(c.x - p.x, c.y - (p.lift || 0), c.z - p.z)), x: Math.round(p.x), z: Math.round(p.z) }); })()`).then(JSON.parse);
     const key = (type, code) => page.ev(`(window.dispatchEvent(new KeyboardEvent('${type}', { code: '${code}' })), 1)`);
     const at = JSON.parse(await page.ev(`JSON.stringify({ x: ${G}.player.x, z: ${G}.player.z, h: ${G}.player.heading, tp: JSON.stringify(${G}._tpHistory || {}) })`));
     try {
@@ -481,17 +504,21 @@ export const CHECKS = [
       ok(far < 2500, `cinematic shots of the jet lose it: ${far} m away`);
       await page.ev(`(${G}.rig.setMode('chase'), 1)`);
       // E near its own carrier (here, right over it): no card and no new carrier called up, but in to this one,
-      // flown out and round onto its approach first; it lands itself on the wire
+      // round onto its approach; it lands itself on the wire
       await throttle(page, 0);
       await page.ev(`(() => { const g = ${G}, p = g.player, B = g.carrierDeck.base; p.x = B.x; p.z = B.z; g.world.buildAllNow(p.x, p.z); g.rig.snap(p); return 1; })()`);
       await sleep(500);
       const home0 = (await st()).base;
       await page.ev(`(${G}.action('ability'), 1)`);
       await sleep(300);
+      // (a fortress within 6 km too: a card of where to put down, its own carrier among them)
+      await page.ev(`(document.querySelector('#ship-pick:not(.hidden) button[data-v="own"]')?.click(), 1)`);
+      await sleep(200);
       s = await st();
-      ok(s.phase === 'land' && s.mode === 'auto' && s.out && !s.pick && j(s.base) === j(home0), `E over its own carrier should head in to it where it is, out and round first: ${j(s)}`);
+      ok(s.phase === 'land' && s.mode === 'auto' && !s.pick && j(s.base) === j(home0), `E over its own carrier should head in to it where it is: ${j(s)}`);
       const landAt = s.base;
-      const jetState = () => page.ev(`(() => { const S = ${G}.abilities.special; return JSON.stringify(S && { out: S.out, toGo: Math.round(S.toGo), msg: S.msg2, alt: Math.round(S.alt) }); })()`);
+      const jetState = () => page.ev(`(() => { const S = ${G}.abilities.special; return JSON.stringify(S && { toGo: Math.round(S.toGo), msg: S.msg2, alt: Math.round(S.alt) }); })()`);
+      ok(/touchdown in \d+:\d\d/.test((await page.ev(`document.getElementById('fl-status').textContent`))), `the flight panel should count down to the touchdown: ${await jetState()}`);
       try { await page.waitFor(async () => (await st()).type === 'carrier', 180000, 'landing'); } catch { ok(false, `the automatic landing never put it down on the carrier: ${j(await st())} ${await jetState()}`); }
       s = await st();
       ok(s.type === 'carrier' && !s.base && Math.hypot(s.x - landAt[0], s.z - landAt[1]) < 2, `after the landing you should be driving the carrier, where it was: ${j(s)}`);
@@ -845,6 +872,7 @@ export const CHECKS = [
     for (let n = 0; n < 10 && (await page.ev(`!!${G}.airJobs.job`)); n++) { await go(`${G}.airJobs.job.target`); await sleep(700); }
     ok(!(await page.ev(`!!${G}.airJobs.job`)), 'the race did not finish');
     ok((await page.ev(`${G}.jobs.earned`)) > before, 'no pay for the race');
+    await toOpenWater(page, 60); // (not down among whatever houses the last ring was over)
     await page.ev(`(${G}.action('ability'), 1)`);
     await page.waitFor(async () => !(await boatState(page)).flying, 60000, 'the helicopter to land');
     await reset(page);
@@ -1169,8 +1197,9 @@ export const CHECKS = [
     await reset(page);
   }],
 
-  ['the sea fortress: its moored carrier solid with a deck to land on, fighters and helicopters on their tracks, the lion in the harbour, the rocket plane from the berth down the runway and back, V home, searchlights at night', async (page) => {
+  ['the sea fortress: its moored carrier solid with a deck to land on, fighters and helicopters on their tracks, the lion in the harbour, the rocket plane from the berth, 1111 kn, both planes flown in straight down the runway, V the seaplane, no fishing, searchlights at night', async (page) => {
     await reset(page);
+    await home(page);
     await teleport(page, 'seaFortress');
     await sleep(1500);
     const F = JSON.parse(await page.ev(`(async () => { const { sdfWorld } = await import('/src/world/layout.js'); const { surfaceAt } = await import('/src/boats/seaHeli.js');
@@ -1187,10 +1216,10 @@ export const CHECKS = [
     ok(F.lion && F.lion[1] < F.VQ && F.lion[1] > -F.B, `the fortress lion should be moored in the inner harbour: ${j(F)}`);
     ok(F.berth === 1, `the flight-line berth should be on the maps: ${j(F)}`);
     const st = () => page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special || {}, b = g.fortress.at && g.fortress.at.P.berth, pr = g.abilities.prompt;
-      return JSON.stringify({ type: p.type, phase: S.phase, mode: S.mode, runway: !!(S.home && S.home.base && S.home.base.runway), lift: +(p.lift || 0).toFixed(1), kn: Math.round(p.forwardSpeed * 1.944),
+      return JSON.stringify({ type: p.type, phase: S.phase, mode: S.mode, runway: !!(S.dest && S.dest.runway), pick: g.ui.shipPickOpen ? [...document.querySelectorAll('#ship-pick button')].map((q) => q.dataset.v) : null, lift: +(p.lift || 0).toFixed(1), kn: Math.round(p.forwardSpeed * 1.944),
         berth: b ? Math.round(Math.hypot(p.x - b.x, p.z - b.z)) : null, prompt: pr && pr.text }); })()`);
     // stopped in the berth: the prompt, and E takes out the rocket plane down the runway
-    await page.ev(`(() => { const b = ${G}.fortress.at.P.berth; ${G}.player.place(b.x + 4, b.z, b.h); return 1; })()`);
+    await page.ev(`(() => { const P = ${G}.fortress.at.P, b = P.berth; window.__fort = [P.carrier.x, P.carrier.z]; ${G}.player.place(b.x + 4, b.z, b.h); return 1; })()`);
     await sleep(1500);
     let s = JSON.parse(await st());
     ok(s.prompt === 'Fly the rocket plane', `stopped in the berth, the prompt should offer the rocket plane: ${j(s)}`);
@@ -1201,25 +1230,53 @@ export const CHECKS = [
     await sleep(9000);
     s = JSON.parse(await st());
     ok(s.phase === 'fly' && s.lift > 20, `the rocket plane should be off the runway and climbing: ${j(s)}`);
-    // E near the fortress: in to its runway, flown in; set on short final to come down without the long way round
-    await page.ev(`(${G}.action('ability'), 1)`);
-    await sleep(500);
+    // full burn: 1111 kn
+    const shift = (type) => page.ev(`(window.dispatchEvent(new KeyboardEvent('${type}', { code: 'ShiftLeft' })), 1)`);
+    await throttle(page, 1);
+    await shift('keydown');
+    try { await page.waitFor(async () => JSON.parse(await st()).kn > 1095, 60000, 'full burn'); } catch { /* (said below) */ }
     s = JSON.parse(await st());
-    ok(s.phase === 'land' && s.mode === 'auto' && s.runway, `E within 6 km of the fortress should fly you in to its runway: ${j(s)}`);
-    await page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special, T = S.home.base.touch(), d = 700;
-      p.place(T.x - Math.sin(T.h) * d, T.z - Math.cos(T.h) * d, T.h); p.vx = Math.sin(T.h) * 90; p.vz = Math.cos(T.h) * 90;
-      S.out = false; S.alt = S.home.base.deckY + d * Math.tan(3.5 * Math.PI / 180); return 1; })()`);
-    let back = null;
-    for (let k = 0; k < 40 && !back; k++) { await sleep(500); const v = JSON.parse(await st()); if (v.type !== 'rocket') back = v; }
-    ok(back && back.type === 'dinghy' && back.berth < 3, `down on the runway and stopped, you should be back in your boat at the berth: ${j(back || JSON.parse(await st()))}`);
-    // V in the rocket plane: straight back to your boat at the berth
+    await shift('keyup');
+    await throttle(page, 0);
+    ok(s.kn > 1095 && s.kn < 1125, `on full burn the rocket plane should go about 1111 kn: ${j(s)}`);
+    // back near the fortress, E: a choice of its runway or a carrier. Its runway: flown in, on the centreline all the
+    // way down the last kilometre, no slide and no angle
+    const landAt = async (type) => {
+      await page.ev(`(() => { const g = ${G}, p = g.player, [x, z] = window.__fort; p.x = x + 1500; p.z = z + 1500; p.vx = p.vz = 0; g.world.buildAllNow(p.x, p.z); g.rig.snap(p); return 1; })()`);
+      await sleep(1200);
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await sleep(300);
+      s = JSON.parse(await st());
+      ok(s.pick && s.pick[0] === 'fort' && s.pick.includes('auto'), `E near the fortress should offer its runway or a carrier: ${j(s)}`);
+      await page.ev(`(() => { document.querySelector('#ship-pick button[data-v="fort"]').click(); const g = ${G}, p = g.player, S = g.abilities.special, T = S.dest.touch(); window.__in = [];
+        const u = S.update.bind(S); S.update = (dt, q) => { if (S.phase === 'land' && S.toGo < 1000) window.__in.push([(p.x - T.x) * Math.cos(T.h) - (p.z - T.z) * Math.sin(T.h), Math.atan2(Math.sin(p.heading - T.h), Math.cos(p.heading - T.h))]); return u(dt, q); }; return 1; })()`);
+      await sleep(300);
+      s = JSON.parse(await st());
+      ok(s.phase === 'land' && s.mode === 'auto' && s.runway, `choosing the runway should fly you in to it: ${j(s)}`);
+      let back = null;
+      for (let k = 0; k < 240 && !back; k++) { await sleep(500); const v = JSON.parse(await st()); if (v.type !== type) back = v; }
+      ok(back && back.type === 'dinghy' && back.berth < 3, `down on the runway and stopped, you should be back in your boat at the berth: ${j(back || JSON.parse(await st()))}`);
+      const way = JSON.parse(await page.ev(`JSON.stringify([window.__in.length, Math.max(...window.__in.map((q) => Math.abs(q[0]))), Math.max(...window.__in.map((q) => Math.abs(q[1])))])`));
+      ok(way[0] > 50 && way[1] < 0.5 && way[2] < 0.01, `the last kilometre should be flown straight down the centreline: [samples, m off it, rad] ${j(way)}`);
+    };
+    await landAt('rocket');
+    // no fishing in there
+    ok(await page.ev(`${G}.fortress.inside(${G}.player.x, ${G}.player.z) && !${G}._canFish`), 'no fishing inside the fortress');
+    // the fighter can come down there too
+    await page.ev(`(${G}.setBoat('jet'), 1)`);
+    await landAt('jet');
+    // V in the rocket plane: the seaplane, still flying, in the same spot
     await sleep(800);
     await page.ev(`(${G}.action('ability'), 1)`);
-    await sleep(1500);
+    await sleep(10000);
+    const from = JSON.parse(await page.ev(`JSON.stringify([${G}.player.x, ${G}.player.z])`));
+    ok(JSON.parse(await st()).lift > 20, `the rocket plane should be in the air by now: ${await st()}`);
     await page.ev(`(${G}.action('cycleBoat'), 1)`);
-    await sleep(800);
-    s = JSON.parse(await st());
-    ok(s.type === 'dinghy' && s.berth < 3, `V in the rocket plane should take you back to your boat at the berth: ${j(s)}`);
+    await sleep(150);
+    const to = JSON.parse(await page.ev(`(() => { const p = ${G}.player, S = ${G}.abilities.special; return JSON.stringify({ type: p.type, flying: !!(S && S.flying), lift: Math.round(p.lift), moved: Math.round(Math.hypot(p.x - ${from[0]}, p.z - ${from[1]})) }); })()`));
+    ok(to.type === 'seaplane' && to.flying && to.lift > 20 && to.moved < 160, `V in the rocket plane should make it the seaplane, still flying, where it was: ${j(to)}`);
+    await page.ev(`(() => { const g = ${G}, b = g.fortress.at.P.berth; g.setBoat('dinghy'); g.player.place(b.x, b.z, b.h); g.world.buildAllNow(b.x, b.z); g.rig.snap(g.player); return 1; })()`);
+    await sleep(1200);
     // the garrison is about, the berth marked; and a charted lion can be followed again from the cabinet
     const y = JSON.parse(await page.ev(`(() => { const g = ${G}, A = g.fortress.at, L = g.lions, was = [L.charts, L.lead]; L.charts = { seaFortress: 'exact' }; L.lead = null;
       g._renderCabinet(); const b = document.querySelector('[data-k="follow"]'); if (b) b.click();
@@ -1227,7 +1284,7 @@ export const CHECKS = [
     ok(y.men > 20 && y.seen && y.mark, `the garrison should be about, and the berth marked: ${j(y)}`);
     ok(y.follow === 'seaFortress', `the cabinet should put you back on the trail of a lion you have a chart to: ${j(y)}`);
     // after dark, inside in a small boat: the watch towers' lights swing on to you, with one call on the radio
-    await page.ev(`(() => { const g = ${G}, P = g.fortress.at.P, [x, z] = P.local(-150, P.VQ - 130); g.player.place(x, z, 0); g.clock = 23; window.__said = [];
+    await page.ev(`(() => { const g = ${G}, P = g.fortress.at.P, [x, z] = P.local(-150, P.VQ - 130); g.player.place(x, z, 0); g.clock = 23; g.fortress.at.guard.away = Infinity; window.__said = []; // (a new visit: if it was dark earlier on they've called already)
       const t = g.ui.toast; g.ui.toast = function (m, ...a) { window.__said.push(m); return t.call(this, m, ...a); }; window.__unsay = () => { g.ui.toast = t; }; return 1; })()`);
     await sleep(9000);
     const w = JSON.parse(await page.ev(`(() => { const g = ${G}; window.__unsay(); return JSON.stringify({ lit: g.fortress.at.guard.lit, spot: !!g.lamps.spot, calls: window.__said.filter((m) => /in our lights/.test(m)).length }); })()`));
@@ -1239,8 +1296,409 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['the ore dock: the barge loads under the chutes and shows it, sells (then waits for more), tips out (never waits)', async (page) => {
+    await reset(page);
+    await page.ev(`(localStorage.removeItem('acqua-lenta-ore-v1'), ${G}.oreDock.until = 0, 1)`);
+    await teleport(page, 'oreDock');
+    await page.waitFor(() => page.ev(`!!${G}.oreDock.at`), 8000, 'the ore dock');
+    await page.ev(`(${G}.switchBoat('barge'), 1)`);
+    // alongside: v 29.5 leaves a metre between the barge (37 m across) and the dock (9.5 m either side of its middle)
+    await page.ev(`(() => { const g = ${G}, p = g.player, P = g.oreDock.at.P, [x, z] = P.local(280, 29.5); p.place(x, z, P.h); return 1; })()`);
+    const st = () => page.ev(`(async () => { const { localFx } = await import('/src/net/fx.js'); const g = ${G}, p = g.player, S = g.abilities.special, A = g.oreDock.at;
+      return JSON.stringify({ type: p.type, v: Math.round(A.P.uv(p.x, p.z)[1]), full: S.full, ore: !!(S.heap && S.heap.visible), down: [...A.angle].filter((a) => a > 0.3).length, prompt: g.abilities.prompt, wait: Math.round(g.oreDock.wait), eur: g.jobs.earned, fx: localFx(g), won: g.achievements.has ? g.achievements.has('oreDock') : null }); })()`).then(JSON.parse);
+    const E = () => page.ev(`(${G}.action('ability'), 1)`), pick = (v) => page.ev(`(document.querySelector('#ship-pick button[data-v="${v}"]').click(), 1)`);
+    const full = (want, what) => page.waitFor(async () => { const s = await st(); return Math.abs(s.full - want) < 0.001 && !s.fx.l; }, 60000, what);
+    await sleep(1500);
+    let s = await st();
+    ok(s.type === 'barge' && s.prompt && s.prompt.key && /Load/.test(s.prompt.text), `alongside, the prompt should offer to load: ${j(s)}`);
+    await E();
+    await page.waitFor(async () => (await st()).down > 4, 20000, 'the chutes to come down');
+    s = await st();
+    ok(s.fx.l && s.fx.l.length === 7, `the others should be sent the loading: ${j(s.fx)}`);
+    await full(1, 'a full hold');
+    s = await st();
+    ok(s.ore && s.fx.e === 1, `a loaded barge should show its ore, to the others too: ${j(s)}`);
+    // tipped out: nothing earned, more straight away
+    const before = s.eur;
+    await E(); await sleep(300); await pick('tip'); await sleep(500);
+    s = await st();
+    ok(s.full === 0 && !s.ore && s.eur === before && s.wait === 0 && /Load/.test(s.prompt.text), `tipped out, it should be free to load again: ${j(s)}`);
+    await E(); await full(1, 'a second full hold');
+    await E(); await sleep(300); await pick('sell'); await sleep(500);
+    s = await st();
+    ok(s.eur === before + 600 && s.wait > 280, `sold: €600, and a wait for more: ${j(s)}`);
+    await full(0, 'the hold to empty');
+    await E(); await sleep(300);
+    s = await st();
+    ok(s.full === 0 && !s.fx.l && !s.prompt.key, `no more ore until the pockets fill: ${j(s)}`);
+    await page.ev(`(localStorage.removeItem('acqua-lenta-ore-v1'), ${G}.oreDock.until = 0, 1)`);
+    await reset(page);
+  }],
+
+  ['the diving bell: wound down on to the wreck, a relic grabbed, up and paid for; out of air the relics are lost', async (page) => {
+    await playAt(page, 'deepTrench', 'divingBell');
+    const st = () => page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify(o && { y: +o.y.toFixed(1), s: +o.s.toFixed(1), aboard: o.aboard.length, left: o.left.length, eur: ${G}.jobs.earned, fx: ${G}.attractions.fx }); })()`).then(JSON.parse);
+    const before = (await st()).eur;
+    await keys(page, { up: 1, shift: true });
+    await page.waitFor(async () => (await st()).y < -30, 40000, 'the bell to go down');
+    ok((await st()).fx.length === 8, 'the others should be sent the bell');
+    // set down by the chest of coins, right beside it
+    await page.ev(`(() => { const o = ${G}.attractions.on, r = o.left.find((q) => q.name === 'a chest of coins'); o.s = r.s; o.vs = 0; o.y = r.y + 1; return 1; })()`);
+    await page.waitFor(async () => (await st()).aboard === 1, 10000, 'a relic to be grabbed');
+    await keys(page, { up: -1, shift: true });
+    await page.ev(`(${G}.attractions.on.y = -8, 1)`);
+    await page.waitFor(async () => (await st()).eur === before + 60, 30000, 'the relic to be paid for');
+    // down again, and the air runs out: hauled up with nothing, and it's over
+    await keys(page, { up: 1 });
+    await page.waitFor(async () => (await st()).y < -6, 30000, 'the bell to go down again');
+    await page.ev(`(${G}.attractions.on.air = 0.2, 1)`);
+    await page.waitFor(async () => (await st()) === null, 40000, 'the empty bell to be hauled up');
+    ok((await page.ev(`${G}.jobs.earned`)) === before + 60, 'nothing should be paid for a bell out of air');
+    await reset(page);
+  }],
+
+  ['the hang glider: up in the cable car, off the ramp, carried up by the warm air, down on the water by the boat', async (page) => {
+    await playAt(page, 'island', 'hangGlider');
+    const st = () => page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify(o && { ph: o.phase, x: o.x, z: o.z, y: o.y, vy: o.vy, u: o.u }); })()`).then(JSON.parse);
+    await page.waitFor(async () => (await st()).u > 10, 8000, 'the cable car to leave');
+    await page.ev(`(${G}.action('ability'), 1)`); // straight to the top
+    await page.waitFor(async () => (await st()).ph === 'ramp', 8000, 'the top');
+    const top = (await st()).y;
+    ok(top > 90, `the summit's only ${top.toFixed(0)} m up`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await page.waitFor(async () => (await st()).ph === 'fly', 12000, 'the jump');
+    await sleep(2500);
+    await page.ev(`(() => { const o = ${G}.attractions.on; o.x = o.place.x; o.z = o.place.z; o.y = 100; return 1; })()`); // (out over the water, away from the slopes)
+    await sleep(2000);
+    ok((await st()).vy < -0.4, `in still air it should sink: ${j(await st())}`);
+    // into a column of warm air, turning
+    await page.ev(`(() => { const o = ${G}.attractions.on, A = o.place.airs[0]; o.x = A.x + 12; o.z = A.z; o.y = Math.max(o.y, A.h + 90); return 1; })()`);
+    await keys(page, { side: 1 });
+    await sleep(2500);
+    ok((await st()).vy > 1, `the warm air should carry it up: ${(await st()).vy}`);
+    // down by the boat
+    const before = await page.ev(`${G}.jobs.earned`);
+    await page.ev(`(() => { const o = ${G}.attractions.on, P = o.place; o.x = P.x - Math.sin(P.h) * 45; o.z = P.z - Math.cos(P.h) * 45; o.y = 3; return 1; })()`);
+    await page.waitFor(async () => (await st()) === null, 12000, 'the landing');
+    ok((await page.ev(`${G}.jobs.earned`)) >= before + 140, 'a landing by the boat should be paid for');
+    ok(await won(page, 'hangGlider'), 'and win its trophy');
+    await reset(page);
+  }],
+
+  ['the jet ski: round the slalom through every gate for a medal, then back in your own boat', async (page) => {
+    await playAt(page, 'lido', 'jetSki');
+    ok((await page.ev(`${G}.player.type`)) === 'jetski', 'you should be on the jet ski');
+    ok((await page.ev(`${G}.homeBoat`)) === 'dinghy', 'the ski should never become your own boat');
+    // steered for each gold ring in turn, as you would
+    await page.ev(`(() => {
+      const g = ${G}, o = g.attractions.on, i = g.input, u = i.update;
+      i.update = function (...a) {
+        const r = u.apply(this, a), p = g.player, q = o.gate.position, e = Math.atan2(q.x - p.x, q.z - p.z) - p.heading;
+        this.throttle = 1; this.steer = Math.max(-1, Math.min(1, -2.2 * Math.atan2(Math.sin(e), Math.cos(e))));
+        return r;
+      };
+      window.__unski = () => { i.update = u; };
+      return 1;
+    })()`);
+    try {
+      await page.waitFor(() => page.ev(`!!${G}.attractions.on.done`), 90000, 'the finish line');
+    } finally { await page.ev(`(window.__unski(), 1)`); }
+    const r = JSON.parse(await page.ev(`JSON.stringify([${G}.attractions.on.done.time, ${G}.attractions.on.extra])`));
+    ok(r[0] > 20 && r[0] < 50 && r[1] <= 0, `a clean run should win a medal: ${j(r)}`);
+    ok(await won(page, 'jetSki'), 'and its trophy');
+    await page.ev(`(${G}.action('trial'), 1)`);
+    ok((await page.ev(`${G}.player.type + !!${G}.attractions.on`)) === 'dinghyfalse', 'T should put you back in your boat');
+    await reset(page);
+  }],
+
+  ['glassblowing: a colour, a twist, blown and drawn out, finished, and kept on the shelf', async (page) => {
+    await playAt(page, 'glassworks', 'glassblowing');
+    const st = () => page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify(o && { ph: o.phase, R: Math.max(...o.p), L: o.L, a: o.a, big: o.panel.big, shelf: o.S.root.children[2].children.length }); })()`).then(JSON.parse);
+    const s0 = await st();
+    await keys(page, { side: 1 }); await sleep(250); await keys(page, {});
+    ok((await st()).a !== s0.a, 'D should choose the next colour');
+    await page.ev(`(${G}.action('ability'), ${G}.action('ability'), 1)`);
+    ok((await st()).ph === 'shape', 'E twice should get you to the shaping');
+    await keys(page, { up: 1 }); await sleep(1800);
+    const s1 = await st();
+    ok(s1.R > s0.R * 1.2, `blowing should swell it: ${s0.R} to ${s1.R}`);
+    await keys(page, { up: -1 }); await sleep(1500);
+    const s2 = await st();
+    ok(s2.L > s1.L + 0.1 && s2.R < s1.R, `drawing it out should make it longer and thinner: ${j([s1, s2])}`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    const s3 = await st();
+    ok(s3.ph === 'done' && s3.shelf === s0.shelf + 1, `finished, it should stand on the shelf: ${j(s3)}`);
+    ok(await won(page, 'glassblowing'), 'and win its trophy');
+    await page.ev(`(${G}.action('trial'), 1)`);
+    ok((await st()) === null, 'T should leave');
+    await reset(page);
+  }],
+
+  ['the trawler: the net shot and dragged through a shoal, hauled and sold; left too long it tears', async (page) => {
+    await playAt(page, 'fishingTown', 'trawler');
+    const st = () => page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify(o && { net: o.net, kg: o.kg, fish: o.fish, shoals: o.S.shoals.length, fx: ${G}.attractions.fx }); })()`).then(JSON.parse);
+    ok((await page.ev(`${G}.player.type`)) === 'trawler', 'you should be aboard the trawler');
+    ok((await st()).shoals >= 3, 'there should be shoals to find');
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await throttle(page, 1);
+    await sleep(2500);
+    let s = await st();
+    ok(s.net === 'out' && s.fx, `E should shoot the net, for the others to see too: ${j(s)}`);
+    // a shoal kept under the net
+    await page.ev(`(() => { const o = ${G}.attractions.on, q = o.S.shoals[0]; q.kg = 5000; window.__shoal = setInterval(() => { q.at = { x: o.nx - Math.cos(q.a) * 11, z: o.nz - Math.sin(q.a * 1.3) * 11 }; }, 16); return 1; })()`);
+    try {
+      await page.waitFor(async () => (await st()).kg > 250, 20000, 'the net to fill');
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await page.waitFor(async () => (await st()).net === 'in', 15000, 'the net to be hauled');
+      s = await st();
+      ok(s.fish > 200, `the catch should be aboard: ${j(s)}`);
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await page.waitFor(async () => { const q = await st(); return q.net === 'in' && q.kg === 0; }, 45000, 'the net to tear');
+      ok((await st()).fish === s.fish, 'a torn net should lose its fish, not what’s aboard');
+    } finally { await page.ev(`(clearInterval(window.__shoal), 1)`); }
+    await throttle(page, 0);
+    const before = await page.ev(`${G}.jobs.earned`);
+    await page.ev(`(() => { const p = ${G}.player, P = ${G}.attractions.on.place; p.place(P.x, P.z, P.h); return 1; })()`);
+    await sleep(300);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    ok((await st()).fish === 0 && (await page.ev(`${G}.jobs.earned`)) > before + 50, 'at the market E should sell the catch');
+    ok(await won(page, 'trawler'), 'and win its trophy');
+    await page.ev(`(${G}.action('trial'), 1)`);
+    ok((await page.ev(`${G}.player.type`)) === 'dinghy', 'T should put you back in your boat');
+    await reset(page);
+  }],
+
+  ['the painted village: a waterfront house painted wall, shutters and door, and still so when its block is built again', async (page) => {
+    await playAt(page, 'paintedVillage', 'housePaint');
+    // alongside the first house with water before it
+    ok(await page.ev(`(async () => { const g = ${G}, p = g.player, L = await import('/src/world/layout.js');
+      for (const c of g.world.cells.values()) for (const F of c.data.fronts) { const [x, z] = L.toWorld((F.a[0] + F.b[0]) / 2 + F.n[0] * 7, (F.a[1] + F.b[1]) / 2 + F.n[1] * 7);
+        if (L.sdfWorld(x, z) > 2.5) { p.place(x, z, 0); return true; } }
+      return false; })()`), 'the village should have houses to paint');
+    await page.waitFor(() => page.ev(`!!${G}.attractions.on.near`), 5000, 'a house beside you');
+    await page.ev(`(${G}.action('ability'), 1)`);
+    const st = () => page.ev(`(() => { const o = ${G}.attractions.on, H = o.at, c = ${G}.world.cells.get(H.k); return JSON.stringify({ k: H.k, id: H.id, coat: o.coat, part: o.part, built: ${G}.world._built(c, c.detail), n: c.meshes.reduce((a, m) => a + m.geometry.attributes.position.count, 0) }); })()`).then(JSON.parse);
+    const was = await st();
+    const tap = async (k) => { await keys(page, k); await sleep(120); await keys(page, {}); await sleep(150); };
+    for (const part of [0, 1, 2]) { await tap({ side: 1 }); if (part < 2) await tap({ up: -1 }); }
+    await page.waitFor(async () => (await st()).built, 10000, 'the block to be built again');
+    const s = await st();
+    ok(s.coat.every(Boolean) && s.part === 2, `all three should have a colour: ${j(s)}`);
+    ok(s.n > was.n, 'the shutters and doors should stand on the house');
+    await page.ev(`(${G}.action('ability'), 1)`);
+    ok(await won(page, 'housePaint'), 'and win its trophy');
+    const kept = await page.ev(`(() => { const g = ${G}; g.action('trial'); g.world.reset(); g.world.buildAllNow(g.player.x, g.player.z); return g.world.cells.get('${s.k}').meshes.reduce((a, m) => a + m.geometry.attributes.position.count, 0); })()`);
+    ok(kept === s.n, `the village should keep your colours: ${kept} for ${s.n}`);
+    await reset(page);
+  }],
+
+  ['the marsh’s punt: a bird photographed goes in the book, one rushed at flies off', async (page) => {
+    await playAt(page, 'marsh', 'marshPunt');
+    ok((await page.ev(`${G}.player.type`)) === 'punt', 'you should be in the punt');
+    const birds = await page.ev(`JSON.stringify(${G}.attractions.on.S.birds.map((b) => b.K.id))`).then(JSON.parse);
+    ok(new Set(birds).size === 8, `all eight kinds should be about: ${birds}`);
+    // lying off bird i at d m, on the side with the most water
+    const by = (i, d) => page.ev(`(async () => { const g = ${G}, p = g.player, b = g.attractions.on.S.birds[${i}], L = await import('/src/world/layout.js'); let best = null;
+      for (let a = 0; a < 6.28; a += 0.2) { const x = b.x + Math.sin(a) * ${d}, z = b.z + Math.cos(a) * ${d}, s = L.sdfWorld(x, z); if (!best || s > best.s) best = { s, x, z, a }; }
+      p.place(best.x, best.z, best.a + Math.PI); b.alarm = 0; return 1; })()`);
+    const near = await page.ev(`${G}.attractions.on.S.birds.map((b, i) => [Math.hypot(b.x - ${G}.player.x, b.z - ${G}.player.z), i]).sort((a, b) => a[0] - b[0])[0][1]`);
+    await by(near, 23);
+    await sleep(300);
+    const fov = await page.ev(`${G}.camera.fov`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await page.ev(`(() => { const o = ${G}.attractions.on, p = ${G}.player, b = o.S.birds[${near}]; o.yaw = Math.atan2(b.x - p.x, b.z - p.z); o.fov = 7; return 1; })()`);
+    await sleep(900);
+    ok(await page.ev(`${G}.camera.fov < 10 && !document.querySelector('.viewfinder').hidden`), 'E should raise the camera');
+    await page.ev(`(${G}.action('ability'), 1)`);
+    ok(await page.ev(`${G}.attractions.on.book['${birds[near]}'] >= 2`), 'the picture should go in the book');
+    await page.waitFor(() => page.ev(`!${G}.attractions.on.hold`), 4000, 'the camera to be lowered');
+    ok(Math.abs((await page.ev(`${G}.camera.fov`)) - fov) < 3, 'and the view be as it was');
+    await by(near, 7);
+    await page.waitFor(() => page.ev(`${G}.attractions.on.S.birds[${near}].gone > 0`), 6000, 'a bird crowded to fly off');
+    await page.ev(`(${G}.action('trial'), 1)`);
+    ok(await page.ev(`${G}.player.type === 'dinghy' && !document.querySelector('.viewfinder')`), 'T should put you back in your boat');
+    await reset(page);
+  }],
+
+  ['the lift net: the sluice raised, the shoals lifted, paid when the pond’s run out', async (page) => {
+    await playAt(page, 'fishFarms', 'liftNet');
+    const before = await page.ev(`${G}.jobs.earned`);
+    await page.waitFor(() => page.ev(`${G}.attractions.on.net === 'down'`), 8000, 'the net to go down');
+    ok(await page.ev(`${G}.attractions.on.pond === 1`), 'with the sluice shut the pond should keep its water');
+    // lifted as anything worth having crosses the middle
+    await page.ev(`(() => { const g = ${G}; window.__bot = setInterval(() => { const o = g.attractions.on; if (!o) return clearInterval(window.__bot);
+      if (o.net === 'down' && o.shoals.some((s) => { const z = s.z + s.K.v * s.pace * (0.3 + 0.7 * o.open) * 0.55; return z > 7.8 && z < 10.6; })) o.press(); }, 25); return 1; })()`);
+    await keys(page, { up: 1 });
+    await page.waitFor(() => page.ev(`!${G}.attractions.on`), 90000, 'the pond to run out');
+    const kg = await page.ev(`JSON.parse(localStorage['acqua-lenta-games-v1']).liftNet.best`);
+    ok(kg >= 100, `a good hand should lift 100 kg: ${kg}`);
+    ok((await page.ev(`${G}.jobs.earned`)) > before + 30, 'and be paid for it');
+    ok(await won(page, 'liftNet'), 'and win its trophy');
+    await reset(page);
+  }],
+
+  ['the ghost light: only after dark; it waits for you, goes to ground at each ruin, and there’s a relic to dig', async (page) => {
+    await reset(page);
+    await page.ev(`(${G}.setBoat('dinghy'), ${G}.clock = 12, 1)`);
+    await teleport(page, 'ruins');
+    await page.waitFor(() => page.ev(`[...${G}.attractions.near.values()].some((A) => A.K.id === 'ghostLights')`), 8000, 'the ghost light’s ring');
+    await page.ev(`(() => { const g = ${G}, A = [...g.attractions.near.values()].find((A) => A.K.id === 'ghostLights'); g.player.place(A.place.x, A.place.z, A.place.h); return 1; })()`);
+    await sleep(300);
+    ok(await page.ev(`${G}.attractions.prompt(${G}.player).key === false`), 'by day there should be nothing to follow');
+    await page.ev(`(${G}.clock = 23, 1)`);
+    await page.waitFor(() => page.ev(`${G}.attractions.prompt(${G}.player).key`), 6000, 'the light to show itself after dark');
+    await page.ev(`(${G}.action('ability'), 1)`);
+    ok(await page.ev(`!!${G}.attractions.on`), 'E should set it off');
+    const st = () => page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify(o && { i: o.i, phase: o.phase, x: o.x, z: o.z, last: o.last, n: o.place.stops.length }); })()`).then(JSON.parse);
+    // left far behind, it waits
+    await page.ev(`(() => { const g = ${G}, o = g.attractions.on; o.x = g.player.x + 200; o.z = g.player.z; return 1; })()`);
+    const a = await st(); await sleep(700); const b = await st();
+    ok(Math.hypot(a.x - b.x, a.z - b.z) < 1, 'it should wait for a boat that’s fallen behind');
+    // and with you at its heels, all the way round
+    await page.ev(`(() => { const g = ${G}, o = g.attractions.on; o.x = g.player.x; o.z = g.player.z; window.__heel = setInterval(() => { const q = g.attractions.on; if (!q) return clearInterval(window.__heel);
+      if (q.phase === 'lead') { const S = q.stop, d = Math.hypot(S.ox - q.x, S.oz - q.z); if (d > 40) { q.x = S.ox + (q.x - S.ox) * 40 / d; q.z = S.oz + (q.z - S.oz) * 40 / d; } g.player.place(S.ox, S.oz, 0); } }, 50); return 1; })()`);
+    for (let k = 0; k < b.n; k++) {
+      await page.waitFor(async () => (await st()).phase === 'there', 15000, `the light to go to ground at ruin ${k + 1}`);
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await page.waitFor(() => page.ev(`(() => { const o = ${G}.attractions.on; return o.phase === 'relic' && o.rise > 0.7; })()`), 9000, 'something to be dug up');
+      await page.ev(`(${G}.action('ability'), 1)`);
+    }
+    ok(!(await st()), 'the last relic should end it');
+    ok(await won(page, 'ghostLights'), 'and win its trophy');
+    await page.ev(`(${G}.clock = 12, 1)`);
+    await reset(page);
+  }],
+
+  ['the grand bridge’s bungee: a dive touches the water, and the flag comes off the boat beneath', async (page) => {
+    await playAt(page, 'grandBridge', 'bungee');
+    await page.waitFor(() => page.ev(`(() => { const S = ${G}.attractions.on.S; return Math.abs(S.v) > 3 && Math.abs(S.z + S.v * 4) < 0.9; })()`), 40000, 'the boat to come round');
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await keys(page, { up: 0.6 });
+    await page.waitFor(() => page.ev(`${G}.attractions.on.phase === 'hang'`), 15000, 'the bouncing to stop');
+    const s = await page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify({ low: o.low, took: o.took, fx: o.g.attractions.fx }); })()`).then(JSON.parse);
+    ok(s.low < 0.45 && s.low > -2.5, `it should come down to the water, no further: ${s.low}`);
+    ok(s.took, 'and take the flag as the boat passes');
+    ok(s.fx && s.fx.length === 8, 'the others should be sent the jumper');
+    ok(await won(page, 'bungee'), 'and win its trophy');
+    await page.ev(`(${G}.action('ability'), 1)`);
+    ok(await page.ev(`${G}.attractions.on.phase === 'stand' && ${G}.attractions.on.S.boat.userData.flag.visible`), 'E should take you up again, with a new flag flying');
+    await page.ev(`(${G}.action('trial'), 1)`);
+    await reset(page);
+  }],
+
+  ['the grand bridge’s keeper: nobody’s lifted, a tall ship passes, the span comes down for the people', async (page) => {
+    await playAt(page, 'grandBridge', 'bridgeKeeper');
+    const st = () => page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify(o && { open: o.open, walkers: o.walkers, under: o.under, passed: o.passed, crossed: o.crossed, ships: o.ships.length }); })()`).then(JSON.parse);
+    await page.waitFor(async () => (await st()).walkers, 20000, 'somebody to walk onto the leaves');
+    await keys(page, { up: 1 });
+    await sleep(200);
+    ok((await st()).open === 0, 'the span shouldn’t go up with people on it');
+    await page.waitFor(async () => (await st()).open === 1, 25000, 'the leaves to go right up once it’s clear');
+    await page.waitFor(async () => (await st()).under, 60000, 'a ship between the leaves');
+    await keys(page, { up: -1 });
+    await sleep(400);
+    ok((await st()).open === 1, 'nor come down on a ship');
+    await page.waitFor(async () => { const s = await st(); return s.passed >= 1 && s.open === 0; }, 30000, 'the ship to pass and the leaves to come down');
+    const before = (await st()).crossed;
+    await page.waitFor(async () => (await st()).crossed > before + 3, 20000, 'the people to cross');
+    await page.ev(`(() => { const o = ${G}.attractions.on; o.passed = 12; o.left = 0.05; return 1; })()`);
+    await page.waitFor(() => page.ev(`!${G}.attractions.on`), 3000, 'the watch to end');
+    ok(await won(page, 'bridgeKeeper'), 'a good watch should win its trophy');
+    await reset(page);
+  }],
+
+  ['the walled shipyard’s gun: a led shot knocks a target down, a wild one only splashes', async (page) => {
+    await playAt(page, 'arsenale', 'giantGuns');
+    // a wild one first, off to the side
+    await page.ev(`(() => { const o = ${G}.attractions.on; o.yaw = 0.8; o.el = 0.1; o.press(); o.press(); return 1; })()`);
+    ok(await page.ev(`${G}.attractions.on.fired === 1`), 'it shouldn’t fire again before it’s loaded');
+    await page.waitFor(() => page.ev(`${G}.attractions.on.balls.length === 0`), 12000, 'the ball to come down');
+    ok(await page.ev(`${G}.attractions.on.hits === 0`), 'a wild shot shouldn’t hit');
+    // then one laid on where the nearest will be when the ball gets there
+    await page.waitFor(() => page.ev(`(() => { const o = ${G}.attractions.on, T = o.targets[0]; return o.load <= 0 && Math.abs(T.x) < 30; })()`), 40000, 'a target to come across');
+    await page.ev(`(async () => {
+      const { flight } = await import('/src/attractions/giantGuns.js'), o = ${G}.attractions.on, T = o.targets[0], y = 1 + T.L.r;
+      for (let n = 0; n < 6; n++) {
+        const m = o.S.muzzle(), x = T.x + T.dir * T.L.v * (o.lead || 0), d = Math.hypot(x - m[0], T.L.z - m[2]);
+        let a = -0.48, b = 0.22;
+        for (let i = 0; i < 24; i++) { const c = (a + b) / 2; if (flight(m[1], c, d).y > y) b = c; else a = c; }
+        o.el = o.S.up = (a + b) / 2; o.yaw = o.S.yaw = Math.atan2(x - m[0], T.L.z - m[2]); o.lead = flight(m[1], o.el, d).t;
+      }
+      o.press(); return 1;
+    })()`);
+    await page.waitFor(() => page.ev(`${G}.attractions.on.hits === 1`), 6000, 'the ball to hit');
+    ok(await page.ev(`${G}.attractions.on.score === 10 && ${G}.attractions.on.targets[0].down > 0`), 'the target should go over and score');
+    ok(await page.ev(`${G}.attractions.fx?.length === 8`), 'the others should be sent the gun');
+    await page.ev(`(() => { const o = ${G}.attractions.on; o.score = 300; o.left = 0.05; return 1; })()`);
+    await page.waitFor(() => page.ev(`!${G}.attractions.on`), 5000, 'the shoot to end');
+    ok(await won(page, 'giantGuns'), 'and win its trophy');
+    await reset(page);
+  }],
+
+  ['the mainland port’s gantry: a crate comes off its wagon and goes down neatly in the hold, not on the deck', async (page) => {
+    await playAt(page, 'port', 'gantryCrane');
+    // (put the trolley somewhere, the load hanging still, and lower away)
+    const lower = async (x, z) => {
+      await page.ev(`(() => { const o = ${G}.attractions.on; Object.assign(o.S, { x: ${x}, z: ${z}, ox: 0, oz: 0 }); o.vx = o.vz = o.sx = o.sz = 0; o.press(); return 1; })()`);
+      await page.waitFor(() => page.ev(`${G}.attractions.on.go === 0`), 8000, 'the hook to go down and come up');
+    };
+    const st = () => page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify({ load: o.S.load, put: o.put, points: o.points, left: o.S.loads.filter((m) => m.visible).length }); })()`).then(JSON.parse);
+    await keys(page, { up: 1 });
+    await sleep(500);
+    ok(await page.ev(`Math.abs(${G}.attractions.on.S.oz) > 0.05`), 'the hook should swing when the trolley starts off');
+    await keys(page, {});
+    await lower(3.1, -6.5);
+    let s = await st();
+    ok(s.load === 2 && s.left === 3, `the crate should come up off its wagon: ${JSON.stringify(s)}`);
+    ok(await page.ev(`${G}.attractions.fx?.length === 8`), 'the others should be sent the crane');
+    await lower(3.1, 5.2);
+    s = await st();
+    ok(s.load === 2 && s.put === 0, 'it shouldn’t be let go on the edge of the deck');
+    await lower(3.1, 11);
+    s = await st();
+    ok(s.load === -1 && s.put === 1 && s.points === 3, `it should go down neatly in the hold: ${JSON.stringify(s)}`);
+    await lower(-3.1, -6.5);
+    await lower(-3.1 + 1.2, 11);
+    s = await st();
+    ok(s.put === 2 && s.points === 4, `one set down crooked should be worth less: ${JSON.stringify(s)}`);
+    await page.ev(`(() => { const o = ${G}.attractions.on; o.points = 20; o.left = 0.05; return 1; })()`);
+    await page.waitFor(() => page.ev(`!${G}.attractions.on`), 3000, 'the time to run out');
+    ok(await won(page, 'gantryCrane'), 'and win its trophy');
+    await reset(page);
+  }],
+
+  ['the river’s lock: gates only open on level water, never both pairs, and a boat goes up and out', async (page) => {
+    await playAt(page, 'riverLocks', 'lockKeeper');
+    const st = () => page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify({ up: o.want[1], low: o.want[-1], sUp: o.swung[1], sLow: o.swung[-1], level: o.level, through: o.through, points: o.points }); })()`).then(JSON.parse);
+    const tap = async (up) => { await keys(page, { up }); await sleep(120); await keys(page, {}); await sleep(120); };
+    const press = () => page.ev(`(${G}.action('ability'), 1)`);
+    await tap(1);
+    ok((await st()).up === 0, 'the upper gates shouldn’t open on an empty chamber');
+    await tap(-1);
+    ok((await st()).low === 1, 'the lower ones should');
+    await press();
+    await sleep(300);
+    ok((await st()).level === 0, 'and the sluices should stay shut while they’re open');
+    await page.waitFor(() => page.ev(`${G}.attractions.on.boats.some((b) => b.in && Math.abs(b.s) < 16 && b.v < 0.4)`), 30000, 'a boat to come in and stop');
+    await page.waitFor(async () => { if ((await st()).low) await tap(-1); return !(await st()).low; }, 30000, 'the gateway to clear and the lower gates to be shut');
+    await page.waitFor(async () => (await st()).sLow < 0.02, 6000, 'them to swing shut');
+    await press();
+    await page.waitFor(async () => (await st()).level === 1, 8000, 'the chamber to fill');
+    ok(await page.ev(`${G}.attractions.on.boats.some((b) => b.in && b.m.position.y > 1)`), 'the boat should rise with the water');
+    await tap(1);
+    ok((await st()).up === 1, 'now the upper gates should open');
+    ok(await page.ev(`${G}.attractions.fx?.length === 8`), 'the others should be sent the gates');
+    await page.waitFor(async () => (await st()).through >= 1, 20000, 'the boat to go out at the top');
+    await page.ev(`(() => { const o = ${G}.attractions.on; o.points = 20; o.left = 0.05; return 1; })()`);
+    await page.waitFor(() => page.ev(`!${G}.attractions.on`), 3000, 'the shift to end');
+    ok(await won(page, 'lockKeeper'), 'and win its trophy');
+    await page.waitFor(() => page.ev(`!${G}.riverWorks.hand`), 3000, 'the lock to go back to its own keeper');
+    await reset(page);
+  }],
+
   ['heard in 3D: another player’s engine and siren from the side they’re on, dulled round the back of the houses, gone when they leave', async (page) => {
     await reset(page);
+    await home(page);
     await teleport(page, 'grand');
     const origin = await page.ev('location.origin'), seed = await page.ev(`${G}.mp.seedHex`);
     const bot = new WebSocket(`${origin.replace(/^http/, 'ws')}/mp?seed=${seed}&nick=Bot`);
@@ -1260,7 +1718,7 @@ export const CHECKS = [
         for (let a = -60; a <= 60; a += 3) for (let b = -60; b <= 60; b += 3) {
           const x = p.x + a, z = p.z + b, D = Math.hypot(a, b); if (D < 14 || D > 80 || sdfWorld(x, z) < 1) continue;
           const s = { x, y: 1.5, z }; S._solve(s); const f = (a * d.x + b * d.z) / D;
-          if (s.way.via === 'direct') { if (f > 0.3 && f < 0.95) open.push([x, z, D, Math.sign(S.pan(x, z))]); } else shut.push([x, z, D]);
+          if (s.way.via === 'direct') { if (f > 0.3 && f < 0.95) open.push([x, z, D, Math.sign(S.pan(x, z))]); } else if ([[3, 0], [-3, 0], [0, 3], [0, -3]].every(([i, k]) => { const q = { x: x + i, y: 1.5, z: z + k }; S._solve(q); return q.way.via !== 'direct'; })) shut.push([x, z, D]); // (well round the corner, not just)
         }
         const pick = (l) => l.sort((q, r) => q[2] - r[2])[0];
         return JSON.stringify({ left: pick(open.filter((q) => q[3] < 0)), right: pick(open.filter((q) => q[3] > 0)), shut: pick(shut) }); })()`));

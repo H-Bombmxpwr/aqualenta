@@ -420,8 +420,10 @@ export function modelRunabout(b, pal = { bottom: '#141414', side: '#a3221f', str
     eye: [cx, sec(0.3).h + 1.0, c.z - 0.7] }; // eye clears the windscreen
 }
 
-// Motor barge for open water: long, flat, steel, with cargo and an aft wheelhouse.
-export function modelBarge(b) {
+// Motor barge for open water: long, flat, steel, with cargo and an aft wheelhouse. bulk: laid out for a bulk cargo
+// instead, its deck clear and coamed, stained red with ore (what it carries is heaped on by life/oreDockLife.js).
+export const BARGE_HOLD = { z0: -2.6, z1: 3.9, w: 1.72, y: 0.9 }; // (its hold: from, to, half width, deck height)
+export function modelBarge(b, bulk = false) {
   const sec = hull(b, {
     L: 13, stations: 14,
     w: (t) => (t < 0.86 ? 2.15 : 2.15 * Math.sqrt(Math.max(0, 1 - ((t - 0.86) / 0.14) ** 2))),
@@ -435,9 +437,13 @@ export function modelBarge(b) {
   });
   // flat deck over the hold with cargo
   const d0 = sec(0.28), d1 = sec(0.82), dy = d0.h - 0.05;
-  b.box(-1.95, d0.k + 0.3, d0.z, 1.95, dy, d1.z, col('#4a5258'), { top: col('#6d675c') });
+  b.box(-1.95, d0.k + 0.3, d0.z, 1.95, dy, d1.z, col('#4a5258'), { top: bulk ? col('#6e4032') : col('#6d675c') });
   const cargo = [col('#b8463a'), col('#3f6f8f'), col('#c9a14a'), col('#5f7a4a')];
-  for (let i = 0; i < 4; i++) {
+  if (bulk) {
+    const H = BARGE_HOLD, c = col('#5d4a42');
+    for (const sg of [-1, 1]) b.box(sg * (H.w + 0.05) - 0.05, dy, H.z0, sg * (H.w + 0.05) + 0.05, dy + 0.4, H.z1, c);
+    for (const z of [H.z0, H.z1]) b.box(-H.w - 0.1, dy, z - 0.05, H.w + 0.1, dy + 0.4, z + 0.05, c);
+  } else for (let i = 0; i < 4; i++) {
     const z0 = d0.z + 0.4 + i * 1.75, h = 0.9 + ((i * 37) % 5) * 0.12;
     b.box(-1.6, dy, z0, -0.1, dy + h, z0 + 1.5, cargo[i % 4]);
     b.box(0.1, dy, z0, 1.6, dy + h * 0.8, z0 + 1.5, cargo[(i + 2) % 4]);

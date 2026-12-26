@@ -10,7 +10,7 @@ import { hash, rngFrom, vnoise } from '../core/rng.js';
 import { S } from './layout.js';
 import { col } from './meshbuilder.js';
 import * as LM from './landmarks.js';
-import { hugeNear, islandHeight, islandSdf, shoreRadius, riverEdge, forestAt } from './islandLayout.js';
+import { hugeNear, islandHeight, islandSdf, shoreRadius, riverEdge, forestAt, cableCut } from './islandLayout.js';
 import { cypress, umbrellaPine, conifer, olive, chapel, groundColour, pierFits, pierRoot, pierBuild } from './islands.js';
 
 const PLINTH = col('#a99a80'), PAVING = col('#cbbd9f'), QUAY = col('#bfb39a');
@@ -47,7 +47,7 @@ function makePlan(isl) {
   };
   const addHouse = (x, z, yaw, w, d, o, maxSlope = 3.5) => {
     const [lo, hi] = footprint(x, z, w / 2 + 1, d / 2 + 1, yaw);
-    if (lo < 0.6 || hi - lo > maxSlope || riverEdge(isl, x, z) < 6) return false;
+    if (lo < 0.6 || hi - lo > maxSlope || riverEdge(isl, x, z) < 6 || cableCut(isl, x, z)) return false;
     const h = { x, z, yaw, w, d, o, rad: Math.max(w, d) * 0.72 + 1.5, seed: Math.floor(rng() * 4294967296) };
     houses.push(h);
     const k = cellKey(x, z);
@@ -255,7 +255,7 @@ function buildPart(out, isl, ci, cj, quality, building) {
       const rng = rngFrom(hash(ix, iz, 9710) * 4294967296);
       const tx = ix * step + (rng() - 0.5) * step * 0.85, tz = iz * step + (rng() - 0.5) * step * 0.85;
       const y = H(tx, tz);
-      if (y < 0.9) continue;
+      if (y < 0.9 || cableCut(isl, tx, tz)) continue;
       if (towns.some((T) => Math.hypot(tx - T.x, tz - T.z) < T.r * 1.02)) continue;
       if (nearHouses.some((h) => Math.hypot(tx - h.x, tz - h.z) < h.rad + 2)) continue;
       // nothing grows on cliffs

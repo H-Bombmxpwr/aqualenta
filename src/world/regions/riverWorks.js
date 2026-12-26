@@ -30,6 +30,7 @@ export class RiverWorks {
     this.leafGeo.translate(0, 0.4, (LOCK_HW + 0.6) / 2); // hinged at its end
     this.works = new Map(); // id -> { kind, ... }
     this.t = 0;
+    this.hand = null; // a lock worked by hand: { id, want: { '-1', 1 } (how open each end should be), mine }
   }
 
   _lock(r, k) {
@@ -130,6 +131,13 @@ export class RiverWorks {
   _runLock(dt, w, gx, gz, player) {
     const { t, across } = riverCoords(w.r, gx, gz);
     const rel = t - w.tk; // along the river from the chamber's middle
+    // somebody's working this one by hand (attractions/lockKeeper.js): the gates go as they say, unless you're in among them
+    const hand = this.hand?.id === w.id ? this.hand : null;
+    if (hand && (hand.mine || Math.abs(across) > RIVER_HW + 6 || Math.abs(rel) > LOCK_HL + 48)) {
+      w.state = 'shut';
+      this._swing(dt, w, hand.want);
+      return;
+    }
     const onRiver = Math.abs(across) < RIVER_HW + 6;
     const inside = onRiver && Math.abs(rel) < LOCK_HL - 4 && Math.abs(across) < LOCK_HW + 1;
     const slow = player.speed < 4;
@@ -173,6 +181,11 @@ export class RiverWorks {
     const want = { '-1': 0, 1: 0 };
     if (w.state === 'opening' || w.state === 'waiting') want[w.side] = 1;
     if (w.state === 'opening2' || w.state === 'leaving') want[w.side] = 1;
+    this._swing(dt, w, want);
+  }
+
+  /** move a lock's gates toward how open each end should be */
+  _swing(dt, w, want) {
     for (const end of [-1, 1]) {
       w.open[end] += Math.max(-dt / GATE_T, Math.min(dt / GATE_T, want[end] - w.open[end]));
       MOVING.set(`${w.id}${end}`, w.open[end]);

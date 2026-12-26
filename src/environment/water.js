@@ -120,6 +120,9 @@ export class Water {
     return mat;
   }
 
+  /** the same water for a sheet of its own at another level (a full lock): no mirror, the sky's colour instead */
+  sheetMaterial() { return this._material(false); }
+
   /** the deep trenches near the camera: [{ x, z, R, rim }] in world space (at most four) */
   setDeep(list) {
     this.uniforms.uDeep.value.forEach((v, i) => { const d = list[i]; v.set(d ? d.x : 0, d ? d.z : 0, d ? d.R : 0, d ? d.rim : 0); });

@@ -42,6 +42,7 @@ export const mapMethods = {
     const cb = PLANES.includes(this.player.type) && this.carrierDeck.base; // (flying a plane: the carrier you left)
     if (cb) fr.push({ x: cb.x, z: cb.z, kind: 'carrier' });
     fr.push(...this.fortress.markers); // (a sea fortress's flight-line berth, near one)
+    fr.push(...this.oreDock.markers, ...this.attractions.markers); // (and an ore dock's berths, and the attractions' rings)
     return f.length || j.length || l.length || fr.length ? a.concat(f, j, l, fr) : a;
   },
 

@@ -729,7 +729,7 @@ export class UI {
       b.classList.toggle('on', (p.flag || '') === b.dataset.v);
     });
     $('paint-name').value = paintFor(type).name || '';
-    // the figurehead: bronze (all sixteen bronze lions; `true` in older saves), silver (25 worlds' silver
+    // the figurehead: bronze (all seventeen bronze lions; `true` in older saves), silver (25 worlds' silver
     // lions) or gold (5 gold lions)
     const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, goldN = this.h.goldLions ? this.h.goldLions() : 0;
     const figOk = { off: true, bronze: all, silver: silverN >= SILVER_FIGURE, gold: goldN >= 5 };
@@ -1091,8 +1091,11 @@ export class UI {
     t.style.display = j.time == null ? 'none' : ''; // untimed jobs (the cargo run)
     if (j.time != null) {
       t.textContent = fmtTime(Math.max(0, j.time));
-      t.classList.toggle('low', !j.up && j.time < 10); // up: a stopwatch counting up
-    }
+      t.classList.toggle('low', !j.up && j.time < (j.low || 10)); // up: a stopwatch counting up
+    } else if (j.big) { t.style.display = ''; t.textContent = j.big; t.classList.remove('low'); }
+    // (nowhere to steer for: a game at an attraction)
+    $('job').querySelector('.trial-row').style.display = j.dist == null ? 'none' : '';
+    if (j.dist == null) { $('job-sub').textContent = forTouch(j.sub || ''); return this._at('job-xy', null); }
     const b = Math.atan2(Math.sin(j.bearing), Math.cos(j.bearing));
     $('job-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
     $('job-dist').textContent = `${Math.round(j.dist)} m`;
