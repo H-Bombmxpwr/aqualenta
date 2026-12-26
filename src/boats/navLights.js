@@ -4,9 +4,33 @@
 // each with a soft glow round it that grows after dark, so a helicopter reads
 // at night as a cluster of coloured points.
 import * as THREE from 'three';
+import { carries } from '../environment/nightLights.js';
 
 const COLOURS = { red: 0xff3a2a, green: 0x3cff6a, white: 0xfff6e6, beacon: 0xff2a1a, strobe: 0xffffff };
 
+/** where each aircraft carries them (its model's own space) */
+export const SPOTS = {
+  // the sea helicopter: on the tailplane's tips
+  seaHeli: [
+    { kind: 'red', at: [0.94, 2.6, -4.85] }, { kind: 'green', at: [-0.94, 2.6, -4.85] },
+    { kind: 'white', at: [0, 2.9, -7.05] }, { kind: 'beacon', at: [0, 3.6, -0.7], size: 0.13 }, { kind: 'strobe', at: [0, 1.25, -0.6] },
+  ],
+  // the cruise ship's, the escorts and the fortress's (one model)
+  heli: [
+    { kind: 'red', at: [1.05, 1.45, 0.6] }, { kind: 'green', at: [-1.05, 1.45, 0.6] },
+    { kind: 'white', at: [0, 2.3, -7.95] }, { kind: 'beacon', at: [0, 3.1, -1.0], size: 0.14 },
+  ],
+  // the seaplane: on the wingtips, and the top of the fin
+  seaplane: [
+    { kind: 'red', at: [5.6, 2.52, 1.0] }, { kind: 'green', at: [-5.6, 2.52, 1.0] },
+    { kind: 'white', at: [0, 3.7, -5.7] }, { kind: 'beacon', at: [0, 2.75, 1.0], size: 0.13 },
+  ],
+  // the fighter: the same places
+  fighter: [
+    { kind: 'red', at: [4.72, 2.2, -3.1] }, { kind: 'green', at: [-4.72, 2.2, -3.1] },
+    { kind: 'white', at: [0, 5.45, -7.1] },
+  ],
+};
 let GLOW_TEX = null;
 function glowTexture() {
   if (GLOW_TEX) return GLOW_TEX;
@@ -35,7 +59,7 @@ export function navLights(parent, spots) {
     const bead = new THREE.Mesh(BEAD, new THREE.MeshBasicMaterial({ color: col, toneMapped: false }));
     bead.scale.setScalar(size);
     bead.position.set(...at);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    const glow = new THREE.Sprite(carries(new THREE.SpriteMaterial({ map: glowTexture(), color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })));
     glow.position.set(...at);
     bead.userData.shared = glow.userData.shared = true; // (a boat rebuilt in new paint mustn't dispose the shared bead)
     parent.add(bead, glow);

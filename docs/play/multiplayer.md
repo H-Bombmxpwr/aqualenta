@@ -19,6 +19,10 @@ Open the **Worlds** panel (the two little sails in the top bar).
   board). You need one before you can open or join a world. A new name goes out to the others when you've
   finished typing it (press {kbd}`Enter` or tap elsewhere), not letter by letter.
 
+- **One city for everybody:** a shared world is always the same city for everyone in it. The daily challenge has a
+  city of its own, so starting it takes you out of the shared world (as does going to any other seed). And if the
+  game has been updated since you loaded the page, joining loads the new version first, then takes you in.
+
 Until you open your world or join one, the game never connects to anyone: it's the same game you've always
 played, alone.
 
@@ -35,6 +39,9 @@ played, alone.
   tell which side a boat is coming from, and whether it's still round the corner behind the houses.
 - **Bumps:** boats knock into each other just as they do with the traffic: by weight and speed, so a dinghy
   glances off a barge, a barge shoulders a dinghy aside, and an off-centre hit sets both spinning.
+- **The giant's gun:** at the walled shipyard, everyone sees the gun being laid and fired, its targets and its shots.
+  Keep clear: a ball that hits your boat sinks it, the gunner gets €200, and you start again outside the shipyard's
+  gate. Boats in a race, in the air, under water or moored at an activity are safe.
 - **The sky, the weather and the tide:** they follow whoever opened the world, so you all watch the same sunset
   in the same weather. If they leave, the next player to have joined takes over. In someone else's world the
   Time & weather panel's controls (the time, weather, tide, day length and a festa) are greyed out, with a note

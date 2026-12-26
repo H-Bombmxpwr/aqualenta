@@ -114,6 +114,43 @@ test('what a boat’s E shows (and a horn) reaches the others; unknown keys and 
   await Promise.all([a.close(), b.close()]);
 });
 
+test('only the version of the game being served is let in: another may build another city from the same seed', async () => {
+  resetRooms();
+  const srv = http.createServer();
+  attachMp(srv, { perIp: ROOM_MAX + 4, build: 'index-New1.js' });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const first = (v) => new Promise((r) => { const ws = new WebSocket(`ws://127.0.0.1:${srv.address().port}/mp?seed=abc&nick=Ana${v}`); ws.on('message', (raw) => { r(JSON.parse(raw)); ws.close(); }); });
+  try {
+    assert.deepEqual(await first('&v=index-Old1.js'), { t: 'no', why: 'old' });
+    assert.deepEqual(await first(''), { t: 'no', why: 'old' }, 'a page from before versions were asked for');
+    assert.equal((await first('&v=index-New1.js')).t, 'welcome');
+  } finally {
+    const any = http.createServer();
+    attachMp(any, { perIp: ROOM_MAX + 4 }); // (any version again, for the rest)
+    any.emit('close'); // (its heartbeat with it)
+    await new Promise((r) => { srv.close(r); srv.closeAllConnections(); });
+  }
+});
+
+test('the shipyard’s gun: a shot goes to everyone, a hit only to the one struck, a sinking to everyone', async () => {
+  resetRooms();
+  const a = client('abab', 'Ana'), wa = await a.next('welcome');
+  const b = client('abab', 'Bo'), wb = await b.next('welcome');
+  const c = client('abab', 'Cy'); await c.next('welcome');
+  a.send({ t: 'gun', op: 'shot', at: [0.3, -0.1] });
+  assert.deepEqual(await b.next('gun'), { t: 'gun', op: 'shot', from: wa.id, at: [0.3, -0.1] });
+  assert.equal((await c.next('gun')).op, 'shot');
+  a.send({ t: 'gun', op: 'hit', to: wb.id });
+  assert.deepEqual(await b.next('gun'), { t: 'gun', op: 'hit', from: wa.id });
+  assert.ok(await c.none('gun'), 'a hit went to somebody else');
+  b.send({ t: 'gun', op: 'sunk', by: wa.id });
+  assert.deepEqual(await a.next('gun'), { t: 'gun', op: 'sunk', from: wb.id, by: wa.id });
+  assert.equal((await c.next('gun')).by, wa.id);
+  for (const bad of [{ op: 'shot', at: [9, 0] }, { op: 'shot', at: ['x', 0] }, { op: 'hit', to: 999 }, { op: 'sunk', by: 999 }, { op: 'boom' }]) a.send({ t: 'gun', ...bad });
+  assert.ok(await b.none('gun'), 'a malformed one went through');
+  await Promise.all([a.close(), b.close(), c.close()]);
+});
+
 test('chat is filtered, echoed to the sender and rate limited', async () => {
   resetRooms();
   const a = client('aaaa', 'Ana'); await a.next('welcome');

@@ -118,7 +118,8 @@ const server = http.createServer((req, res) => {
   res.end(req.method === 'HEAD' ? undefined : body);
 });
 
-attachMp(server);
+// (the version being served, by its script's name: a page left open through an update has to load the new one to join in)
+attachMp(server, { build: /assets\/(index-[\w-]+\.js)/.exec(load(path.join(ROOT, 'index.html'))?.raw.toString() || '')?.[1] });
 server.keepAliveTimeout = 5000;
 server.listen(PORT, () => console.log(`Acqua Lenta serving dist/ on :${PORT}`));
 

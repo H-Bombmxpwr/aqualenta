@@ -13,7 +13,7 @@ import { modelGondolier } from '../boats/models.js';
 import { getSeed } from '../core/rng.js';
 import { Attraction, deck, kept, mooring, toWorld, sdfWorld, clamp, free, seaY } from './game.js';
 
-const COLOURS = [
+export const COLOURS = [
   ['as it was', null], ['cherry red', '#d8283c'], ['coral', '#f07a5a'], ['tangerine', '#f08a24'], ['sunflower', '#f6c524'], ['lemon', '#f3e36a'],
   ['lime', '#9ccc3c'], ['leaf green', '#2f9a52'], ['mint', '#9fdcc0'], ['teal', '#1f9a98'], ['sky blue', '#5fb4ec'], ['cobalt', '#2454c0'], ['navy', '#1d2c5c'],
   ['violet', '#7d48bc'], ['lilac', '#c6a4e2'], ['fuchsia', '#de3c98'], ['candy pink', '#f49cc0'], ['cream', '#f6ecd2'], ['white', '#fbfaf5'], ['slate', '#56616c'],

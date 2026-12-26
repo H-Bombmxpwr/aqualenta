@@ -39,6 +39,7 @@ import { CarrierDeck } from '../boats/carrier.js';
 import { FortressLife } from '../life/fortressLife.js';
 import { OreDockLife } from '../life/oreDockLife.js';
 import { Attractions } from '../attractions/attractions.js';
+import { Gunfire } from '../net/gunfire.js';
 import { Trials, TRIALS, TRIAL_ORDER } from '../missions/trials.js';
 import { Parking } from '../missions/parking.js';
 import { Jobs } from '../missions/jobs.js';
@@ -190,7 +191,7 @@ export class Game {
       onStart: () => this.start(),
       onAction: (a) => this.action(a),
       // dial angle is relative to the bow: turn it into a world wind direction
-      onWindAim: (rel) => { if (this.player.spec.sail) setWindFrom(this.player.heading + rel); },
+      onWindAim: (rel) => { if (this.player.sailing)setWindFrom(this.player.heading + rel); },
       onCamera: (m) => this.setCamera(m),
       onQuality: (q) => this.setQuality(q),
       onVolume: () => this._applyVolumes(),
@@ -455,7 +456,7 @@ export class Game {
     });
     this.fires = new Fires(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs,
-      busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || (this.deliveries && this.deliveries.job)),
+      busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || (this.deliveries && this.deliveries.job) || this.attractions?.on),
     });
     this.salvage = new Salvage(this.scene);
     // multiplayer: off until you open your world or join one (the Worlds panel)
@@ -517,6 +518,7 @@ export class Game {
     this.carrierDeck = new CarrierDeck(this); // (the carrier left behind while you fly its fighter)
     this.fortress = new FortressLife(this); // (the sea fortress near you: its flights, flag and lights, and the rocket plane's flight line)
     this.oreDock = new OreDockLife(this); // (the ore dock near you: its chutes, its train and the loading)
+    this.gunfire = new Gunfire(this); // (the shipyard's gun, and other players' boats)
     this.attractions = new Attractions(this); // (something to play at each of the other places with a bronze lion)
     this.abilities.onBoat(this.player);
     this.homeBoat = settings.boat;
@@ -547,7 +549,8 @@ export class Game {
     // a new world is a new page: a changed seed in the URL reloads, straight into driving if you were playing
     window.addEventListener('hashchange', () => {
       const s = seedFromHash(location.hash);
-      if (s !== null && s !== getSeed()) this.goToSeed(s, this.started);
+      // (an invite link pasted over one like it changes nothing but the seed, and still means to join)
+      if (s !== null && s !== getSeed()) this.goToSeed(s, this.started, new URLSearchParams(location.search).has('mp'));
     });
 
     if (auto) setTimeout(() => this.start(), 0);
@@ -593,6 +596,7 @@ export class Game {
   regenerate(seed) {
     this._tpHistory = null; // a new city: teleport spots start fresh
     this.attractions.clear();
+    this.gunfire.clear();
     this.trials.cancel(null);
     this.ui.hideResult();
     setSeed(seed);
@@ -634,11 +638,14 @@ export class Game {
   }
 
   /** open world `seed`: a fresh page on its URL (a new world is a new page), and with `start` straight into driving.
-   *  (Setting location.href with only the hash changed wouldn't reload, so it's rewritten in place, then reloaded.) */
-  goToSeed(seed, start = true) {
+   *  (Setting location.href with only the hash changed wouldn't reload, so it's rewritten in place, then reloaded.)
+   *  join: to sail with whoever's there. Otherwise you arrive alone: going to another world leaves a shared one, it
+   *  doesn't open the new one to everybody */
+  goToSeed(seed, start = true, join = false) {
     const q = new URLSearchParams(location.search);
+    if (join) q.set('mp', ''); else q.delete('mp');
     if (start) q.set('autostart', ''); else q.delete('autostart');
-    const qs = q.toString().replace(/autostart=(&|$)/, 'autostart$1').replace(/&$/, '');
+    const qs = q.toString().replace(/=(&|$)/g, '$1');
     history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}#${seedToHex(seed >>> 0)}`);
     location.reload();
   }
@@ -1328,7 +1335,7 @@ export class Game {
     p.unlimitedBoost = !this.trials.active;
     if (p.unlimitedBoost) p.boost = 1;
     const held = this.attractions.holding; // (a game at an attraction has the controls: attractions/)
-    if (this.cutscene || held) { ctrl.throttle = 0; ctrl.steer = 0; ctrl.boost = false; }
+    if (this.cutscene || held || this.gunfire.sinking) { ctrl.throttle = 0; ctrl.steer = 0; ctrl.boost = false; }
     if (held && this.attractions.on.hold) this.attractions.moor(p, STEP);
     this.oreDock.moor(p, STEP, ctrl.throttle);
     p.step(STEP, this.abilities.preStep(STEP, p, ctrl));
@@ -1540,12 +1547,13 @@ export class Game {
       this.regatta.updateVisual(dt, !!this._navOn);
       for (const w of this.wakes) if (w.mesh.visible) w.update(dt, dry ? { x: pl.x, z: pl.z, heading: pl.heading, speed: 0 } : this.player);
       this.traffic.update(dt, this.player);
-      this.air.update(dt, this.player, this.atmosphere.sunDir);
+      this.air.update(dt, this.player, this.atmosphere.sunDir, this.atmosphere.night || 0);
       this.heliEscorts.update(dt, this.player, this.abilities.special && this.abilities.special.flying, this.atmosphere.night || 0);
       this.carrierDeck.update(dt);
       this.fortress.update(dt, { player: this.player, clock: this.clock, night: this.atmosphere.night || 0 });
       this.oreDock.update(dt, { player: this.player, night: this.atmosphere.night || 0 });
       this.attractions.update(dt);
+      this.gunfire.update(dt);
       {
         // wakes reaching the moored boats, the traffic and you
         const P = this.player, src = (this._waveSrc ||= []);
@@ -1746,8 +1754,8 @@ export class Game {
         this.water.setDeep(deepWaterNear(gx, gz).map((d) => { const [x, z] = layout.toWorld(d.g[0], d.g[1]); return { x, z, R: d.R, rim: d.rim }; }));
       }
     }
-    // sailboat wind panel (only while sailing)
-    const sailing = this.started && !!this.player.spec.sail;
+    // the wind panel (only while sailing)
+    const sailing = this.started && this.player.sailing;
     if (sailing) {
       const L = windNow(), pl = this.player;
       this.ui.setWind(true, windRel(pl.heading), `${L.name} · ${L.kn} kn`, Math.max(0, pl.throttle) * pl.sailEff, pl.sailEff < 0.3);

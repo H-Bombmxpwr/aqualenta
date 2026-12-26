@@ -105,6 +105,9 @@ export class Attractions {
   /** it has the controls: the boat's held, or the card's up */
   get holding() { return !!this.on && (this.card || this.on.hold); }
 
+  /** no changing boats: it's played in a boat of its own, or you're off yours. (Under way in your own, any boat will do) */
+  get tied() { return this.holding || !!this.on?.C.vehicle; }
+
   /** for the prompt pill: what it says, and what tapping it does */
   get hint() { return this.card ? ['<kbd>E</kbd> begin  <kbd>T</kbd> leave', 'ability'] : [this.on.hint || null, this.on.hintAction || null]; }
 
@@ -128,8 +131,8 @@ export class Attractions {
     if (a === 'ability') { this._press(); return true; }
     if (a === 'fish' && G.alt) { if (!this.card) G.alt(); return true; } // (J: a game's second button)
     if (a === 'trial' || (a === 'menu' && !this.g.photo.active && !this.g.ui.shipPickOpen && !this.g.ui.menuOpen)) { this.stop('leave'); return true; }
-    // (while it holds the boat the rest of the helm is out of reach; at sea in its own boat, only changing boats is)
-    return this.holding ? !['pause', 'fullscreen', 'mute', 'menu', 'hud', 'chat', 'minimap', 'accept', 'decline'].includes(a) : ['cycleBoat', 'favBoat', 'barge', 'party', 'autopilot', 'fish'].includes(a);
+    // (while it holds the boat the rest of the helm is out of reach; changing boats has its own say: boatLocked)
+    return this.holding ? !['pause', 'fullscreen', 'mute', 'menu', 'hud', 'chat', 'minimap', 'accept', 'decline'].includes(a) : ['autopilot', 'fish'].includes(a);
   }
 
   /** what the others are sent: [which, x, y, z, yaw, pitch, roll, sounds so far × 10 + which sound] */

@@ -8,6 +8,7 @@ import { sdfWorld } from '../world/layout.js';
 import { TIDE } from '../environment/tide.js';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelSeaplane, modelPropeller } from '../boats/seaplane.js';
+import { navLights, SPOTS } from '../boats/navLights.js';
 
 const PALS = [
   { body: '#f2d23c', trim: '#1f3f7a' }, // yellow and navy
@@ -47,20 +48,22 @@ export class AirTraffic {
     root.add(prop);
     root.rotation.order = 'YXZ';
     this.scene.add(root);
-    const pl = { root, prop, x, y, z, heading, speed, bank: 0, pitch: 0, mode: 'pass', life: 0 };
+    const pl = { root, prop, lights: navLights(root, SPOTS.seaplane), x, y, z, heading, speed, bank: 0, pitch: 0, mode: 'pass', life: 0 };
     this.planes.push(pl);
     return pl;
   }
 
   _remove(pl) {
     this.scene.remove(pl.root);
+    pl.lights.dispose();
     this.planes.splice(this.planes.indexOf(pl), 1);
   }
 
   clear() { while (this.planes.length) this._remove(this.planes[0]); }
 
-  update(dt, player, sunDir = null) {
+  update(dt, player, sunDir = null, night = 0) {
     this.t += dt;
+    for (const pl of this.planes) pl.lights.update(dt, night);
     const flying = player.type === 'seaplane' && (player.lift || 0) > 15;
     // back up again: the ones on the water take off and rejoin you
     if (flying) for (const pl of this.planes) if (pl.mode === 'taxi' || pl.mode === 'land') { pl.mode = 'escort'; pl.slot = this.planes.filter((q) => q.mode === 'escort').length - 1; pl.ang = (pl.slot % 2 ? -1 : 1) * (1 + pl.slot * 0.4); pl.dist = 80 + pl.slot * 20; pl.dy = 10; pl.wheel = 0.06; }

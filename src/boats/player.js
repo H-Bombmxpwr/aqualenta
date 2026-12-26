@@ -241,8 +241,7 @@ export class PlayerBoat {
     if (this.spec.glow) this.tilt.add(this.spec.glow()); // the liner's lit windows
     // navigation lights, shown from dusk (see setNight)
     this.nav = makeNavLights({ length: this.spec.length, halfBeam: this.spec.halfBeam, scale: sc, deckY: info.deckY ?? info.gunwale ?? 0.6, sternLight: info.sternLight, sideLights: info.sideLights });
-    this.nav.visible = !!this.navOn;
-    if (info.noNavLights) this.nav.scale.setScalar(0); // (it carries its own aircraft lights: seaHeli.js)
+    this.setNight(!!this.navOn);
     this.tilt.add(this.nav);
     // people stay life-size on slightly scaled small boats (not on the 8x barge)
     const people = sc > 0.6 && sc < 1.6 ? 1 / sc : 1;
@@ -275,7 +274,7 @@ export class PlayerBoat {
   /** nav lights on (dusk and night) or off */
   setNight(on) {
     this.navOn = on;
-    if (this.nav) this.nav.visible = on;
+    if (this.nav) this.nav.visible = on && !this.info.noNavLights; // (the helicopter carries its own aircraft lights: seaHeli.js)
   }
 
   setPassenger(on) {
@@ -376,6 +375,9 @@ export class PlayerBoat {
     }
   }
 
+  /** driven by the wind: a sailing boat, with its masts in the air (the black galleon can roll them under) */
+  get sailing() { return !!this.spec.sail && (this.flip || 0) < Math.PI / 2; }
+
   step(dt, input) {
     const sp = this.spec;
     this.time += dt;
@@ -412,7 +414,8 @@ export class PlayerBoat {
 
     // sails only drive across the wind; head to wind ("in irons") you barely move
     // ...and stronger wind drives harder (a gale roughly doubles the top speed of a calm)
-    const drive = sp.sail ? (this.sailEff = sailDrive(this.heading)) * windStrength() ** 1.3 : 1;
+    const sailing = this.sailing;
+    const drive = sailing ? (this.sailEff = sailDrive(this.heading)) * windStrength() ** 1.3 * (sp.sailCatch || 1) : 1;
     const thrust = this.throttle >= 0 ? this.throttle * sp.thrust * bt * drive : this.throttle * sp.thrust * (sp.reverse || REVERSE);
     const vf0 = vf;
     vf += (thrust - sp.quadDrag * bd * vf * Math.abs(vf) - sp.linDrag * vf) * dt;
@@ -424,11 +427,11 @@ export class PlayerBoat {
       else this.carry = false;
     }
     // the wind pushes a sailboat downwind, sheet in or out, and makes it slip sideways
-    if (sp.sail) {
-      const k = windStrength();
+    if (sailing) {
+      const k = windStrength(), push = k * k * (sp.windage ?? 1);
       const tx = -Math.sin(wind.from), tz = -Math.cos(wind.from); // direction the wind blows toward
-      vf += (tx * fx + tz * fz) * 0.3 * k * k * dt;
-      vl += (tx * rx + tz * rz) * 0.9 * k * k * dt;
+      vf += (tx * fx + tz * fz) * 0.3 * push * dt;
+      vl += (tx * rx + tz * rz) * 0.9 * push * dt;
     }
     vl -= vl * Math.min(1, sp.latDrag * md.latDrag * (1 - 0.75 * this.tumble / (1 + 2 * this.hitHeat)) * dt); // (a knocked hull skids, unless it keeps hitting things)
     // rough water (storms): gusts and cross-seas shove you about, and each wave
@@ -589,9 +592,11 @@ export class PlayerBoat {
     rollT -= 0.012 * this.throttle * (1 - plane); // prop torque at low speed
     rollT += Math.atan2(hL - hR, hb * 2) * 0.8 + liftRoll;
     // the wind heels a sailboat away from it, hardest close-hauled with the sheet in
-    if (sp.sail) {
+    let heel = 0;
+    if (this.sailing) {
       const w = windRel(this.heading);
-      rollT += Math.sign(w) * 0.26 * windStrength() * Math.max(0, this.throttle) * Math.sin(Math.abs(w)) * Math.min(1, this.sailEff + 0.35);
+      heel = Math.sign(w) * 0.26 * windStrength() * Math.max(0, this.throttle) * Math.sin(Math.abs(w)) * Math.min(1, this.sailEff + 0.35);
+      if (!sp.heavy) rollT += heel;
     }
 
     // some hulls barely answer the swell and the helm (the duck boat)
@@ -601,7 +606,7 @@ export class PlayerBoat {
       // slight squat, list or swell angle and stays there
       const k = Math.min(1, dt * 0.5);
       this.pitch += (pitchT * 0.25 - this.pitch) * k;
-      this.roll += (rollT * 0.25 - this.roll) * k;
+      this.roll += (rollT * 0.25 + heel * (sp.heel || 0) - this.roll) * k; // (heel: tall masts lean a big ship too)
       this.pitchVel = this.rollVel = 0;
       this.heave += ((hBow + hSt + hL + hR) * 0.25 * 0.3 + lift - this.heave) * Math.min(1, dt * (lift ? 3 : 0.8));
       this.buzz = 0;
@@ -719,6 +724,11 @@ export class PlayerBoat {
     this.root.rotation.y = sync ? this.rh : this.heading;
     this.tilt.position.y = this.heave + 0.02 + this.air;
     this.tilt.rotation.set(this.pitch + (this.buzz || 0), 0, this.roll + (this.flip || 0), 'YXZ'); // (flip: the black galleon rolled right over)
+    if (this.foundering) { // (0 .. 1: holed by the shipyard's gun, down by the stern and under: net/gunfire.js)
+      const k = this.foundering, L = this.spec.length;
+      this.tilt.position.y -= k * k * (2.5 + L * 0.3);
+      this.tilt.rotation.x -= k * 0.5 * Math.min(1, 12 / L); this.tilt.rotation.z += k * 0.35;
+    }
     if (this.crew) danceCrew(this.crew, this.time);
     if (this.decor) this.decor.userData.update(dt, this.speed);
     if (this.prop) {

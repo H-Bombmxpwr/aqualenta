@@ -13,6 +13,7 @@ import { whereAmI } from '../world/whereAmI.js';
 import { collidePair } from '../physics/collide.js';
 import { localFx, moving, RemoteFx, SongMix } from './fx.js';
 
+const BUILD = new URL(import.meta.url).pathname.split('/').pop(); // this version of the game: its built script's own name (server.js knows the newest)
 const SEND_HZ = 10;
 const LOOK_EVERY = 1; // s between checks for a changed boat or paint
 const SKY_EVERY = 3; // s between the opener's sky updates
@@ -64,16 +65,25 @@ export class Multiplayer {
     if (!this.nameOk) { if (this.onNeedName) this.onNeedName(); return; }
     this.want = true;
     this.tries = 0;
+    this.room = this.seedHex;
     this._markUrl(true);
     this._connect();
   }
 
   /** leave: back to playing alone */
-  leave() {
+  leave(why = 'You left the world: playing alone again') {
     this.want = false;
     this._markUrl(false);
     this._close();
-    this.g.ui.toast('You left the world: playing alone again');
+    this.g.ui.toast(why, 3500);
+  }
+
+  /** everyone in a room must be in the same city: if yours has been swapped for another (the daily challenge's), you
+   *  leave, or the others would see you sailing through their houses, and you them */
+  _sameCity() {
+    if (!this.want || this.room === this.seedHex) return true;
+    this.leave('You left the shared world: the city you’re in now isn’t the one they’re in');
+    return false;
   }
 
   /** a finished name (Enter, or leaving the box): only then do the others see it */
@@ -96,16 +106,20 @@ export class Multiplayer {
   /** a one-off sound from your boat for the others nearby to hear: 'horn' or 'fog' (fx.js) */
   event(e) { if (this.on) this._send({ t: 'ev', e }); }
 
+  /** the shipyard gun's messages (src/net/gunfire.js) */
+  gun(m) { if (this.on) this._send({ t: 'gun', ...m }); }
+
   mute(id, on) { if (on) this.muted.add(id); else this.muted.delete(id); this._changed(); }
 
   // ---- the connection ----
 
   _connect() {
+    if (!this._sameCity()) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     this.state = 'connecting';
     this._changed();
     let ws;
-    try { ws = new WebSocket(`${proto}://${location.host}/mp?seed=${this.seedHex}&nick=${encodeURIComponent(this.nick)}`); } catch { return this._dropped(); }
+    try { ws = new WebSocket(`${proto}://${location.host}/mp?seed=${this.room}&nick=${encodeURIComponent(this.nick)}&v=${BUILD}`); } catch { return this._dropped(); }
     this.ws = ws;
     // a sleeping server takes a few seconds to wake: say so rather than seem stuck
     const slow = setTimeout(() => { if (this.state === 'connecting') this.g.ui.toast('Waking the world server…', 3500); }, 1500);
@@ -188,12 +202,22 @@ export class Multiplayer {
         if (!this.muted.has(m.id) && this.onChat) this.onChat({ nick: m.nick, text: m.text, mine: m.id === this.id });
         return;
       case 'race': if (this.g.race) this.g.race.msg(m); return;
+      case 'gun': this.g.gunfire.msg(m); return;
       case 'slow': this.g.ui.toast('One message every two seconds', 1800); return;
       case 'kicked': this.want = false; this._markUrl(false); this.g.ui.toast('The world’s opener removed you: playing alone', 4000); break;
       case 'no':
+        // the game's been updated since this page was loaded, and a new version can build a city differently: load the
+        // new one, which comes straight back in here. (Once: not round and round, if the page that comes is still old)
+        if (m.why === 'old' && sessionStorage.getItem('acqua-lenta-reloaded') !== BUILD) {
+          sessionStorage.setItem('acqua-lenta-reloaded', BUILD);
+          this.g.ui.toast('The game’s been updated: loading the new version…', 3000);
+          this.want = false; // (no reconnecting meanwhile; the address still says you're coming back)
+          setTimeout(() => this.g.goToSeed(getSeed(), true, true), 1200);
+          break;
+        }
         this.want = false;
         this._markUrl(false);
-        this.g.ui.toast(m.why === 'full' ? `That world is full (${this.max} players)` : m.why === 'removed' ? 'You were removed from that world' : 'Couldn’t join that world', 3500);
+        this.g.ui.toast(m.why === 'full' ? `That world is full (${this.max} players)` : m.why === 'removed' ? 'You were removed from that world' : m.why === 'old' ? 'The game’s been updated: refresh the page to sail together' : 'Couldn’t join that world', 3500);
         break;
     }
     this._changed();
@@ -248,7 +272,7 @@ export class Multiplayer {
   // ---- every frame ----
 
   update(dt) {
-    if (!this.on) return;
+    if (!this._sameCity() || !this.on) return;
     const g = this.g, p = g.player, now = performance.now() / 1000;
     this.sendT -= dt;
     if (this.sendT <= 0) {

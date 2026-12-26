@@ -76,15 +76,11 @@ export class Trials {
       this.planner = new PathFollower({ lane: () => 0, straightBias: 1.3, ...(random ? { random } : {}) });
       if (!this.planner.startNear(player.x, player.z, player.heading)) return false;
     }
-    const from = this.planner.start ? { x: this.planner.start[0], z: this.planner.start[1] } : player;
-    this.cursor = { x: from.x, z: from.z, acc: 0, since: -30 };
-    this.path = [{ x: from.x, z: from.z, s: 0 }]; // the course's centreline, for the regatta's rivals
-    this.route = [];
-    const target = def.length === Infinity ? 4 : Infinity;
-    while (this.route.length < target) {
-      const g = this._nextGate();
-      this.route.push(g);
-      if (def.length !== Infinity && g.dist >= def.length) break;
+    this._lay(def, player);
+    // (under water its wandering can end in a corner of the deep with no way on: another go wanders another way)
+    for (let n = 0; this.under && this.boxedIn && n < 6; n++) {
+      this.planner = new DeepPlanner(this.under.type, player.x, player.z, player.heading, random || Math.random);
+      this._lay(def, player);
     }
     if (def.length !== Infinity) this.route[this.route.length - 1].finish = true;
     this.gates.build(this.route);
@@ -101,6 +97,24 @@ export class Trials {
     }
     this.startPos = { x: g0.x - g0.dx * back, z: g0.z - g0.dz * back, h: Math.atan2(g0.dx, g0.dz) };
     return this._go(player);
+  }
+
+  /** the gates, as the planner finds the way, up to the course's length (or its first four: more come as you go) */
+  _lay(def, player) {
+    const from = this.planner.start ? { x: this.planner.start[0], z: this.planner.start[1] } : player;
+    this.cursor = { x: from.x, z: from.z, acc: 0, since: -30 };
+    this.path = [{ x: from.x, z: from.z, s: 0 }]; // the course's centreline, for the regatta's rivals
+    this.route = [];
+    this.boxedIn = false;
+    const target = def.length === Infinity ? 4 : Infinity;
+    while (this.route.length < target) {
+      const g = this._nextGate(), last = this.route[this.route.length - 1];
+      // no further on than the gate before: there's no way on from there, so the course ends at that one (it would
+      // never come to its length, and the page would hang looking)
+      if (last && g.dist - last.dist < 5) { this.boxedIn = true; break; }
+      this.route.push(g);
+      if (def.length !== Infinity && g.dist >= def.length) break;
+    }
   }
 
   _startCourse(player, c) {
@@ -157,9 +171,10 @@ export class Trials {
 
   _nextGate() {
     const c = this.cursor;
-    for (let guard = 0; guard < 400; guard++) {
+    for (let guard = 0, still = 0; guard < 400 && still < 3; guard++) {
       const w = this.planner.shift();
       const d = Math.hypot(w.x - c.x, w.z - c.z);
+      still = d < 0.01 ? still + 1 : 0; // (the same place over and over: boxed in, and slow to keep asking)
       c.acc += d;
       c.since += d;
       c.x = w.x;

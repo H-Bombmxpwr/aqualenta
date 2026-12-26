@@ -7,6 +7,7 @@ import { S, toGrid, toWorld, sdfWorld, cellOpen, nodeNeighbors } from '../world/
 import { edgeInfo } from './route.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const LOOK = 0.25; // s between looks well ahead (a boat covers a few metres in that, of the 110 m or more it looks)
 
 /** open water = the cell at (x, z) and all 8 around it are lake */
 export function openAround(x, z) {
@@ -107,6 +108,7 @@ export class OpenCourse {
     if (!this.stay && !this.goal && this.cruiseT > this.seekIn) {
       this.goal = findCanalMouth(body.x, body.z, this.allow, body.heading);
       if (!this.goal) this.seekIn += 30;
+      this.lookT = 0;
     }
     if (this.goal) {
       const g = this.goal;
@@ -115,7 +117,10 @@ export class OpenCourse {
         this.enter = { from: g.node, to: g.inland };
         return { heading: Math.atan2(g.hx, g.hz), near: d };
       }
-      // aim at the mouth, swinging wide of anything in the way
+      // aim at the mouth, swinging wide of anything in the way. Looked at afresh a few times a second, not every physics
+      // step: it's some 270 distances to land, and a slow computer takes several steps a frame
+      if ((this.lookT = (this.lookT || 0) - dt) > 0) return { heading: this.heading, near: d };
+      this.lookT = LOOK;
       const want = Math.atan2(dx, dz);
       const margin = this.margin;
       this.margin = Math.min(margin, 8); // the shore is the destination: hug it closer
@@ -133,7 +138,7 @@ export class OpenCourse {
     }
     // a slow wander keeps the lines gently curved rather than ruler-straight
     this.heading = wrap(this.heading + Math.sin(this.t * 0.07) * 0.035 * dt);
-    if (this.hold <= 0 && this._run(body.x, body.z, this.heading, reach) < reach) {
+    if (this.hold <= 0 && (this.lookT = (this.lookT || 0) - dt) <= 0 && (this.lookT = LOOK) && this._run(body.x, body.z, this.heading, reach) < reach) {
       // blocked ahead: take the heading with the longest clear run, preferring small turns
       let best = this.heading, bestScore = -Infinity;
       for (let k = 1; k <= 12; k++)

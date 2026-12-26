@@ -93,7 +93,7 @@ export class Autopilot {
     const steer = Math.max(-1, Math.min(1, -yd / (yawMax * dir)));
     // throttle: enough to hold the target against drag, plus a correction
     const t = cmd.speed;
-    const drive = sp.sail ? Math.max(0.15, sailDrive(boat.heading) * windStrength() ** 1.3) : 1;
+    const drive = boat.sailing ? Math.max(0.15, sailDrive(boat.heading) * windStrength() ** 1.3) * (sp.sailCatch || 1) : 1;
     const T = sp.thrust * (md.thrust ?? 1) * drive;
     let throttle;
     if (t < 0) throttle = v > t ? -1 : -0.3; // backing off

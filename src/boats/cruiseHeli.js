@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { HELI } from './cruiseShip.js';
-import { navLights } from './navLights.js';
+import { navLights, SPOTS } from './navLights.js';
 
 /** a small white-and-red helicopter, nose +z, skids at y = 0; the main rotor hub at ROTOR */
 export const ROTOR = [0, 3.15, 0.3], TAIL = [-0.32, 2.3, -7.6];
@@ -69,10 +69,7 @@ export class CruiseHeli {
     this.root.add(body, this.main, this.tail);
     p.tilt.add(this.root);
     // its lights: red to port, green to starboard, white at the tail, a red beacon on top and a strobe below
-    this.lights = navLights(this.root, [
-      { kind: 'red', at: [1.05, 1.45, 0.6] }, { kind: 'green', at: [-1.05, 1.45, 0.6] },
-      { kind: 'white', at: [0, 2.3, -7.95] }, { kind: 'beacon', at: [0, 3.1, -1.0], size: 0.14 }, { kind: 'strobe', at: [0, 0.7, -0.4] },
-    ]);
+    this.lights = navLights(this.root, [...SPOTS.heli, { kind: 'strobe', at: [0, 0.7, -0.4] }]);
     this.pad = new THREE.Vector3(0, HELI.y, HELI.z - 1);
     this.phase = -1; // parked
     this.t = 0;

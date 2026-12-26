@@ -25,6 +25,8 @@ export const actionsMethods = {
       if (a === 'cycleBoat') this.cutscene.finish();
       if (!['menu', 'pause', 'fullscreen', 'mute', 'cycleBoat'].includes(a)) return;
     }
+    // (your boat's going down: you're put in another in a moment)
+    if (this.gunfire.sinking && !['menu', 'pause', 'fullscreen', 'mute', 'hud', 'chat', 'minimap'].includes(a)) return;
     if (this.attractions.action(a)) return; // (a game at an attraction: E is its button, T or Esc leaves it)
     if (['cycleBoat', 'favBoat', 'barge', 'party'].includes(a) && this.boatLocked()) return;
     switch (a) {
@@ -61,12 +63,12 @@ export const actionsMethods = {
       // wind controls only do anything with the sailboat out
       case 'windLeft':
       case 'windRight':
-        if (this.player.spec.sail) turnWind(a === 'windLeft' ? -Math.PI / 12 : Math.PI / 12);
+        if (this.player.sailing) turnWind(a === 'windLeft' ? -Math.PI / 12 : Math.PI / 12);
         break;
       case 'windSlower':
       case 'windFaster':
         if (this.bigMap) { this._zoomMap(a === 'windFaster' ? 0.5 : 2); break; } // - / = zoom the big map
-        if (this.player.spec.sail) {
+        if (this.player.sailing) {
           changeWind(a === 'windFaster' ? 1 : -1);
           const L = windNow();
           this.ui.toast(wind.storm >= 0.35 ? `${L.name} · ${L.kn} kn: the storm sets the wind` : `${L.name} · ${L.kn} kn`);
@@ -172,6 +174,7 @@ export const actionsMethods = {
       case 'sonar': {
         const S = this.abilities.special;
         if (S && S.ping) S.ping(this.player);
+        else if (S && S.tack) S.tack(this.player); // (the black galleon: its E is taken)
         else this.ui.toast('Sonar: only in a submarine');
         break;
       }

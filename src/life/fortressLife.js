@@ -23,6 +23,7 @@ import { CarrierBase } from '../boats/carrier.js';
 import { CARRIER, DECK_OUTLINE, inPoly } from '../boats/carrierModel.js';
 import { modelJet, modelRocketPlane, PLANES } from '../boats/jet.js';
 import { modelMilitarySub } from '../boats/submarine.js';
+import { navLights, SPOTS } from '../boats/navLights.js';
 import { glowTexture } from '../environment/nightLights.js';
 import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { modelHeli, modelRotor, ROTOR } from '../boats/cruiseHeli.js';
@@ -285,8 +286,11 @@ export class FortressLife {
       this._pose(H, st, dt);
       H.spin = (H.spin || 0) + dt * 22 * (st.rotor ?? 0);
       H.rotor.rotation.y = H.spin;
+      H.lamps.visible = st.rotor > 0.05;
       if (st.rotor > 0.05) this._sound(H, 0.8 * st.rotor);
     });
+    A.stands.forEach((S, s) => { S.lamps.visible = busy.has(s); });
+    for (const S of [...A.stands, ...A.pads]) if (S.lamps.visible) S.lights.update(dt, night);
     // the rocket plane by its shed: away while you (or anyone, as far as you can tell: only you) fly it from here
     A.rocket.visible = !(p.type === 'rocket' && this.flightLine.flight?.places.id === P.id);
     this._flag(dt, p, clock);
@@ -383,20 +387,20 @@ export class FortressLife {
   _build(P) {
     const g = this.g, G = geos(), root = new THREE.Group();
     const Y = P.pave, salt = hash(Math.round(P.local(0, 0)[0]), Math.round(P.local(0, 0)[1]), 9311);
-    const craft = (geo) => {
-      const r = new THREE.Group(), mesh = new THREE.Mesh(geo, g.boatMat);
+    const craft = (geo, spots) => {
+      const r = new THREE.Group(), mesh = new THREE.Mesh(geo, g.boatMat), lamps = new THREE.Group(); // (lamps: lit while it's out on a flight)
       mesh.castShadow = true;
-      r.add(mesh);
+      r.add(mesh, lamps);
       root.add(r);
-      return { root: r, mesh };
+      return { root: r, mesh, lamps, lights: navLights(lamps, spots) };
     };
     const stands = P.stands.map((s) => {
-      const [su, sv] = P.runway.uv(s.x, s.z), S = craft(G.fighter);
+      const [su, sv] = P.runway.uv(s.x, s.z), S = craft(G.fighter, SPOTS.fighter);
       S.track = fighterTrack(P, su, sv, Y);
       return S;
     });
     const pads = P.pads.map((s) => {
-      const [pu, pv] = P.runway.uv(s.x, s.z), H = craft(G.heli), rotor = new THREE.Mesh(G.rotor, g.boatMat);
+      const [pu, pv] = P.runway.uv(s.x, s.z), H = craft(G.heli, SPOTS.heli), rotor = new THREE.Mesh(G.rotor, g.boatMat);
       rotor.position.set(...ROTOR);
       H.root.add(rotor);
       H.rotor = rotor;
@@ -455,6 +459,7 @@ export class FortressLife {
     const A = this.at;
     this.at = null;
     this.g.scene.remove(A.root);
+    for (const S of [...A.stands, ...A.pads]) S.lights.dispose();
     A.guard.dispose();
     for (const o of [A.flag, A.ring, A.column, A.lamps]) o.geometry.dispose();
     A.column.material.map.dispose();

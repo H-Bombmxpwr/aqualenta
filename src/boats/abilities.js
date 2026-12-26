@@ -66,7 +66,7 @@ export const QUIRKS = {
   tourboat: { name: 'Flare and signal fire', key: 'flare', text: 'E: a red flare up over the boat, hanging there burning, and a smoky signal fire lit in the cockpit for half a minute; E again for another flare. Others see them both. Switch to the cinematic camera for something else.' },
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes. Alongside an ore dock, E loads a hold of ore to sell.' },
   yacht: { name: 'Party', text: 'The music and the dancers come with it. L: the hidden boats, or back to your boat.' },
-  galleon: { name: 'Up is down', key: 'flip', text: 'E: it rolls right over and sails on upside down, masts under the water and keel to the sky, the view rolling with it; E again rolls it back. Its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
+  galleon: { name: 'Up is down', key: 'flip', text: 'It sails as the sailboat does, only faster: across the wind, not into it, boost pulling hard with the wind behind you, and G for a quick tack. E: it rolls right over and drives on upside down, whatever the wind, masts under the water and keel to the sky, the view rolling with it; E again rolls it back. Its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
   carrier: { name: 'Launch the fighter', key: 'launch', text: 'E: the fighter on the bow catapult is flung off the deck and you fly it: W/S for speed, Shift for the afterburner. E over open water brings the carrier to you, lined up to land: 1 guided (it comes up dead ahead: hold your heading, it holds the glide slope) or 2 automatic. Crash, and you are back aboard. B: the next big ship; V: back to your boat.' },
   jet: { name: 'Carrier landing', key: 'land', text: 'Faster than the seaplane, and it turns tight: about 400 kn, 600 with Shift on the afterburner. It holds its height by itself. E: where to land. Within 6 km, your own carrier or a sea fortress’s runway (then you are back in your last small boat, at its berth); or call the carrier to you, for a guided landing (dead ahead, hold your heading) or an automatic one. Fly into anything and you are back on the carrier. V: the seaplane, still flying (one way: the carrier goes).' },
   rocket: { name: 'Fortress landing', key: 'land', text: 'The fastest thing in the sky: about 540 kn, 1111 with Shift on full burn. It holds its height by itself. E: where to land. Within 6 km of a sea fortress, its runway; or a carrier comes to you to land on (then you drive the carrier). Fly into anything and you are back in your boat at the flight line. V: the seaplane, still flying.' },
@@ -263,12 +263,10 @@ export class Abilities {
         ui.toast(this.singing ? '♪ Your gondolier starts to sing' : 'The song ends');
         if (!this.singing) g.pedestrians.listen = null;
         return;
-      case 'tack': {
-        const w = windRel(p.heading);
-        this.tack = { target: wrap(p.heading + 2 * w), t: 3 };
+      case 'tack':
+        this.quickTack(p, 3);
         ui.toast('⛵ Ready about… tacking through the wind', 1800);
         return;
-      }
       case 'horn':
         g.audio.horn(false);
         g.mp.event('horn');
@@ -322,6 +320,9 @@ export class Abilities {
     this.g.ui.toast('Cargo loaded: heavy and steady');
   }
 
+  /** round through the wind to the same angle on the other side, by itself, in t seconds at most (see preStep) */
+  quickTack(p, t) { this.tack = { target: wrap(p.heading + 2 * windRel(p.heading)), t }; }
+
   // ---- before each physics step: handling mods and assisted steering ----
   preStep(dt, p, ctrl) {
     const m = { thrust: 1, boost: 1, drag: 1, latDrag: 1, turn: 1, response: 1 };
@@ -349,15 +350,18 @@ export class Abilities {
         if (!p.loaded) Object.assign(m, { thrust: 1.35, turn: 1.2, response: 1.25 });
         else Object.assign(m, { keep: 0.99, bounce: 0.08 });
         break;
+      case 'galleon':
       case 'sailboat': {
+        if (!p.sailing) { this.tack = null; break; } // (the galleon with its masts under)
         // the spinnaker only draws with the wind from astern; elsewhere boost does little
         const k = smooth(1.75, 2.6, Math.abs(windRel(p.heading)));
         m.boost = (1 + 1.5 * k) / 1.6;
         this.spin = k;
         if (this.tack) {
-          const err = wrap(this.tack.target - p.heading);
+          // (allowing for the swing already on it: a long hull goes on turning a good while after the helm's put over)
+          const err = wrap(this.tack.target - p.heading - p.yawRate / (p.spec.response * 2.5));
           this.tack.t -= dt;
-          if (Math.abs(err) < 0.08 || this.tack.t <= 0) this.tack = null;
+          if ((Math.abs(err) < 0.08 && Math.abs(p.yawRate) < 0.15) || this.tack.t <= 0) this.tack = null;
           else {
             ctrl = { ...ctrl, steer: Math.max(-1, Math.min(1, -err * 2)) };
             Object.assign(m, { turn: 2.2, response: 2.5, drag: 0.4 });

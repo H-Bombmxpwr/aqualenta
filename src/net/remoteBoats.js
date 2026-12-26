@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { settings } from '../core/settings.js';
 import { seaLift } from '../physics/extras.js';
+import { sunkBy } from './gunfire.js';
 
 const DELAY = 0.15; // s behind the newest position: two packets' worth, to slide between
 const KEEP = 1.2; // s of history kept
@@ -141,6 +142,13 @@ export class RemoteBoat {
     B.pitch = -Math.min(0.08, b.speed * 0.004) + Math.sin(B.time * 1.3 + this.id) * 0.01;
     B.roll = Math.sin(B.time * 0.9 + this.id * 2) * 0.015;
     B.heave = Math.sin(B.time * 1.1 + this.id) * 0.04 + (lift > 0.6 ? 0 : seaLift(x, z)); // (and up over a big wave rolling through)
+    // sunk by the shipyard's gun (gunfire.js): it goes down here, until they're back somewhere else
+    if (this.sunkAt != null) {
+      const down = now - this.sunkAt;
+      this.sankFrom ||= { x, z };
+      if (down > 8 || Math.hypot(x - this.sankFrom.x, z - this.sankFrom.z) > 60) this.sunkAt = this.sankFrom = null;
+      B.foundering = this.sunkAt == null ? 0 : sunkBy(down);
+    }
     if (B.navOn !== night) B.setNight(night);
     B.updateVisual(dt);
     // the name: hidden far off, and under water (a dived sub shows only on the map)

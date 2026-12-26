@@ -100,7 +100,7 @@ export class Fires {
     this.markers.length = 0;
     const f = this.fire;
     if (!f) {
-      if (!this.on) return;
+      if (!this.on || this.busy()) return; // (no call while you've something else in hand)
       this.timer -= dt;
       if (this.timer <= 0) {
         this.timer = GAP[0] + Math.random() * (GAP[1] - GAP[0]);

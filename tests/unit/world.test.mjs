@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { setSeed } from '../../src/core/rng.js';
 import { findStart, sdfWorld, cellOpen, slab, resetLayoutCache, toWorld } from '../../src/world/layout.js';
 import { regionAt, resetRegions, KINDS } from '../../src/world/regions/index.js';
+import { clearRun } from '../../src/navigation/pilot.js';
 import { shades } from '../../src/world/meshbuilder.js';
 import { cellParts } from '../../src/world/cell.js';
 
@@ -20,6 +21,23 @@ test('the same seed always makes the same world', () => {
     const b = [findStart(), sdfWorld(130, -410), sdfWorld(-2200, 900), cellOpen(7, -3), JSON.stringify(slab(4, 5))];
     assert.deepEqual(b, a, `seed ${s.toString(16)}`);
   }
+});
+
+test('looking ahead for land, the looks skipped where it’s far off never miss any, and most are skipped', () => {
+  let looks = 0, every = 0;
+  for (const s of SEEDS) {
+    reset(s);
+    for (let i = 0; i < 1500; i++) {
+      const x = ((i * 397) % 9000) - 4500, z = ((i * 751) % 9000) - 4500, h = i * 0.7, dx = Math.sin(h), dz = Math.cos(h);
+      const [far, r] = [[45, 1.5], [120, 4], [350, 24]][i % 3], step = far / 14;
+      if (sdfWorld(x, z) < r) continue;
+      let want = far;
+      for (let d = step; d <= far; d += step) { every++; if (sdfWorld(x + dx * d, z + dz * d) < r) { want = d - step * 0.5; break; } }
+      const got = clearRun(x, z, dx, dz, step, far, r, (a, b) => { looks++; return sdfWorld(a, b); });
+      assert.ok(Math.abs(got - want) < 1e-6, `from ${x}, ${z} heading ${h.toFixed(1)}: ${got}, not ${want}`);
+    }
+  }
+  assert.ok(looks < every * 0.6, `${looks} looks of ${every}`);
 });
 
 test('a cell survives the trip from the worker, and comes out the same whatever was built before it', () => {

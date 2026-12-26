@@ -76,8 +76,7 @@ export class Lobby {
     if (hex === this.mp.seedHex) { if (!this.mp.want) this.mp.open(); return; }
     const seed = seedFromHash('#' + hex);
     if (seed == null) return;
-    this.mp._markUrl(true); // (kept through the reload: the new world connects as it starts)
-    this.g.goToSeed(seed, true);
+    this.g.goToSeed(seed, true, true);
   }
 
   copyLink() {

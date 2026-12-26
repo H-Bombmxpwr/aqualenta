@@ -102,7 +102,7 @@ export class Glassblowing extends Attraction {
     this.p = Array.from({ length: N }, (_, i) => { const q = i / (N - 1); return 0.045 + 0.13 * Math.sin(Math.PI * (0.12 + 0.62 * q)) ** 0.7 * Math.min(1, q * 5); });
     this.L = 0.42;
     this.c = 0.55; // the hot spot, 0 neck .. 1 end
-    this.spin = 0; this.heat = 1;
+    this.spin = 0; this.heat = 0;
     this.made = null;
   }
 
@@ -159,9 +159,9 @@ export class Glassblowing extends Attraction {
   }
 
   _draw(dt) {
-    this.heat += ((this.phase === 'done' ? 0 : 0.55 + 0.2 * Math.sin(this.t * 1.7)) - this.heat) * Math.min(1, dt * 1.2);
+    this.heat += ((this.phase === 'shape' ? 0.6 + 0.15 * Math.sin(this.t * 1.7) : 0) - this.heat) * Math.min(1, dt * 3);
     const G = this.glass, done = this.phase === 'done';
-    turn(G, this.p, this.L, this.a, this.b, this.heat);
+    turn(G, this.p, this.L, this.a, this.b, this.heat, this.c);
     G.rotation.set(0, 0, done ? 0 : Math.PI / 2); // (on the pipe it lies along it, neck to the pipe)
     G.children[0].rotation.y = this.spin;
     this.pipe.visible = !done;
@@ -235,31 +235,36 @@ function glassMesh() {
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
   for (let i = 0; i < N - 1; i++) for (let k = 0; k < ROUND; k++) { const a = i * (ROUND + 1) + k, b = a + ROUND + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   geo.setIndex(idx);
-  const skin = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.86, shininess: 140, specular: 0xffffff, side: THREE.DoubleSide, emissive: 0xff5a14, emissiveIntensity: 0 }));
+  const mat = new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.86, shininess: 140, specular: 0xffffff, side: THREE.DoubleSide });
+  // under the roof it's mostly the furnace that lights it, as it does the raft: the colour you chose at any hour, and in
+  // its picture, not whatever the sky makes of it
+  mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * 0.62; diffuseColor.rgb *= 0.4;'); };
+  const skin = new THREE.Mesh(geo, mat);
   const root = new THREE.Group();
   root.add(skin);
   return root;
 }
 
-const Q = new THREE.Color();
-/** give a glass its shape and its colours: a through it, b in a twist round it */
-function turn(root, p, L, a, b, heat) {
+const Q = new THREE.Color(), HOT = new THREE.Color('#ff7a1e');
+/** give a glass its shape and its colours: a through it, b in a twist round it, and glowing by its hot spot (at: 0 .. 1
+ *  along it) by heat, 0 .. 1. Only there: a glow all over made every colour look like another */
+function turn(root, p, L, a, b, heat, at = 0) {
   const m = root.children[0], P = m.geometry.attributes.position, C = m.geometry.attributes.color, ca = COLOURS[a].c, cb = COLOURS[b].c;
   for (let i = 0; i < N; i++) {
-    const q = i / (N - 1), r = p[i] * bulge(q);
+    const q = i / (N - 1), r = p[i] * bulge(q), glow = heat * Math.exp(-(((q - at) / 0.12) ** 2));
     for (let k = 0; k <= ROUND; k++) {
       const th = (k / ROUND) * Math.PI * 2, j = i * (ROUND + 1) + k;
       P.setXYZ(j, Math.cos(th) * r, -q * L, Math.sin(th) * r);
       const w = Math.sin(th * 4 + q * 9);
       Q.copy(ca);
       if (a !== b) Q.lerp(cb, clamp((w - 0.25) * 3, 0, 1));
+      if (glow > 0.01) Q.lerp(HOT, glow);
       C.setXYZ(j, Q.r, Q.g, Q.b);
     }
   }
   P.needsUpdate = C.needsUpdate = true;
   m.geometry.computeVertexNormals();
   m.geometry.computeBoundingSphere();
-  m.material.emissiveIntensity = heat * 0.75;
 }
 
 /** the furnace raft, its open side toward +z: a tiled roof on posts, the brick furnace, the bench, the shelf behind */

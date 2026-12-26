@@ -150,8 +150,11 @@ export class CameraRig {
     // straight down instead, under the water it was over, and keep it off the floor
     const p = cam.position, room = (x, z) => sdfWorld(x, z) > 1 && -seabedDepth(x, z) + 2 < TIDE.h - 1;
     if (a > 2.6 && !(room(p.x, p.z) && p.y > -seabedDepth(p.x, p.z) + 2)) {
-      p.set(x0, 2 * TIDE.h - y0, z0);
-      p.y = Math.min(TIDE.h - 1, Math.max(p.y, -seabedDepth(x0, z0) + 1.5));
+      // (and in toward the ship until there's room under the water: off the floor of the shallows is out in the air)
+      let x = x0, z = z0;
+      for (let k = 1; k <= 12 && !room(x, z); k++) { x = x0 + (boat.x - x0) * k / 13; z = z0 + (boat.z - z0) * k / 13; }
+      p.set(x, 2 * TIDE.h - y0, z);
+      p.y = Math.min(TIDE.h - 1, Math.max(p.y, -seabedDepth(x, z) + 1.5));
     }
     p.y = Math.max(p.y, -seabedDepth(p.x, p.z) + 1.5);
     _look.copy(this.look).sub(_pivot).applyAxisAngle(_axis, a).add(_pivot);

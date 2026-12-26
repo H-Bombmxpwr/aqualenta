@@ -236,8 +236,9 @@ export function galleonGlow() {
 
 const FLIP_TIME = 3.2; // s to roll right over (or back)
 
-/** the galleon's quirk: E rolls it right over to sail on upside down, and E again rolls it back. It drives the
- *  same either way; only the hull turns (p.flip, the roll in radians: player.js) and the camera with it */
+/** the galleon's quirk: E rolls it right over to go on upside down, and E again rolls it back (p.flip, the roll in
+ *  radians: player.js), the camera with it. Upright it sails by the wind, as the sailboat does, with the quick tack on
+ *  G since E's taken; masts under, it drives without it (player.js: sailing) */
 export class GalleonFlip {
   constructor(g, p) {
     this.g = g;
@@ -246,7 +247,17 @@ export class GalleonFlip {
     p.flip = 0;
   }
 
-  get msg() { return this.want ? 'E: roll back up' : 'E: up is down'; }
+  get msg() {
+    const p = this.g.player;
+    if (this.want) return 'E: roll back up';
+    return p.throttle > 0.4 && p.sailEff < 0.3 ? 'In irons: turn across the wind to fill the sails' : 'E: up is down · G: quick tack';
+  }
+
+  tack(p) {
+    if (this.want || !p.sailing) return this.g.ui.toast('Roll back up first: the sails are under the water', 1800);
+    this.g.abilities.quickTack(p, 10); // (a long hull: it takes its time coming round)
+    this.g.ui.toast('Ready about… tacking through the wind', 1800);
+  }
 
   trigger() {
     this.want = this.want ? 0 : 1;

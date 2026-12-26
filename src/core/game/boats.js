@@ -50,9 +50,11 @@ export const boatsMethods = {
   },
 
   /** no changing boats in a trial, solo or shared (its time belongs to one boat), nor while waiting for a shared
-   * race to start (you'll be put in the starter's boat). true (and says so) when locked */
+   * race to start (you'll be put in the starter's boat), nor in an attraction's own boat or while you're off yours
+   * playing. true (and says so) when locked */
   boatLocked() {
-    if (this.attractions.on) { this.ui.toast('Leave this first (T): your boat’s waiting for you'); return true; }
+    const A = this.attractions;
+    if (A.tied) { this.ui.toast(A.on.C.vehicle ? 'This one’s played in its own boat: T to leave it' : 'Finish here first: your boat’s waiting for you'); return true; }
     if (!this.trials.active && !this.race.pending) return false;
     this.ui.toast(this.trials.active ? 'No changing boats during a trial' : 'No changing boats: you’re waiting for a race');
     return true;

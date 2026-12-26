@@ -54,14 +54,46 @@ export class GiantGuns extends Attraction {
     root.add(base, crew, smoke.root);
     root.position.set(place.gx, 0, place.gz);
     root.rotation.y = place.yaw;
+    let field = null, shells = []; // another player's targets, and the balls they've fired
     const S = {
       root, smoke, yaw: 0, up: -0.1, kick: 0, heard: 0,
+      /** a ball another player fired, laid so (net/gunfire.js) */
+      shot(yaw, el) {
+        if (!field) return;
+        S.yaw = yaw; S.up = el;
+        shells.push(ball(field, field.userData.shell, S.muzzle(), yaw, el));
+      },
+      /** another player's go: their targets (u: `towed`, below) and their balls, null when they've stopped */
+      watch(u, dt) {
+        if (!u && field) { field.userData.shell.geometry.dispose(); field.userData.shell.material.dispose(); free(field, g); field = null; shells = []; }
+        if (!u) return;
+        if (!field) {
+          field = new THREE.Group();
+          field.userData = { shell: shell(), rafts: LANES.map((L, i) => { const m = target(g, L); m.position.x = u[i]; field.add(m); return m; }) };
+          root.add(field);
+        }
+        field.userData.rafts.forEach((m, i) => {
+          const L = LANES[i], dir = u[5] & (1 << i) ? -1 : 1, d = u[i] - m.position.x, b = m.userData.board;
+          pose(m, L, Math.abs(d) > 12 ? u[i] : m.position.x + dir * L.v * dt + d * Math.min(1, dt * 4), dir, performance.now() / 1000);
+          b.rotation.x = u[4] & (1 << i) ? Math.max(-1.5, b.rotation.x - dt * 5) : 0;
+        });
+        shells = shells.filter((b) => {
+          for (let n = 0; n < 4; n++) fall(b, dt / 4);
+          if (b.m.position.y > 0) return true;
+          const [x, z] = world(place, b.m.position.x, b.m.position.z);
+          g.spray.burst(x, z, 0, 0, 3.5); g.audio.splash(0, { x, y: 0, z });
+          b.m.removeFromParent();
+          return false;
+        });
+      },
       /** the muzzle, in this frame */
       muzzle() { const c = Math.cos(S.up); return [Math.sin(S.yaw) * MUZZLE * c, place.y + UP + Math.sin(S.up) * MUZZLE, Math.cos(S.yaw) * MUZZLE * c]; },
       bang() { S.kick = 1; const c = Math.cos(S.up); smoke.puff(S.muzzle(), [Math.sin(S.yaw) * c, Math.sin(S.up), Math.cos(S.yaw) * c]); },
       update(dt, on) {
         root.position.y = seaY();
-        const V = on ? null : [...g.attractions.shown.values()].find((q) => q.K === GiantGuns && q.prop && Math.hypot(q.prop.position.x - place.gx, q.prop.position.z - place.gz) < 20);
+        const [who, V] = (!on && [...g.attractions.shown].find(([, q]) => q.K === GiantGuns && q.prop && Math.hypot(q.prop.position.x - place.gx, q.prop.position.z - place.gz) < 20)) || [];
+        const u = who?.fx.u;
+        S.watch(Array.isArray(u) && u.length === 6 ? u : null, dt);
         if (on) { S.yaw = on.yaw; S.up = on.el; } else if (V) {
           S.yaw = Math.atan2(Math.sin(V.prop.rotation.y - place.yaw), Math.cos(V.prop.rotation.y - place.yaw)); S.up = -V.prop.rotation.x;
           if (S.who !== V) { S.who = V; S.heard = V.n; } // (somebody already at it when you came by: not a shot)
@@ -72,7 +104,7 @@ export class GiantGuns extends Attraction {
         turn.position.set(-Math.sin(S.yaw) * S.kick * 0.9, place.y, -Math.cos(S.yaw) * S.kick * 0.9);
         smoke.update(dt);
       },
-      dispose() { free(root, g); },
+      dispose() { S.watch(null); free(root, g); },
     };
     root.add(turn);
     g.scene.add(root);
@@ -90,7 +122,7 @@ export class GiantGuns extends Attraction {
     this.balls = [];
     this.targets = LANES.map((L, i) => { const m = target(g, L); this.field.add(m); return { L, m, x: (i % 2 ? 1 : -1) * (20 + i * 14), dir: i % 2 ? -1 : 1, down: 0 }; });
     this.mark = new THREE.Mesh(new THREE.RingGeometry(1.5, 2, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffa51e, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
-    this.ballGeo = new THREE.SphereGeometry(0.28, 10, 8); this.ballMat = new THREE.MeshBasicMaterial({ color: 0x14110f });
+    this.shell = shell();
     this.field.add(this.mark);
     scenery.root.add(this.field);
   }
@@ -100,10 +132,8 @@ export class GiantGuns extends Attraction {
   press() {
     if (this.load > 0) return;
     this.load = LOAD; this.fired++;
-    const p = this.S.muzzle(), c = Math.cos(this.el), m = new THREE.Mesh(this.ballGeo, this.ballMat);
-    m.position.set(...p);
-    this.field.add(m);
-    this.balls.push({ m, v: [Math.sin(this.yaw) * c * V0, Math.sin(this.el) * V0, Math.cos(this.yaw) * c * V0] });
+    this.balls.push(ball(this.field, this.shell, this.S.muzzle(), this.yaw, this.el));
+    this.g.gunfire.shot(this.yaw, this.el);
     this.S.bang();
     this.sound(1);
     this.g.rig.addShake(0.4);
@@ -133,18 +163,16 @@ export class GiantGuns extends Attraction {
       board.rotation.x = Math.max(-1.5, board.rotation.x - dt * 5);
       if (T.down <= 0) { board.rotation.x = 0; T.x = -T.dir * SPAN; }
     }
-    m.position.set(T.x, 0.06 * Math.sin(this.t * 1.7 + T.L.z), T.L.z);
-    m.rotation.set(0, 0, 0.03 * Math.sin(this.t * 1.3 + T.L.z));
-    m.userData.tow.position.x = T.dir * 9; m.userData.tow.rotation.y = T.dir * Math.PI / 2;
-    m.userData.line.scale.x = T.dir;
+    pose(m, T.L, T.x, T.dir, this.t);
   }
 
   _fly(b, dt) {
     const p = b.m.position;
     for (let n = 0; n < 4; n++) {
-      const h = dt / 4, z0 = p.z;
-      b.v[1] -= G * h;
-      p.x += b.v[0] * h; p.y += b.v[1] * h; p.z += b.v[2] * h;
+      const z0 = p.z;
+      fall(b, dt / 4);
+      const struck = p.y < 80 && this.g.gunfire.struck(...this._over(p)); // (another player's boat, in a shared world)
+      if (struck) { this._holed(struck, p); return this._gone(b); }
       for (const T of this.targets) {
         if (T.down > 0 || z0 > T.L.z || p.z < T.L.z) continue; // (through the plane of its board this step?)
         if (Math.hypot(p.x - T.x, p.y - boardY(T.L)) < T.L.r + 0.25) { this._hit(T); return this._gone(b); }
@@ -165,11 +193,25 @@ export class GiantGuns extends Attraction {
     this.say(`Hit! ${T.L.pts}`, 900);
   }
 
-  _at(x, z) { const { gx, gz, yaw } = this.place, c = Math.cos(yaw), s = Math.sin(yaw); return [gx + x * c + z * s, gz - x * s + z * c]; }
+  /** into another player's boat: they answer when it sinks, and then you're paid (net/gunfire.js) */
+  _holed(r, p) {
+    const [x, y, z] = this._over(p);
+    this.g.spray.burst(x, z, 0, 0, 4); this.g.audio.bump(2.6, { x, y, z });
+    this.g.gunfire.hit(r);
+  }
+
+  _at(x, z) { return world(this.place, x, z); }
+  _over(p) { const [x, z] = this._at(p.x, p.z); return [x, p.y, z]; }
+
+  /** the targets, for the others: how far along each is, then which are down and which go left, a bit each */
+  get towed() {
+    const bits = (f) => this.targets.reduce((n, T, i) => n | (f(T) ? 1 << i : 0), 0);
+    return [...this.targets.map((T) => Math.round(T.x * 10) / 10), bits((T) => T.down > 0), bits((T) => T.dir < 0)];
+  }
 
   over(why) {
     free(this.field, this.g);
-    this.ballGeo.dispose(); this.ballMat.dispose();
+    this.shell.geometry.dispose(); this.shell.material.dispose();
     if (why !== 'done') return;
     const n = medalFor(this.score, AT), [better, top] = this.best(this.score), eur = this.pay(PAY[n]);
     if (n) { this.trophy(); this.g.audio.fanfare(true); } else this.g.audio.fail();
@@ -188,6 +230,30 @@ export class GiantGuns extends Attraction {
 }
 
 const boardY = (L) => 1 + L.r;
+
+/** a point of the gun's frame, in the world */
+function world({ gx, gz, yaw }, x, z) { const c = Math.cos(yaw), s = Math.sin(yaw); return [gx + x * c + z * s, gz - x * s + z * c]; }
+
+const shell = () => new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), new THREE.MeshBasicMaterial({ color: 0x14110f }));
+/** a ball on its way from the muzzle (made of `like`) */
+function ball(field, like, muzzle, yaw, el) {
+  const m = new THREE.Mesh(like.geometry, like.material), c = Math.cos(el);
+  m.position.set(...muzzle);
+  field.add(m);
+  return { m, v: [Math.sin(yaw) * c * V0, Math.sin(el) * V0, Math.cos(yaw) * c * V0] };
+}
+function fall(b, h) {
+  const p = b.m.position;
+  b.v[1] -= G * h;
+  p.x += b.v[0] * h; p.y += b.v[1] * h; p.z += b.v[2] * h;
+}
+/** a target x along its lane, towed the way dir goes, rocking a little */
+function pose(m, L, x, dir, t) {
+  m.position.set(x, 0.06 * Math.sin(t * 1.7 + L.z), L.z);
+  m.rotation.set(0, 0, 0.03 * Math.sin(t * 1.3 + L.z));
+  m.userData.tow.position.x = dir * 9; m.userData.tow.rotation.y = dir * Math.PI / 2;
+  m.userData.line.scale.x = dir;
+}
 
 /** a target: a round board on a raft, and the little boat rowing it along on a line (it changes ends at the turn) */
 function target(g, L) {

@@ -49,6 +49,29 @@ const CVD = { water: '#2b5c8a', land: '#e6dcc4', isle: '#cfc8a8', park: '#1d3f8f
 let PAL = STD;
 let WATER = STD.water;
 
+/** the big map's compass: four points and their letters, north (up) picked out in red */
+function compassRose(g, x, y, r) {
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = 'rgba(30,22,16,0.62)'; g.strokeStyle = 'rgba(214,178,106,0.7)'; g.lineWidth = 1.2;
+  g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.font = `bold ${Math.round(r * 0.34)}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  ['N', 'E', 'S', 'W'].forEach((c, i) => {
+    const a = (i * Math.PI) / 2, tip = r * 0.58, w = r * 0.15;
+    g.save();
+    g.rotate(a);
+    // each point half light, half dark, as on an old chart
+    for (const [sg, col] of [[-1, i ? '#fbf3e6' : '#e2694a'], [1, i ? '#b39a6a' : '#a8432a']]) {
+      g.fillStyle = col;
+      g.beginPath(); g.moveTo(0, -tip); g.lineTo(sg * w, -w); g.lineTo(0, 0); g.closePath(); g.fill();
+    }
+    g.restore();
+    g.fillStyle = i ? '#fbf3e6' : '#ff9a7a';
+    g.fillText(c, Math.sin(a) * r * 0.77, -Math.cos(a) * r * 0.77 + 0.5);
+  });
+  g.restore();
+}
+
 export class Minimap {
   constructor(canvas) {
     this.canvas = canvas;
@@ -858,6 +881,7 @@ export class Minimap {
       g.beginPath(); g.moveTo(x0, y0 - 4); g.lineTo(x0, y0); g.lineTo(x0 + L, y0); g.lineTo(x0 + L, y0 - 4); g.stroke();
       g.fillStyle = '#fbf3e6'; g.font = '11px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       g.fillText(m >= 1000 ? `${m / 1000} km` : `${m} m`, x0, y0 - 7);
+      compassRose(g, 46, 46, 34);
     }
 
     // player arrow (turns with the boat on the north-up map)
@@ -880,5 +904,21 @@ export class Minimap {
     g.strokeStyle = 'rgba(251,243,230,0.7)';
     g.lineWidth = 2;
     g.beginPath(); g.arc(R, R, R - 1, 0, Math.PI * 2); g.stroke();
+
+    // north: an arrow with an N on it, going round the rim as you turn (further in at the foot of the map, where the
+    // coordinates lie over it)
+    const cos = Math.cos(h), foot = W * 0.73 - R, r = Math.min(R - 17, cos < 0 ? foot / -cos : Infinity);
+    g.save();
+    g.translate(R + Math.sin(h) * r, R - cos * r);
+    g.save();
+    g.rotate(h);
+    g.fillStyle = '#2a2018'; g.strokeStyle = '#f2c14e'; g.lineWidth = 1.5; g.lineJoin = 'round'; // (dark and gold: the red arrow is you)
+    g.beginPath(); g.moveTo(0, -16); g.lineTo(7, -6); g.arc(0, 0, 9, -0.7, Math.PI + 0.7); g.lineTo(-7, -6); g.closePath();
+    g.fill(); g.stroke();
+    g.restore();
+    // (the letter stays upright)
+    g.fillStyle = '#fff8ea'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('N', 0, 0.5);
+    g.restore();
   }
 }

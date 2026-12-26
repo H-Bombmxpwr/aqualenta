@@ -15,7 +15,7 @@ import { TIDE } from '../environment/tide.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { modelRotor } from './cruiseHeli.js';
 import { LANDING_PADS, groundLift } from '../physics/extras.js';
-import { navLights } from './navLights.js';
+import { navLights, SPOTS } from './navLights.js';
 import { hitAhead, waterNear, terrainAt } from './seaplane.js';
 
 const CRUISE = 85; // m: cruising height
@@ -136,10 +136,7 @@ export class SeaHeli {
     this.disc.rotation.x = -Math.PI / 2;
     this.disc.position.set(ROTOR[0], ROTOR[1] + 0.02, ROTOR[2]);
     p.tilt.add(this.disc);
-    this.lights = navLights(p.tilt, [
-      { kind: 'red', at: [0.94, 2.6, -4.85] }, { kind: 'green', at: [-0.94, 2.6, -4.85] }, // (on the tailplane's tips)
-      { kind: 'white', at: [0, 2.9, -7.05] }, { kind: 'beacon', at: [0, 3.6, -0.7], size: 0.13 }, { kind: 'strobe', at: [0, 1.25, -0.6] },
-    ]);
+    this.lights = navLights(p.tilt, SPOTS.seaHeli);
     this.spin = this.flying ? 1 : 0;
     this.rot = 0;
   }

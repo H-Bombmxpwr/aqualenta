@@ -422,10 +422,36 @@ export const CHECKS = [
     await sleep(1500);
     let s = await st();
     ok(s.type === 'galleon' && s.song && s.flip === 0 && !s.camUnder, `4 should give the black galleon, its song on: ${j(s)}`);
+    // upright it sails by the wind, as the sailboat does and faster (its own hull stepped, on open water of its own)
+    const sail = JSON.parse(await page.ev(`(async () => {
+      const W = await import('/src/environment/wind.js'), g = ${G}, p = g.player, was = { ...W.wind }, at = [p.x, p.z, p.heading], out = {};
+      Object.assign(W.wind, { level: 2, storm: 0 });
+      const run = (type, rel, flip = 0) => {
+        g.setBoat(type); p.place(at[0], at[1], at[2]); p.flip = flip; p.vx = p.vz = p.yawRate = p.throttle = 0; p.carry = false;
+        for (let k = 0; k < 60 * 60; k++) { W.setWindFrom(p.heading + rel); p.x = at[0]; p.z = at[1]; p.mods = { thrust: 1, boost: 1, drag: 1, latDrag: 1, turn: 1, response: 1 }; p.step(1 / 60, { throttle: 1, steer: 0, boost: false }); }
+        const kn = p.forwardSpeed * 1.944, roll = Math.abs(p.roll); p.flip = 0; p.vx = p.vz = 0;
+        return { kn: +kn.toFixed(1), roll: +roll.toFixed(3) };
+      };
+      out.boat = run('sailboat', 1.4); out.reach = run('galleon', 1.4); out.irons = run('galleon', 0);
+      out.under = run('galleon', 0, Math.PI); out.under2 = run('galleon', 1.4, Math.PI);
+      Object.assign(W.wind, was); p.place(at[0], at[1], at[2]);
+      return JSON.stringify(out); })()`));
+    ok(sail.reach.kn > sail.boat.kn * 1.6 && sail.reach.roll > 0.04, `across the wind it should outrun the sailboat, and heel: ${j(sail)}`);
+    ok(sail.irons.kn < sail.reach.kn * 0.4, `head to wind it should barely move: ${j(sail)}`);
+    ok(sail.under.kn > 17 && Math.abs(sail.under.kn - sail.under2.kn) < 0.5, `rolled over, the wind should make no difference: ${j(sail)}`);
+    await sleep(400);
+    ok(await page.ev(`!document.getElementById('wind').classList.contains('hidden')`), 'the wind panel should be up');
+    const from = await page.ev(`(async () => { const W = await import('/src/environment/wind.js'); W.setWindFrom(${G}.player.heading + 1); ${G}.action('sonar'); return ${G}.player.heading; })()`);
+    await throttle(page, 1);
+    await sleep(9000);
+    const came = await page.ev(`(() => { const d = ${G}.player.heading - ${from}; return Math.atan2(Math.sin(d), Math.cos(d)); })()`);
+    ok(Math.abs(came - 2) < 0.4, `G should tack it through the wind, 2 radians round: ${came}`);
+    await throttle(page, 0);
     await page.ev(`(${G}.action('ability'), 1)`);
     await sleep(4500);
     s = await st();
     ok(s.flip > 3.1 && s.camUnder && s.murk && s.upY < -0.9, `E should roll it right over, the chase camera rolled with it under the water: ${j(s)}`);
+    ok(await page.ev(`document.getElementById('wind').classList.contains('hidden')`), 'and the wind panel should go: the sails are under the water');
     ok(await page.ev(`!!${G}.achievements.got.hidGalleon`), 'rolling the galleon over should win its trophy');
     // it drives just the same upside down
     await throttle(page, 1);
@@ -634,6 +660,46 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['navigation lights: another player’s red, green and white show at night from as far off as their boat is drawn', async (page) => {
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.weather.setMode('clear'), ${G}.clock = 23.5, 1)`); await sleep(1500);
+    const far = Math.round((await page.ev(`${G}.scene.fog.far`)) * 0.9);
+    // (looking along a clear stretch of water that long)
+    ok(await page.ev(`(async () => { const { sdfWorld } = await import('/src/world/layout.js'), g = ${G}, p = g.player, X = p.x, Z = p.z;
+      for (let r = 0; r < 900; r += 50) for (let k = 0; k < 12; k++) for (let h = 0; h < 6.2; h += 0.3) {
+        const x = X + Math.cos(k * 0.5236) * r, z = Z + Math.sin(k * 0.5236) * r; let clear = true;
+        for (let d = 0; d <= ${far} + 60 && clear; d += 15) clear = sdfWorld(x + Math.sin(h) * d, z + Math.cos(h) * d) > 20;
+        if (clear) { p.place(x, z, h); g.world.buildAllNow(x, z); return true; }
+      }
+      return false; })()`), `there should be ${far} m of open water somewhere on the lake`);
+    // someone else's boat, d m off across it, turned that much from going straight away: how much red, green and white there is round it
+    const look = async (type, d, lift, turn) => JSON.parse(await page.ev(`(async () => {
+      const { RemoteBoat } = await import('/src/net/remoteBoats.js'), { RemoteFx } = await import('/src/net/fx.js');
+      const g = ${G}, p = g.player, cam = g.camera.clone(), h = p.heading, R = g.renderer, W = 640, H = 360;
+      cam.layers.set(0); cam.aspect = W / H; cam.updateProjectionMatrix();
+      const r = new RemoteBoat(g.scene, g.boatMat, { id: 99, nick: 'Lamp', look: { type: '${type}' } }); r.fx = new RemoteFx(g, r);
+      const x = p.x + Math.sin(h) * ${d}, z = p.z + Math.cos(h) * ${d};
+      r.push(0, [x, z, h + ${turn}, ${lift}, 0, 0, 0]);
+      for (let k = 0; k < 3; k++) { r.update(0.02, 0.2, true, cam.position); r.fx.update(0.02, cam.position); }
+      cam.position.set(p.x, 5, p.z); cam.lookAt(x, 2 + ${lift}, z); cam.updateMatrixWorld();
+      const RT = new (Object.getPrototypeOf(g.water.mesh.getRenderTarget()).constructor)(W, H), px = new Uint8Array(80 * 60 * 4);
+      const water = g.water.mesh.visible; g.water.mesh.visible = false; p.root.visible = false;
+      const shoot = () => { R.setRenderTarget(RT); R.clear(); R.render(g.scene, cam); R.readRenderTargetPixels(RT, W / 2 - 40, H / 2 - 30, 80, 60, px); R.setRenderTarget(null); return px.slice(); };
+      const a = shoot(); r.boat.root.visible = false; const b = shoot();
+      g.water.mesh.visible = water; p.root.visible = true;
+      let red = 0, green = 0, white = 0;
+      for (let i = 0; i < a.length; i += 4) { const [dr, dg, db] = [a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2]]; if (dr > 40 && dr > dg * 2) red++; if (dg > 40 && dg > dr * 2) green++; if (dr > 40 && dg > 40 && db > 25) white++; }
+      r.fx.dispose(); r.dispose(); RT.dispose();
+      return JSON.stringify({ red, green, white, fog: Math.round(g.scene.fog.far) }); })()`));
+    const port = await look('barge', far, 0, -Math.PI / 2), stbd = await look('barge', far, 0, Math.PI / 2), stern = await look('runabout', far, 0, 0), heli = await look('heli', Math.round(far * 1.4), 60, 0);
+    const [a, b] = port.red ? [port, stbd] : [stbd, port];
+    ok(a.red && !a.green && b.green && !b.red, `${far} m off, red should show on one side and green on the other: ${j([port, stbd])}`);
+    ok(stern.white, `going away, ${far} m off, its white should show: ${j(stern)}`);
+    ok(heli.red + heli.green + heli.white > 0, `a helicopter up in the air should show from further still: ${j(heli)}`);
+    await page.ev(`(${G}.clock = 12, 1)`);
+    await reset(page);
+  }],
+
   ['emergency calls: time enough to get there; the ambulance delivers late for half; a fire out of time is over', async (page) => {
     await teleport(page, 'grand');
     await page.ev(`(${G}.switchBoat('ambulance'), 1)`); await sleep(500);
@@ -836,6 +902,16 @@ export const CHECKS = [
     ok(r.n > 2000, `only ${r.n} blocks drawn at 5 km`);
     ok(r.bad === 0, `${r.bad} of ${r.n} blocks in the wrong colour`);
     await page.ev(`(${G}._toggleMap(false), 1)`);
+  }],
+  ['the minimap’s N points north whichever way you face', async (page) => {
+    const r = await page.ev(`(() => { const g = ${G}, m = g.minimap, p = Object.create(g.player), at = [], c = m.ctx, was = c.fillText;
+      c.fillText = function (s, ...a) { if (s === 'N') { const t = c.getTransform(), k = c.canvas.width / m.size; at.push([t.e / k - m.size / 2, t.f / k - m.size / 2]); } return was.call(this, s, ...a); };
+      try { for (const h of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { p.heading = h; m.draw({ player: p, traffic: g.traffic, world: g.world, gates: [], parkingDone: g.parking.done, markers: [] }); } } finally { delete c.fillText; }
+      return at; })()`);
+    ok(r.length === 4, `the N was drawn ${r.length} times in 4`);
+    // facing north, west (+x), south and east: north is up, to the right, down and to the left
+    const want = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    r.forEach(([x, y], i) => ok((x * want[i][0] + y * want[i][1]) / Math.hypot(x, y) > 0.99, `turned ${i * 90}°, the N is at ${x.toFixed(0)}, ${y.toFixed(0)}`));
   }],
   ['a pin on the big map routes there, and the autopilot follows', async (page) => {
     await reset(page);
@@ -1419,7 +1495,9 @@ export const CHECKS = [
       await page.waitFor(() => page.ev(`!!${A(id)}`), 8000, `the ring of ${id}`);
       const r = JSON.parse(await page.ev(`(async () => { const g = ${G}, A = ${A(id)}, { TIDE } = await import('/src/environment/tide.js'), o = A.solids[Math.floor(A.solids.length / 2)], p = g.player; p.place(o.x + 0.3, o.z, 0);
         await new Promise((q) => setTimeout(q, 700));
-        const out = Math.min(...A.solids.map((s) => Math.hypot(p.x - s.x, p.z - s.z) - s.r)), top = () => { let y = -99; A.scenery.root.updateMatrixWorld(true); A.scenery.root.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && m.geometry.boundingSphere && m.geometry.attributes.position.count > 600) y = Math.max(y, m.getWorldPosition(new p.root.position.constructor()).y); }); return y; };
+        const out = Math.min(...A.solids.map((s) => Math.hypot(p.x - s.x, p.z - s.z) - s.r)), V = p.root.position.constructor,
+          // the stand itself: the big mesh nearest to what's solid (the marsh has birds on posts too, which don't float)
+          top = () => { let y = -99, near = 1e9; A.scenery.root.updateMatrixWorld(true); A.scenery.root.traverse((m) => { if (!m.isMesh || m.isInstancedMesh) return; m.geometry.computeBoundingSphere(); const w = m.getWorldPosition(new V()), d = Math.hypot(w.x - o.x, w.z - o.z); if (m.geometry.boundingSphere.radius > 2 && d < near) { near = d; y = w.y; } }); return y; };
         const h = TIDE.h, mode = g.tide.mode, u = g.tide.update; g.tide.update = () => {}; const at = [];
         for (const q of [-0.4, 0.9]) { TIDE.h = q; await new Promise((s) => setTimeout(s, 120)); at.push(top()); }
         TIDE.h = h; g.tide.update = u; return JSON.stringify({ out, rise: at[1] - at[0], mode }); })()`));
@@ -1493,6 +1571,7 @@ export const CHECKS = [
     await playAt(page, 'lido', 'jetSki');
     ok((await page.ev(`${G}.player.type`)) === 'jetski', 'you should be on the jet ski');
     ok((await page.ev(`${G}.homeBoat`)) === 'dinghy', 'the ski should never become your own boat');
+    ok(await page.ev(`!${G}.switchBoat('runabout') && ${G}.player.type === 'jetski'`), 'and there’s no changing boats: the slalom’s for the ski');
     // steered for each gold ring in turn, as you would
     await page.ev(`(() => {
       const g = ${G}, o = g.attractions.on, i = g.input, u = i.update;
@@ -1676,6 +1755,12 @@ export const CHECKS = [
     await page.ev(`(${G}.action('ability'), 1)`);
     ok(await page.ev(`!!${G}.attractions.on`), 'E should set it off');
     const st = () => page.ev(`(() => { const o = ${G}.attractions.on; return JSON.stringify(o && { i: o.i, phase: o.phase, x: o.x, z: o.z, last: o.last, n: o.place.stops.length }); })()`).then(JSON.parse);
+    // any boat will do: the menu and V both change it, and the light's still there to follow
+    await page.ev(`(${G}.attractions.card && ${G}.action('ability'), 1)`);
+    ok(await page.ev(`${G}.switchBoat('fireboat') && ${G}.player.type === 'fireboat' && !!${G}.attractions.on`), 'you should be free to change boats on its trail');
+    await page.ev(`(${G}.action('cycleBoat'), 1)`); await sleep(200);
+    ok(await page.ev(`${G}.player.type !== 'fireboat' && !!${G}.attractions.on`), 'by V too');
+    await page.ev(`(${G}.setBoat('dinghy'), 1)`);
     // left far behind, it waits
     await page.ev(`(() => { const g = ${G}, o = g.attractions.on; o.x = g.player.x + 200; o.z = g.player.z; return 1; })()`);
     const a = await st(); await sleep(700); const b = await st();
@@ -1761,6 +1846,68 @@ export const CHECKS = [
     await page.ev(`(() => { const o = ${G}.attractions.on; o.score = 300; o.left = 0.05; return 1; })()`);
     await page.waitFor(() => page.ev(`!${G}.attractions.on`), 5000, 'the shoot to end');
     ok(await won(page, 'giantGuns'), 'and win its trophy');
+    await reset(page);
+  }],
+
+  ['the walled shipyard’s gun in a shared world: hitting a player pays €200, being hit sinks you, and you see theirs fire', async (page) => {
+    await playAt(page, 'arsenale', 'giantGuns');
+    const origin = await page.ev('location.origin'), seed = await page.ev(`${G}.mp.seedHex`), got = [];
+    const bot = new WebSocket(`${origin.replace(/^http/, 'ws')}/mp?seed=${seed}&nick=Bot`);
+    bot.addEventListener('message', (e) => got.push(JSON.parse(e.data)));
+    await new Promise((r, x) => { bot.addEventListener('open', r); bot.addEventListener('error', x); });
+    const say = (m) => bot.send(JSON.stringify(m)), heard = (op) => got.find((m) => m.t === 'gun' && m.op === op);
+    let beat = null;
+    try {
+      say({ t: 'look', look: { type: 'topo', paint: {}, fig: false } });
+      await page.ev(`(${G}.mp.setNick('Tester'), ${G}.mp.open(), 1)`);
+      await page.waitFor(() => page.ev(`${G}.mp.on`), 15000, 'the game to join the world');
+      // you at the gun: the bot lies 70 m out, where no target goes; laid on it, the ball strikes
+      const B = JSON.parse(await page.ev(`(() => { const o = ${G}.attractions.on; o.left = 60; o.targets.forEach((T) => (T.down = 1e6)); return JSON.stringify([...o._at(10, 72), o.place.yaw + 1.57]); })()`));
+      beat = setInterval(() => say({ t: 's', d: [...B, 0, 0, 0, 0] }), 100);
+      await sleep(1200);
+      const purse = await page.ev(`${G}.jobs.earned`);
+      await page.ev(`(async () => {
+        const { flight } = await import('/src/attractions/giantGuns.js'), o = ${G}.attractions.on;
+        for (let n = 0; n < 5; n++) {
+          const m = o.S.muzzle(), d = Math.hypot(10 - m[0], 72 - m[2]);
+          let a = -0.48, b = 0.22;
+          for (let i = 0; i < 24; i++) { const c = (a + b) / 2; if (flight(m[1], c, d).y > 0.8) b = c; else a = c; }
+          o.el = o.S.up = (a + b) / 2; o.yaw = o.S.yaw = Math.atan2(10 - m[0], 72 - m[2]);
+        }
+        o.press(); return 1;
+      })()`);
+      await page.waitFor(() => heard('hit'), 6000, 'the bot to be told it’s hit');
+      ok(heard('shot'), 'the others should be sent the shot');
+      ok(got.some((m) => m.t === 'fx' && m.fx.u?.length === 6), 'the others should be sent the targets');
+      ok((await page.ev(`${G}.jobs.earned`)) === purse, 'no money before the boat has sunk');
+      say({ t: 'gun', op: 'sunk', by: got.find((m) => m.t === 'join').id });
+      await sleep(1500);
+      ok((await page.ev(`${G}.jobs.earned`)) === purse + 200, 'sinking another player’s boat should pay €200');
+      ok(await page.ev(`[...${G}.mp.others.values()][0].boat.foundering > 0.2 && !!${G}.attractions.on`), 'their boat should be going down, and your game going on');
+      // the other way about: the bot at the gun, you in the basin before it
+      const at = JSON.parse(await page.ev(`(() => { const g = ${G}, o = g.attractions.on, P = o.place, i = g.attractions.fx[0]; g.attractions.stop('leave');
+        const [x, z] = o._at(10, 72); g.player.place(x, z, P.yaw); g.rig.snap(g.player); return JSON.stringify([i, P.gx, P.y, P.gz, P.yaw + 0.3, 0.1, 0]); })()`));
+      say({ t: 'fx', fx: { t: [...at, 0], u: [0, 10, -20, 30, 1, 2] } });
+      await sleep(1200);
+      say({ t: 'gun', op: 'shot', at: [0.3, 0.05] });
+      say({ t: 'fx', fx: { t: [...at, 11], u: [0, 10, -20, 30, 1, 2] } });
+      await sleep(400);
+      const seen = JSON.parse(await page.ev(`(() => { const A = [...${G}.attractions.near.values()].find((q) => q.K.id === 'giantGuns'), S = A.scenery, F = S.root.children.find((c) => c.userData.rafts);
+        return JSON.stringify({ yaw: S.yaw, rafts: F?.userData.rafts.length, balls: F ? F.children.length - F.userData.rafts.length : 0, down: F?.userData.rafts[0].userData.board.rotation.x }); })()`));
+      ok(Math.abs(seen.yaw - 0.3) < 0.1 && seen.rafts === 4 && seen.balls === 1 && seen.down < -1, `the other player’s gun, targets and ball should show: ${j(seen)}`);
+      say({ t: 'gun', op: 'hit', to: got.find((m) => m.t === 'join').id });
+      await page.waitFor(() => heard('sunk'), 3000, 'the others to hear you’ve sunk');
+      await sleep(1500);
+      ok(await page.ev(`${G}.player.foundering > 0.2 && ${G}.input && !!${G}.gunfire.sinking`), 'your boat should be going down');
+      await page.waitFor(() => page.ev(`!${G}.gunfire.sinking`), 6000, 'to start again');
+      const front = JSON.parse(await page.ev(`Promise.all([import('/src/world/layout.js'), import('/src/world/regions/index.js')]).then(([L, R]) => { const p = ${G}.player, g = L.toGrid(p.x, p.z), r = R.regionSpots('arsenale', ...g, 1)[0], [x, z] = L.toWorld(...r.K.spots(r)[0].g);
+        return JSON.stringify({ d: Math.hypot(p.x - x, p.z - z), water: L.sdfWorld(p.x, p.z), down: p.foundering }); })`));
+      ok(front.d < 60 && front.water > 2 && !front.down, `you should start again, afloat, outside the shipyard’s gate: ${j(front)}`);
+    } finally {
+      clearInterval(beat);
+      bot.close();
+      await page.ev(`(${G}.mp.leave(), 1)`);
+    }
     await reset(page);
   }],
 
@@ -1882,6 +2029,47 @@ export const CHECKS = [
       await page.ev(`(${G}.mp.leave ? ${G}.mp.leave() : 0, 1)`);
       await reset(page);
     }
+  }],
+
+  ['an underwater course always comes to an end, however little deep water there is', async (page) => {
+    await reset(page);
+    await teleport(page, 'lake');
+    // forty from here, each wandering its own way (one with nowhere left to go used to be looked for for ever)
+    const r = JSON.parse(await page.ev(`(() => { const g = ${G}, out = [], was = Math.random; let s = 1;
+      Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      try { for (let i = 0; i < 40; i++) if (g.trials.start('sprint', g.player, null, null, { type: 'minisub', v: 10 })) out.push(g.trials.route.length); g.trials.cancel(null);
+        // and one whose planner has nowhere to go at all
+        const P = { start: null, wps: [{ x: 0, z: 0 }], shift: () => ({ x: g.player.x, z: g.player.z, hw: 8 }) }, planner = g.trials.planner, under = g.trials.under;
+        g.trials.planner = P; g.trials.under = null; g.trials._lay({ length: 600, gateEvery: 85 }, g.player); out.push(g.trials.boxedIn ? 'ends' : 'no');
+        g.trials.planner = planner; g.trials.under = under; g.trials.route = [];
+      } finally { Math.random = was; }
+      return JSON.stringify(out); })()`));
+    ok(r.pop() === 'ends' && r.length && r.every((n) => n >= 1), `gates on each: ${j(r)}`);
+    await reset(page);
+  }],
+
+  ['a shared world is one city for everybody: another city, or an old version of the game, isn’t let in', async (page) => {
+    await reset(page);
+    const home = await page.ev(`${G}.mp.seedHex`);
+    await page.ev(`(${G}.mp.setNick('Tester'), ${G}.mp.open(), 1)`);
+    await page.waitFor(() => page.ev(`${G}.mp.on`), 15000, 'the world to open');
+    ok(/[?&]mp/.test(await page.ev('location.search')), 'the address should say you’re in a shared world');
+    // the daily challenge builds a city of its own round you: you're out of the shared one
+    await page.ev(`(${G}.startDaily('sprint'), 1)`);
+    await page.waitFor(() => page.ev(`!${G}.mp.want && !${G}.mp.on`), 20000, 'to leave the shared world for the daily’s');
+    ok((await page.ev(`${G}.mp.seedHex`)) !== home && !/[?&]mp/.test(await page.ev('location.search')), 'in the daily’s city, alone');
+    await page.ev(`(${G}.trials.cancel(null), ${G}.regenerate(parseInt('${home}', 16)), 1)`);
+    // going to another world goes there alone; joining one says so in the address; an old version is sent for the new one
+    const went = JSON.parse(await page.ev(`(() => { const g = ${G}, was = g.goToSeed, out = [], at = location.pathname + location.search + location.hash; g.goToSeed = (...a) => out.push(a);
+      document.getElementById('wd-nick').value = 'Tester';
+      try { g.lobby.join('deadbeef'); sessionStorage.removeItem('acqua-lenta-reloaded'); g.mp._msg({ t: 'no', why: 'old' }); } finally { setTimeout(() => { g.goToSeed = was; window.__went = out; }, 1500); }
+      history.replaceState(null, '', at); return JSON.stringify(out); })()`));
+    ok(went.length === 1 && went[0][0] === 0xdeadbeef && went[0][2] === true, `joining a world: ${j(went)}`);
+    await sleep(1800);
+    const again = JSON.parse(await page.ev('JSON.stringify(window.__went)'));
+    ok(again.length === 2 && again[1][0] === parseInt(home, 16) && again[1][2] === true, `an old version should load the new one, and come back: ${j(again)}`);
+    await page.ev(`(sessionStorage.removeItem('acqua-lenta-reloaded'), 1)`);
+    await reset(page);
   }],
 
   ['multiplayer races: asked to race, lined up in the starter’s boat, locked in it, out and back; starting one asks the others', async (page) => {

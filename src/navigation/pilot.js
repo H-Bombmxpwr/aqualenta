@@ -86,6 +86,18 @@ function staticHit(body, h, v, T, o, m) {
   return t <= T ? t : null;
 }
 
+/** how far (m, up to far) along (dx, dz) from (x, z) before land comes within r of the line, looking every `step`. Where
+ *  the nearest land is a good way off, the looks that couldn't find any are skipped (0.7: the distances are taken in
+ *  the city's gently bent grid, so they aren't exact in the world) */
+export function clearRun(x, z, dx, dz, step, far, r, sdf = sdfWorld) {
+  for (let d = step; d <= far; d += step) {
+    const s = sdf(x + dx * d, z + dz * d) - r;
+    if (s < 0) return d - step * 0.5;
+    d += Math.floor((s * 0.7) / step) * step;
+  }
+  return far;
+}
+
 let ids = 0;
 
 export class Pilot {
@@ -329,13 +341,10 @@ export class Pilot {
     for (const off of open ? OPEN_OFFS : CANAL_OFFS) {
       const h = wrap(desired + off);
       const dx = Math.sin(h), dz = Math.cos(h);
-      // walls: how far can we run on this heading
-      let clear = Rw;
-      // where the bow would be on this heading (a long hull swinging round near the shore)
-      if (c.L > 12 && sdfWorld(body.x + dx * body.segHalf, body.z + dz * body.segHalf) < body.radius + 0.3) clear = 0;
-      else for (let d = step; d <= Rw; d += step) {
-        if (sdfWorld(body.x + dx * d, body.z + dz * d) < wallR) { clear = d - step * 0.5; break; }
-      }
+      // walls: how far can we run on this heading? Not at all if the bow would be on land once we'd swung to it (a long
+      // hull near the shore)
+      const grounds = c.L > 12 && sdfWorld(body.x + dx * body.segHalf, body.z + dz * body.segHalf) < body.radius + 0.3;
+      const clear = grounds ? 0 : clearRun(body.x, body.z, dx, dz, step, Rw, wallR);
       const wd = clamp((need - clear) / need, 0, 1) ** 2;
       // boats and posts: predicted contact over the next few seconds
       let bd = 0, limit = Infinity, staticBlock = false;
@@ -382,9 +391,7 @@ export class Pilot {
     // water on the one it's on? (a long hull at speed needs a huge circle)
     const turnBy = Math.abs(wrap(desired + best.off - body.heading));
     if (turnBy > 0.12) {
-      let ahead = Rw;
-      const hx = Math.sin(body.heading), hz = Math.cos(body.heading);
-      for (let d = step; d <= Rw; d += step) if (sdfWorld(body.x + hx * d, body.z + hz * d) < wallR) { ahead = d - step * 0.5; break; }
+      const ahead = clearRun(body.x, body.z, Math.sin(body.heading), Math.cos(body.heading), step, Rw, wallR);
       const room = Math.max(1, ahead - c.L * 0.5);
       // arc length to turn by turnBy at speed u is u * turnBy / yawCap(u)
       let u = c.cruise;

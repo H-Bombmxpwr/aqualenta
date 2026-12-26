@@ -468,7 +468,10 @@ PLAYER_BOATS.galleon = {
   blurb: '',
   model: (b) => modelGalleon(b),
   glow: galleonGlow, // the stern windows and lanterns after dark
-  // ~20 kn flat out under its rags of sail, slow to get going and to turn; no engine to hear
+  // upright it sails like the sailboat (player.js: sailing), three masts catching far more wind: ~30 kn on a reach in a
+  // breeze, more in a blow. Rolled over there's no wind to use, and it makes ~20 kn whichever way it's pointed. Slow to
+  // turn either way; no engine to hear. (windage: a deep heavy hull, the wind shoves it about less than a dinghy)
+  sail: true, sailCatch: 2.25, windage: 0.15, heel: 0.45,
   thrust: 1.1, linDrag: 0.01, quadDrag: dragFor(10.3, 1.1, 0.01), latDrag: 0.35, turn: 0.17, response: 0.35,
   spool: 0.3, coastDrag: 0.03, reverse: 0.4, noEngine: true,
   hull: boxPts(GALLEON.L / 2, GALLEON.beam / 2), halfBeam: GALLEON.beam / 2, length: GALLEON.L, camDist: 72, camHeight: 24, build: 1.4,

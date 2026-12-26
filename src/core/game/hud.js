@@ -68,7 +68,7 @@ export const hudMethods = {
     if (BIG_SHIPS.includes(this.player.type)) {
       return this.ui.setPrompt(`${key('B')}Big ships · ${key('V')}back to your ${PLAYER_BOATS[this.homeBoat].name.toLowerCase()}`, 'barge');
     }
-    if (this.player.spec.sail && this.player.throttle > 0.4 && this.player.sailEff < 0.3) {
+    if (this.player.sailing && this.player.throttle > 0.4 && this.player.sailEff < 0.3) {
       return this.ui.setPrompt('In irons: turn across the wind to fill the sails');
     }
     if (this._inLake && !(this.player.lift > 2)) return this.ui.setPrompt(`${key('B')}Big ships`, 'barge');

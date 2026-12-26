@@ -15,7 +15,7 @@ import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { sdfWorld } from '../world/layout.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { hitAhead, terrainAt } from './seaplane.js';
-import { planLanding, timeIn } from './landingPath.js';
+import { planLanding, timeIn, HeightHold } from './landingPath.js';
 
 export const JET = { L: 15, span: 9.6 };
 const CRUISE = 160; // m: cruising height
@@ -318,6 +318,7 @@ export class Jet {
     this.ab = 0;
     this.flying = true;
     this.climb = 0;
+    this.hold = new HeightHold();
     this.nose = this.bank = 0;
     const L = g._jetLaunch;
     g._jetLaunch = null;
@@ -463,9 +464,9 @@ export class Jet {
     if (this.phase === 'wire') return this._wire(dt, p);
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading), v = Math.max(1, p.forwardSpeed);
     // the height it holds: cruising, well clear of the ground ahead (looking further the faster it goes)
-    let ground = 0;
-    const la = Math.max(1, v / 25);
-    for (const d of [0, 30, 60, 100, 140, 200, 260]) ground = Math.max(ground, terrainAt(p.x + fx * d * la, p.z + fz * d * la));
+    // (coming in to land it's only what's under the way there that counts, so nothing's held on to)
+    const under = (d) => terrainAt(p.x + fx * d, p.z + fz * d), la = Math.max(1, v / 25), landing = this.phase === 'land';
+    const ground = landing ? Math.max(...[0, 30, 60, 100, 140, 200, 260].map((d) => under(d * la))) : this.hold.look(dt, under, v);
     let target = Math.max(CRUISE, ground + 60);
     this.msg2 = null;
     if (this.phase === 'land') target = (this.way ? this._flyIn(p) : this._guide(p, ground)) ?? target;
@@ -478,9 +479,14 @@ export class Jet {
     if (g.carrierDeck.base?.hits(p.x, this.alt, p.z)) return C.crash(p, 'Crash! Straight into the carrier');
     if (this.alt < terrainAt(p.x, p.z) + 0.5 || this.alt < 0.5) return C.crash(p, 'Crash! Into the water');
     const was = this.alt;
-    const rate = target > this.alt ? 30 : this.phase === 'land' ? 25 : 15;
-    this.alt += Math.max(-rate * dt, Math.min(rate * dt, target - this.alt));
-    this.climb = (this.alt - was) / Math.max(1e-4, dt);
+    if (this.phase === 'land') {
+      const rate = target > this.alt ? 30 : 25;
+      this.alt += Math.max(-rate * dt, Math.min(rate * dt, target - this.alt));
+      this.climb = (this.alt - was) / Math.max(1e-4, dt);
+    } else {
+      this.climb = this.hold.climb(dt, target - this.alt, this.climb);
+      this.alt += this.climb * dt;
+    }
     p.lift = this.alt;
     p.camExtra = Math.min(16, this.alt * 0.1);
     // banked hard into the turns, nose up in the climb

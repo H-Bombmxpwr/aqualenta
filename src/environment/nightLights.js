@@ -25,6 +25,27 @@ export function glowTexture() {
   return glowTex;
 }
 
+/**
+ * Make a light's glow (a SpriteMaterial) carry: navigation lights are there to be seen from far off, but a glow a
+ * few centimetres across is less than a pixel at 200 m, and the haze has greyed it out before that. So it never gets
+ * smaller on screen than MIN_GLOW (radians), and it shines at full strength through the haze as far as what it's on is
+ * drawn (the haze's far edge), then fades. One up in the air, with no city in the way, carries on to twice as far.
+ */
+const MIN_GLOW = 0.011;
+export function carries(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'varying float vAloft;\nvoid main() {\n\tvAloft = smoothstep( 15.0, 45.0, modelMatrix[ 3 ].y );')
+      .replace('vec2 alignedPosition =', `scale *= max( 1.0, ${MIN_GLOW} * - mvPosition.z / max( scale.x, 1e-4 ) );\n\tvec2 alignedPosition =`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'varying float vAloft;\nvoid main() {')
+      .replace('#include <fog_fragment>', `#ifdef USE_FOG
+        gl_FragColor.a *= 1.0 - smoothstep( 1.0, 1.25, vFogDepth / ( fogFar * ( 1.0 + vAloft ) ) );
+      #endif`);
+  };
+  return mat;
+}
+
 const NAV = { red: 0xff2a1a, green: 0x22ff66, white: 0xfff4dc };
 const bulbMats = {}, haloMats = {};
 function bulb(color) {
@@ -33,7 +54,7 @@ function bulb(color) {
 function halo(color) {
   const t = glowTexture();
   if (!t) return null;
-  return (haloMats[color] ||= new THREE.SpriteMaterial({ map: t, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  return (haloMats[color] ||= carries(new THREE.SpriteMaterial({ map: t, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })));
 }
 const bulbGeo = new THREE.SphereGeometry(1, 8, 6);
 

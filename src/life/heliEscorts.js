@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelHeli, modelRotor, ROTOR, TAIL } from '../boats/cruiseHeli.js';
-import { navLights } from '../boats/navLights.js';
+import { navLights, SPOTS } from '../boats/navLights.js';
 
 const PALS = [
   { body: '#e8742a', trim: '#f2f0ea' }, // rescue orange and white
@@ -47,10 +47,7 @@ export class HeliEscorts {
     model.scale.setScalar(SCALE);
     model.add(body, main, tail);
     root.add(model);
-    const lights = navLights(model, [
-      { kind: 'red', at: [1.05, 1.45, 0.6] }, { kind: 'green', at: [-1.05, 1.45, 0.6] },
-      { kind: 'white', at: [0, 2.3, -7.95] }, { kind: 'beacon', at: [0, 3.1, -1.0], size: 0.14 },
-    ]);
+    const lights = navLights(model, SPOTS.heli);
     this.scene.add(root);
     const e = { root, main, tail, lights, pal, x, y, z, heading, speed: 40, bank: 0, pitch: 0, mode: 'join', life: 0 };
     this.list.push(e);

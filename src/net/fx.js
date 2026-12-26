@@ -13,6 +13,7 @@
 //   e  how full of ore the barge is (0..1; none: its crates)
 //   l  at an ore dock's chutes: [x, z, heading, hold from, to (m along the boat), side, 1 loading / -1 unloading]
 //   t  playing at an attraction (attractions/): [which, its moving part's x, y, z, yaw, pitch, roll, its sounds so far]
+//   u  the shipyard gun's targets: how far along its lane each of the four is, which are knocked down, which go left (bits)
 //   w  the fishing boat's shark: [x, z, heading, depth], and its barrel's [x, z] once harpooned
 //   q  a cinematic scene playing (easter/boatScene.js): [scene (1 liner, 2 Iron Runner, 3 fishing boat), x, z, heading,
 //      side, seconds in]; everyone near plays a copy of it there, in step, their boat hidden meanwhile
@@ -21,6 +22,7 @@ import { PlayerBoat } from '../boats/player.js';
 import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
+import { navLights, SPOTS } from '../boats/navLights.js';
 import { rocketTrim, fighterTrim } from '../boats/jet.js';
 import { OrePour, oreHeaps, setHeaps } from '../boats/ironRunner.js';
 import { showOre } from '../life/oreDockLife.js';
@@ -59,6 +61,8 @@ export function localFx(g) {
   if (ore) f.l = ore;
   const play = g.attractions && g.attractions.fx;
   if (play) f.t = play;
+  const towed = play && g.attractions.on.towed;
+  if (towed) f.u = towed;
   if (p.type === 'sharkboat' && S && S.net) f.w = S.net;
   if (p.type === 'tourboat' && S && S.net) f.r = S.net;
   const isle = g.castaway && g.castaway.fx;
@@ -121,6 +125,8 @@ export class RemoteFx {
     this._keep('isle', IsleView, f.i, dt);
     this._keep('berg', BergView, f.b, dt);
     this._flare(dt, B, near && f.r);
+    // the sea helicopter's own lights (every other boat's are part of the boat: player.js)
+    if (B.type === 'heli') (this.airLights ||= navLights(B.tilt, SPOTS.seaHeli)).update(dt, this.g.atmosphere.night || 0);
     // (the canopy, and the rocket plane's markings, that the flight adds: jet.js)
     if ((B.type === 'jet' || B.type === 'rocket') && !B.canopy2) B.tilt.add((B.canopy2 = B.type === 'rocket' ? rocketTrim() : fighterTrim()));
   }
@@ -361,6 +367,7 @@ export class RemoteFx {
 
   _clearBoat() {
     this._lightsOff();
+    if (this.airLights) { this.airLights.dispose(); this.airLights = null; }
     if (this.heli && this.heli.root.parent) this.heli.root.parent.remove(this.heli.root);
   }
 

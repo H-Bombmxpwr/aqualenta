@@ -20,7 +20,7 @@ const CHAT_GAP = 2000; // ms between one player's chat lines
 const NICK_GAP = 5000; // ms between one player's name changes
 const PING = 25000; // ms between heartbeats: a socket that misses one is closed
 const PER_IP = 4; // sockets from one address at once (a family on one router, not one script filling the worlds)
-let perIpMax = PER_IP;
+let perIpMax = PER_IP, build = null;
 const WEATHERS = new Set(['clear', 'rain', 'fog', 'storm']);
 const TIDES = new Set(['auto', 'low', 'high', 'alta']);
 const TYPE = /^[a-z][a-z0-9]{1,15}$/;
@@ -59,7 +59,7 @@ function cleanSky(s) {
 }
 // what a boat's E shows (src/net/fx.js): only its known keys, each a number or a short list of numbers (or of
 // lists of numbers: the police boats after it), anything else dropped
-const FX_KEYS = new Set(['f', 's', 'j', 'k', 'c', 'g', 'h', 'p', 'a', 'm', 'o', 'w', 'q', 'i', 'r', 'b', 'l', 'e', 't']);
+const FX_KEYS = new Set(['f', 's', 'j', 'k', 'c', 'g', 'h', 'p', 'a', 'm', 'o', 'w', 'q', 'i', 'r', 'b', 'l', 'e', 't', 'u']);
 const fxNum = (v) => Number.isFinite(v) && Math.abs(v) < 1e6;
 const fxVal = (v, deep) => fxNum(v) || (Array.isArray(v) && v.length <= 8 && v.every((q) => fxNum(q) || (deep && fxVal(q, false))));
 function cleanFx(f) {
@@ -171,6 +171,15 @@ function onMessage(room, p, raw) {
       for (const id of new Set(r.to)) { const q = room.players.get(id); if (q && q !== p) send(q, s); }
       break;
     }
+    case 'gun': {
+      // the walled shipyard's gun (src/net/gunfire.js): a shot for everyone to watch, a hit for the one struck, and the
+      // boat it sank for everyone again
+      const msg = { t: 'gun', op: m.op, from: p.id };
+      if (m.op === 'shot' && Array.isArray(m.at) && m.at.length === 2 && m.at.every((v) => num(v, 2))) broadcast(room, { ...msg, at: m.at }, p);
+      else if (m.op === 'hit') { const q = room.players.get(m.to); if (q && q !== p) send(q, msg); }
+      else if (m.op === 'sunk' && room.players.has(m.by)) broadcast(room, { ...msg, by: m.by }, p);
+      break;
+    }
     case 'kick': {
       if (room.host !== p.id || m.id === p.id) return;
       const q = room.players.get(m.id);
@@ -203,9 +212,11 @@ export function handleWorlds(req, res) {
 }
 
 /** take over /mp upgrades on this HTTP server (others, like Vite's hot reload, are left alone).
- * perIp: sockets one address may hold (the tests, all on 127.0.0.1, raise it) */
-export function attachMp(server, { perIp: cap = PER_IP } = {}) {
+ * perIp: sockets one address may hold (the tests, all on 127.0.0.1, raise it); build: the version of the game being
+ * served, which everyone has to be on: another version may build a different city from the same seed */
+export function attachMp(server, { perIp: cap = PER_IP, build: b = null } = {}) {
   perIpMax = cap;
+  build = b;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MSG_MAX });
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://x');
@@ -227,6 +238,7 @@ function join(ws, req, url) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   const no = (why) => { ws.send(JSON.stringify({ t: 'no', why })); ws.close(4000, why); };
   if (!/^[0-9a-f]{1,8}$/.test(seed)) return no('bad world');
+  if (build && url.searchParams.get('v') !== build) return no('old');
   if ((perIp.get(ip) || 0) >= perIpMax) return no('busy');
   perIp.set(ip, (perIp.get(ip) || 0) + 1);
   ws.once('close', () => { const n = (perIp.get(ip) || 1) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); });
