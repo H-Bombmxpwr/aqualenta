@@ -19,6 +19,7 @@ import { modelGarbageBarge } from './garbageBarge.js';
 import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
 import { modelLiner, LINER, linerGlow } from './liner.js';
 import { modelIronRunner, IRON, ironGlow } from './ironRunner.js';
+import { modelFishingBoat, FISHING } from './fishingBoat.js';
 import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
 import { modelCarrier, CARRIER, carrierGlow } from './carrierModel.js';
 import { modelRocketPlane, JET } from './jet.js';
@@ -377,6 +378,21 @@ PLAYER_BOATS.iron = {
   pitchHz: 0.16, rollHz: 0.2, damp: 0.7, trim: 0.04, bank: 0.12,
   wake: { life: 30, spread: 0.3, scale: 6.5, churn: 1 },
   engineSound: { pitch: 0.28, tone: 0.3, gain: 2.4, rumble: 1 },
+};
+// hidden (L, then 6, anywhere it fits): the fishing boat, an old wooden shark-fishing boat, with a shark scene of
+// its own (easter/sharkAttack.js). Not in BOAT_ORDER or the menu.
+PLAYER_BOATS.sharkboat = {
+  lampMode: 'roof', // (the searchlight goes on the wheelhouse roof)
+  name: 'Fishing boat',
+  blurb: '',
+  model: (b) => modelFishingBoat(b),
+  // ~12 kn, an old diesel: steady, slow to turn
+  thrust: 1.6, linDrag: 0.03, quadDrag: dragFor(6.2, 1.6, 0.03), latDrag: 1.4, turn: 0.45, response: 1.2,
+  hull: boxPts(FISHING.L / 2, FISHING.beam / 2), halfBeam: FISHING.beam / 2, length: FISHING.L, camDist: 20, camHeight: 7, build: 1.2,
+  hidden: true,
+  pitchHz: 0.6, rollHz: 0.7, damp: 0.45, trim: 0.5, bank: 0.5,
+  wake: { life: 12, spread: 0.3, scale: 1.6, churn: 0.6 },
+  engineSound: { pitch: 0.55, tone: 0.5, gain: 1.4, rumble: 0.7 },
 };
 /** the big ships B cycles through on a lake */
 export const BIG_SHIPS = ['barge', 'garbage', 'cruise', 'military', 'carrier'];

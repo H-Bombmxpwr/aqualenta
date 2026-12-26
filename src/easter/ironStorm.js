@@ -12,8 +12,8 @@ import { modelIronRunner, IRON, ironGlow } from '../boats/ironRunner.js';
 import { WINDOW_GLOW } from '../environment/nightLights.js';
 import { LOOKS } from '../environment/weather.js';
 import { TIDE } from '../environment/tide.js';
-import { settings, saveSettings } from '../core/settings.js';
-import { splitGeo, openRun, hideExtras } from './maidenVoyage.js';
+import { splitGeo, openRun } from './maidenVoyage.js';
+import { BoatScene } from './boatScene.js';
 
 const L = IRON.L, HB = IRON.beam / 2;
 const SPLIT = L / 2 - 90; // the break, aft of the pilothouse: the bow section the shorter one
@@ -85,49 +85,22 @@ function splitShip() {
   return { hull, glow: splitGeo(ironGlow().geometry, SPLIT), funnels: info.funnels };
 }
 
-export class IronStorm {
-  constructor(g) {
-    this.g = g;
-    this.active = false;
-    this.card = document.getElementById('voyage'); // (the liner's card: one scene's offer at a time)
-    this.card?.addEventListener('click', (e) => {
-      const a = e.target.closest('button');
-      if (!a || !this.offering) return;
-      this.offering = false;
-      this.card.classList.add('hidden');
-      if (a.dataset.v === 'yes') this.start();
-    });
-  }
+export class IronStorm extends BoatScene {
+  type = 'iron';
+  END = END;
+  DONE = 'She went down with all hands, and never sent a call for help';
+  cardHtml = '<div class="tut-t">Ride out the gale?</div><div class="tut-x">A November storm, laden deep with iron ore, and the seas building astern… or just the usual cinematic camera.</div>'
+    + '<div class="tut-b"><button data-v="yes" class="primary">Into the storm</button><button data-v="no">No, just watch</button></div>';
+  get music() { return this.g.ironMusic; }
+  // dusk going on dark (she went down at about ten past seven), in a full gale that blows up as it plays
+  get setting() { return { clock: (this.g.atmosphere.night || 0) < 0.4 ? 19.4 : null, weather: 'storm' }; }
 
-  /** switched to the cinematic camera in the Iron Runner: ask */
-  offer() {
-    if (this.active || !this.card) return;
-    this.offering = true;
-    this.card.innerHTML = '<div class="tut-t">Ride out the gale?</div><div class="tut-x">A November storm, laden deep with iron ore, and the seas building astern… or just the usual cinematic camera.</div>'
-      + '<div class="tut-b"><button data-v="yes" class="primary">Into the storm</button><button data-v="no">No, just watch</button></div>';
-    this.card.classList.remove('hidden');
-    clearTimeout(this._hideT);
-    this._hideT = setTimeout(() => { this.card.classList.add('hidden'); this.offering = false; }, 12000);
-  }
-
-  hideOffer() { if (this.offering) { this.card?.classList.add('hidden'); this.offering = false; } }
-
-  start() {
+  begin() {
     const g = this.g, p = g.player;
-    if (p.type !== 'iron' || this.active) return;
     const run = openRun(p);
-    if (!run) { g.ui.toast('Not enough open water here: find a bigger lake'); return; }
+    if (!run) return false;
     const [bh, bs] = run;
-    this.active = true;
-    this.extras = hideExtras(g);
-    // dusk going on dark (she went down at about ten past seven), in a full gale: both put back after
-    this.saved = {
-      clock: g.clock, mode: settings.timeMode, hour: settings.hour,
-      weather: { mode: g.weather.mode, kind: g.weather.kind, next: g.weather.nextChange, plan: g.weather.plan },
-    };
-    if ((g.atmosphere.night || 0) < 0.4) { g.clock = 19.4; g.setTimeMode('custom', true); g._timeOfDay(0); }
-    g.weather.setMode('storm');
-    this.t = 0; this.along = 0;
+    this.along = 0;
     this.h = bh;
     this.x0 = p.x; this.z0 = p.z;
     const fx = Math.sin(bh), fz = Math.cos(bh), rx = fz * bs, rz = -fx * bs; // r: toward open water, the camera's side
@@ -155,18 +128,13 @@ export class IronStorm {
     this.waveRoot = new THREE.Group();
     this.waveRoot.add(this.wave);
     g.scene.add(this.root, this.waveRoot);
-    p.root.visible = false;
-    if (g.autopilot.enabled) { g.autopilot.disable(); g.ui.setAutopilot(false); }
-    g.music.duck(0); g.score.duck(0);
-    g.ironMusic.start(); g.ironMusic.setLevel(0.9);
     this.split = false; this.said = false;
-    this.cam = new THREE.Vector3(); this.look = new THREE.Vector3(); this._v = new THREE.Vector3(); this.camSet = false; this.phase = -1;
+    this.dove = false;
   }
 
-  /** each frame, after the physics: move the ship and play the scene */
-  update(dt) {
-    if (!this.active) return;
-    const g = this.g, p = g.player, t = (this.t += dt);
+  /** each frame (BoatScene.update): move the ship and play the scene */
+  play(t, dt) {
+    const g = this.g, p = g.player;
     // the gale comes on fast (the weather's own blend takes minutes)
     const lv = g.weather.lv, k = Math.min(1, dt * 1.2);
     for (const n of Object.keys(lv)) lv[n] += (LOOKS.storm[n] - lv[n]) * k;
@@ -178,7 +146,7 @@ export class IronStorm {
     const x = this.x0 + fx * this.along, z = this.z0 + fz * this.along, y = TIDE.h;
     this.root.position.set(x, y, z);
     this.root.rotation.y = this.h;
-    p.x = p.px = p.rx = x; p.z = p.pz = p.rz = z; p.heading = p.ph = p.rh = this.h; p.vx = p.vz = 0; p.throttle = 0;
+    p.x = x; p.z = z; p.heading = this.h;
     // the seas: the three sisters roll up from astern (the wave moves in the ship's frame, along her course)
     const zc = crestZ(t);
     this.waveRoot.position.set(x + fx * zc, y, z + fz * zc);
@@ -237,16 +205,13 @@ export class IronStorm {
       const lz = SPLIT + (Math.random() - 0.4) * 80;
       g.spray.burst(x + fx * lz + rx * (Math.random() - 0.5) * HB * 2, z + fz * lz + rz * (Math.random() - 0.5) * HB * 2, 0, 0, 1.5);
     }
-    g.ironMusic.update(dt);
-    if (t >= END) this.finish(true);
   }
 
-  /** the scene's own camera (instead of the cinematic rig's) */
-  camera(dt) {
-    const g = this.g, cam = g.camera, t = this.t;
+  /** the camera (BoatScene.camera) */
+  shot(t) {
     const [fx, fz] = this.f, [rx, rz] = this.r;
     const x = this.root.position.x, z = this.root.position.z;
-    let tx, ty, tz, lx, ly, lz, k = Math.min(1, dt * 1.5);
+    let tx, ty, tz, lx, ly, lz;
     const phase = t < 5.5 ? 0 : t < 10 ? 1 : t < BREAK ? 2 : 3;
     // (the cinematic lens is wide: close in, or a 222 m ship looks like a toy)
     if (phase === 0) {
@@ -267,47 +232,15 @@ export class IronStorm {
       tx = c.x + rx * 110 - fx * 40; tz = c.z + rz * 110 - fz * 40; ty = 12;
       lx = c.x; lz = c.z; ly = Math.max(-4, c.y + 6);
     }
-    if (!this.camSet || phase !== this.phase) { k = 1; this.camSet = true; this.phase = phase; } // a cut
-    this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k; this.cam.z += (tz - this.cam.z) * k;
-    this.look.set(lx, ly, lz);
-    cam.position.copy(this.cam);
-    const s = g.rig.shake || 0;
-    if (s > 0.001) { cam.position.x += (Math.random() - 0.5) * s * 4; cam.position.y += (Math.random() - 0.5) * s * 4; g.rig.shake = s * Math.max(0, 1 - dt * 3); }
-    cam.lookAt(this.look);
-    g.rig.pos.copy(cam.position);
-    g.rig.look.copy(this.look);
+    return [tx, ty, tz, lx, ly, lz, phase];
   }
 
-  /** over: back in your own boat, as if you'd pressed V */
-  finish(played = false) {
-    if (!this.active) return;
-    const g = this.g, p = g.player;
-    this.active = false;
-    g.scene.remove(this.root, this.waveRoot);
+  /** over (BoatScene.finish): the scene's things gone; where to put you back */
+  end() {
+    this.g.scene.remove(this.root, this.waveRoot);
     for (const h of [this.bow, this.stern]) h.children.forEach((m) => m.geometry.dispose());
     this.mats.forEach((m) => m.dispose());
     this.wave.geometry.dispose(); this.wave.material.dispose();
-    p.root.visible = true;
-    g.ironMusic.stop();
-    if (this.extras) { this.extras(); this.extras = null; }
-    g.music.duck(1); g.score.duck(1);
-    const st = this.saved;
-    if (st) {
-      g.clock = st.clock;
-      g.setTimeMode(st.mode, true);
-      if (st.mode !== 'custom') { settings.hour = st.hour; saveSettings(); }
-      g.clock = st.clock; // (a preset mode would snap the clock: keep the time it was)
-      g._timeOfDay(0);
-      const W = g.weather, w = st.weather;
-      W.mode = w.mode; W.kind = w.kind; W.nextChange = w.next; W.plan = w.plan;
-      W.snap();
-      this.saved = null;
-    }
-    g.setBoat(g.homeBoat);
-    this.backToChase = true; // the camera goes back to the chase view once you open the throttle (game.js)
-    p.place(this.root.position.x, this.root.position.z, this.h);
-    p.updateVisual(0);
-    g.rig.snap(p);
-    g.ui.toast(played ? `Back in your ${p.spec.name.toLowerCase()}. She went down with all hands, and never sent a call for help` : `Back in your ${p.spec.name.toLowerCase()}`, 4500);
+    return [this.root.position.x, this.root.position.z, this.h];
   }
 }

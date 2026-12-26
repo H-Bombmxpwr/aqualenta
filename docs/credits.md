@@ -114,6 +114,17 @@ The song is copyrighted and is **not** part of Acqua Lenta, which claims no righ
 `public/easter/boat-iron.mp3`; without the file, the scene is silent.
 :::
 
+## The fishing boat
+
+The hidden *fishing boat* is a fan homage to the shark-hunting boat of the film
+[*Jaws*](https://en.wikipedia.org/wiki/Jaws_(film)) (1975), and its scene to the film's last attack, when the shark
+comes up onto the stern and the boat goes down. In the game the boat and the shark carry no names from the film.
+
+:::{note}
+The film and its music are copyrighted and are **not** part of Acqua Lenta, which claims no rights in either. The
+game plays a clip at `public/easter/boat-jaws.mp3`; without the file, the scene is silent.
+:::
+
 ## Places
 
 The region kinds are inspired by real places in and around the Venetian lagoon. Only the ideas are borrowed:

@@ -51,6 +51,7 @@ import { Pursuit } from '../missions/pursuit.js';
 import { PhotoMode } from '../ui/photoMode.js';
 import { MaidenVoyage } from '../easter/maidenVoyage.js';
 import { IronStorm } from '../easter/ironStorm.js';
+import { SharkAttack } from '../easter/sharkAttack.js';
 import { FunnelSmoke } from '../boats/funnelSmoke.js';
 import { Fishing } from '../missions/fishing.js';
 import { Wildlife } from '../life/wildlife.js';
@@ -166,6 +167,7 @@ export class Game {
     // the liner's movie scene: public/easter/boat-crash.mp3, from 3:23 in
     this.crashMusic = new PartyMusic(this.audio, { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false });
     this.ironMusic = new PartyMusic(this.audio, { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false }); // (the Iron Runner's scene)
+    this.jawsMusic = new PartyMusic(this.audio, { clip: '/easter/boat-jaws.mp3', loop: false }); // (the fishing boat's scene)
     // the background playlist; a quiet note names each track as it starts
     this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`♪ ${t.by} · ${t.title}`, 3200); });
     this.score = new Score(this.audio); // the adaptive score (Settings: Music style)
@@ -498,6 +500,8 @@ export class Game {
     this.funnelSmoke = new FunnelSmoke(this.scene); // the big ships' funnels
     this.voyage = new MaidenVoyage(this); // the liner's movie scene (cinematic camera, in the liner)
     this.ironStorm = new IronStorm(this); // the Iron Runner's storm scene (cinematic camera, aboard it)
+    this.sharkScene = new SharkAttack(this); // the fishing boat's shark (cinematic camera, aboard it)
+    this.scenes = [this.voyage, this.ironStorm, this.sharkScene]; // (each: type, offer, hideOffer, update, camera, finish, backToChase)
     this.abilities = new Abilities(this);
     this.carrierDeck = new CarrierDeck(this); // (the carrier left behind while you fly its jet)
     this.abilities.onBoat(this.player);
@@ -1010,7 +1014,7 @@ export class Game {
       }
       return;
     }
-    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.crashMusic.el, this.ironMusic.el, ...this.mp.songs.els()].filter(Boolean);
+    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.crashMusic.el, this.ironMusic.el, this.jawsMusic.el, ...this.mp.songs.els()].filter(Boolean);
     if (hidden) {
       const p = this.player;
       if (p && !(p.lift > 2)) { // (a seaplane in the air keeps flying: stopping dead would drop it)
@@ -1030,21 +1034,21 @@ export class Game {
   }
 
   /** the easter-egg scene playing, if one is: it owns the ship and the camera */
-  get cutscene() { return this.voyage.active ? this.voyage : this.ironStorm.active ? this.ironStorm : null; }
+  get cutscene() { return this.scenes.find((s) => s.active) || null; }
 
 
   setCamera(mode, silent = false) {
-    this.voyage.backToChase = this.ironStorm.backToChase = false; // (you picked a camera yourself)
+    for (const s of this.scenes) s.backToChase = false; // (you picked a camera yourself)
     settings.camera = mode;
     saveSettings();
     this.rig.setMode(mode);
     this.rig.snap(this.player);
     this.ui.setSeg('m-camera', mode);
     if (!silent) this.ui.cameraToast(mode);
-    // at the liner's helm, the cinematic camera asks whether to recreate the movie (aboard the Iron Runner, the gale)
-    if (mode === 'cinematic' && this.player.type === 'liner' && !silent) this.voyage.offer();
-    else if (mode === 'cinematic' && this.player.type === 'iron' && !silent) this.ironStorm.offer();
-    else { this.voyage.hideOffer(); this.ironStorm.hideOffer(); }
+    // aboard a boat with a scene (the liner, the Iron Runner, the fishing boat), the cinematic camera offers it
+    const scene = mode === 'cinematic' && !silent && this.scenes.find((s) => s.type === this.player.type);
+    for (const s of this.scenes) if (s !== scene) s.hideOffer();
+    if (scene) scene.offer();
   }
 
   setQuality(q) {
@@ -1386,11 +1390,10 @@ export class Game {
         this.distance += this.player.speed * STEP;
       }
       this._blend(this.acc / STEP);
-      this.voyage.update(dt);
-      this.ironStorm.update(dt);
-      // after a scene (the liner's, the Iron Runner's), the first touch of the throttle brings back the chase camera
-      if ((this.voyage.backToChase || this.ironStorm.backToChase) && this.input.throttle > 0.1) {
-        this.voyage.backToChase = this.ironStorm.backToChase = false;
+      for (const s of this.scenes) s.update(dt);
+      // after a scene, the first touch of the throttle brings back the chase camera
+      if (this.scenes.some((s) => s.backToChase) && this.input.throttle > 0.1) {
+        for (const s of this.scenes) s.backToChase = false;
         if (this.rig.mode === 'cinematic') this.setCamera('chase');
       }
       const pl = this.player;

@@ -9,11 +9,16 @@
 //   g  the gondolier singing (heard within 80 m)  p  the police boats after you: [[x, z, heading], ...]
 //   a  the aircraft carrier left behind while its jet flies: [x, z, heading] (the jet itself is their boat)
 //   m  an easter-egg song playing: [song, seconds into it] (SONGS; SongMix decides which one each player hears)
+//   o  the Iron Runner's ore: [holds empty, hold pouring + 1 (0: none)]
+//   w  the fishing boat's shark: [x, z, heading, depth], and its barrel's [x, z] once harpooned
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
 import { rocketTrim } from '../boats/jet.js';
+import { OrePour } from '../boats/ironRunner.js';
+import { makeShark, barrelGeo } from '../boats/fishingBoat.js';
+import { TIDE } from '../environment/tide.js';
 import { PartyMusic } from '../easter/partyMusic.js';
 
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
@@ -37,10 +42,12 @@ export function localFx(g) {
   if (cb) f.a = [r1(cb.x), r1(cb.z), r2(cb.h)];
   const own = ownSong(g);
   if (own) f.m = [own[0], r1(own[1].el.currentTime)];
+  if (p.type === 'iron' && S && (S.empty || S.pour >= 0)) f.o = [S.empty, S.pour + 1];
+  if (p.type === 'sharkboat' && S && S.net) f.w = S.net;
   return f;
 }
 /** whether these extras move from packet to packet (then they're sent every packet, not just on a change) */
-export const moving = (f) => !!(f.k || f.h || f.p || f.j);
+export const moving = (f) => !!(f.k || f.h || f.p || f.j || f.w || (f.o && f.o[1]));
 
 /** another player's extras on their boat (r: their RemoteBoat) */
 export class RemoteFx {
@@ -80,6 +87,8 @@ export class RemoteFx {
     this._cops(dt, f.p || null, cam);
     this._sing(!!f.g && d < 80);
     this._carrier(dt, f.a || null);
+    this._ore(dt, B, near && f.o);
+    this._shark(dt, near && f.w);
     if (B.type === 'jet' && !B.canopy2) B.tilt.add((B.canopy2 = rocketTrim())); // (the canopy and markings the flight adds: jet.js)
   }
 
@@ -220,6 +229,36 @@ export class RemoteFx {
     b.updateVisual(dt);
   }
 
+  // their Iron Runner riding higher for each hold of ore gone over the side, and the ore going while it pours
+  _ore(dt, B, o) {
+    if (!o && !(this.ore && this.ore.busy)) { if (this.ore) { this.ore.dispose(); this.ore = null; } this.oreRise = 0; return; }
+    this.ore ||= new OrePour(this.g);
+    const want = 0.45 * ((o && o[0]) || 0);
+    this.oreRise = (this.oreRise || 0) + (want - (this.oreRise || 0)) * Math.min(1, dt * 0.8);
+    if (B.type === 'iron') B.tilt.position.y += this.oreRise; // (after its updateVisual this frame)
+    this.ore.update(dt, B, o && o[1] ? o[1] - 1 : -1, 5 + this.oreRise);
+  }
+
+  // their shark, circling or running off, and the barrel on its line
+  _shark(dt, w) {
+    const g = this.g;
+    if (!w) {
+      if (this.shark) { this.shark.removeFromParent(); this.shark = null; }
+      if (this.barrel) { this.barrel.removeFromParent(); this.barrel = null; }
+      return;
+    }
+    if (!this.shark) { this.shark = makeShark(g.boatMat); this.shark.position.set(w[0], TIDE.h + w[3], w[1]); g.scene.add(this.shark); }
+    const s = this.shark.position, e = Math.min(1, dt * 5);
+    s.set(s.x + (w[0] - s.x) * e, TIDE.h + w[3], s.z + (w[1] - s.z) * e);
+    this.shark.rotation.y = w[2];
+    if (w.length >= 6) {
+      if (!this.barrel) { this.barrel = new THREE.Mesh(barrelGeo(), g.boatMat); g.scene.add(this.barrel); }
+      const b = this.barrel.position;
+      b.set(b.x + (w[4] - b.x) * e, TIDE.h + 0.15 + Math.sin(this.t * 3) * 0.12, b.z + (w[5] - b.z) * e);
+      this.barrel.rotation.set(Math.PI / 2, w[2], 0);
+    } else if (this.barrel) { this.barrel.removeFromParent(); this.barrel = null; }
+  }
+
   /** a one-off sound from their boat: a horn, or a foghorn's long blast */
   event(e, cam) {
     const d = Math.hypot(cam.x - this.r.x, cam.z - this.r.z);
@@ -238,6 +277,8 @@ export class RemoteFx {
     this._cops(0, null, { x: 0, z: 0 });
     this._sing(false);
     this._carrier(0, null);
+    this._ore(0, null, null);
+    this._shark(0, null);
   }
 }
 
@@ -246,13 +287,14 @@ export class RemoteFx {
 const SONGS = {
   1: { clip: '/easter/boat-party.mp3' }, 2: { clip: '/easter/boat-beatle.mp3' }, 3: { clip: '/easter/boat-pirate.mp3' },
   4: { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false },
+  6: { clip: '/easter/boat-jaws.mp3', loop: false },
   5: { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false },
 };
 const SONG_HEAR = 350; // m: past this another player's song isn't heard
 
 /** your own song playing, if any: [its number, its PartyMusic] */
 function ownSong(g) {
-  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic], [5, g.ironMusic]]) if (m && m.playing && m.el) return [id, m];
+  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic], [5, g.ironMusic], [6, g.jawsMusic]]) if (m && m.playing && m.el) return [id, m];
   return null;
 }
 

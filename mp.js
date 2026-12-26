@@ -59,7 +59,7 @@ function cleanSky(s) {
 }
 // what a boat's E shows (src/net/fx.js): only its known keys, each a number or a short list of numbers (or of
 // lists of numbers: the police boats after it), anything else dropped
-const FX_KEYS = new Set(['f', 's', 'j', 'k', 'c', 'g', 'h', 'p', 'a', 'm']);
+const FX_KEYS = new Set(['f', 's', 'j', 'k', 'c', 'g', 'h', 'p', 'a', 'm', 'o', 'w']);
 const fxNum = (v) => Number.isFinite(v) && Math.abs(v) < 1e6;
 const fxVal = (v, deep) => fxNum(v) || (Array.isArray(v) && v.length <= 8 && v.every((q) => fxNum(q) || (deep && fxVal(q, false))));
 function cleanFx(f) {

@@ -146,6 +146,7 @@ export function hideExtras(g) {
 export class MaidenVoyage {
   constructor(g) {
     this.g = g;
+    this.type = 'liner'; // (the boat whose cinematic camera offers it: game.scenes)
     this.active = false;
     this.card = document.getElementById('voyage');
     this.card?.addEventListener('click', (e) => {

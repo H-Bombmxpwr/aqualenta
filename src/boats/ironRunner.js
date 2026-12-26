@@ -132,3 +132,105 @@ export function ironGlow() {
   m.userData.shared = true;
   return m;
 }
+
+// ---- its quirk (E): over the side with the ore ----
+// Three holds, laden to the hatches (about 26,000 tonnes of iron ore pellets, as the real ship carried on her
+// last run). E tips one hold's ore over the side in a red-brown torrent: lighter, she rides higher and runs
+// faster (~14 kn laden, ~18 kn empty). With all three empty, E loads her again and she settles back down.
+const HOLDS = 3, RISE = 0.45, POUR_T = 3.2; // m higher a hold, s a hold takes to go
+const H0 = -IRON.L / 2 + 0.16 * IRON.L, H1 = -IRON.L / 2 + 0.86 * IRON.L - 6; // the hatches' run along the deck
+
+/** the ore going over the side: chunks off one hold's length, both sides, splashing in. Its own and other players' */
+export class OrePour {
+  constructor(g) {
+    this.g = g;
+    const geo = new THREE.BoxGeometry(0.7, 0.55, 0.7), mat = new THREE.MeshLambertMaterial({ color: 0x5a3326 });
+    this.mesh = new THREE.InstancedMesh(geo, mat, 160);
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+    g.scene.add(this.mesh);
+    this.bits = [];
+    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3(1, 1, 1);
+  }
+
+  /** pouring: hold (0..2) of boat b, or -1 for none (what's in the air still falls) */
+  update(dt, b, hold, deckY) {
+    const fx = Math.sin(b.heading), fz = Math.cos(b.heading), rx = fz, rz = -fx;
+    if (hold >= 0) {
+      const z0 = H0 + (H1 - H0) * hold / HOLDS, z1 = H0 + (H1 - H0) * (hold + 1) / HOLDS;
+      for (let n = Math.round(dt * 70 + Math.random() * 0.5); n > 0 && this.bits.length < 160; n--) {
+        const lz = z0 + Math.random() * (z1 - z0), sg = Math.random() < 0.5 ? -1 : 1, out = 2.5 + Math.random() * 3;
+        this.bits.push({ x: b.x + fx * lz + rx * sg * IRON.beam / 2, y: deckY + 0.6, z: b.z + fz * lz + rz * sg * IRON.beam / 2,
+          vx: rx * sg * out + b.vx, vy: 1 + Math.random() * 2, vz: rz * sg * out + b.vz, r: Math.random() * 6 });
+      }
+    }
+    let k = 0;
+    for (let i = this.bits.length - 1; i >= 0; i--) {
+      const p = this.bits[i];
+      p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 4;
+      if (p.y < 0) {
+        if (Math.random() < 0.25) this.g.spray.burst(p.x, p.z, 0, 0, 0.8);
+        this.bits.splice(i, 1);
+      }
+    }
+    for (const p of this.bits) {
+      this.q.setFromEuler(this.e.set(p.r, p.r * 0.7, 0));
+      this.mesh.setMatrixAt(k++, this.m.compose(this.v.set(p.x, p.y, p.z), this.q, this.s));
+    }
+    this.mesh.count = k;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  get busy() { return this.bits.length > 0; }
+
+  dispose() {
+    this.g.scene.remove(this.mesh);
+    this.mesh.geometry.dispose(); this.mesh.material.dispose();
+  }
+}
+
+export class OreDump {
+  constructor(g) {
+    this.g = g;
+    this.empty = 0; // holds emptied
+    this.pour = -1; this.pourT = 0; // the hold going over, and for how long yet
+    this.rise = 0;
+    this.fx = new OrePour(g);
+  }
+
+  get msg() {
+    return this.pour >= 0 ? '' : this.empty >= HOLDS ? 'E: load the ore again' : `E: ore over the side (hold ${this.empty + 1} of ${HOLDS})`;
+  }
+
+  trigger() {
+    const g = this.g;
+    if (this.pour >= 0) return;
+    if (this.empty >= HOLDS) {
+      this.empty = 0;
+      g.audio.bump(1.5);
+      g.ui.toast('Laden again: 26,000 tonnes of iron ore pellets, and down she settles', 2600);
+      return;
+    }
+    this.pour = this.empty; this.pourT = POUR_T;
+    g.audio.splash(20);
+    g.ui.toast(`Hold ${this.empty + 1} over the side: lighter, higher, faster`, 2200);
+  }
+
+  pre(dt, p, m) {
+    m.thrust *= 1 + 0.25 * (this.empty + (this.pour >= 0 ? 1 - this.pourT / POUR_T : 0)); // (v ~ sqrt(thrust): ~14 kn laden, ~18 empty)
+  }
+
+  update(dt, p) {
+    if (this.pour >= 0) {
+      this.pourT -= dt;
+      if (Math.random() < dt * 3) this.g.audio.splash(8);
+      if (this.pourT <= 0) { this.empty++; this.pour = -1; }
+    }
+    const want = RISE * (this.empty + (this.pour >= 0 ? 1 - this.pourT / POUR_T : 0));
+    this.rise += (want - this.rise) * Math.min(1, dt * 0.8);
+    p.tilt.position.y += this.rise; // (after updateVisual set it this frame)
+    this.fx.update(dt, p, this.pour, DECK + this.rise);
+  }
+
+  dispose() { this.fx.dispose(); }
+}
