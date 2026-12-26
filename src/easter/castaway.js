@@ -24,8 +24,9 @@ const SEE = 900; // m: watching someone else's, as close as this you're in its w
 const ease = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
 
 /** the island, seeded by where it is: a green hump of palms in a ring of sand, a few rocks on the beach (three of them
- *  against the wreck's bilge, h the way she comes in) */
-function islandGeometry(x, z, h) {
+ *  against the wreck's bilge, h the way she comes in; sd the side of her the castaways are on, +1 her port (local
+ *  +x), -1 starboard; the rocks go on the other) */
+function islandGeometry(x, z, h, sd) {
   const rnd = rngFrom(Math.round(x), Math.round(z), 0x15e);
   const b = new MeshBuilder(false), grass = col('#5d8a3a'), sand = col('#e2cf9c'), wet = col('#b8a679'), trunk = col('#8a6a48');
   const frond = col('#3f7a2e'), rock = col('#7d7a72');
@@ -67,17 +68,17 @@ function islandGeometry(x, z, h) {
   // and the rocks she fetched up on, against her side where she lies
   const wd = R - 7, wx = -Math.sin(h) * wd, wz = -Math.cos(h) * wd, sx = Math.cos(h), sz = -Math.sin(h);
   for (const [o, a, s] of [[2.3, 1.5, 0.75], [2.1, -1.2, 0.6], [2.9, -2.6, 0.5]]) {
-    const px = wx + sx * o + Math.sin(h) * a, pz = wz + sz * o + Math.cos(h) * a, r = Math.hypot(px, pz), an = Math.atan2(px, pz);
+    const px = wx - sd * sx * o + Math.sin(h) * a, pz = wz - sd * sz * o + Math.cos(h) * a, r = Math.hypot(px, pz), an = Math.atan2(px, pz);
     b.cyl(px, pz, h0(r, an) - 0.2, h0(r, an) + s * 1.3, s * 1.2, s * 0.55, 6, rock, { top: true });
   }
   return b.build();
 }
 
 
-/** the castaways, by the wreck: on the sand off her other side from the rocks, looking out to sea */
-function placeCastaways(mesh, x, z, h) {
+/** the castaways, by the wreck: on the sand off her side sd (the camera's; the rocks are on the other), looking out to sea */
+function placeCastaways(mesh, x, z, h, sd) {
   const d = R - 9, sx = Math.cos(h), sz = -Math.sin(h);
-  const px = x - Math.sin(h) * d - sx * 4.2, pz = z - Math.cos(h) * d - sz * 4.2;
+  const px = x - Math.sin(h) * d + sd * sx * 4.2, pz = z - Math.cos(h) * d + sd * sz * 4.2;
   const r = Math.hypot(px - x, pz - z);
   mesh.position.set(px, TIDE.h + 2.2 * Math.max(0, Math.min(1, 1 - (r - 20) / (R - 20))) - 0.05, pz);
   mesh.rotation.y = h + Math.PI; // (facing back the way she came, out to sea)
@@ -86,7 +87,7 @@ function placeCastaways(mesh, x, z, h) {
 // the camp up the beach where the pair end up: a ring of stones round a driftwood fire, a log either side of it, and
 // the two of them sitting on the logs facing it, warming their hands; the fire flickers and smokes (update(dt)).
 // Placed off her bow quarter on the castaways' side, at the top of the sand; lit = false: no fire, nobody there yet
-const CAMP = [-8, -(R - 12.5)]; // (across, toward their side: -; along her way in: + inland) from the island's middle
+const CAMP = [8, -(R - 12.5)]; // (across, toward their side; along her way in, + inland) from the island's middle
 let campGeo = null;
 function campGeometry() {
   if (campGeo) return campGeo;
@@ -99,18 +100,18 @@ function campGeometry() {
 }
 
 /** where the camp is in the world: [x, y, z] of the fire (on the sand there), for an island centred (x, z), her heading h */
-function campAt(x, z, h) {
+function campAt(x, z, h, sd) {
   const sx = Math.cos(h), sz = -Math.sin(h), fx = Math.sin(h), fz = Math.cos(h);
-  const px = x + sx * CAMP[0] + fx * CAMP[1], pz = z + sz * CAMP[0] + fz * CAMP[1];
+  const px = x + sd * sx * CAMP[0] + fx * CAMP[1], pz = z + sd * sz * CAMP[0] + fz * CAMP[1];
   const r = Math.hypot(px - x, pz - z);
   return [px, TIDE.h + 2.2 * Math.max(0, Math.min(1, 1 - (r - 20) / (R - 20))) - 0.05, pz];
 }
 
 class Camp {
-  constructor(g, x, z, h, mat) {
+  constructor(g, x, z, h, sd, mat) {
     this.g = g; this.t = Math.random() * 10;
     const grp = (this.grp = new THREE.Group());
-    grp.position.set(...campAt(x, z, h));
+    grp.position.set(...campAt(x, z, h, sd));
     grp.rotation.y = h;
     grp.add(new THREE.Mesh(campGeometry(), mat));
     // the pair on their logs, facing the fire across it
@@ -157,12 +158,13 @@ class Camp {
     this.flames.forEach((f) => { f.geometry.dispose(); f.material.dispose(); }); // (the camp's and the pair's are shared)
   }
 }
-/** the island and the wreck on its beach, as shown (yours, or another player's): centre (x, z), h her heading in */
+/** the island and the wreck on its beach, as shown (yours, or another player's): centre (x, z), h her heading in,
+ *  sd the side of her the castaways went (+1 port, -1 starboard: the scene camera's) */
 export class IsleView {
-  constructor(g, x, z, h) {
+  constructor(g, x, z, h, sd = 1) {
     this.g = g; this.x = x; this.z = z; this.h = h;
     this.mat = g.boatMat;
-    this.island = new THREE.Mesh(islandGeometry(x, z, h), this.mat);
+    this.island = new THREE.Mesh(islandGeometry(x, z, h, sd), this.mat);
     this.island.receiveShadow = true;
     this.island.position.set(x, TIDE.h, z);
     this.wreck = new THREE.Mesh(wreckGeometry(), this.mat);
@@ -171,7 +173,7 @@ export class IsleView {
     const [wx, wy, wz] = wreckAt(x, z, h);
     this.wreck.position.set(wx, wy, wz);
     this.wreck.rotation.set(-0.1, h, 0.24); // (bow up the beach, heeled over on her bilge and the rocks)
-    this.camp = new Camp(g, x, z, h, this.mat); // (the pair by their fire)
+    this.camp = new Camp(g, x, z, h, sd, this.mat); // (the pair by their fire)
     g.scene.add(this.island, this.wreck);
     this.obstacle = { x, z, r: R - 3 }; // (solid: you run aground on it too)
     this.mark = { x, z, r: R, kind: 'isle' }; // (and on the maps)
@@ -227,7 +229,7 @@ export class CastawayScene extends BoatScene {
     const g = this.g;
     this.x0 = x0; this.z0 = z0; this.h = h; this.bs = bs;
     const fx = Math.sin(h), fz = Math.cos(h);
-    this.f = [fx, fz]; this.r = [fz * bs, -fx * bs];
+    this.f = [fx, fz]; this.r = [fz * bs, -fx * bs]; this.sd = bs; // (the pair go ashore on the camera's side of her, where it can see them)
     this.cx = x0 + fx * D; this.cz = z0 + fz * D;
     this.mat = g.player.material.clone();
     const b = new MeshBuilder(false);
@@ -235,7 +237,7 @@ export class CastawayScene extends BoatScene {
     this.boat = new THREE.Mesh(b.build(), this.mat);
     this.boat.castShadow = true;
     this.boat.rotation.order = 'YXZ';
-    this.island = new THREE.Mesh(islandGeometry(this.cx, this.cz, h), g.boatMat);
+    this.island = new THREE.Mesh(islandGeometry(this.cx, this.cz, h, this.sd), g.boatMat);
     this.island.position.set(this.cx, TIDE.h - 14, this.cz);
     g.scene.add(this.boat, this.island);
     this.wreckAt = wreckAt(this.cx, this.cz, h);
@@ -271,11 +273,11 @@ export class CastawayScene extends BoatScene {
       this.crew = new THREE.Mesh(castawaysGeometry(), g.boatMat);
       B.updateMatrixWorld(true);
       this.crewFrom = B.localToWorld(new THREE.Vector3(...CREW_AT));
-      placeCastaways(this.crew, this.cx, this.cz, this.h);
+      placeCastaways(this.crew, this.cx, this.cz, this.h, this.sd);
       this.crewTo = this.crew.position.clone();
       this.crew.position.copy(this.crewFrom); this.crew.rotation.y = this.h;
       g.scene.add(this.crew);
-      this.camp = new Camp(g, this.cx, this.cz, this.h, g.boatMat); // (the fire they'll light up the beach: not yet)
+      this.camp = new Camp(g, this.cx, this.cz, this.h, this.sd, g.boatMat); // (the fire they'll light up the beach: not yet)
       this.camp.lit = false;
       this.campTo = this.camp.standAt;
       B.geometry.dispose();
@@ -340,7 +342,7 @@ export class CastawayScene extends BoatScene {
     if (!this.shared) this.boat.geometry.dispose();
     this.island.geometry.dispose();
     this.mat.dispose();
-    if (!this.watching && this.grounded) g.castaway.set(this.cx, this.cz, this.h);
+    if (!this.watching && this.grounded) g.castaway.set(this.cx, this.cz, this.h, this.sd);
     const [fx, fz] = this.f, [rx, rz] = this.r, back = R + 25;
     return [this.cx - fx * back + rx * 12, this.cz - fz * back + rz * 12, this.h];
   }

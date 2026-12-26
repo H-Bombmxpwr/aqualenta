@@ -290,12 +290,12 @@ export class RemoteFx {
     if (S.t < S.END) S.update(dt);
   }
 
-  // what their scenes left (fx.i the castaway island and its wreck, fx.b the iceberg: x, z, heading), solid here
+  // what their scenes left (fx.i the castaway island and its wreck, fx.b the iceberg: x, z, heading, side), solid here
   // too; a new one replaces it
   _keep(k, View, i, dt = 0) {
-    const V = this[k], ok = Array.isArray(i) && i.length === 3;
+    const V = this[k], ok = Array.isArray(i) && i.length >= 3 && i.length <= 4;
     if (V && (!ok || V.at.join() !== i.join())) { V.dispose(); this[k] = null; }
-    if (ok && !this[k]) { this[k] = new View(this.g, i[0], i[1], i[2]); this[k].at = i.slice(); }
+    if (ok && !this[k]) { this[k] = new View(this.g, i[0], i[1], i[2], i[3] === -1 ? -1 : 1); this[k].at = i.slice(); }
     this[k]?.update?.(dt);
   }
 

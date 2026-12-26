@@ -234,7 +234,7 @@ export class BoatScene {
 }
 
 /** what a scene leaves behind (the castaway island and its wreck, the liner's iceberg): kept for this world in the
- *  browser until that scene plays again, solid, and shown to others (net/fx.js). View: new View(g, x, z, heading),
+ *  browser until that scene plays again, solid, and shown to others (net/fx.js). View: new View(g, x, z, heading, side),
  *  with dispose() */
 export class Keepsake {
   constructor(g, name, View) {
@@ -248,17 +248,17 @@ export class Keepsake {
     if (this.view) this.view.dispose();
     this.view = null;
     try { this.state = JSON.parse(localStorage.getItem(this.key) || 'null'); } catch { this.state = null; }
-    if (this.state) this.view = new this.View(this.g, this.state.x, this.state.z, this.state.h);
+    if (this.state) this.view = new this.View(this.g, this.state.x, this.state.z, this.state.h, this.state.s);
   }
 
   get key() { return `acqua-lenta-${this.name}-${getSeed()}`; }
 
   /** a new one (the scene's, at its end) */
-  set(x, z, h) {
+  set(x, z, h, s = 1) {
     this.clear();
-    this.state = { x, z, h };
+    this.state = { x, z, h, s };
     try { localStorage.setItem(this.key, JSON.stringify(this.state)); } catch { /* storage full or off: this session only */ }
-    this.view = new this.View(this.g, x, z, h);
+    this.view = new this.View(this.g, x, z, h, s);
   }
 
   clear() {
@@ -270,7 +270,7 @@ export class Keepsake {
   /** each frame: whatever moves in it (the castaways' fire) */
   update(dt) { this.view?.update?.(dt); }
 
-  /** for others in a shared world: [x, z, heading] */
-  get fx() { const s = this.state, r1 = (v) => Math.round(v * 10) / 10; return s ? [r1(s.x), r1(s.z), Math.round(s.h * 1000) / 1000] : null; }
+  /** for others in a shared world: [x, z, heading, side] */
+  get fx() { const s = this.state, r1 = (v) => Math.round(v * 10) / 10; return s ? [r1(s.x), r1(s.z), Math.round(s.h * 1000) / 1000, s.s ?? 1] : null; }
 }
 

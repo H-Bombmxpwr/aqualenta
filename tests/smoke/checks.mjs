@@ -317,7 +317,7 @@ export const CHECKS = [
     ok(s.active && s.q && s.q[0] === 1 && !s.berg, `the scene should play, shared: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 60000, 'the liner to go down');
     s = await st();
-    ok(s.type === 'dinghy' && s.berg && s.saved && s.b && s.b.length === 3 && s.solid === solid0 + 1 && s.marks.includes('ice'), `after it the iceberg should stay, saved, solid, shared and on the map: ${j(s)}`);
+    ok(s.type === 'dinghy' && s.berg && s.saved && s.b && s.b.length === 4 && s.solid === solid0 + 1 && s.marks.includes('ice'), `after it the iceberg should stay, saved, solid, shared and on the map: ${j(s)}`);
     const b0 = s.b;
     // played again: the old berg goes, and a new one is left where she strikes this time
     await page.ev(`(${G}.setCamera('chase'), 1)`);
@@ -365,7 +365,7 @@ export const CHECKS = [
     ok(s.active && s.song && s.at >= 21 && !s.shown && s.q && s.q[0] === 4, `the scene should play with its song (from 21 s in), shared: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 30000, 'the tour boat to run aground');
     s = await st();
-    ok(s.type === 'dinghy' && !s.song && s.shown && s.isle && s.saved && s.i && s.i.length === 3 && s.solid === solid0 + 1 && s.mapped && s.crew, `after it, back in your own boat, the island and wreck there (the pair by their fire), saved, solid, shared and on the map: ${j(s)}`);
+    ok(s.type === 'dinghy' && !s.song && s.shown && s.isle && s.saved && s.i && s.i.length === 4 && s.solid === solid0 + 1 && s.mapped && s.crew, `after it, back in your own boat, the island and wreck there (the pair by their fire), saved, solid, shared and on the map: ${j(s)}`);
     // a reload of the world keeps it; playing the scene again takes it away for the new one
     await page.ev(`(${G}.castaway.reload(), 1)`);
     s = await st();
