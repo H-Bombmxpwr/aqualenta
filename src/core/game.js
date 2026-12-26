@@ -1007,7 +1007,7 @@ export class Game {
       }
       return;
     }
-    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.crashMusic.el].filter(Boolean);
+    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.crashMusic.el, ...this.mp.songs.els()].filter(Boolean);
     if (hidden) {
       const p = this.player;
       if (p && !(p.lift > 2)) { // (a seaplane in the air keeps flying: stopping dead would drop it)
@@ -1517,6 +1517,10 @@ export class Game {
     // flying at 200 kn the city goes by a cell every two thirds of a second:
     // give the builder double time so it keeps up
     const fast = this.player.speed > 45 ? 2 : 1;
+    // the rocket plane goes by a cell in a fifth of a second: the full detail only close round it, so the builder
+    // keeps up, and the far scenery's blocks of houses carry the city out to the fog (pushed well back, below)
+    const cap = this.player.type === 'jet' ? 3 : Infinity;
+    if (cap !== this.world.cap) { this.world.cap = cap; this.world.center = [NaN, NaN]; } // (queue it all again)
     this.world.update(this.player.x, this.player.z, this.started ? 5 * fast : 12, this.player.vx, this.player.vz);
     if (!this.started) {
       const pct = this.world.loading;
@@ -1567,6 +1571,8 @@ export class Game {
       // the lagoons, islands and city beyond. Only in clear air, though: in fog or a storm you fly in it, blind
       const alt = this.player.noWalls ? this.player.lift || 0 : 0;
       if (alt > 8) far = Math.max(far, base + (Math.min(2100, base + alt * 17) - base) * this.weather.clearAir);
+      // (the rocket plane: further still, near the camera's 3 km reach, for the whole city spread out below)
+      if (this.player.type === 'jet' && alt > 8) far = Math.max(far, base + (2800 - base) * this.weather.clearAir);
       far *= this.weather.fogMul;
       this.atmosphere.setFogTarget(far, this._snapFog ? 10 : dt);
       this._snapFog = false;
@@ -1574,7 +1580,7 @@ export class Game {
       // cells past the fog's far edge would only draw fog colour: skip them (a few times a second)
       this._cullT = (this._cullT || 0) - dt;
       if (this._cullT <= 0) { this._cullT = 0.25; this.world.cull(this.camera.position, fog); }
-      this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.radius - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0, this.world.leadWorld);
+      this.farLod.update(pgx, pgz, this.player.x, this.player.z, (this.world.reach - 0.4) * S, fog > base * 1.15 ? fog + 100 : 0, this.world.leadWorld);
     }
     wind.storm = Math.min(1, (this.player.chop || 0) * 1.3); // (a storm blows a gale for the sailboat)
     this.water.update(paused ? 0 : dt, this.camera.position, Math.min(1, this.player.sea + this.player.chop * 0.9), Math.min(1, (this.player.chop || 0) * 1.3));

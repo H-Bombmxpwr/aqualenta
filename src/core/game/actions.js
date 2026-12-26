@@ -91,8 +91,19 @@ export const actionsMethods = {
         break;
       }
       case 'cycleBoat': {
+        const S = this.abilities.special;
+        // in the rocket plane, V trades it for the seaplane (the helicopter if the seaplane's off in your V list),
+        // still flying: one way, as the carrier goes too (carrier.js drops it once you're out of the plane)
+        if (this.player.type === 'jet' && S && (S.phase === 'fly' || S.phase === 'land')) {
+          const next = (settings.skipBoats || []).includes('seaplane') && !(settings.skipBoats || []).includes('heli') ? 'heli' : 'seaplane';
+          const p = this.player, v = Math.hypot(p.vx, p.vz), top = 100; // m/s: about the seaplane's best
+          if (v > top) { p.vx *= top / v; p.vz *= top / v; }
+          this.setBoat(next);
+          this.ui.toast(`${PLAYER_BOATS[next].name} · the carrier's gone, and there's no going back to the rocket plane`, 3200);
+          break;
+        }
         // in the air, V swaps between the two fliers, still flying
-        const S = this.abilities.special, flyer = this.player.type === 'seaplane' || this.player.type === 'heli';
+        const flyer = this.player.type === 'seaplane' || this.player.type === 'heli';
         if (flyer && S && S.flying) {
           const next = this.player.type === 'seaplane' ? 'heli' : 'seaplane';
           this.setBoat(next);
@@ -205,7 +216,8 @@ export const actionsMethods = {
         if (this.player.lift < -0.5) { this.ui.toast('🎣 Surface first to fish'); break; }
         const p = this.player;
         if (this.trials.active) break;
-        if (this._onDryLand()) this.ui.toast('🎣 Not on dry land: fishing is from the water');
+        if (BIG_SHIPS.includes(p.type)) this.ui.toast('No fishing from the big ships: take a smaller boat (V)');
+        else if (this._onDryLand()) this.ui.toast('🎣 Not on dry land: fishing is from the water');
         else if (!this._openWater) this.ui.toast('🎣 Fishing is out on open water, away from the canals');
         else if (p.speed > 0.8) this.ui.toast('🎣 Stop the boat to cast a line');
         else if (this.jobs.taxi) this.ui.toast('🎣 Not with a passenger aboard');

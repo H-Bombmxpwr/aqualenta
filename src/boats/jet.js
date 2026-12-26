@@ -15,7 +15,8 @@ import { hitAhead, terrainAt } from './seaplane.js';
 export const JET = { L: 15, span: 9.6 };
 const CRUISE = 160; // m: cruising height
 const MIN_V = 90, CRUISE_V = 278, AB_V = 402; // m/s: slowest (175 kn), full throttle (540 kn), full burn with Shift (781 kn)
-const APPROACH_V = 72; // m/s (140 kn) on the way in to land
+const APPROACH_V = 80; // m/s (155 kn) over the wire
+const SLOW_K = 0.07; // 1/s: on the way in, m/s of speed kept per m still to go (flat out from about 3.3 km off)
 const GLIDE = Math.tan((3.5 * Math.PI) / 180); // the glide slope's gradient
 const CAT_HOLD = 1.6, CAT_A = 26; // s held in tension on the catapult; m/s² down the stroke
 const WIRE_A = 30; // m/s²: the arrestor wire's pull
@@ -341,12 +342,14 @@ export class Jet {
       if (p.boosting) want = AB_V;
       if (this.phase === 'land') {
         const far = this.toGo ?? 1e4;
-        // (slowed for the way in; but flying out round a circuit to line up, it goes at a good lick)
-        want = this.out ? 180 : far < 4500 ? APPROACH_V : Math.min(want, 150);
+        // (in fast, faster than any real approach: flat out until a few km off, then slowing in step with the
+        // distance left, so it's at its landing speed only for the last few hundred metres; flying out round a
+        // circuit to line up, near flat out too)
+        want = this.out ? 260 : Math.min(CRUISE_V, APPROACH_V + Math.max(0, far - 400) * SLOW_K);
         if (this.mode === 'auto') { m.turn = 0; m.response = 0; } // (it steers itself: update sets the turn rate)
       }
       const up = p.boosting ? 36 : 24; // m/s²
-      v = want > v ? Math.min(want, v + up * dt) : Math.max(want, v - 14 * dt);
+      v = want > v ? Math.min(want, v + up * dt) : Math.max(want, v - (this.phase === 'land' ? 26 : 14) * dt); // (air brakes out to land)
     }
     p.vx = Math.sin(p.heading) * v;
     p.vz = Math.cos(p.heading) * v;

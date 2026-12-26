@@ -1,5 +1,6 @@
 // Low-detail distant scenery, shown only when the fog is pushed back (around
-// the giant islands): the city as simple blocks with terracotta roofs, and the
+// the giant islands, and up in the air): the city as blocks of simple houses with lanes between, their roofs in
+// shades of terracotta, a bell tower here and there; and the
 // giant islands as coarse terrain with a raised forest canopy and town roofs.
 // Built in chunks of 8 x 8 cells, a chunk or two per frame. A hole is cut
 // (in the shader) where the full-detail cells are, so the two never overlap.
@@ -81,11 +82,23 @@ export class FarLod {
         const ci = A * CH + i, cj = B * CH + j;
         const s = slab(ci, cj);
         if (s) {
-          // a block of houses: walls and a roof, a little lower than the real thing
-          const h = 10 + hash(ci, cj, 8800) * 9;
-          const wall = WALLS[Math.floor(hash(ci, cj, 8801) * WALLS.length)];
-          b.box(s.x0 + 1, 0, s.z0 + 1, s.x1 - 1, h, s.z1 - 1, wall, { top: ROOF });
-          if (hash(ci, cj, 8802) < 0.08) b.box(s.x0 + 6, h, s.z0 + 6, s.x0 + 12, h + 14, s.z0 + 12, shade(wall, 0.9), { top: ROOF }); // a tower
+          // a block of houses, 2 x 2 or 3 x 3 of them with lanes between, each its own height, wall and roof
+          // shade (a little lower than the real thing): from the air, at the rocket plane's speed, it reads as the
+          // city rather than a slab. Now and then a bell tower with a pointed roof
+          const n = hash(ci, cj, 8803) < 0.5 ? 2 : 3, lane = 2.5, wx = (s.x1 - s.x0 - lane * (n - 1)) / n, wz = (s.z1 - s.z0 - lane * (n - 1)) / n;
+          for (let u = 0; u < n; u++)
+            for (let v = 0; v < n; v++) {
+              const k = 8810 + u * 7 + v * 3, h = 8 + hash(ci, cj, k) * 13;
+              const x0 = s.x0 + u * (wx + lane), z0 = s.z0 + v * (wz + lane);
+              const wall = WALLS[Math.floor(hash(ci, cj, k + 1) * WALLS.length)];
+              b.box(x0 + 0.6, 0, z0 + 0.6, x0 + wx - 0.6, h, z0 + wz - 0.6, wall, { top: shade(ROOF, 0.85 + hash(ci, cj, k + 2) * 0.3) });
+            }
+          if (hash(ci, cj, 8802) < 0.1) {
+            const tx = s.x0 + wx * 0.5, tz = s.z0 + wz * 0.5, H = 34 + hash(ci, cj, 8804) * 18, w = 2.6, T = col('#a8553f');
+            b.box(tx - w, 0, tz - w, tx + w, H, tz + w, WALLS[Math.floor(hash(ci, cj, 8805) * WALLS.length)]);
+            for (const [ax, az, bx, bz] of [[-w, -w, w, -w], [w, -w, w, w], [w, w, -w, w], [-w, w, -w, -w]])
+              b.tri([tx + ax, H, tz + az], [tx + bx, H, tz + bz], [tx, H + 9, tz], T, [(ax + bx) / 2, 2, (az + bz) / 2]);
+          }
           continue;
         }
         const mx = (ci + 0.5) * S, mz = (cj + 0.5) * S;

@@ -29,6 +29,7 @@ export class World {
     this.scene = scene;
     this.cells = new Map();
     this.radius = 5;
+    this.cap = Infinity; // (cells: a limit on the radius for now, as in the rocket plane: core/game.js)
     this.quality = 2;
     this.shadows = true;
     this.tex = makeFacadeTextures(renderer);
@@ -211,6 +212,11 @@ export class World {
     this.clothU.uWind.value += (this.wind - this.clothU.uWind.value) * Math.min(1, dt * 0.5);
   }
 
+  /** the radius (cells) the full detail is built to now: the quality's, or less while the cap holds */
+  get reach() {
+    return Math.min(this.radius, this.cap);
+  }
+
   setQuality(q, radius, shadows) {
     const changed = q !== this.quality;
     this.quality = q;
@@ -346,7 +352,7 @@ export class World {
     // (the cells are built about here: the far scenery cuts its second hole round it)
     this.leadWorld = toWorld((Math.round(lc[0]) + 0.5) * S, (Math.round(lc[1]) + 0.5) * S);
     const ci = Math.round(lc[0]), cj = Math.round(lc[1]);
-    const R = this.radius;
+    const R = this.reach;
     if (ci !== this.center[0] || cj !== this.center[1]) {
       this.center = [ci, cj];
       // unload cells far from both the boat and where it's heading

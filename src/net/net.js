@@ -11,7 +11,7 @@ import { paintFor } from '../boats/paint.js';
 import { getSeed, seedToHex } from '../core/rng.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { collidePair } from '../physics/collide.js';
-import { localFx, moving, RemoteFx } from './fx.js';
+import { localFx, moving, RemoteFx, SongMix } from './fx.js';
 
 const SEND_HZ = 10;
 const LOOK_EVERY = 1; // s between checks for a changed boat or paint
@@ -35,6 +35,7 @@ export class Multiplayer {
     this.tries = 0;
     this.sendT = 0; this.lookT = 0; this.skyT = 0; this.whereT = 0; this.fxT = 0;
     this.fxKey = '';
+    this.songs = new SongMix(game); // (the others' easter-egg songs: which one you hear)
     this.lookKey = '';
     this.listeners = new Set(); // the Worlds panel and the chat, told when anything changes
     this.onChat = null;
@@ -120,6 +121,7 @@ export class Multiplayer {
     if (ws) { ws.onclose = null; try { ws.close(1000); } catch { /* already gone */ } }
     for (const r of this.others.values()) r.dispose();
     this.others.clear();
+    this.songs.dispose(); // (their songs stop with them)
     this.muted.clear();
     const hadSky = !!this.sky;
     this.sky = null;
@@ -252,7 +254,7 @@ export class Multiplayer {
       const flags = p.submerged ? 1 : 0;
       this._send({ t: 's', d: [p.x, p.z, p.heading, p.lift || 0, p.speed || 0, p.throttle || 0, flags] });
       // what your E shows: with each packet while something in it moves, else when it changes (and now and then)
-      const fx = localFx(g), key = JSON.stringify(fx);
+      const fx = localFx(g), key = JSON.stringify({ ...fx, m: fx.m && fx.m[0] }); // (a song's place in it isn't a change)
       this.fxT -= 1 / SEND_HZ;
       if (moving(fx) || key !== this.fxKey || (key !== '{}' && this.fxT <= 0)) { this.fxKey = key; this.fxT = FX_EVERY; this._send({ t: 'fx', fx }); }
     }
@@ -277,6 +279,7 @@ export class Multiplayer {
     if (R && R.getReflectionCamera) R.getReflectionCamera(g.camera).layers.disable(TAG_LAYER);
     const night = !!p.navOn, cam = g.camera.position;
     for (const r of this.others.values()) { r.update(dt, now, night, cam); r.fx.update(dt, cam); }
+    this.songs.update(this.others.values(), cam);
   }
 
   /** after your boat's physics step: another player's boat is a body like any traffic boat (physics/collide.js),
@@ -284,9 +287,24 @@ export class Multiplayer {
    * and a barge shoves a dinghy aside. Your boat takes its share here; theirs takes its share on their screen, and
    * meanwhile it slides off on yours by what this hit gave it (RemoteBoat.nudge), until their positions catch up. */
   step(dt, p) {
-    if (!this.on || !this.others.size || p.lift > 2 || p.air > 0.6) return;
+    if (!this.on || !this.others.size) return;
+    // the police after you are solid to the others too: one of them bumping into one shoves it about here (and
+    // their boat on your screen, as any bump), and the boat after them goes on from where the knock left it
+    const mine = (this.g.pursuit && this.g.pursuit.cops) || [];
     for (const r of this.others.values()) {
-      if (!r.snaps.length || Math.abs((r.lift || 0) - (p.lift || 0)) > 2.5 || r.lift > 2) continue;
+      if (!r.snaps.length || r.lift > 2) continue;
+      for (const c of mine) {
+        const B = r.boat, bx = B.x, bz = B.z, bvx = B.vx, bvz = B.vz;
+        if (collidePair(c.b, B)) r.nudge(B.x - bx, B.z - bz, B.vx - bvx, B.vz - bvz);
+      }
+    }
+    if (p.lift > 2 || p.air > 0.6) return;
+    for (const r of this.others.values()) {
+      if (!r.snaps.length) continue;
+      // the police after them: solid to you as well, whoever's chase it is (pushed aside here, they ease back to
+      // where their player's game has them)
+      for (const c of r.fx.cops) collidePair(p, c.b);
+      if (Math.abs((r.lift || 0) - (p.lift || 0)) > 2.5 || r.lift > 2) continue;
       const B = r.boat, bx = B.x, bz = B.z, bvx = B.vx, bvz = B.vz;
       if (!collidePair(p, B)) continue;
       r.nudge(B.x - bx, B.z - bz, B.vx - bvx, B.vz - bvz);

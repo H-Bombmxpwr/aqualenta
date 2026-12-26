@@ -72,11 +72,16 @@ pushed back round the giant islands, where the far LOD takes over. Cells beyond 
 ## Far LOD
 
 `world/farLod.js` draws low-detail distant scenery when the fog is pushed back:
-- **The city:** simple blocks with terracotta roofs.
+- **The city:** each block as 2 × 2 or 3 × 3 simple houses with lanes between, each its own height, wall and
+  shade of terracotta roof, and a bell tower with a pointed roof here and there.
 - **The giant islands:** coarse terrain with a raised forest canopy and town roofs.
 
 It's built in chunks of 8 × 8 cells, a chunk or two per frame. Where the full-detail cells are, the shader cuts
 a hole, so the two never overlap.
+
+In the carrier's rocket plane (about 780 kn on full burn, a cell every fifth of a second) the full detail is only
+built 3 cells round it (`World.cap`, so `World.reach`; set in `core/game.js`), so the builder keeps up, and the fog
+stands back to 2.8 km (just inside the camera's 3 km) for the far scenery's houses out to the horizon.
 
 ## Instancing
 

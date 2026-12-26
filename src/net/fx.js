@@ -8,11 +8,13 @@
 //   c  the topo's cargo aboard (0 / 1)            h  the cruise ship's helicopter, in the ship's frame: [x, y, z, pitch, yaw, roll, rotor]
 //   g  the gondolier singing (heard within 80 m)  p  the police boats after you: [[x, z, heading], ...]
 //   a  the aircraft carrier left behind while its jet flies: [x, z, heading] (the jet itself is their boat)
+//   m  an easter-egg song playing: [song, seconds into it] (SONGS; SongMix decides which one each player hears)
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
 import { rocketTrim } from '../boats/jet.js';
+import { PartyMusic } from '../easter/partyMusic.js';
 
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const HEAR = 600; // m: past this another player's siren or horn isn't heard
@@ -33,6 +35,8 @@ export function localFx(g) {
   if (cops && cops.length) f.p = cops.slice(0, 7).map((c) => [r1(c.b.x), r1(c.b.z), r2(c.b.heading)]);
   const cb = g.carrierDeck && g.carrierDeck.base;
   if (cb) f.a = [r1(cb.x), r1(cb.z), r2(cb.h)];
+  const own = ownSong(g);
+  if (own) f.m = [own[0], r1(own[1].el.currentTime)];
   return f;
 }
 /** whether these extras move from packet to packet (then they're sent every packet, not just on a change) */
@@ -55,7 +59,12 @@ export class RemoteFx {
     this.t = 0;
   }
 
-  set(fx) { this.fx = fx && typeof fx === 'object' ? fx : {}; }
+  set(fx) {
+    this.fx = fx && typeof fx === 'object' ? fx : {};
+    // (their song, and where they were in it when this left: SongMix plays it on from there)
+    const m = this.fx.m;
+    this.song = Array.isArray(m) && SONGS[m[0]] ? { id: m[0], pos: +m[1] || 0, at: performance.now() } : null;
+  }
 
   update(dt, cam) {
     const r = this.r, B = r.boat, f = this.fx;
@@ -175,9 +184,11 @@ export class RemoteFx {
         c = this.cops[i] = { b, lights };
         Object.assign(b, { x, z, heading: h });
       }
-      const b = c.b, e = Math.min(1, dt * 6);
+      const b = c.b, e = Math.min(1, dt * 6), ox = b.x, oz = b.z, oh = b.heading;
       b.x += (x - b.x) * e; b.z += (z - b.z) * e;
       b.heading += Math.atan2(Math.sin(h - b.heading), Math.cos(h - b.heading)) * e;
+      // (its motion, so it's a body to bump into like any boat: net.js step)
+      if (dt > 0) { b.vx = (b.x - ox) / dt; b.vz = (b.z - oz) / dt; b.yawRate = (b.heading - oh) / dt; }
       b.rx = undefined; b.throttle = 0.8; b.rpm = 0.8; b.time += dt;
       b.updateVisual(dt);
       const ph = (Math.floor(this.t * 6) + i) % 2;
@@ -227,5 +238,74 @@ export class RemoteFx {
     this._cops(0, null, { x: 0, z: 0 });
     this._sing(false);
     this._carrier(0, null);
+  }
+}
+
+// the easter-egg songs, by the number fx.m sends: the yacht's party, the yellow sub's, the black galleon's, and
+// the liner's film scene (from 3:23, once through)
+const SONGS = {
+  1: { clip: '/easter/boat-party.mp3' }, 2: { clip: '/easter/boat-beatle.mp3' }, 3: { clip: '/easter/boat-pirate.mp3' },
+  4: { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false },
+};
+const SONG_HEAR = 350; // m: past this another player's song isn't heard
+
+/** your own song playing, if any: [its number, its PartyMusic] */
+function ownSong(g) {
+  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic]]) if (m && m.playing && m.el) return [id, m];
+  return null;
+}
+
+/**
+ * Which of the others' songs you hear: none while your own is playing; otherwise the first one you came within
+ * earshot of, kept for as long as it plays and you stay near it; when it stops or you leave it behind, the next
+ * one you came near (the earliest of those still playing round you). It plays from where its player is in it, so
+ * everyone near them hears it together, louder the closer you are. Its own players (one per song), never the
+ * ones your own songs use, so yours always start from the top.
+ */
+export class SongMix {
+  constructor(g) {
+    this.g = g;
+    this.players = {}; // song number: PartyMusic
+    this.src = null; // the RemoteBoat heard now
+    this.id = 0;
+  }
+
+  update(others, cam) {
+    const now = performance.now(), mine = ownSong(this.g);
+    // earshot: when each came near playing, forgotten as soon as it's out of reach or stops
+    const near = [];
+    for (const r of others) {
+      const s = r.fx.song, d = Math.hypot(r.x - cam.x, r.z - cam.z);
+      if (!s || d > SONG_HEAR || !r.snaps.length) { r.songSince = 0; continue; }
+      if (!r.songSince) r.songSince = now;
+      near.push([r, d]);
+    }
+    let pick = mine ? null : near.find(([r]) => r === this.src && r.fx.song.id === this.id);
+    if (!mine && !pick) pick = near.sort((a, b) => a[0].songSince - b[0].songSince)[0];
+    if (!pick) return this._quiet();
+    const [r, d] = pick, s = r.fx.song;
+    if (r !== this.src || s.id !== this.id) this._quiet();
+    this.src = r; this.id = s.id;
+    const P = this.players[s.id] || (this.players[s.id] = new PartyMusic(this.g.audio, SONGS[s.id]));
+    const pos = s.pos + (now - s.at) / 1000; // (where they are in it by now)
+    const was = P.playing;
+    if (!was) P.start();
+    if (!P.el) return;
+    if (!was || Math.abs(P.el.currentTime - pos) > 1.5) P.el.currentTime = pos; // (in step with them)
+    P.setLevel(0.9 * Math.min(1, Math.max(0, 1 - (d - 25) / (SONG_HEAR - 25))) ** 1.4);
+  }
+
+  _quiet() {
+    for (const P of Object.values(this.players)) P.stop();
+    this.src = null; this.id = 0;
+  }
+
+  /** their audio elements (paused with the page: core/game.js) */
+  els() {
+    return Object.values(this.players).map((P) => P.el).filter(Boolean);
+  }
+
+  dispose() {
+    this._quiet();
   }
 }

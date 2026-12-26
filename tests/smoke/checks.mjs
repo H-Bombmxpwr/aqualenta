@@ -259,7 +259,7 @@ export const CHECKS = [
     ok(!s.song && s.flip === 0, `out of the galleon its song stops: ${j(s)}`);
   }],
 
-  ['the aircraft carrier: on the B card; E catapults a jet off the bow, over twice the seaplane, Shift faster; lands itself back aboard; a crash puts you back on the carrier; the cameras follow', async (page) => {
+  ['the aircraft carrier: on the B card; E catapults a jet off the bow, over twice the seaplane, Shift faster; lands itself back aboard; a crash puts you back on the carrier; V trades it for the seaplane; the cameras follow', async (page) => {
     const st = () => page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special || {}, B = g.carrierDeck.base, c = g.camera.position;
       return JSON.stringify({ type: p.type, phase: S.phase, mode: S.mode, kn: +(p.forwardSpeed * 1.944).toFixed(0), lift: +(p.lift || 0).toFixed(1), flame: !!(S.flame && S.flame.visible),
         base: B ? [Math.round(B.x), Math.round(B.z)] : null, toBase: B ? Math.round(Math.hypot(B.x - p.x, B.z - p.z)) : null, cam: Math.round(Math.hypot(c.x - p.x, c.y - (p.lift || 0), c.z - p.z)), x: Math.round(p.x), z: Math.round(p.z) }); })()`).then(JSON.parse);
@@ -284,6 +284,7 @@ export const CHECKS = [
       await sleep(2500);
       const fogFar = await page.ev(`${G}.atmosphere.fogFar`);
       ok(fogFar > 1200, `aboard the carrier the fog should stand well back: ${Math.round(fogFar)} m`);
+      ok(!(await page.ev(`${G}._canFish`)), 'no fishing from a big ship, even stopped out on open water');
       // E: on the catapult, then off the bow
       await page.ev(`(${G}.action('ability'), 1)`);
       await sleep(600);
@@ -343,6 +344,17 @@ export const CHECKS = [
       await sleep(600);
       s = await st();
       ok(s.type === 'carrier' && !s.base, `a crash should put you back on the carrier: ${j(s)}`);
+      // up again, V: the seaplane, still flying, the carrier gone; and V from there never comes back to the plane
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await sleep(5500);
+      await page.ev(`(${G}.action('cycleBoat'), 1)`);
+      await sleep(600);
+      s = await st();
+      const vFly = await page.ev(`!!(${G}.abilities.special && ${G}.abilities.special.flying)`);
+      ok(s.type === 'seaplane' && vFly && s.lift > 20 && !s.base && !(await page.ev(`!!${G}.carrierDeck.base`)), `V in the air should trade the rocket plane for the seaplane, flying, the carrier gone: ${j(s)}`);
+      await page.ev(`(${G}.action('cycleBoat'), 1)`);
+      await sleep(400);
+      ok((await st()).type === 'heli', 'V from the seaplane should go to the helicopter, not back to the rocket plane');
     } finally {
       await key('keyup', 'ShiftLeft');
       await throttle(page, 0);
@@ -743,6 +755,24 @@ export const CHECKS = [
       await sleep(700);
       const fx = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copVis: F.cops.every((c) => c.b.root.parent === ${G}.scene), copSiren: !!F.copSiren, skier: !!(F.skier && F.skier.mesh.parent), carrier: !!(F.carrier && F.carrier.root.parent) }); })()`));
       ok(Math.abs(fx.flip - 3.1) < 0.01 && fx.lights > 0 && fx.siren && fx.cops === 2 && fx.copVis && fx.copSiren && fx.skier && fx.carrier, `the other boat's E (flip, siren, skier, its carrier, police after it) isn't shown: ${j(fx)}`);
+      // their police boats are solid to you too: driven into one, you're pushed off it
+      const bump = JSON.parse(await page.ev(`(() => { const g = ${G}, p = g.player, c = [...g.mp.others.values()][0].fx.cops[0].b, at = [p.x, p.z, p.heading];
+        p.place(c.x + 0.6, c.z, c.heading); const d0 = Math.hypot(p.x - c.x, p.z - c.z);
+        for (let i = 0; i < 5; i++) g.mp.step(0.016, p);
+        const d1 = Math.hypot(p.x - c.x, p.z - c.z); p.place(...at); return JSON.stringify({ d0, d1 }); })()`));
+      ok(bump.d1 > bump.d0 + 0.5, `the other player's police boat should be solid to you: ${j(bump)}`);
+      // its easter-egg song: heard here, in step with it; quiet while your own song plays, back when yours stops
+      say({ t: 'fx', fx: { m: [3, 40] } });
+      await sleep(700);
+      const song = () => page.ev(`(() => { const S = ${G}.mp.songs, P = S.players[S.id]; return JSON.stringify({ id: S.id, src: !!S.src, at: P && P.el ? Math.round(P.el.currentTime) : null }); })()`).then(JSON.parse);
+      let sg = await song();
+      ok(sg.id === 3 && sg.src, `the other player's song isn't heard: ${j(sg)}`);
+      const own = (on) => page.ev(`(() => { const m = ${G}.subMusic; if (${on}) { m._keep = [m.playing, m.el]; m.playing = true; m.el = m.el || { currentTime: 0 }; } else { [m.playing, m.el] = m._keep; } return 1; })()`);
+      await own(true); await sleep(300);
+      sg = await song();
+      ok(!sg.id && !sg.src, `with your own song playing you should hear only yours: ${j(sg)}`);
+      await own(false); await sleep(300);
+      ok((await song()).id === 3, 'once your own song stops, the other player\'s should come back');
       say({ t: 'fx', fx: {} });
       await sleep(500);
       const fx0 = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copSiren: !!F.copSiren, skier: !!F.skier, carrier: !!F.carrier }); })()`));
