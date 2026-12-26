@@ -76,13 +76,13 @@ export const actionsMethods = {
         break;
       case 'party': {
         // hidden: a card of the hidden boats (L again closes it): 1 the party yacht, 2 the ocean liner, 4 the black galleon, 5 the Iron Runner (each out
-        // where it has room), 3 the yellow submarine, 6 the fishing boat and 7 the tour boat (anywhere they fit); aboard one, 8 takes you back to your boat. Never announced.
+        // where it has room), 3 the yellow submarine, 6 the fishing boat, 7 the tour boat, 8 the lifeboat and 9 the steamboat (anywhere they fit); aboard one, 0 takes you back to your boat. Never announced.
         if (!this.started) break;
         if (this.ui.shipPickOpen) { this.ui.closeShipPick(); break; }
         const p = this.player, up = p.lift > 2, under = p.submerged, home = PLAYER_BOATS[this.homeBoat];
         const big = (t) => (up ? 'land first' : under ? 'surface first' : this.roomFor(t) ? '' : 'no room here');
-        const small = (t) => t === 'yellowsub' || t === 'sharkboat' || t === 'tourboat'; // (go anywhere they fit)
-        const ships = ['yacht', 'liner', 'yellowsub', 'galleon', 'iron', 'sharkboat', 'tourboat'].map((t) => {
+        const small = (t) => ['yellowsub', 'sharkboat', 'tourboat', 'lifeboat', 'steamboat'].includes(t); // (go anywhere they fit)
+        const ships = ['yacht', 'liner', 'yellowsub', 'galleon', 'iron', 'sharkboat', 'tourboat', 'lifeboat', 'steamboat'].map((t) => {
           const why = t === p.type ? '' : small(t) ? (up ? 'land first' : this.boatFits(t) ? '' : 'no room here') : big(t);
           return { type: t, name: PLAYER_BOATS[t].name, cur: t === p.type, ok: !why, why };
         });
@@ -93,7 +93,7 @@ export const actionsMethods = {
           if (this._bigShip(t) && t === 'liner') this.crashMusic.preload();
           else if (t === 'iron' && this._bigShip(t)) this.ironMusic.preload();
         }, { title: 'Hidden boats', key: 'L' });
-        this.subMusic.preload(); this.pirateMusic.preload(); // (their songs load while you choose)
+        this.subMusic.preload(); this.pirateMusic.preload(); this.steamMusic.preload(); // (their songs load while you choose)
         break;
       }
       case 'cycleBoat': {

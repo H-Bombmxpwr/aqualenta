@@ -642,6 +642,60 @@ export class AudioEngine {
     if (at) this._cap('splash', 'a splash', this.space.pan(at.x, at.z), 6);
   }
 
+  /** the lifeboat's tiger, at: 'growl', 'roar', 'snarl', 'snap' (its jaws) or 'purr' */
+  tiger(kind, at = null) {
+    if (!this.ctx) return;
+    // [s long, throat's pitch from, highest, to (Hz), how fast it rattles (Hz) and how much, mouth shut / open / shut
+    // (its formant, Hz), breath, loudness, what a caption calls it]
+    const T = { growl: [2.3, 52, 60, 46, 23, 0.9, 260, 340, 240, 0.35, 0.5, 'a tiger growls'], roar: [2.6, 88, 172, 66, 31, 0.6, 320, 880, 280, 0.8, 1, 'a tiger roars'],
+      snarl: [0.75, 118, 196, 92, 37, 0.7, 520, 1000, 420, 0.8, 0.75, 'a tiger snarls'], snap: [0.16, 90, 80, 60, 40, 0.2, 900, 600, 300, 1.2, 0.5, null], purr: [2.7, 27, 31, 26, 13, 0.95, 190, 260, 180, 0.8, 0.42, 'a tiger purrs'] }[kind];
+    if (!T) return;
+    const [dur, f0, f1, f2, rattle, rough, m0, m1, m2, breath, loud, name] = T, ctx = this.ctx, t0 = ctx.currentTime + 0.01;
+    if (name) this._cap(`tiger${kind}`, name, at && this.space.pan(at.x, at.z), 2);
+    const out = ctx.createGain(), sum = ctx.createGain(), am = ctx.createGain(), curve = (p, a, b, c) => { p.setValueAtTime(a, t0); p.linearRampToValueAtTime(b, t0 + dur * 0.3); p.linearRampToValueAtTime(c, t0 + dur); };
+    out.gain.setValueAtTime(0.0001, t0); out.gain.linearRampToValueAtTime(loud, t0 + dur * 0.16); out.gain.setValueAtTime(loud, t0 + dur * 0.5); out.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    this._play(out, at, dur, { ref: kind === 'roar' ? 45 : 14, max: kind === 'roar' ? 900 : 180, bus: 'fx' });
+    const run = (n) => { n.start(t0); n.stop(t0 + dur + 0.05); return n; };
+    // the throat: two rough saws an octave apart, and breath, all shaken by the rattle
+    for (const [k, v] of [[1, 0.5], [0.5, 0.45], [1.51, 0.16]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sawtooth'; g.gain.value = v; curve(o.frequency, f0 * k, f1 * k, f2 * k);
+      run(o).connect(g).connect(sum);
+    }
+    const n = ctx.createBufferSource(), ng = ctx.createGain(); n.buffer = this.brown; n.loop = true; ng.gain.value = breath;
+    run(n).connect(ng).connect(sum);
+    am.gain.value = 1 - rough / 2;
+    const lfo = ctx.createOscillator(), depth = ctx.createGain(); depth.gain.value = rough / 2;
+    curve(lfo.frequency, rattle, rattle * 1.15, rattle * 0.8);
+    run(lfo).connect(depth).connect(am.gain);
+    sum.connect(am);
+    // the mouth, opening and closing on it: two formants over a deep chest
+    for (const [k, q, v] of [[1, 2.2, 1.5], [2.6, 3, 0.6]]) {
+      const f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = 'bandpass'; f.Q.value = q; g.gain.value = v; curve(f.frequency, m0 * k, m1 * k, m2 * k);
+      am.connect(f).connect(g).connect(out);
+    }
+    const chest = ctx.createBiquadFilter(), cg = ctx.createGain(); chest.type = 'lowpass'; chest.frequency.value = 210; cg.gain.value = 0.7;
+    am.connect(chest).connect(cg).connect(out);
+  }
+
+  /** the steamboat's whistles, at: the i-th of three, each higher and longer than the last */
+  steamWhistle(i, at = null) {
+    if (!this.ctx) return;
+    if (i === 0) this._cap('steam', 'three steam whistles', at && this.space.pan(at.x, at.z), 2);
+    const ctx = this.ctx, t0 = ctx.currentTime, dur = i === 2 ? 0.6 : 0.34, f = [523, 659, 784][i], out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t0); out.gain.linearRampToValueAtTime(0.16, t0 + 0.03); out.gain.setValueAtTime(0.16, t0 + dur - 0.1); out.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    this._play(out, at, dur, { ref: 45, max: 800, bus: 'fx' });
+    for (const [k, v] of [[1, 0.8], [2, 0.25], [3, 0.12]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      g.gain.value = v; o.frequency.setValueAtTime(f * k * 0.9, t0); o.frequency.linearRampToValueAtTime(f * k, t0 + 0.07); o.frequency.setValueAtTime(f * k, t0 + dur - 0.1); o.frequency.linearRampToValueAtTime(f * k * 0.92, t0 + dur); // (scooped up to, and falling off)
+      o.connect(g).connect(out); o.start(t0); o.stop(t0 + dur + 0.05);
+    }
+    const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(); n.buffer = this.white; bp.type = 'bandpass'; bp.frequency.value = f * 2.5; bp.Q.value = 0.8;
+    const ng = ctx.createGain(); ng.gain.value = 0.5;
+    n.connect(bp).connect(ng).connect(out); n.start(t0, Math.random()); n.stop(t0 + dur + 0.05);
+  }
+
   /** a fireboat's cannons, a steady roaring hiss, into `to`: its level, to turn up and down */
   jet(to) {
     const ctx = this.ctx, bp = ctx.createBiquadFilter(), g = ctx.createGain();

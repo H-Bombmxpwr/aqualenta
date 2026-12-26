@@ -22,6 +22,18 @@ html, body {
 
 #app, #app canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
+/* the world as an old film (easter/steamboat.js): black and white, the frame's round corners, scratches, a gentle
+   flicker (none of it moving for anyone who's asked for less motion). The panels keep their colours, to be read */
+.film-1928 #app canvas { filter: grayscale(1) contrast(1.18) brightness(1.04); }
+#film { position: absolute; inset: 0; pointer-events: none; overflow: hidden; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 88%, #000 104%); }
+#film::before { content: ''; position: absolute; inset: 0; border: 1.6vmin solid #000; border-radius: 7vmin; box-shadow: 0 0 0 7vmin #000; }
+#film i, #film b { position: absolute; top: -10%; height: 120%; width: 1px; background: rgba(255, 255, 255, 0.4); box-shadow: 21vw 0 rgba(0, 0, 0, 0.3), 37vw 0 rgba(255, 255, 255, 0.16); left: 22%; animation: film-scratch 2.3s steps(1) infinite; }
+#film b { left: 58%; background: rgba(0, 0, 0, 0.35); animation-duration: 3.7s; }
+#film::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0.02; animation: film-flicker 0.9s steps(1) infinite; }
+@keyframes film-scratch { 0% { transform: translateX(0); } 14% { transform: translateX(3vw); opacity: 0; } 35% { transform: translateX(-9vw); opacity: 1; } 41% { transform: translateX(11vw); opacity: 0.4; } 60% { opacity: 0; } 78% { transform: translateX(-4vw); opacity: 0.8; } }
+@keyframes film-flicker { 0%, 100% { opacity: 0.02; } 20% { opacity: 0.05; } 40% { opacity: 0.01; } 65% { opacity: 0.045; } 80% { opacity: 0.025; } }
+@media (prefers-reduced-motion: reduce) { #film i, #film b, #film::after { animation: none; } }
+
 .hidden { display: none !important; }
 
 .overlay {

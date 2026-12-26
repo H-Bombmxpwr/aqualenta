@@ -17,6 +17,8 @@ import { SeaHeli } from './seaHeli.js';
 import { CruiseHeli } from './cruiseHeli.js';
 import { Submarine } from './submarine.js';
 import { GalleonFlip } from '../easter/galleon.js';
+import { Tiger } from '../easter/lifeboat.js';
+import { Whistles } from '../easter/steamboat.js';
 import { CarrierLaunch } from './carrier.js';
 import { Jet } from './jet.js';
 import { OreDump } from './ironRunner.js';
@@ -27,9 +29,9 @@ import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet, rocket: Jet, iron: OreDump, barge: BargeHold, sharkboat: SharkBait, tourboat: FlareFire };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet, rocket: Jet, iron: OreDump, barge: BargeHold, sharkboat: SharkBait, tourboat: FlareFire, lifeboat: Tiger, steamboat: Whistles };
 // the hidden boats with no cinematic scene: using their E wins their trophy
-const E_TROPHY = { yellowsub: 'hidSub', galleon: 'hidGalleon' };
+const E_TROPHY = { yellowsub: 'hidSub', galleon: 'hidGalleon', steamboat: 'hidSteam' };
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -64,6 +66,8 @@ export const QUIRKS = {
   iron: { name: 'Over the side', key: 'ore', text: 'E: a hold of iron ore goes over the side, and lighter, she rides higher and runs faster: about 14 kn laden, 18 empty. With all three holds empty, E loads her again. Switch to the cinematic camera for something special. L: the hidden boats, or back to your boat.' },
   sharkboat: { name: 'Chum and barrels', key: 'chum', text: 'Out on open water, E: chum over the side, and before long a fin comes up and circles the boat. E then: the harpoon, a yellow barrel on the line, and the barrel shows where it runs until the line parts. Switch to the cinematic camera for something special. L: the hidden boats, or back to your boat.' },
   tourboat: { name: 'Flare and signal fire', key: 'flare', text: 'E: a red flare up over the boat, hanging there burning, and a smoky signal fire lit in the cockpit for half a minute; E again for another flare. Others see them both. Switch to the cinematic camera for something else.' },
+  lifeboat: { name: 'The tiger', key: 'tiger', text: 'E, in turn: the tiger roars and boats ahead scatter; the man throws it a fish; flying fish burst over the boat, a few euros’ worth landing aboard; and, going slowly, the tiger swims round you. Fed, it purrs, and in the end lies at his feet. Forgotten about, it’s grumpy again. Switch to the cinematic camera for something else.' },
+  steamboat: { name: 'Whistles', key: 'toot', text: 'E: the three whistles, one after another, and boats ahead get out of the way; she squashes down and springs clean out of the water, over wakes and small boats; and the world turns into an old black and white film, until the next E brings the colour back. Her song plays while you are aboard.' },
   barge: { name: 'Foghorn', key: 'foghorn', text: 'E: sound the foghorn and boats ahead scatter. Anything small that won’t move is simply shoved aside: it weighs 8,000 tonnes. Alongside an ore dock, E loads a hold of ore to sell.' },
   yacht: { name: 'Party', text: 'The music and the dancers come with it. L: the hidden boats, or back to your boat.' },
   galleon: { name: 'Up is down', key: 'flip', text: 'It sails as the sailboat does, only faster: across the wind, not into it, boost pulling hard with the wind behind you, and G for a quick tack. E: it rolls right over and drives on upside down, whatever the wind, masts under the water and keel to the sky, the view rolling with it; E again rolls it back. Its song plays while you are aboard. L: the hidden boats, or back to your boat.' },

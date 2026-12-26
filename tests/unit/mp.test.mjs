@@ -109,6 +109,10 @@ test('what a boat’s E shows (and a horn) reaches the others; unknown keys and 
   assert.ok(await b.none('fx'), 'a malformed fx went through');
   a.send({ t: 'ev', e: 'horn' });
   assert.equal((await b.next('ev')).e, 'horn');
+  for (const e of ['toot', 'cat-roar', 'cat-fish', 'cat-shoal', 'cat-swim']) {
+    a.send({ t: 'ev', e });
+    assert.equal((await b.next('ev')).e, e);
+  }
   a.send({ t: 'ev', e: 'boom' });
   assert.ok(await b.none('ev'), 'an unknown event went through');
   await Promise.all([a.close(), b.close()]);

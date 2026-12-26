@@ -22,6 +22,8 @@ import { modelIronRunner, IRON, ironGlow } from './ironRunner.js';
 import { modelFishingBoat, FISHING } from './fishingBoat.js';
 import { modelTourBoat, TOUR } from './tourBoat.js';
 import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
+import { modelLifeboat, LIFEBOAT } from '../easter/lifeboat.js';
+import { modelSteamboat, STEAMBOAT } from '../easter/steamboat.js';
 import { modelCarrier, CARRIER, carrierGlow } from './carrierModel.js';
 import { modelRocketPlane, modelJet, JET } from './jet.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
@@ -409,6 +411,34 @@ PLAYER_BOATS.tourboat = {
   pitchHz: 0.7, rollHz: 0.8, damp: 0.42, trim: 0.5, bank: 0.5,
   wake: { life: 10, spread: 0.3, scale: 1.4, churn: 0.6 },
   engineSound: { pitch: 0.65, tone: 0.5, gain: 1.2, rumble: 0.6 },
+};
+// a hidden boat (L, then 8): the lifeboat, with a tiger in it (easter/lifeboat.js); its cinematic camera offers what
+// became of the two of them (easter/lifeboatScene.js)
+PLAYER_BOATS.lifeboat = {
+  name: 'Lifeboat',
+  blurb: '',
+  noFigurehead: true, // (one big cat aboard is plenty)
+  model: (b) => modelLifeboat(b),
+  // ~8 kn: rowed, by a man with every reason to
+  thrust: 1.5, linDrag: 0.05, quadDrag: dragFor(4.2, 1.5, 0.05), latDrag: 1.6, turn: 0.75, response: 1.6,
+  hull: hullPts(LIFEBOAT.L / 2, LIFEBOAT.beam / 2), halfBeam: LIFEBOAT.beam / 2, length: LIFEBOAT.L, camDist: 11, camHeight: 4.6, build: 0.9,
+  hidden: true, noEngine: true,
+  pitchHz: 0.75, rollHz: 0.8, damp: 0.35, trim: 0.3, bank: 0.4,
+  wake: { life: 8, spread: 0.3, scale: 1, churn: 0.3 },
+};
+// a hidden boat (L, then 9): the cartoon steamboat, with her song (easter/steamboat.js)
+PLAYER_BOATS.steamboat = {
+  lampMode: 'roof', // (the searchlight on the wheelhouse roof, among the whistles)
+  name: 'Steamboat',
+  blurb: '',
+  model: (b) => modelSteamboat(b),
+  // ~12 kn, paddles thrashing
+  thrust: 1.6, linDrag: 0.03, quadDrag: dragFor(6.2, 1.6, 0.03), latDrag: 1.4, turn: 0.5, response: 1.2,
+  hull: boxPts(STEAMBOAT.L / 2, 3.3), halfBeam: 3.3, length: STEAMBOAT.L, camDist: 21, camHeight: 8, build: 1.2, // (3.3 m: out to her paddle boxes)
+  hidden: true,
+  pitchHz: 0.6, rollHz: 0.7, damp: 0.42, trim: 0.5, bank: 0.5,
+  wake: { life: 12, spread: 0.32, scale: 1.8, churn: 0.9 },
+  engineSound: { pitch: 0.4, tone: 0.35, gain: 0.7, rumble: 0.7 }, // (low: her song's the thing)
 };
 /** the big ships B cycles through on a lake */
 export const BIG_SHIPS = ['barge', 'garbage', 'cruise', 'military', 'carrier'];

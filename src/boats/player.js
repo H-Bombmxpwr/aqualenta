@@ -169,6 +169,9 @@ export class PlayerBoat {
     this.partyFocus = info.partyFocus || null;
     this.roofFocus = info.roofFocus || null;
     if (this.crew) this.tilt.add(this.crew);
+    // what moves aboard, with a mind of its own (the lifeboat's tiger, the steamboat's captain and wheels: easter/)
+    this.parts = info.parts ? info.parts(this.material) : null;
+    if (this.parts) this.tilt.add(this.parts);
     // sail rig: boom + mainsail and jib on their own pivots, plus a masthead pennant
     this.main = this.jib = this.windex = null;
     if (info.sail) {
@@ -730,6 +733,7 @@ export class PlayerBoat {
       this.tilt.rotation.x -= k * 0.5 * Math.min(1, 12 / L); this.tilt.rotation.z += k * 0.35;
     }
     if (this.crew) danceCrew(this.crew, this.time);
+    if (this.parts) this.parts.userData.update(dt, this);
     if (this.decor) this.decor.userData.update(dt, this.speed);
     if (this.prop) {
       // the propeller spins up with the engine; past a point it's just a blur

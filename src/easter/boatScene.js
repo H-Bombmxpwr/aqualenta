@@ -6,7 +6,7 @@
 // In a shared world everyone else sees it too: the scene's `fx` (where it is and how far in) goes out with your
 // boat's extras (net/fx.js), and their game plays a copy of it there, watching (no camera, player, toasts or song
 // of its own: the song is already heard through SongMix), in step with yours.
-// A scene class extends this and gives: type (the boat), music (the game's PartyMusic for it), cardHtml (the
+// A scene class extends this and gives: type (the boat), music (the game's PartyMusic for it, if it has a song), cardHtml (the
 // offer), plan() (where it plays, from your boat: a pose [x, z, heading, side], or null with no room here),
 // build(pose), play(t, dt), shot(t) (the camera: [tx, ty, tz, lx, ly, lz, phase, lock], a new phase being a cut,
 // lock holding it there unsmoothed), end() (take it all away; where to put you back: [x, z, heading]); and END (s),
@@ -154,7 +154,7 @@ export class BoatScene {
     p.root.visible = false;
     if (g.autopilot.enabled) { g.autopilot.disable(); g.ui.setAutopilot(false); }
     g.music.duck(0); g.score.duck(0);
-    this.music.start(); this.music.setLevel(0.9);
+    this.music?.start(); this.music?.setLevel(0.9);
     this.t = this.T0; this.camSet = false; this.phase = -1;
   }
 
@@ -175,7 +175,7 @@ export class BoatScene {
     const p = this.g.player, [x, z, h] = this.at || this.pose;
     p.x = x; p.z = z; p.heading = h;
     p.px = p.rx = p.x; p.pz = p.rz = p.z; p.ph = p.rh = p.heading; p.vx = p.vz = 0; p.throttle = 0;
-    this.music.update(dt);
+    this.music?.update(dt);
     if (this.t >= this.END) this.finish(true);
   }
 
@@ -209,7 +209,7 @@ export class BoatScene {
     this.active = false;
     const [x, z, h] = this.end();
     p.root.visible = true;
-    this.music.stop();
+    this.music?.stop();
     if (this.extras) { this.extras(); this.extras = null; }
     g.music.duck(1); g.score.duck(1);
     const st = this.saved;

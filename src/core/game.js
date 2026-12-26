@@ -59,6 +59,7 @@ import { IronStorm } from '../easter/ironStorm.js';
 import { CastawayScene, IsleView } from '../easter/castaway.js';
 import { Keepsake } from '../easter/boatScene.js';
 import { SharkAttack } from '../easter/sharkAttack.js';
+import { LifeboatScene } from '../easter/lifeboatScene.js';
 import { FunnelSmoke } from '../boats/funnelSmoke.js';
 import { Fishing } from '../missions/fishing.js';
 import { Wildlife } from '../life/wildlife.js';
@@ -174,6 +175,7 @@ export class Game {
     this.pirateMusic = new PartyMusic(this.audio, { clip: '/easter/boat-pirate.mp3', startAt: 5 }); // (the black galleon's, from 5 s in)
     // the liner's movie scene: public/easter/boat-crash.mp3, from 3:23 in
     this.crashMusic = new PartyMusic(this.audio, { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false });
+    this.steamMusic = new PartyMusic(this.audio, { clip: '/easter/boat-steamboat.mp3' }); // (the steamboat's)
     this.ironMusic = new PartyMusic(this.audio, { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false }); // (the Iron Runner's scene)
     this.jawsMusic = new PartyMusic(this.audio, { clip: '/easter/boat-jaws.mp3', startAt: 25, loop: false }); // (the fishing boat's scene, from 25 s in)
     this.minnowMusic = new PartyMusic(this.audio, { clip: '/easter/boat-minnow.mp3', startAt: 21, loop: false }); // (the tour boat's scene, from 21 s in)
@@ -513,7 +515,8 @@ export class Game {
     this.castScene = new CastawayScene(this); // the tour boat's castaway island (cinematic camera, aboard it)
     this.castaway = new Keepsake(this, 'castaway', IsleView); // the island and wreck it leaves, kept for this world until it plays again
     this.iceberg = new Keepsake(this, 'iceberg', BergView); // and the iceberg the liner's scene leaves, the same way
-    this.scenes = [this.voyage, this.ironStorm, this.sharkScene, this.castScene]; // (each: type, offer, hideOffer, update, camera, finish, backToChase)
+    this.tigerScene = new LifeboatScene(this); // the lifeboat's tiger and its man (cinematic camera, aboard it)
+    this.scenes = [this.voyage, this.ironStorm, this.sharkScene, this.castScene, this.tigerScene]; // (each: type, offer, hideOffer, update, camera, finish, backToChase)
     this.abilities = new Abilities(this);
     this.carrierDeck = new CarrierDeck(this); // (the carrier left behind while you fly its fighter)
     this.fortress = new FortressLife(this); // (the sea fortress near you: its flights, flag and lights, and the rocket plane's flight line)
@@ -1082,7 +1085,7 @@ export class Game {
       this._hiddenAt = 0;
       return;
     }
-    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.crashMusic.el, this.ironMusic.el, this.jawsMusic.el, this.minnowMusic.el, ...this.mp.songs.els()].filter(Boolean);
+    const els = [this.music.el, this.partyMusic.el, this.subMusic.el, this.pirateMusic.el, this.steamMusic.el, this.crashMusic.el, this.ironMusic.el, this.jawsMusic.el, this.minnowMusic.el, ...this.mp.songs.els()].filter(Boolean);
     if (hidden) {
       const p = this.player;
       if (p && !(p.lift > 2)) { // (a seaplane in the air keeps flying: stopping dead would drop it)

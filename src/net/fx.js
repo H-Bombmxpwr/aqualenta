@@ -15,7 +15,7 @@
 //   t  playing at an attraction (attractions/): [which, its moving part's x, y, z, yaw, pitch, roll, its sounds so far]
 //   u  the shipyard gun's targets: how far along its lane each of the four is, which are knocked down, which go left (bits)
 //   w  the fishing boat's shark: [x, z, heading, depth], and its barrel's [x, z] once harpooned
-//   q  a cinematic scene playing (easter/boatScene.js): [scene (1 liner, 2 Iron Runner, 3 fishing boat), x, z, heading,
+//   q  a cinematic scene playing (easter/boatScene.js): [scene (its place in game.scenes, from 1), x, z, heading,
 //      side, seconds in]; everyone near plays a copy of it there, in step, their boat hidden meanwhile
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
@@ -104,7 +104,10 @@ export class RemoteFx {
   update(dt, cam) {
     const r = this.r, B = r.boat, f = this.fx;
     this.t += dt;
-    if (B !== this.boat) { this._clearBoat(); this.boat = B; }
+    if (B !== this.boat) {
+      this._clearBoat(); this.boat = B;
+      if (B?.parts) Object.assign(B.parts.userData.crew, { g: this.g, at: r }); // (their tiger, or their steam: heard and seen from their boat)
+    }
     const d = Math.hypot(cam.x - r.x, cam.z - r.z), near = d < SEE;
     B.flip = f.f || 0;
     if (B.cargo) B.cargo.visible = f.c !== 0;
@@ -362,6 +365,8 @@ export class RemoteFx {
   event(e, cam) {
     const d = Math.hypot(cam.x - this.r.x, cam.z - this.r.z);
     if (d > 1500) return;
+    // (what goes on aboard the lifeboat and the steamboat, seen and heard: easter/)
+    if (e === 'toot' || e.startsWith('cat-')) { this.r.boat?.parts?.userData.crew.start(e.slice(4)); return; }
     if (e === 'splash') this.g.audio.splash(0, this.r); else if (e === 'horn' || e === 'fog') this.g.audio.horn(e === 'fog', this.r);
   }
 
@@ -396,12 +401,13 @@ const SONGS = {
   6: { clip: '/easter/boat-jaws.mp3', startAt: 25, loop: false },
   7: { clip: '/easter/boat-minnow.mp3', startAt: 21, loop: false },
   5: { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false },
+  8: { clip: '/easter/boat-steamboat.mp3' },
 };
 const SONG_HEAR = 350; // m: past this another player's song isn't heard
 
 /** your own song playing, if any: [its number, its PartyMusic] */
 function ownSong(g) {
-  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic], [5, g.ironMusic], [6, g.jawsMusic], [7, g.minnowMusic]]) if (m && m.playing && m.el) return [id, m];
+  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic], [5, g.ironMusic], [6, g.jawsMusic], [7, g.minnowMusic], [8, g.steamMusic]]) if (m && m.playing && m.el) return [id, m];
   return null;
 }
 

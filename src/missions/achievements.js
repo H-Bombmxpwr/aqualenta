@@ -64,6 +64,8 @@ export const TROPHIES = [
   { id: 'hidIron', name: '???', real: 'Carico di ferro', text: 'Some boats aren’t on the list…', realText: 'Ride out the Iron Runner’s last storm (the cinematic camera)', tier: 'gold', icon: 'crate', secret: true },
   { id: 'hidShark', name: '???', real: 'Una barca più grande', text: 'Some boats aren’t on the list…', realText: 'Go after the shark in the fishing boat (the cinematic camera)', tier: 'gold', icon: 'fish', secret: true },
   { id: 'hidTour', name: '???', real: 'Gita di tre ore', text: 'Some boats aren’t on the list…', realText: 'Take the tour boat on its three-hour tour (the cinematic camera)', tier: 'gold', icon: 'map', secret: true },
+  { id: 'hidLife', name: '???', real: 'Compagni di viaggio', text: 'Some boats aren’t on the list…', realText: 'Make friends with the tiger in the lifeboat (the cinematic camera)', tier: 'gold', icon: 'oar', secret: true },
+  { id: 'hidSteam', name: '???', real: 'Tre fischi', text: 'Some boats aren’t on the list…', realText: 'Toot the steamboat’s three whistles', tier: 'gold', icon: 'bell', secret: true },
 ];
 
 export class Achievements {

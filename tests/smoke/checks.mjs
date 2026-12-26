@@ -224,7 +224,7 @@ export const CHECKS = [
     await page.ev(`(${G}.setBoat('dinghy'), 1)`);
     await page.ev(`(${G}.action('party'), 1)`);
     let c = await card();
-    ok(c.open && c.title === 'Hidden boats' && c.b.length === 7 && /Yacht/.test(c.b[0]) && /Ocean liner/.test(c.b[1]) && /A submarine that is yellow/.test(c.b[2]) && /Black galleon/.test(c.b[3]) && /Iron Runner/.test(c.b[4]) && /Fishing boat/.test(c.b[5]) && /Tour boat/.test(c.b[6]), `L should open the hidden boats: ${j(c)}`);
+    ok(c.open && c.title === 'Hidden boats' && c.b.length === 9 && /Yacht/.test(c.b[0]) && /Ocean liner/.test(c.b[1]) && /A submarine that is yellow/.test(c.b[2]) && /Black galleon/.test(c.b[3]) && /Iron Runner/.test(c.b[4]) && /Fishing boat/.test(c.b[5]) && /Tour boat/.test(c.b[6]) && /Lifeboat/.test(c.b[7]) && /Steamboat/.test(c.b[8]), `L should open the hidden boats: ${j(c)}`);
     await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit3' })), 1)`);
     await sleep(600);
     let s = await st();
@@ -232,7 +232,7 @@ export const CHECKS = [
     // aboard it, the card offers the way back; L again closes it
     await page.ev(`(${G}.action('party'), 1)`);
     c = await card();
-    ok(c.b.length === 8 && /Back to the/.test(c.b[7]) && /aboard/.test(c.b[2]), `aboard a hidden boat, the card should offer the way back: ${j(c)}`);
+    ok(c.b.length === 10 && /^0 Back to the/.test(c.b[9]) && /aboard/.test(c.b[2]), `aboard a hidden boat, the card should offer the way back: ${j(c)}`);
     await page.ev(`(${G}.action('party'), 1)`);
     ok(!(await card()).open, 'L again should close the card');
     // E, E: periscope depth, then deep, as the other subs; V down there swaps to a small sub, still under
@@ -409,6 +409,86 @@ export const CHECKS = [
     ok(s.active && !s.isle && !s.saved && !s.i && s.solid === solid0, `playing it again should take the old island away: ${j(s)}`);
     await page.waitFor(async () => !(await st()).active, 30000, 'the second tour to end');
     await page.ev(`(localStorage.removeItem(${G}.castaway.key), ${G}.castaway.clear(), ${G}.setCamera('chase'), 1)`);
+    await reset(page);
+  }],
+
+  ['L then 8: the lifeboat; E has the tiger roar, take a fish, snap at flying fish and swim, in turn; the cinematic camera offers what became of the two of them, with no song, and 0 or its end puts you back in your own boat', async (page) => {
+    const st = () => page.ev(`(async () => { const { localFx } = await import('/src/net/fx.js'); const g = ${G}, p = g.player, C = p.parts && p.parts.userData.crew, sc = g.tigerScene;
+      return JSON.stringify({ type: p.type, act: C && C.act, love: C && +C.love.toFixed(2), msg: g.abilities.special && g.abilities.special.msg, active: sc.active, q: localFx(g).q || null, shown: p.root.visible, left: !!(sc.root && sc.root.parent), songs: [g.partyMusic, g.subMusic, g.pirateMusic, g.steamMusic, g.crashMusic, g.ironMusic, g.jawsMusic, g.minnowMusic].some((m) => m.playing) }); })()`).then(JSON.parse);
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.weather.setMode('clear'), ${G}.setBoat('dinghy'), 1)`);
+    await toOpenWater(page, 60);
+    await page.ev(`(${G}.action('party'), 1)`);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit8' })), 1)`);
+    await sleep(1000);
+    let s = await st();
+    ok(s.type === 'lifeboat' && !s.songs && !s.act && /roars/.test(s.msg), `8 should give the lifeboat, with no song: ${j(s)}`);
+    // (every kind of noise it makes, played)
+    await page.ev(`(['growl', 'roar', 'snarl', 'snap', 'purr'].forEach((k) => ${G}.audio.tiger(k)), 1)`);
+    const purse = await page.ev(`${G}.jobs.money`);
+    for (const [act, next] of [['roar', /fish/], ['fish', /[Ff]lying/], ['shoal', /swim/], ['swim', /roars/]]) {
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await sleep(300);
+      s = await st();
+      ok(s.act === act, `E should have it ${act}: ${j(s)}`);
+      await page.waitFor(async () => !(await st()).act, 40000, `the ${act} to be over`);
+      s = await st();
+      ok(next.test(s.msg), `after ${act}, the prompt should say what E does next: ${j(s)}`);
+      if (act === 'fish') ok(s.love > 0.9, `a fish should sweeten the tiger: ${j(s)}`);
+    }
+    ok(await page.ev(`${G}.jobs.money`) > purse, 'flying fish aboard should be worth a few euros');
+    await page.ev(`(${G}.action('party'), 1)`);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit0' })), 1)`);
+    await sleep(600);
+    ok((await st()).type === 'dinghy', `0 aboard a hidden boat should put you back in your own: ${j(await st())}`);
+    await page.ev(`(${G}.setBoat('lifeboat'), 1)`);
+    await sleep(600);
+    await page.ev(`(${G}.setCamera('cinematic'), 1)`);
+    await sleep(400);
+    const card = await page.ev(`document.getElementById('voyage').innerText`);
+    ok(/Lift the tarpaulin/.test(card), `the cinematic camera aboard should offer the scene: ${j(card)}`);
+    await page.ev(`(document.querySelector('#voyage button[data-v=yes]').click(), 1)`);
+    await sleep(2000);
+    s = await st();
+    ok(s.active && !s.songs && !s.shown && s.q && s.q[0] === 5, `the scene should play, shared, with no song: ${j(s)}`);
+    await page.waitFor(async () => !(await st()).active, 90000, 'the two of them to make friends');
+    ok(await page.ev(`!!${G}.achievements.got.hidLife`), 'the scene seen through should win its trophy');
+    s = await st();
+    ok(s.type === 'dinghy' && s.shown && !s.left, `after it, back in your own boat, the scene cleared away: ${j(s)}`);
+    await page.ev(`(${G}.setCamera('chase'), 1)`);
+    await reset(page);
+  }],
+
+  ['L then 9: the steamboat, her song on; E toots, springs her into the air and turns the world to an old film; E again, or leaving her, brings the colour back', async (page) => {
+    const st = () => page.ev(`JSON.stringify((() => { const g = ${G}, p = g.player; return { type: p.type, song: g.steamMusic.playing, film: document.body.classList.contains('film-1928'), reel: document.querySelectorAll('#film').length, grey: getComputedStyle(document.querySelector('#app canvas')).filter, squash: +p.tilt.scale.y.toFixed(2), act: p.parts && p.parts.userData.crew.act }; })())`).then(JSON.parse);
+    await teleport(page, 'lake');
+    await page.ev(`(${G}.setBoat('dinghy'), 1)`);
+    await toOpenWater(page, 60);
+    await page.ev(`(${G}.action('party'), 1)`);
+    await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit9' })), 1)`);
+    await sleep(1000);
+    let s = await st();
+    ok(s.type === 'steamboat' && s.song && !s.film, `9 should give the steamboat, her song on: ${j(s)}`);
+    ok(await page.ev(`${G}.funnelSmoke.puffs.some((q) => q.visible && q.material.color.getHex() === 0xffffff)`), 'steam should come from her funnels');
+    await page.ev(`(window.__top = 0, window.__low = 1, window.__iv = setInterval(() => { const p = ${G}.player; window.__top = Math.max(window.__top, p.air || 0); window.__low = Math.min(window.__low, p.tilt.scale.y); }, 15), 1)`);
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await page.waitFor(async () => !(await st()).act, 20000, 'the whistles to be over');
+    const m = await page.ev(`(clearInterval(window.__iv), JSON.stringify([window.__top, window.__low]))`).then(JSON.parse);
+    s = await st();
+    ok(m[0] > 0.7 && m[1] < 0.85, `she should squash down and spring out of the water: ${j(m)}`);
+    ok(s.film && s.reel === 1 && /grayscale/.test(s.grey) && s.song, `the world should be an old film: ${j(s)}`);
+    ok(await page.ev(`!!${G}.achievements.got.hidSteam`), 'the whistles should win their trophy');
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await page.waitFor(async () => !(await st()).act, 20000, 'the second whistles to be over');
+    s = await st();
+    ok(!s.film && s.reel === 0 && !/grayscale/.test(s.grey), `E again should bring the colour back: ${j(s)}`);
+    // leaving her with the film on: it goes too, and her song
+    await page.ev(`(${G}.action('ability'), 1)`);
+    await page.waitFor(async () => (await st()).film, 20000, 'the film again');
+    await page.ev(`(${G}.setBoat('dinghy'), 1)`);
+    await sleep(500);
+    s = await st();
+    ok(!s.film && s.reel === 0 && !s.song && s.squash === 1, `out of her, colour, no song and a boat of the right shape: ${j(s)}`);
     await reset(page);
   }],
 

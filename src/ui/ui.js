@@ -310,14 +310,14 @@ export class UI {
   openShipPick(ships, pick, { title = 'Big ships · open water', key = 'B' } = {}) {
     const el = $('ship-pick'), row = el.querySelector('.sp-row');
     el.querySelector('small').textContent = title;
-    el.querySelector('p').innerHTML = `<kbd>1</kbd>–<kbd>${ships.length}</kbd> or click · <kbd>${key}</kbd> or <kbd>Esc</kbd> to close`;
-    row.innerHTML = ships.map((s, i) => `<button data-v="${s.type}"${s.ok ? '' : ' disabled'} class="${s.cur ? 'on' : ''}"><kbd class="desktop-only">${i + 1}</kbd> ${s.name}<em>${s.cur ? 'aboard' : s.ok ? '' : s.why || 'no room here'}</em></button>`).join('');
+    el.querySelector('p').innerHTML = `<kbd>1</kbd>–<kbd>${ships.length % 10}</kbd> or click · <kbd>${key}</kbd> or <kbd>Esc</kbd> to close`;
+    row.innerHTML = ships.map((s, i) => `<button data-v="${s.type}"${s.ok ? '' : ' disabled'} class="${s.cur ? 'on' : ''}"><kbd class="desktop-only">${(i + 1) % 10}</kbd> ${s.name}<em>${s.cur ? 'aboard' : s.ok ? '' : s.why || 'no room here'}</em></button>`).join('');
     const choose = (s) => { if (s && s.ok && !s.cur) { this.closeShipPick(); pick(s.type); } };
     row.querySelectorAll('button').forEach((b, i) => this._press(b, () => choose(ships[i])));
-    // while it's up, 1-4 choose (Esc, the menu key, closes it: game/actions.js)
+    // while it's up, 1-9 choose, and 0 a tenth (Esc, the menu key, closes it: game/actions.js)
     this._shipKeys = (e) => {
-      const n = /^Digit([1-9])$/.exec(e.code);
-      if (n) { e.preventDefault(); e.stopImmediatePropagation(); choose(ships[Number(n[1]) - 1]); }
+      const n = /^Digit([0-9])$/.exec(e.code);
+      if (n) { e.preventDefault(); e.stopImmediatePropagation(); choose(ships[(Number(n[1]) + 9) % 10]); }
     };
     window.addEventListener('keydown', this._shipKeys, true);
     el.classList.remove('hidden');

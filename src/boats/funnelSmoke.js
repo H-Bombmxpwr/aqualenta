@@ -51,20 +51,28 @@ export class FunnelSmoke {
     this.acc += rate * dt;
     while (this.acc >= 1) {
       this.acc -= 1;
-      for (const f of funnels) {
-        const s = this.puffs[this.next];
-        this.next = (this.next + 1) % MAX;
-        _v.set(f[0] + (Math.random() - 0.5) * 2, f[1], f[2] + (Math.random() - 0.5) * 2).applyMatrix4(obj.matrixWorld);
-        s.position.copy(_v);
-        const u = s.userData;
-        u.age = 0;
-        u.size = (3 + Math.random() * 2) * scale;
-        // it leaves the funnel at the ship's speed and loses it to the air
-        u.vx = vx * 0.6 + (Math.random() - 0.5) * 1.5;
-        u.vz = vz * 0.6 + (Math.random() - 0.5) * 1.5;
-        u.vy = 3 + Math.random() * 2;
-        s.visible = true;
-      }
+      for (const f of funnels) this.puff(obj, f, 1, vx, vz, scale);
+    }
+  }
+
+  /** n puffs at once from one place on the ship: smoke, or steam (white, and thicker) */
+  puff(obj, f, n, vx, vz, scale, steam = false) {
+    const wide = 2 * Math.min(1, scale);
+    while (n-- > 0) {
+      const s = this.puffs[this.next];
+      this.next = (this.next + 1) % MAX;
+      _v.set(f[0] + (Math.random() - 0.5) * wide, f[1], f[2] + (Math.random() - 0.5) * wide).applyMatrix4(obj.matrixWorld);
+      s.position.copy(_v);
+      s.material.color.set(steam ? 0xffffff : 0x4a4745);
+      const u = s.userData;
+      u.thick = steam ? 1 : 0.55;
+      u.age = 0;
+      u.size = (3 + Math.random() * 2) * scale;
+      // it leaves the funnel at the ship's speed and loses it to the air
+      u.vx = vx * 0.6 + (Math.random() - 0.5) * 1.5;
+      u.vz = vz * 0.6 + (Math.random() - 0.5) * 1.5;
+      u.vy = 3 + Math.random() * 2;
+      s.visible = true;
     }
   }
 
@@ -81,7 +89,7 @@ export class FunnelSmoke {
       s.position.y += u.vy * dt;
       s.position.z += u.vz * dt;
       s.scale.setScalar(u.size * (1 + f * 4));
-      s.material.opacity = 0.55 * (f < 0.08 ? f / 0.08 : 1 - (f - 0.08) / 0.92);
+      s.material.opacity = u.thick * (f < 0.08 ? f / 0.08 : 1 - (f - 0.08) / 0.92);
     }
   }
 }
