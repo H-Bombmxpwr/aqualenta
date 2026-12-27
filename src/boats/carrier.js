@@ -8,6 +8,7 @@ import { PlayerBoat } from './player.js';
 import { sdfWorld } from '../world/layout.js';
 import { CARRIER, DECK_OUTLINE, carrierMovers, inPoly } from './carrierModel.js';
 import { PLANES } from './jet.js';
+import { CAT } from './catapult.js';
 
 const FAR = 4000; // m: a carrier further than this from a crash is moved to you
 const ROOM = 52; // m of water the carrier needs either side of its keel (the flight deck overhangs to 46)
@@ -112,12 +113,12 @@ export class CarrierDeck {
     this._put(p.x, p.z, h);
     g._jetLaunch = { deckY: CARRIER.deckY, heading: h };
     g.setBoat('jet');
-    const [x, z] = this.base.world(CARRIER.cat.x, CARRIER.cat.z0);
+    const [x, z] = this.base.world(CARRIER.cat.x, CARRIER.cat.z0 - CAT.BACK); // (it rolls up the last bit to the shuttle)
     p.place(x, z, h);
     p.lift = CARRIER.deckY;
     p.updateVisual(0);
     g.rig.snap(p);
-    g.ui.toast('On the catapult…', 1600);
+    g.ui.toast('On to the catapult… E again launches at once', 2600);
   }
 
   /** the carrier ahead of a jet, its landing deck lined up with the way it flies (a guided landing: dead ahead on
@@ -210,7 +211,7 @@ export class CarrierLaunch {
     g.carrierDeck.launch(p);
   }
 
-  update(dt) { this.movers.update(dt); }
+  update(dt, p) { this.movers.update(dt, p.steer); }
 
   dispose() { this.movers.dispose(); }
 }

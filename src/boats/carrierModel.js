@@ -9,7 +9,9 @@ import { hull } from './models.js';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { WINDOW_GLOW } from '../environment/nightLights.js';
 import { modelLightning, JET } from './jet.js';
-import { modelHeli, modelRotor, ROTOR } from './cruiseHeli.js';
+import { DeckGear } from './catapult.js';
+import { BridgeWatch } from './carrierBridge.js';
+import { modelMilitaryHeli, modelBlades, modelTailRotor, MILITARY, LIVERY } from './militaryHeli.js';
 
 const DECK = 21; // m: the flight deck above the waterline
 const ANG = (9 * Math.PI) / 180; // the landing deck, angled to port
@@ -54,6 +56,7 @@ let WINS = null, glowGeo = null;
 
 // along the landing line: a point s m from the stern end, o m to its right (starboard)
 const LAND = (s, o = 0) => [P0[0] + Math.sin(ANG) * s - Math.cos(ANG) * o, P0[1] + Math.cos(ANG) * s + Math.sin(ANG) * o];
+const WIRES = [57, 67, 77, 87].map((s) => [LAND(s, -13), LAND(s, 13)]); // the arrestor wires' two ends
 
 export function modelCarrier(b) {
   const L = CARRIER.L, HB = CARRIER.beam / 2;
@@ -107,11 +110,7 @@ export function modelCarrier(b) {
   for (const o of [-12, 12]) { const [x, z] = LAND(118, o); markOn(x, z, ld[0], ld[1], 112, 0.3, white); }
   for (let s = 10; s < 225; s += 9) { const [x, z] = LAND(s); markOn(x, z, ld[0], ld[1], 2.2, 0.25, white); }
   for (let s = 30, k = 0; s < 215; s += 5, k++) { const [x, z] = LAND(s, -15); markOn(x, z, ld[0], ld[1], 2.5, 0.25, k % 2 ? white : red); }
-  for (const s of [57, 67, 77, 87]) {
-    const [x, z] = LAND(s);
-    b.obox(x, z, Math.cos(ANG), -Math.sin(ANG), 13, 0.06, DECK, DECK + 0.14, steel); // a wire across the deck
-    for (const sg of [-1, 1]) { const [wx, wz] = LAND(s, sg * 13); b.box(wx - 0.4, DECK, wz - 0.4, wx + 0.4, DECK + 0.45, wz + 0.4, dark); }
-  }
+  for (const ends of WIRES) for (const [wx, wz] of ends) b.box(wx - 0.4, DECK, wz - 0.4, wx + 0.4, DECK + 0.45, wz + 0.4, dark); // (the wires themselves move: catapult.js)
   { const [x, z] = LAND(78); b.obox(x, z, ld[0], ld[1], 14, 5, DECK, DECK + 0.03, shade(deckC, 0.85)); } // tyre-blackened touchdown zone
   // the landing light on the port edge: a lens box with an amber ball and green datum bars
   {
@@ -125,15 +124,12 @@ export function modelCarrier(b) {
     b.box(cx - 0.35, DECK, CARRIER.cat.z0, cx + 0.35, DECK + 0.05, CARRIER.cat.z1, black);
     for (let z = CARRIER.cat.z0; z < CARRIER.cat.z1; z += 6) for (const sg of [-1, 1]) b.box(cx + sg * 3 - 0.15, DECK, z, cx + sg * 3 + 0.15, DECK + 0.04, z + 3, yellow);
   }
-  // the jet-blast deflectors: raised behind catapult two (a jet waits on it), lying flat behind yours (where the
-  // chase camera looks past it at your jet on the catapult)
-  const jbd = (cx, up) => {
-    const z0 = CARRIER.cat.z0 - 6, y1 = up ? 3.2 : 0.12, z1 = up ? z0 - 2.6 : z0 - 4.2;
+  // the blast shield raised behind catapult two, where a jet waits (your catapult's own goes up and down: catapult.js)
+  {
+    const cx = 10, z0 = CARRIER.cat.z0 - 6, y1 = 3.2, z1 = z0 - 2.6;
     b.quad([cx - 5, DECK + 0.02, z0], [cx + 5, DECK + 0.02, z0], [cx + 5, DECK + y1, z1], [cx - 5, DECK + y1, z1], steel, [0, 0.6, -1]);
     b.quad([cx - 5, DECK + 0.02, z0], [cx + 5, DECK + 0.02, z0], [cx + 5, DECK + y1, z1], [cx - 5, DECK + y1, z1], dgrey, [0, -0.6, 1]);
-  };
-  jbd(CARRIER.cat.x, false);
-  jbd(10, true);
+  }
   // the deck's edge lines and the safety nets' rails
   for (let i = 0; i < N; i++) {
     const [ax, az] = O[i], [cx, cz] = O[(i + 1) % N], l = Math.hypot(cx - ax, cz - az);
@@ -159,11 +155,7 @@ export function modelCarrier(b) {
   }
   for (let k = 0; k <= 5; k++) { const x = BX0 + ((BX1 - BX0) * k) / 5; b.box(x - 0.07, sill, BZ1 - 0.12, x + 0.07, head, BZ1, dark); }
   for (const x of [BX0, BX1 - 0.12]) for (let k = 0; k <= 3; k++) { const z = BZ0 + ((BZ1 - BZ0) * k) / 3; b.box(x, sill, z - 0.07, x + 0.12, head, z + 0.07, dark); }
-  const capX = (BX0 + BX1) / 2;
-  b.box(BX0 + 0.4, BY, BZ1 - 1.0, BX1 - 0.4, BY + 1.0, BZ1 - 0.2, dark, { top: col('#2c3138') }); // the console
-  for (const x of [capX - 2, capX - 0.7, capX + 0.7, capX + 2]) b.box(x - 0.45, BY + 1.0, BZ1 - 0.6, x + 0.45, BY + 1.45, BZ1 - 0.5, col('#3f8fd0'));
-  b.box(capX - 0.35, BY, BZ1 - 2.3, capX + 0.35, BY + 0.6, BZ1 - 1.7, col('#2a2d33')); // the captain's chair
-  b.box(BX0, BY, BZ0, BX1, BT, BZ0 + 0.15, grey); // the aft wall
+  b.box(BX0, BY, BZ0, BX1, BT, BZ0 + 0.15, grey); // the aft wall (what's in the room, and who: carrierBridge.js)
   b.box(I.x0 - 0.05, at(9), I.z0, I.x1 + 0.05, at(10.4), I.z1, glass); // the flag bridge
   b.box(I.x0 + 0.95, at(14.4), I.z0 + 2.95, I.x1 - 0.45, at(16.6), I.z0 + 8, glass); // flight control, looking aft
   wins.push([I.x0 - 0.1, at(9), I.z0, I.x1 + 0.1, at(10.4), I.z1], [I.x0 + 0.9, at(14.4), I.z0 + 2.9, I.x1 - 0.4, at(16.6), I.z0 + 8]);
@@ -187,14 +179,9 @@ export function modelCarrier(b) {
   jets.push([10, CARRIER.cat.z0 + 6, 0, false]);
   jets.push([-30, 111, 0.6, true], [-31, 129, 0.6, true]);
   for (const [x, z, yaw, folded] of jets) b.withPlacement(onDeck(x, z, yaw, folded ? JET.folded : JET.wing, JET.L / 2), DECK, z, yaw, () => modelLightning(b, { folded }));
-  // the helicopters by the island (the middle one's rotor turns: carrier.js), their blades parked on the others
-  const pal = { body: '#6b737a', trim: '#4b5157' };
-  for (const [x, z, yaw, rotor] of [[-26, -8, 0.25, true], [...CARRIER.heli, false], [-27, -56, 0.3, true]]) {
-    b.withPlacement(onDeck(x, z, yaw, 1.6, 6.5), DECK, z, yaw, () => {
-      modelHeli(b, pal);
-      if (rotor) b.withPlacement(ROTOR[0], ROTOR[1], ROTOR[2], 0.4, () => modelRotor(b, 5.4, 0.16));
-    });
-  }
+  // the helicopters by the island (the middle one's rotor turns: carrierMovers), the others folded up small
+  for (const [x, z, yaw, folded] of [[-26, -8, 0.25, true], [...CARRIER.heli, false], [-27, -56, 0.3, true]])
+    b.withPlacement(onDeck(x, z, yaw, ...(folded ? MILITARY.folded : MILITARY.spread)), DECK, z, yaw, () => modelMilitaryHeli(b, { livery: LIVERY.navy, folded, rotor: folded, open: !folded }));
   // tow tractors and the deck crew in their jerseys (yellow directors, green catapult crews, red ordnance, blue
   // handlers, purple fuel, white safety, brown plane captains)
   const tractors = [[-22, -150, 0.3], [-20, -100, 1.6], [16, 120, -0.4], [-18, 96, 0.1], [-20, 0, 2.2], [20, 70, 0.8]];
@@ -207,7 +194,7 @@ export function modelCarrier(b) {
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   // (none on the angled landing deck: the line from (6, -188) at 9 degrees to port, 12 m either side, where the jet comes down)
-  const crewAt = [[-12, -160], [-14, -120], [-22, -92], [-16, -60], [2, 60], [-4, 66], [-14, 70], [6, 92], [14, 96], [18, 140], [-20, 30], [-22, 8], [-10, -20], [6, -34], [10, 4], [-26, 60], [-24, 140], [0, 170]];
+  const crewAt = [[-12, -160], [-14, -120], [-22, -92], [-16, -60], [2, 58], [-20, 84], [-19, 66], [4, 94],[14, 96], [18, 140], [-20, 30], [-22, 8], [-10, -20], [6, -34], [10, 4], [-26, 60], [-24, 140], [0, 170]];
   for (const [cx, cz] of crewAt) {
     const n = 1 + Math.floor(rnd() * 3);
     for (let k = 0; k < n; k++) {
@@ -243,22 +230,29 @@ export function carrierGlow() {
   return m;
 }
 
-/** the parts that move on deck: the radar on the mast, and one helicopter's rotor turning slowly (into `root`,
- *  the ship's tilt); returns a function to turn them by dt */
+/** the parts that move on deck (into `root`, the ship's tilt): the radar on the mast, one helicopter's rotor turning
+ *  slowly, `gear` (the catapult and the arrestor wires), and the watch on the bridge. update(dt, steer) moves them all */
 export function carrierMovers(root, mat) {
   const rb = new MeshBuilder(false), steel = col('#9aa1a7');
   rb.box(-3.2, 0, -0.25, 3.2, 1.6, 0.25, steel);
   rb.box(-0.2, -0.6, -0.2, 0.2, 0, 0.2, steel);
   const radar = new THREE.Mesh(rb.build(), mat);
   radar.position.set(...CARRIER.radar);
-  const hb = new MeshBuilder(false);
-  modelRotor(hb, 5.4, 0.16);
-  const rotor = new THREE.Mesh(hb.build(), mat);
-  const [hx, hz, hy] = CARRIER.heli, c = Math.cos(hy), s = Math.sin(hy);
-  rotor.position.set(hx + ROTOR[0] * c + ROTOR[2] * s, DECK + ROTOR[1] + 0.05, hz - ROTOR[0] * s + ROTOR[2] * c);
-  root.add(radar, rotor);
+  const part = (fn) => { const b = new MeshBuilder(false); fn(b); return new THREE.Mesh(b.build(), mat); };
+  const heli = new THREE.Group(), rotor = part((b) => modelBlades(b)), tail = part((b) => modelTailRotor(b));
+  const [hx, hz, hy] = CARRIER.heli;
+  heli.position.set(onDeck(hx, hz, hy, ...MILITARY.spread), DECK, hz);
+  heli.rotation.y = hy;
+  rotor.position.set(...MILITARY.hub);
+  tail.position.set(...MILITARY.tail);
+  tail.rotation.set(0, 0, MILITARY.cant, 'ZYX');
+  heli.add(rotor, tail);
+  root.add(radar, heli);
+  const gear = new DeckGear(root, mat, { deckY: DECK, cat: CARRIER.cat, wires: WIRES });
+  const I = CARRIER.island, bridge = new BridgeWatch(root, [(I.x0 + I.x1 + 0.5) / 2, DECK + 14.2, I.z1]);
   return {
-    update(dt) { radar.rotation.y += dt * 1.6; rotor.rotation.y += dt * 2.2; },
-    dispose() { root.remove(radar, rotor); radar.geometry.dispose(); rotor.geometry.dispose(); },
+    gear,
+    update(dt, steer) { radar.rotation.y += dt * 1.6; rotor.rotation.y += dt * 2.2; tail.rotation.x += dt * 5; gear.update(dt); bridge.update(dt, steer); },
+    dispose() { gear.dispose(); bridge.dispose(); root.remove(radar, heli); for (const m of [radar, rotor, tail]) m.geometry.dispose(); },
   };
 }

@@ -16,6 +16,7 @@ import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { sdfWorld } from '../world/layout.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { hitAhead, terrainAt } from './seaplane.js';
+import { CAT } from './catapult.js';
 import { planLanding, timeIn, HeightHold } from './landingPath.js';
 
 export const JET = { L: 15, wing: 6.25, folded: 4.4 }; // the carrier's fighter: length, and half its width, wings spread and folded
@@ -39,14 +40,16 @@ const WAY_IN = {
 };
 const TURN = 0.4; // rad/s: the hardest it banks round on the way in (so a wider turn, started faster)
 export const HOME = 6000; // m: your own carrier (or a fortress) this near, E lands you on it where it is
+const COUNT = ['', 'one', 'two', 'three', 'four', 'five', 'six']; // the countdown before the rocket plane's take-off run
 const ROLL_A = 12, ROLL_V = 92; // the rocket plane's take-off run: m/s² down the runway, and m/s it lifts off at
 const STOP_A = 8.5, STAND = 3; // m/s²: braking down a runway after touching down (most of what's left of it); s stood there at the end
-const CAT_HOLD = 1.6, CAT_A = 26; // s held in tension on the catapult; m/s² down the stroke
-const WIRE_A = 30; // m/s²: the arrestor wire's pull
+const CAT_A = 26; // m/s² down the catapult's stroke (what comes before it, and when: catapult.js)
+const WIRE_A = 30, FREED = 1.8; // m/s²: the arrestor wire's pull; s stood there at the end of it while it winds back in
+const HOOK = [0, 1.55, -4.7]; // the tail hook's pivot, let down to land on a deck
 const NOZZLE_Z = -7.5;
 
 // a slab: a flat convex outline `pts` (3D points, in order) given thickness along `off`
-function slab(b, pts, off, c) {
+export function slab(b, pts, off, c) {
   const lo = pts.map((p) => [p[0] - off[0], p[1] - off[1], p[2] - off[2]]);
   const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length, cz = pts.reduce((s, p) => s + p[2], 0) / pts.length;
   for (let i = 1; i < pts.length - 1; i++) {
@@ -69,7 +72,7 @@ const EDGED = (s) => {
 const ROUND = (s) => Array.from({ length: 14 }, (_, i) => { const a = ((i + 0.5) / 14) * Math.PI * 2; return [Math.sin(a) * s.w, (s.yb + s.yt) / 2 - (Math.cos(a) * (s.yt - s.yb)) / 2]; });
 
 // a body lofted through sections { z, w: half width, yb, yt } (nose last or first, either way), each the outline `shape`
-function loft(b, secs, c, cap = null, shape = SIX) {
+export function loft(b, secs, c, cap = null, shape = SIX) {
   const ring = (s) => shape(s).map(([x, y]) => [x, y, s.z]);
   for (let i = 0; i < secs.length - 1; i++) {
     const A = ring(secs[i]), B = ring(secs[i + 1]), cc = Array.isArray(c[0]) ? c[i] : c; // (one colour, or one per segment)
@@ -205,14 +208,14 @@ function wedge(b, [r0, t0, t1, r1], tw, c) {
 /** the rocket plane you fly off the carrier, in the X-15's mould, nose +z and its wheels on y = 0: a long round
  *  fuselage with flat-sided tunnels along it, a small canopy faired into a spine, short stubby wings, drooping
  *  all-moving tailplanes, thick wedge fins above and below, and one big rocket nozzle; dark green, no markings */
-export function modelRocketPlane(b, { gear = true, canopy = true } = {}) {
+export function modelRocketPlane(b, { gear = true, canopy = true, wings = true, engine = true } = {}) {
   const green = col('#3a5236'), dgreen = col('#2a3b28'), steel = col('#6d7177'), black = col('#131414'), glass = col('#2b2f24');
   loft(b, [
     { z: 7.5, w: 0.04, yb: 2.08, yt: 2.14 }, { z: 6.6, w: 0.3, yb: 1.85, yt: 2.4 }, { z: 5.6, w: 0.5, yb: 1.65, yt: 2.62 },
     { z: 4.4, w: 0.62, yb: 1.52, yt: 2.78 }, { z: 2.5, w: 0.68, yb: 1.45, yt: 2.85 }, { z: -5.5, w: 0.68, yb: 1.45, yt: 2.85 },
     { z: -6.9, w: 0.62, yb: 1.5, yt: 2.8 },
   ], [dgreen, green, green, green, green, green]);
-  loft(b, [{ z: -6.9, w: 0.5, yb: 1.65, yt: 2.65 }, { z: NOZZLE_Z, w: 0.55, yb: 1.6, yt: 2.7 }], steel, black); // the rocket nozzle
+  if (engine) loft(b, [{ z: -6.9, w: 0.5, yb: 1.65, yt: 2.65 }, { z: NOZZLE_Z, w: 0.55, yb: 1.6, yt: 2.7 }], steel, black); // the rocket nozzle
   // the side tunnels (the X-15's flat flanks, carrying its pipes and wiring)
   for (const sg of [-1, 1]) {
     b.withPlacement(sg * 0.72, 0, 0, 0, () => loft(b, [{ z: 3.6, w: 0.05, yb: 2.1, yt: 2.2 }, { z: 2.6, w: 0.28, yb: 1.9, yt: 2.42 }, { z: -6.2, w: 0.28, yb: 1.9, yt: 2.42 }, { z: -6.8, w: 0.12, yb: 2.0, yt: 2.3 }], green));
@@ -220,7 +223,7 @@ export function modelRocketPlane(b, { gear = true, canopy = true } = {}) {
   if (canopy) modelRocketCanopy(b, glass);
   loft(b, [{ z: -5.6, w: 0.2, yb: 2.7, yt: 2.92 }, { z: 2.9, w: 0.3, yb: 2.75, yt: 3.08 }], dgreen); // the spine behind it
   // short wings, mid-fuselage, and the all-moving tailplanes drooping away
-  for (const sg of [-1, 1]) {
+  if (wings) for (const sg of [-1, 1]) {
     const P = (x, z) => [sg * x, 2.05, z];
     slab(b, [P(0.9, 0.8), P(3.4, -1.6), P(3.4, -2.6), P(0.9, -3.2)], [0, 0.12, 0], green);
     // (their roots buried in the fuselage's flank below the tunnel, so they're joined on)
@@ -259,6 +262,7 @@ function geos() {
   GEO = {
     rocket: { gear: part(modelRocketGear), canopy: part((b) => modelRocketCanopy(b, white)) },
     jet: { gear: part(modelLightningGear), canopy: part((b) => modelLightningCanopy(b, white)) },
+    hook: part((b) => { b.rod([0, 0, 0], [0, 0, -2.3], 0.05, white); b.box(-0.12, -0.1, -2.45, 0.12, 0.08, -2.2, col('#3a3c40')); }),
     flame: new THREE.ConeGeometry(0.42, 1, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5),
   };
   return GEO;
@@ -364,7 +368,9 @@ export class Jet {
     this.way = null; this.flown = 0; // an automatic landing's planned way in, and how far along it (m)
     const G = geos(), parts = this.rocket ? G.rocket : G.jet;
     this.gear = new THREE.Mesh(parts.gear, g.boatMat);
-    this.gear.userData.shared = true;
+    this.hook = new THREE.Mesh(G.hook, g.boatMat);
+    this.hook.position.set(...HOOK);
+    this.gear.userData.shared = this.hook.userData.shared = true;
     this.flame = new THREE.Group();
     const outer = new THREE.Mesh(G.flame, FLAME_MAT), core = new THREE.Mesh(G.flame, CORE_MAT);
     core.scale.set(0.55, 0.55, 0.6);
@@ -372,7 +378,7 @@ export class Jet {
     this.flame.position.set(0, 2.1, this.rocket ? NOZZLE_Z : LIGHTNING_NOZZLE);
     this.flame.visible = false;
     this.canopy = this.rocket ? rocketTrim() : fighterTrim();
-    p.tilt.add(this.gear, this.flame, this.canopy);
+    p.tilt.add(this.gear, this.hook, this.flame, this.canopy);
     this.ab = 0;
     this.flying = true;
     this.climb = 0;
@@ -380,6 +386,7 @@ export class Jet {
     this.nose = this.bank = 0;
     const L = g._jetLaunch;
     g._jetLaunch = null;
+    this.count = L?.count || 0; // s still to go of the countdown before the take-off run
     if (L) { this.phase = L.runway ? 'roll' : 'cat'; this.t = 0; this.v = 0; this.ran = 0; this.alt = L.deckY; this.heading = L.heading; }
     else { this.phase = 'fly'; this.alt = Math.max(CRUISE, p.lift || 0); }
     p.lift = this.alt;
@@ -394,6 +401,8 @@ export class Jet {
   }
 
   get msg() {
+    if (this.phase === 'cat') return this.t < CAT.shot ? 'E: launch now' : null;
+    if (this.count > 0) return 'E: go now';
     if (this.phase === 'land') return 'E: call off the landing';
     return this.phase === 'fly' ? 'E: land' : null;
   }
@@ -402,6 +411,8 @@ export class Jet {
     const g = this.g;
     if (g.ui.shipPickOpen) return g.ui.closeShipPick();
     if (this.phase === 'land') { this.phase = 'fly'; this.way = null; return g.ui.toast('Landing called off', 1800); }
+    if (this.phase === 'cat' && this.t < CAT.shot) { this.t = CAT.shot; return; } // (enough of the show: go)
+    if (this.count > 0) { this.count = 1e-6; return; }
     if (this.phase !== 'fly') return;
     // your own carrier still near (the one you were flung off, or called up) is landed on where it is: calling one up
     // ahead would put a second deck a few km off the first. A fortress that near has its runway too
@@ -477,8 +488,9 @@ export class Jet {
     if (this.phase === 'cat' || this.phase === 'roll') {
       // held, then flung down the stroke (or run up and away down the runway): straight on, no steering
       m.turn = 0; p.yawRate = 0; p.heading = this.heading;
-      if (this.phase === 'roll') v = Math.min(ROLL_V + 4, v + ROLL_A * dt);
-      else if (this.t > CAT_HOLD) v = Math.min(APPROACH_V + 8, v + CAT_A * dt); else v = 0;
+      if (this.phase === 'roll') v = this.count > 0 ? 0 : Math.min(ROLL_V + 4, v + ROLL_A * dt);
+      else if (this.t >= CAT.shot) v = Math.min(APPROACH_V + 8, v + CAT_A * dt);
+      else v = this.t < CAT.up ? (CAT.BACK * (1 - Math.cos((2 * Math.PI * this.t) / CAT.up))) / CAT.up : 0; // (rolled up to the shuttle, and held)
     } else if (this.phase === 'wire') {
       m.turn = 0; p.yawRate = 0;
       v = Math.max(0, v - (this.dest.runway ? STOP_A : WIRE_A) * dt);
@@ -511,8 +523,14 @@ export class Jet {
     p.pitchVel = p.rollVel = 0;
     // the flame: the rocket's burning whenever it's under way (not held on the catapult nor stopping), long with
     // Shift; the fighter's only its afterburner, with Shift. The gear down only on the deck or the runway
-    this.ab += ((p.boosting && this.phase === 'fly' ? 1 : 0) - this.ab) * Math.min(1, dt * 5);
-    const going = this.phase === 'fly' || this.phase === 'land' || this.phase === 'roll' || (this.phase === 'cat' && this.t > CAT_HOLD);
+    // (and, on the catapult, full power before the shot)
+    const full = this.phase === 'cat' && this.t > CAT.power;
+    this.ab += (((p.boosting && this.phase === 'fly') || full ? 1 : 0) - this.ab) * Math.min(1, dt * 5);
+    const going = this.phase === 'fly' || this.phase === 'land' || (this.phase === 'roll' && this.count < 1) || full; // (lit on "one")
+    // the hook: down for a deck's wires, up once one's let it go
+    const down = !this.dest?.runway && ((this.phase === 'land' && this.toGo < 3000) || (this.phase === 'wire' && !this.stood));
+    this.hook.rotation.x += ((down ? -0.62 : 0) - this.hook.rotation.x) * Math.min(1, dt * 4);
+    this.hook.visible = this.hook.rotation.x < -0.03;
     this.flame.visible = this.rocket ? going : this.ab > 0.05;
     this.flame.scale.set(0.8 + this.ab * 0.3, 0.8 + this.ab * 0.3, (this.rocket ? 1.2 + (p.throttle > 0 ? p.throttle : 0) * 1.5 + this.ab * 4.5 : this.ab * 3.2) * (0.9 + Math.random() * 0.2));
     this.gear.visible = this.phase === 'cat' || this.phase === 'roll' || this.phase === 'wire' || (this.phase === 'land' && this.toGo < 3000);
@@ -557,15 +575,24 @@ export class Jet {
 
   // on the catapult: tension, then down the stroke and off the bow
   _cat(dt, p, C) {
-    const g = this.g;
+    const g = this.g, was = this.t, gear = C.base.movers.gear, fx = Math.sin(p.heading), fz = Math.cos(p.heading);
     this.t += dt;
     p.lift = this.alt;
-    p.pitch = p.roll = 0;
+    p.roll = 0;
     p.throttle = Math.max(p.throttle, 1);
-    if (this.t < CAT_HOLD) {
-      if (Math.random() < dt * 14) g.spray.spawn(p.x, this.alt + 0.2, p.z, (Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3, 0.8, 0.6); // (steam from the track)
+    gear.launch(this.t, C.base.local(p.x, p.z)[1]);
+    // steam from the track, more of it as the pressure builds, and a long line of it left behind the shuttle
+    const at = (d, side, up, size) => g.spray.spawn(p.x + fx * d + fz * side, this.alt + 0.15, p.z + fz * d - fx * side, (Math.random() - 0.5) * 1.6, up, (Math.random() - 0.5) * 1.6, 0.9 + Math.random() * 0.8, size);
+    const puff = (n) => { for (let k = Math.floor(n + Math.random()); k > 0; k--) at(4 + Math.random() * 9, (Math.random() - 0.5) * 0.7, 2.6 + Math.random() * 2.4, 0.9 + Math.random() * 1.1); };
+    if (this.t < CAT.shot) {
+      if (was < CAT.coupled && this.t >= CAT.coupled) { g.audio.bump(0.7); g.rig.addShake(0.1); }
+      puff(dt * (this.t < CAT.coupled ? 8 : this.t < CAT.power ? 26 : 55));
+      // (the bar takes up the strain: down on its nose wheel)
+      p.pitch += ((this.t > CAT.power - 0.5 ? 0.022 : 0) - p.pitch) * Math.min(1, dt * 5);
       return;
     }
+    p.pitch += (-0.03 - p.pitch) * Math.min(1, dt * 6);
+    for (let k = 0; k < 3; k++) at(5 - Math.random() * Math.max(2, p.forwardSpeed * dt * 2), (Math.random() - 0.5) * 0.9, 2 + Math.random() * 2.5, 0.7 + Math.random() * 0.9);
     if (!this.fired) { this.fired = true; g.audio.whoosh(); g.rig.addShake(0.5); }
     this.ran += Math.max(0, p.forwardSpeed) * dt;
     if (this.ran >= C.stroke || p.forwardSpeed >= APPROACH_V + 7) {
@@ -582,6 +609,15 @@ export class Jet {
     p.lift = this.alt;
     p.pitch = p.roll = 0;
     p.throttle = Math.max(p.throttle, 1);
+    if (this.count > 0) {
+      // (mission control counts it down over the radio, a word a second)
+      const n = Math.ceil(this.count);
+      if (n !== this.said) { this.said = n; g.audio.radioBlip(); g.ui.toast(`Mission control: ${COUNT[n] || n}`, 1000); }
+      this.count = Math.max(0, this.count - dt);
+      if (this.count > 0) return;
+      g.audio.whoosh();
+      g.ui.toast('Mission control: ignition. The runway is yours', 2400);
+    }
     if (!this.fired) { this.fired = true; g.rig.addShake(0.3); }
     if (p.forwardSpeed >= ROLL_V) {
       this.phase = 'fly';
@@ -600,12 +636,12 @@ export class Jet {
     p.lift = this.alt;
     p.pitch = this.nose; p.roll = this.bank;
     p.camExtra += (0 - p.camExtra) * k * 0.3;
+    const gear = this.dest.movers?.gear, back = HOOK[2] - 1.9; // (the hook's end, let down behind)
+    if (gear && !this.stood) { const at = this.dest.local(p.x + Math.sin(p.heading) * back, p.z + Math.cos(p.heading) * back); if (this.held) gear.pull(...at); else { this.held = true; gear.take(...at); } }
     if (p.forwardSpeed >= 0.5) return;
-    if (runway) {
-      if (!this.stood) g.ui.toast('Down and stopped', 2200);
-      this.stood = (this.stood || 0) + dt;
-      if (this.stood < STAND) return;
-    }
+    if (!this.stood) { if (runway) g.ui.toast('Down and stopped', 2200); else gear?.release(); }
+    this.stood = (this.stood || 0) + dt;
+    if (this.stood < (runway ? STAND : FREED)) return;
     (runway ? g.fortress.flightLine : g.carrierDeck).home(p, 'landed');
   }
 
@@ -647,7 +683,24 @@ export class Jet {
     for (let d = 0; d <= Math.min(left, p.forwardSpeed * 8); d += 80) { const q = W.at(this.flown + d); ground = Math.max(ground, terrainAt(q.x, q.z)); }
     // cruising height round the turns, and down the glide slope on the last straight
     const glide = left > W.final ? CRUISE : Math.min(CRUISE, B.deckY + left * GLIDE);
-    return Math.max(glide, ground > 0.5 ? ground + 40 : 0);
+    return Math.max(glide, ground > 0.5 ? ground + 40 : 0, B.runway ? 0 : this._overRoofs(left));
+  }
+
+  /** the height that clears the city's roofs on the last straight: a carrier can be left close off a quay with a
+   *  bell tower right under the way in. Up over it, then steeply down to the deck */
+  _overRoofs(left) {
+    const W = this.way;
+    if (this.roofs?.way !== W) this.roofs = { way: W, next: W.L - W.final, k: 0, at: [] };
+    const R = this.roofs, to = Math.min(W.L - 90, this.flown + 450); // (90 m from the wire it's over the ship's own stern)
+    R.next = Math.max(R.next, this.flown);
+    // looked down on every 3 m, a few to a step: along the middle, and by turns under one wing and the other
+    for (let n = 0; n < 5 && R.next < to; n++, R.next += 3) {
+      const q = W.at(R.next), side = [0, 6, 0, -6][R.k++ % 4];
+      const hit = hitAhead(this.g.world, q.x + Math.cos(q.h) * side, CRUISE, q.z - Math.sin(q.h) * side, 0, -1, 0, CRUISE, this.g.traffic);
+      if (hit && hit.point.y > 8) R.at.push([W.L - R.next, hit.point.y + 8]);
+    }
+    while (R.at.length && R.at[0][0] > left + 15) R.at.shift(); // (behind it)
+    return R.at.reduce((y, [s, h]) => Math.max(y, h - 0.28 * Math.max(0, left - s - 30)), 0);
   }
 
   // on the wire, or the runway
@@ -666,8 +719,8 @@ export class Jet {
   instruments(p) {
     const kn = Math.max(0, p.forwardSpeed) * 1.944;
     let status;
-    if (this.phase === 'cat') status = this.t < CAT_HOLD ? 'On the catapult' : 'Launch!';
-    else if (this.phase === 'roll') status = 'Take-off run';
+    if (this.phase === 'cat') status = this.t < CAT.coupled ? 'Coupling to the catapult' : this.t < CAT.power ? 'Shield up' : this.t < CAT.shot ? 'Full power' : 'Launch!';
+    else if (this.phase === 'roll') status = this.count > 0 ? `T minus ${Math.ceil(this.count)}` : 'Take-off run';
     else if (this.phase === 'wire') status = !this.dest.runway ? 'Trapped: on the wire' : this.stood ? 'Down and stopped' : 'Down: braking';
     else if (this.phase === 'land') status = `${this.mode === 'auto' ? 'Auto landing' : 'Guided landing'}${this.msg2 ? ' · ' + this.msg2 : ''}`;
     else status = this.ab > 0.5 ? (this.rocket ? 'Full burn' : 'Afterburner') : this.climb > 1 ? 'Climbing' : this.climb < -1 ? 'Descending' : 'Cruising';
@@ -679,7 +732,7 @@ export class Jet {
   }
 
   dispose(p) {
-    p.tilt.remove(this.gear, this.flame, this.canopy);
+    p.tilt.remove(this.gear, this.hook, this.flame, this.canopy);
     p.fixedAttitude = false;
     p.noWalls = false;
     p.camExtra = 0;

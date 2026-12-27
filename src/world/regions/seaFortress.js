@@ -1,8 +1,8 @@
-// The sea fortress: an old star-shaped fort of brick curtain walls and diamond bastions, long since turned air
-// and naval station. Its -v half is an inner harbour, entered through a water gate between two round towers in
+// The sea fortress: an old star-shaped fort of brick curtain walls and diamond bastions, long since turned military
+// flight-test station (about 1960). Its -v half is an inner harbour, entered through a water gate between two round towers in
 // the -u wall, where an aircraft carrier lies moored along the inner quay (its bow toward the gate); its +v half
-// is the airfield: brick hangars under copper barrel roofs with their doors to the runway, a stone control
-// tower with a clock and a flagpole, the apron, helicopter pads, and the runway along the far side. Old bronze
+// is the station: white steel hangars with their doors to the runway, the control tower, mission control, the engine
+// stand and the rest (fortressTest.js), the apron, helicopter pads, and the runway along the far side. Old bronze
 // cannon still stand on the bastions. By the gate, a marked flight-line berth on the quay: stop in it and you can
 // take out the fortress's rocket plane.
 //
@@ -12,6 +12,7 @@
 // placed from fortressPlaces() below.
 import { frame, boxSdf, polySdf, segDist, buildPlanned, quaySlab, col, shade, GLOW, STONE, BRICK, IRON } from './kit.js';
 import { planYard, WATCH } from './fortressYard.js';
+import { planTest, TEST } from './fortressTest.js';
 import { toWorld, toGrid } from '../layout.js';
 
 const A = 340, B = 250; // the fortress's rectangle: half length (u) and half width (v), m
@@ -35,8 +36,8 @@ const ROCKET = [-285, VQ + 30]; // where the rocket plane stands, by its shed
 export const FORT = { A, B, T, VQ, VG, GATE, CU, CV };
 
 const REDBRICK = col('#9c5a44'), CORDON = col('#e4dccb'), PAVE = col('#a49a88'), TARMAC = col('#5d5b57'), WHITE = col('#e8e6de');
-const COPPER = col('#5f8c75'), COPPER2 = col('#6f9a82'), DARK = col('#2a2420'), BRONZE = col('#4f5a3c'), YELLOW = col('#d8b23a');
-const GLASS = col('#22303c'), STUCCO = col('#e2cfac'), TILE = col('#b5624a'), OXIDE = col('#7a3a2a'), TURF = col('#7c8a55');
+const COPPER = col('#5f8c75'), DARK = col('#2a2420'), BRONZE = col('#4f5a3c'), YELLOW = col('#d8b23a');
+const TURF = col('#7c8a55');
 
 // the bastions, as polygons in the fortress's own (u, v): a diamond on each corner, and on the -v, +v and +u walls
 // a diamond's outer half (cut at the wall band's inner edge, so none reaches into the harbour)
@@ -157,8 +158,8 @@ export default {
       { poly: box(-RL - 10, RL + 10, 66, RV + RW), fill: '#b9b0a0' }, // the apron and taxiways
       { poly: [strip(-RL, RV - RW), strip(RL, RV - RW), strip(RL, RV + RW), strip(-RL, RV + RW)], fill: '#5d5b57' }, // the runway
       ...sub,
-      ...HANGARS.map((u) => ({ poly: box(u - HW, u + HW, HV - HD, HV + HD), fill: '#5f8c75' })),
-      { poly: box(-6, 6, 34, 46), fill: '#e4dccb' }, // the tower
+      ...HANGARS.map((u) => ({ poly: box(u - HW, u + HW, HV - HD, HV + HD), fill: '#eceae2' })),
+      ...[[-9, 9, 34, 46], [24, 60, 10, 26], [-305, -265, 22, 48], [306, 332, 88, 104]].map((q) => ({ poly: box(...q), fill: '#eceae2' })), // the tower, mission control, the rocket plane's hangar, the engine stand
       { poly: deck.map(([x, z]) => toGrid(...fromCarrier(F, x, z))), fill: '#6d747b', stroke: 'rgba(30,30,30,0.6)' },
     ];
     return r._shapes;
@@ -203,6 +204,13 @@ export function fortressPlaces(r) {
     // the corner watch towers' lamps, and the hangars they look over (life/fortressGuard.js)
     watch: [[-A, -B], [A, -B], [-A, B], [A, B]].map(([u, v]) => ({ ...at(u, v, 0, -Math.sign(v)), y: WY + WATCH.lamp })),
     hangars: HANGARS.map((u) => ({ u, v: HV, hw: HW, hd: HD })),
+    // the test station's moving parts (life/testStation.js)
+    test: {
+      ...Object.fromEntries(['dishes', 'cameras', 'vents'].map((k) => [k, TEST[k].map((D) => ({ ...D, ...at(D.u, D.v, 0, 1), y: y0 + D.y }))])),
+      radar: { ...at(TEST.radar.u, TEST.radar.v, 0, 1), y: y0 + TEST.radar.y },
+      shop: at(TEST.shop.u, TEST.shop.v, 0, 1),
+      stand: { ...at(TEST.stand.u, TEST.stand.v, 1, 0), nozzle: y0 + TEST.stand.nozzle, slot: [TEST.stand.slot[0], y0 + TEST.stand.slot[1]] }, // (h: out over the wall)
+    },
     // the fortress's own (u, v) frame, bent with the world as its walls are
     local: (u, v) => W(u, v), uv: (x, z) => f.local(...toGrid(x, z)),
     RV, RL, A, B, VQ,
@@ -367,75 +375,8 @@ function plan(r) {
     });
   }
 
-  // the hangars: brick halls under copper barrel vaults, their great doors (oxide red, half open) to the runway
-  for (const hu of HANGARS) push(hu, HV, (out) => {
-    const b = out.plain, [x, z] = f.grid(hu, HV), H = 8, N = 12;
-    b.withPlacement(x, QY, z, yawV, () => {
-      // (local: x across the hall, z along it toward the runway)
-      b.box(-HW, 0, -HD, HW, H, HD, REDBRICK, { top: COPPER });
-      for (let k = 0; k < N; k++) {
-        const a0 = (k / N) * Math.PI, a1 = ((k + 1) / N) * Math.PI, R = HW + 0.3;
-        const p = (a, zz) => [Math.cos(a) * R, H + Math.sin(a) * R * 0.55, zz];
-        b.quad(p(a1, -HD - 0.5), p(a0, -HD - 0.5), p(a0, HD + 0.5), p(a1, HD + 0.5), k % 2 ? COPPER : COPPER2, [Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2), 0]);
-        for (const sg of [-1, 1]) b.tri([0, H, sg * HD], p(a0, sg * HD), p(a1, sg * HD), shade(REDBRICK, 0.92), [0, 0, sg]);
-      }
-      // the doors: the dark opening, the two leaves pushed back, brick piers and a stone lintel over
-      b.box(-HW + 3, 0, HD - 0.05, HW - 3, H + 5, HD + 0.12, DARK, { noTop: true });
-      for (const sg of [-1, 1]) b.box(sg * (HW - 9) - 5, 0, HD + 0.12, sg * (HW - 9) + 5, H + 4.5, HD + 0.5, OXIDE);
-      for (const sg of [-1, 1]) b.box(sg * HW - 2.6 * sg - 1.4, 0, HD, sg * HW - 2.6 * sg + 1.4, H + 1, HD + 1, BRICK, { top: STONE });
-      b.box(-HW + 2, H + 5, HD, HW - 2, H + 6.2, HD + 0.9, STONE);
-      // round windows along the sides
-      for (let zz = -HD + 5; zz < HD - 4; zz += 6) for (const sg of [-1, 1]) b.box(sg * HW - 0.02 * sg - 0.04, 4.5, zz - 1, sg * HW + 0.06 * sg, 6.5, zz + 1, GLASS, { noTop: true });
-    });
-    const [lx, lz] = f.grid(hu, HV + HD + 1.2);
-    out.glow.box(lx - 0.4, QY + H + 6.4, lz - 0.2, lx + 0.4, QY + H + 6.9, lz + 0.2, GLOW);
-    out.obstacles.push({ g: [x, z], r: HD, a: 'stone' });
-  });
-
-  // the control tower: a square stone shaft, a clock on its two broad faces, the glazed cab on top under a copper
-  // roof, and the flagpole above (the flag itself goes up and down: fortressLife.js)
-  push(0, 40, (out) => {
-    const b = out.plain, [x, z] = f.grid(0, 40);
-    b.withPlacement(x, QY, z, yawV, () => {
-      b.box(-5, 0, -5, 5, 21, 5, STONE);
-      b.box(-5.3, 21, -5.3, 5.3, 21.6, 5.3, CORDON);
-      b.box(-4.2, 21.6, -4.2, 4.2, 25.8, 4.2, STONE);
-      b.box(-4.6, 25.8, -4.6, 4.6, 26.3, 4.6, CORDON);
-      b.box(-4.4, 26.3, -4.4, 4.4, 30, 4.4, GLASS);
-      for (const xx of [-4.4, -1.5, 1.5, 4.4]) for (const sg of [-1, 1]) { b.box(xx - 0.15, 26.3, sg * 4.4 - 0.15, xx + 0.15, 30, sg * 4.4 + 0.15, STONE); b.box(sg * 4.4 - 0.15, 26.3, xx - 0.15, sg * 4.4 + 0.15, 30, xx + 0.15, STONE); }
-      b.box(-4.9, 30, -4.9, 4.9, 30.5, 4.9, COPPER);
-      for (const [a, c] of [[[-4.9, -4.9], [4.9, -4.9]], [[4.9, -4.9], [4.9, 4.9]], [[4.9, 4.9], [-4.9, 4.9]], [[-4.9, 4.9], [-4.9, -4.9]]]) b.tri([a[0], 30.5, a[1]], [c[0], 30.5, c[1]], [0, 33, 0], COPPER2, [(a[0] + c[0]) / 2, 2, (a[1] + c[1]) / 2]);
-      b.cyl(0, 0, 33, 44, 0.16, 0.1, 6, WHITE);
-      // the clocks: a white face with a stone rim, its hands at ten to two
-      for (const sg of [-1, 1]) {
-        const zf = sg * 5.02;
-        for (let k = 0; k < 16; k++) {
-          const a0 = (k / 16) * Math.PI * 2, a1 = ((k + 1) / 16) * Math.PI * 2, P = (a, r2) => [Math.cos(a) * r2, 16 + Math.sin(a) * r2, zf];
-          b.tri(P(a0, 0), sg > 0 ? P(a0, 2.2) : P(a1, 2.2), sg > 0 ? P(a1, 2.2) : P(a0, 2.2), WHITE, [0, 0, sg]);
-          b.quad(P(a0, 2.2), P(a1, 2.2), P(a1, 2.6), P(a0, 2.6), CORDON, [0, 0, sg]);
-        }
-        b.rod([0, 16, zf + sg * 0.04], [-1.1, 16.9, zf + sg * 0.04], 0.09, IRON);
-        b.rod([0, 16, zf + sg * 0.04], [1.5, 17.1, zf + sg * 0.04], 0.07, IRON);
-      }
-      b.box(-1.2, 0, 4.9, 1.2, 3, 5.15, DARK); // the door
-    });
-    out.glow.box(x - 4.5, QY + 27.5, z - 4.5, x + 4.5, QY + 28.8, z + 4.5, GLOW); // (the cab, lit at night)
-    out.obstacles.push({ g: [x, z], r: 6, a: 'stone' });
-  });
-
-  // the rocket plane's shed by the flight-line berth: a little brick hall, its doors open, a stucco office beside
-  push(ROCKET[0], ROCKET[1] + 16, (out) => {
-    const b = out.plain, [x, z] = f.grid(ROCKET[0], ROCKET[1] + 16);
-    b.withPlacement(x, QY, z, yawV, () => {
-      b.box(-9, 0, -6, 9, 6.5, 6, REDBRICK);
-      for (const sg of [-1, 1]) b.quad([sg * 9.6, 6.5, -6.6], [sg * 9.6, 6.5, 6.6], [0, 10, 6.6], [0, 10, -6.6], TILE, [sg, 1.4, 0]);
-      for (const sg of [-1, 1]) b.tri([-9, 6.5, sg * 6], [9, 6.5, sg * 6], [0, 10, sg * 6], shade(REDBRICK, 0.92), [0, 0, sg]);
-      b.box(-6, 0, -6.1, 6, 5.5, -5.95, DARK, { noTop: true });
-      b.box(11, 0, -3, 17, 5, 4, STUCCO, { top: TILE });
-      b.box(13, 1.2, -3.08, 15, 3.2, -3.02, GLASS, { noTop: true });
-    });
-    out.obstacles.push({ g: [x, z], r: 8, a: 'stone' });
-  });
+  // the flight-test station: hangars, control tower, mission control, the engine stand and the rest
+  planTest(push, { f, QY, HANGARS, HV, HD, HW, yawU, yawV });
   // the berth itself: a stretch of quay edge painted in yellow and black, a sign on a post, two lamps
   push(BERTH[0], VQ + 1, (out) => {
     const b = out.plain, [x, z] = f.grid(BERTH[0], VQ + 1.2);

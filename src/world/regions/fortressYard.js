@@ -1,16 +1,17 @@
-// What stands about the sea fortress's yards (seaFortress.js calls planYard): olive-drab vehicles of the forties and
-// fifties (jeeps, canvas-topped lorries, fuel bowsers, a staff car, armoured cars), old anti-aircraft guns in sandbag
-// rings, barracks beyond the runway, soldiers and ground crew at their posts, a small watch tower on each corner
-// bastion, and the gantry, lamps and buoys that make the flight-line berth plain from the water gate.
+// What stands about the sea fortress's yards (seaFortress.js calls planYard): the test station's vehicles of about 1960
+// (jeeps and lorries in service blue, white fuel bowsers with a red band, crew vans banded orange, the staff's cars),
+// guards, ground crew in overalls, engineers in white shirts and ties and technicians in protective suits, a small
+// watch tower on each corner bastion, and the gantry, lamps and buoys that make the flight-line berth plain from the
+// water gate. The station's buildings are fortressTest.js.
 // What moves (the marching squad, the patrols, the watch towers' lights) is life/fortressGuard.js.
 import { col, shade, GLOW, STONE, BRICK, IRON } from './kit.js';
 import { buoy, BUOY } from '../below/buoys.js';
 
-const OLIVE = col('#59613d'), OLIVE2 = col('#4c5434'), CANVAS = col('#7d7550'), TYRE = col('#1d1c1a'), DARK = col('#22241c');
-const GLASS = col('#2a3840'), LAMP = col('#efe6c4'), STEEL = col('#6a6f66'), SAND = col('#a8966a'), WHITE = col('#e8e6de');
-const YELLOW = col('#d8b23a'), BLACK = col('#26221e'), NAVY = col('#1e3a5a'), COPPER = col('#5f8c75'), TILE = col('#b5624a'), STUCCO = col('#d9c6a2');
-const UNIFORM = col('#5e6240'), WEB = col('#8a8258'), SKIN = [col('#d9a77f'), col('#b07a56'), col('#e9c4a3'), col('#8a5a3c')], BOOT = col('#2a211a');
-const OVERALL = [col('#6d7360'), col('#7a6a48'), col('#4f5a66')];
+const BLUE = col('#4a6c8c'), BLUE2 = col('#3b566f'), CANVAS = col('#8d979b'), TYRE = col('#1d1c1a'), DARK = col('#22262a'), ORANGE = col('#e0662a');
+const GLASS = col('#2a3840'), LAMP = col('#efe6c4'), WHITE = col('#e8e6de'), RED = col('#b8372a'), SILVER = col('#c9ced1');
+const YELLOW = col('#d8b23a'), BLACK = col('#26221e'), NAVY = col('#1e3a5a'), COPPER = col('#5f8c75');
+const UNIFORM = col('#46566a'), WEB = col('#e4e2d8'), SKIN = [col('#d9a77f'), col('#b07a56'), col('#e9c4a3'), col('#8a5a3c')], BOOT = col('#2a211a');
+const OVERALL = [col('#e6e3d8'), col('#dd7436'), col('#8fb0c4')], SLACKS = [col('#33383f'), col('#5b5548'), col('#27304a')];
 
 /** the watch towers: a tower on each corner bastion, `lamp` m above the bastion's top */
 export const WATCH = { lamp: 9.6 };
@@ -26,42 +27,42 @@ function barrel(b, axis, t0, t1, at, y, r, c, end = c, n = 12) {
     for (const [t, s] of [[t0, -1], [t1, 1]]) b.tri(axis === 'x' ? [t, y, at] : [at, y, t], P(t, a0), P(t, a1), end, axis === 'x' ? [s, 0, 0] : [0, 0, s]);
   }
 }
-const wheels = (b, x, zs, r = 0.42, w = 0.28) => { for (const z of zs) for (const sg of [-1, 1]) barrel(b, 'x', sg * x - w / 2, sg * x + w / 2, z, r, r, TYRE, OLIVE2, 10); };
+const wheels = (b, x, zs, r = 0.42, w = 0.28) => { for (const z of zs) for (const sg of [-1, 1]) barrel(b, 'x', sg * x - w / 2, sg * x + w / 2, z, r, r, TYRE, BLUE2, 10); };
 
 export function modelJeep(b, crew = 0) {
   wheels(b, 0.72, [-1.05, 1.05], 0.38, 0.22);
-  b.box(-0.72, 0.42, -1.65, 0.72, 0.85, 0.55, OLIVE, { bottom: true }); // the tub
-  b.box(-0.62, 0.42, 0.55, 0.62, 1.0, 1.65, OLIVE, { top: shade(OLIVE, 1.06), bottom: true }); // the bonnet
+  b.box(-0.72, 0.42, -1.65, 0.72, 0.85, 0.55, BLUE, { bottom: true }); // the tub
+  b.box(-0.62, 0.42, 0.55, 0.62, 1.0, 1.65, BLUE, { top: shade(BLUE, 1.06), bottom: true }); // the bonnet
   b.box(-0.5, 0.5, 1.65, 0.5, 0.92, 1.68, DARK); // the grille
   for (const sg of [-1, 1]) {
     b.box(sg * 0.38 - 0.1, 0.68, 1.68, sg * 0.38 + 0.1, 0.88, 1.72, LAMP);
-    b.box(sg * 0.74 - 0.14, 0.72, 0.6, sg * 0.74 + 0.14, 0.8, 1.55, OLIVE2); // the front wings
+    b.box(sg * 0.74 - 0.14, 0.72, 0.6, sg * 0.74 + 0.14, 0.8, 1.55, BLUE2); // the front wings
   }
-  b.box(-0.66, 0.98, 0.5, 0.66, 1.05, 0.56, OLIVE2);
+  b.box(-0.66, 0.98, 0.5, 0.66, 1.05, 0.56, BLUE2);
   b.box(-0.64, 1.05, 0.5, 0.64, 1.5, 0.54, GLASS); // the windscreen
   for (const [x, z] of [[-0.35, -0.2], [0.35, -0.2]]) { b.box(x - 0.24, 0.7, z - 0.24, x + 0.24, 0.92, z + 0.24, CANVAS); b.box(x - 0.24, 0.92, z - 0.3, x + 0.24, 1.35, z - 0.2, CANVAS); }
-  barrel(b, 'z', -1.86, -1.66, 0, 0.75, 0.36, TYRE, OLIVE2, 10); // the spare
+  barrel(b, 'z', -1.86, -1.66, 0, 0.75, 0.36, TYRE, BLUE2, 10); // the spare
   if (crew) for (const x of [-0.35, 0.35].slice(0, crew)) b.withPlacement(x, 0.45, -0.18, 0, () => sitting(b));
 }
 
 export function modelTruck(b, { bowser = false } = {}) {
   wheels(b, 0.98, [-2.35, -1.35, 1.9], 0.5);
   b.box(-0.45, 0.6, -3.1, 0.45, 0.85, 2.9, DARK, { bottom: true }); // the frame
-  b.box(-0.62, 0.85, 1.35, 0.62, 1.65, 2.95, OLIVE, { top: shade(OLIVE, 1.06) }); // the bonnet
+  b.box(-0.62, 0.85, 1.35, 0.62, 1.65, 2.95, BLUE, { top: shade(BLUE, 1.06) }); // the bonnet
   b.box(-0.5, 0.95, 2.95, 0.5, 1.55, 2.99, DARK);
-  b.box(-1.05, 0.62, 3.05, 1.05, 0.85, 3.2, OLIVE2); // the bumper
-  for (const sg of [-1, 1]) { b.box(sg * 0.9 - 0.2, 1.05, 1.3, sg * 0.9 + 0.2, 1.14, 2.6, OLIVE2); b.box(sg * 0.78 - 0.13, 1.18, 2.75, sg * 0.78 + 0.13, 1.42, 2.95, LAMP); }
-  b.box(-1.0, 0.85, 0.05, 1.0, 1.65, 1.35, OLIVE); // the cab
+  b.box(-1.05, 0.62, 3.05, 1.05, 0.85, 3.2, BLUE2); // the bumper
+  for (const sg of [-1, 1]) { b.box(sg * 0.9 - 0.2, 1.05, 1.3, sg * 0.9 + 0.2, 1.14, 2.6, BLUE2); b.box(sg * 0.78 - 0.13, 1.18, 2.75, sg * 0.78 + 0.13, 1.42, 2.95, LAMP); }
+  b.box(-1.0, 0.85, 0.05, 1.0, 1.65, 1.35, BLUE); // the cab
   b.box(-0.96, 1.65, 0.1, 0.96, 2.25, 1.3, GLASS);
   b.box(-1.02, 2.25, 0.02, 1.02, 2.36, 1.4, CANVAS);
   if (bowser) {
     // a fuel tank: a round barrel on the frame, its filler caps along the top, a red band
-    for (const [z0, z1, c] of [[-3.0, -1.7, OLIVE], [-1.7, -1.4, col('#a8382e')], [-1.4, -0.1, OLIVE]]) barrel(b, 'z', z0, z1, 0, 1.9, 0.92, c);
-    for (const z of [-2.4, -0.7]) b.cyl(0, z, 2.75, 2.95, 0.22, 0.22, 8, OLIVE2);
-    b.box(-1.0, 0.85, -3.1, 1.0, 1.05, -0.1, OLIVE2);
+    for (const [z0, z1, c] of [[-3.0, -1.7, WHITE], [-1.7, -1.4, RED], [-1.4, -0.1, WHITE]]) barrel(b, 'z', z0, z1, 0, 1.9, 0.92, c);
+    for (const z of [-2.4, -0.7]) b.cyl(0, z, 2.75, 2.95, 0.22, 0.22, 8, BLUE2);
+    b.box(-1.0, 0.85, -3.1, 1.0, 1.05, -0.1, BLUE2);
     return;
   }
-  b.box(-1.08, 0.95, -3.15, 1.08, 1.6, -0.05, OLIVE, { bottom: true }); // the bed
+  b.box(-1.08, 0.95, -3.15, 1.08, 1.6, -0.05, BLUE, { bottom: true }); // the bed
   // the canvas tilt over its hoops
   const arc = [[-1.08, 1.6], [-1.08, 2.45], [-0.7, 2.85], [0.7, 2.85], [1.08, 2.45], [1.08, 1.6]];
   for (let i = 0; i < arc.length - 1; i++) {
@@ -72,41 +73,40 @@ export function modelTruck(b, { bowser = false } = {}) {
   b.quad([-1.0, 1.6, -3.1], [1.0, 1.6, -3.1], [1.0, 2.6, -3.1], [-1.0, 2.6, -3.1], DARK, [0, 0, -1]);
 }
 
-export function modelStaffCar(b) {
-  wheels(b, 0.78, [-1.5, 1.5], 0.38, 0.22);
-  b.box(-0.85, 0.4, -2.3, 0.85, 0.95, 2.2, OLIVE, { top: shade(OLIVE, 1.06), bottom: true });
-  b.box(-0.55, 0.95, 0.75, 0.55, 1.15, 2.15, OLIVE);
-  b.box(-0.74, 0.95, -1.5, 0.74, 1.5, 0.7, GLASS);
-  b.box(-0.78, 1.5, -1.6, 0.78, 1.62, 0.6, OLIVE2);
-  for (const sg of [-1, 1]) { b.box(sg * 0.8 - 0.18, 0.75, 0.95, sg * 0.8 + 0.18, 0.88, 2.1, OLIVE2); b.box(sg * 0.6 - 0.12, 0.85, 2.15, sg * 0.6 + 0.12, 1.08, 2.25, LAMP); }
-  b.rod([0.7, 1.0, 2.0], [0.7, 1.6, 2.0], 0.02, STEEL);
-  b.box(0.7, 1.35, 1.7, 0.72, 1.6, 2.0, col('#8e1c24')); // the pennant
-}
-
-export function modelArmouredCar(b) {
-  wheels(b, 0.95, [-1.6, 1.6], 0.55, 0.32);
-  b.box(-0.8, 0.55, -2.4, 0.8, 1.35, 2.2, OLIVE, { bottom: true });
-  b.quad([-0.8, 1.35, 2.2], [0.8, 1.35, 2.2], [0.65, 1.75, 1.2], [-0.65, 1.75, 1.2], shade(OLIVE, 1.05), [0, 1, 0.6]);
-  b.box(-0.75, 1.35, -2.3, 0.75, 1.75, 1.2, OLIVE);
-  for (const sg of [-1, 1]) b.box(sg * 0.32 - 0.16, 1.5, 1.45, sg * 0.32 + 0.16, 1.62, 1.75, DARK); // the vision slits
-  b.cyl(0, -0.3, 1.75, 2.35, 0.72, 0.6, 10, OLIVE2);
-  b.rod([0, 2.08, 0.2], [0, 2.12, 2.1], 0.06, DARK);
-  b.rod([-0.6, 1.75, -2.0], [-0.6, 3.6, -2.2], 0.02, DARK); // the aerial
-}
-
-/** an old anti-aircraft gun in its ring of sandbags */
-function modelGun(b) {
-  for (let k = 0; k < 14; k++) {
-    if (k === 0) continue; // (the way in)
-    const a = (k / 14) * Math.PI * 2, x = Math.cos(a) * 3.2, z = Math.sin(a) * 3.2;
-    b.obox(x, z, -Math.sin(a), Math.cos(a), 0.74, 0.34, 0, 0.5, SAND);
-    b.obox(x, z, -Math.sin(a), Math.cos(a), 0.7, 0.28, 0.5, 0.95, shade(SAND, 0.92));
+/** a long low car of the time, with tail fins, in paint c under a white roof */
+function modelCar(b, c) {
+  wheels(b, 0.78, [-1.5, 1.5], 0.36, 0.2);
+  b.box(-0.88, 0.36, -2.6, 0.88, 0.86, 2.4, c, { top: shade(c, 1.06), bottom: true });
+  b.box(-0.9, 0.56, -2.62, 0.9, 0.62, 2.42, SILVER); // the chrome line
+  b.box(-0.74, 0.86, -1.3, 0.74, 1.32, 0.7, GLASS);
+  b.box(-0.78, 1.32, -1.4, 0.78, 1.42, 0.6, WHITE);
+  for (const sg of [-1, 1]) {
+    b.quad([sg * 0.84, 0.86, -1.2], [sg * 0.84, 1.16, -2.6], [sg * 0.84, 0.86, -2.6], [sg * 0.84, 0.86, -1.3], c, [sg, 0, 0]); b.quad([sg * 0.8, 0.86, -1.2], [sg * 0.8, 1.16, -2.6], [sg * 0.8, 0.86, -2.6], [sg * 0.8, 0.86, -1.3], c, [-sg, 0, 0]);
+    b.box(sg * 0.64 - 0.13, 0.6, 2.4, sg * 0.64 + 0.13, 0.8, 2.46, LAMP); b.box(sg * 0.7 - 0.1, 0.62, -2.66, sg * 0.7 + 0.1, 0.8, -2.6, RED);
   }
-  b.cyl(0, 0, 0, 0.7, 0.9, 0.55, 8, OLIVE2);
-  b.box(-0.7, 0.7, -0.6, 0.7, 1.3, 0.5, OLIVE);
-  b.box(-0.9, 0.9, 0.5, 0.9, 2.0, 0.58, OLIVE); // the shield
-  b.rod([0, 1.4, -0.4], [0, 3.5, 3.0], 0.09, DARK);
-  b.rod([0, 3.4, 2.85], [0, 3.6, 3.15], 0.15, DARK);
+}
+
+/** the crews' van: a tall white box banded in orange, a step at the back, a beacon on top */
+export function modelVan(b) {
+  wheels(b, 0.86, [-1.5, 1.6], 0.42);
+  b.box(-1.0, 0.5, -2.7, 1.0, 2.5, 1.3, WHITE, { bottom: true });
+  b.box(-1.02, 1.15, -2.72, 1.02, 1.5, 1.32, ORANGE, { noTop: true });
+  b.box(-1.0, 0.5, 1.3, 1.0, 1.3, 2.5, WHITE, { bottom: true });
+  b.quad([-0.95, 1.3, 2.4], [0.95, 1.3, 2.4], [0.95, 2.3, 1.3], [-0.95, 2.3, 1.3], GLASS, [0, 0.6, 1]);
+  for (const sg of [-1, 1]) { b.tri([sg * 0.96, 1.3, 2.4], [sg * 0.96, 2.3, 1.3], [sg * 0.96, 1.3, 1.3], GLASS, [sg, 0, 0]); b.box(sg * 0.7 - 0.13, 0.8, 2.5, sg * 0.7 + 0.13, 1.05, 2.56, LAMP); b.box(sg * 1.01 - 0.02, 1.6, -2.2, sg * 1.01 + 0.02, 2.15, -0.2, GLASS); }
+  b.box(-0.9, 0.35, -3.0, 0.9, 0.45, -2.7, DARK, { bottom: true });
+  b.cyl(0, 0.6, 2.5, 2.75, 0.14, 0.12, 8, ORANGE);
+}
+
+/** a tanker of liquid oxygen for the rocket plane: a long white barrel, its valves and a wheel of hose at the back */
+function modelOxygen(b) {
+  wheels(b, 0.98, [-3.6, -2.6, 2.4], 0.5);
+  b.box(-0.45, 0.6, -4.4, 0.45, 0.85, 3.4, DARK, { bottom: true });
+  b.box(-1.0, 0.7, 1.9, 1.0, 2.3, 3.5, ORANGE, { top: WHITE }); b.box(-0.9, 1.45, 3.46, 0.9, 2.1, 3.54, GLASS); b.box(-1.03, 1.45, 2.3, 1.03, 2.1, 3.2, GLASS, { noTop: true });
+  barrel(b, 'z', -4.2, 1.6, 0, 1.95, 1.08, WHITE, SILVER, 14);
+  for (const z of [-3.2, -1.3, 0.6]) barrel(b, 'z', z - 0.08, z + 0.08, 0, 1.95, 1.12, ORANGE, ORANGE, 14);
+  b.cyl(0, -1.3, 2.95, 3.5, 0.1, 0.1, 6, SILVER); // (its vent: life/testStation.js has it steaming)
+  barrel(b, 'x', -0.4, 0.4, -4.5, 1.3, 0.4, DARK, SILVER, 10);
 }
 
 // ---- the people ----
@@ -114,7 +114,7 @@ const torso = (b, y, uniform, skin, helmet) => {
   b.box(-0.21, y, -0.12, 0.21, y + 0.6, 0.12, uniform);
   b.box(-0.22, y + 0.02, -0.13, 0.22, y + 0.12, 0.13, WEB); // the belt
   b.box(-0.1, y + 0.6, -0.1, 0.1, y + 0.84, 0.1, skin);
-  if (helmet) { b.cyl(0, 0, y + 0.76, y + 0.84, 0.19, 0.17, 8, OLIVE2); b.dome(0, 0, y + 0.84, 0.17, OLIVE2, 8, 3, 0.8); }
+  if (helmet) { b.cyl(0, 0, y + 0.76, y + 0.84, 0.19, 0.17, 8, WHITE); b.dome(0, 0, y + 0.84, 0.17, WHITE, 8, 3, 0.8); }
   else b.box(-0.13, y + 0.82, -0.13, 0.13, y + 0.92, 0.18, shade(uniform, 0.85)); // a soft cap
 };
 function sitting(b) {
@@ -132,8 +132,25 @@ export function modelLeg(b) {
   b.box(-0.075, -0.7, -0.08, 0.075, 0, 0.08, UNIFORM);
   b.box(-0.08, -0.84, -0.09, 0.08, -0.62, 0.13, BOOT);
 }
-/** someone standing: pose 'guard' (rifle at the side), 'attention', or 'crew' (overalls, arms out to the job) */
+/** someone standing: pose 'guard' (rifle at the side), 'attention', 'crew' (overalls, arms out to the job), 'engineer'
+ *  (white shirt, dark tie, a clipboard), 'suit' (a hooded silver suit for handling the rocket plane's fuel) or 'pilot'
+ *  (a silver pressure suit, the helmet on) */
 export function modelStanding(b, pose = 'attention', k = 0) {
+  if (pose === 'engineer' || pose === 'suit' || pose === 'pilot') {
+    const eng = pose === 'engineer', top = eng ? WHITE : pose === 'suit' ? SILVER : shade(SILVER, 0.88), legs = eng ? SLACKS[k % 3] : top, skin = SKIN[k % SKIN.length];
+    for (const sg of [-1, 1]) { b.box(sg * 0.1 - 0.08, 0.1, -0.09, sg * 0.1 + 0.08, 0.84, 0.09, legs); b.box(sg * 0.1 - 0.085, 0, -0.1, sg * 0.1 + 0.085, 0.14, 0.15, eng ? BOOT : DARK); }
+    b.box(-0.22, 0.84, -0.13, 0.22, 1.44, 0.13, top);
+    for (const sg of [-1, 1]) { b.box(sg * 0.28 - 0.055, 1.1, -0.06, sg * 0.28 + 0.055, 1.42, 0.06, top); b.box(sg * 0.24 - 0.05, 1.08, -0.02, sg * 0.24 + 0.05, 1.18, 0.34, eng ? skin : top); }
+    if (eng) {
+      b.box(-0.03, 0.95, 0.13, 0.03, 1.4, 0.145, col('#20242c')); b.box(-0.16, 1.12, 0.32, 0.14, 1.16, 0.6, col('#8a6a42'), { top: WHITE, bottom: true });
+      b.box(-0.1, 1.44, -0.1, 0.1, 1.7, 0.1, skin); b.box(-0.11, 1.64, -0.12, 0.11, 1.74, 0.09, col(['#2a1d14', '#8a8a86', '#5a3a1e'][k % 3]));
+      if (k % 2) b.box(-0.1, 1.57, 0.1, 0.1, 1.62, 0.115, BLACK); // (heavy glasses)
+    } else {
+      b.box(-0.15, 1.42, -0.15, 0.15, 1.78, 0.14, pose === 'suit' ? top : WHITE); b.box(-0.11, 1.52, 0.13, 0.11, 1.7, 0.16, pose === 'suit' ? DARK : col('#c98a2a'));
+      b.box(-0.16, 0.95, -0.28, 0.16, 1.4, -0.13, pose === 'suit' ? ORANGE : DARK); // (its air pack)
+    }
+    return;
+  }
   const crew = pose === 'crew', c = crew ? OVERALL[k % OVERALL.length] : UNIFORM;
   for (const sg of [-1, 1]) { b.box(sg * 0.1 - 0.075, 0.12, -0.08, sg * 0.1 + 0.075, 0.84, 0.08, c); b.box(sg * 0.1 - 0.08, 0, -0.09, sg * 0.1 + 0.08, 0.2, 0.14, BOOT); }
   torso(b, 0.84, c, SKIN[k % SKIN.length], !crew);
@@ -154,11 +171,17 @@ export function planYard(push, F) {
   // the motor pool, along the backs of the hangars, noses to the quay
   for (let k = 0; k < 6; k++) put(-236 + k * 5.2, 17, QY, Math.PI, (b) => modelTruck(b));
   for (let k = 0; k < 5; k++) put(-196 + k * 3.6, 16, QY, Math.PI, (b) => modelJeep(b));
-  for (let k = 0; k < 4; k++) put(-150 + k * 5, 17, QY, Math.PI, modelArmouredCar);
+  for (let k = 0; k < 4; k++) put(-150 + k * 5, 17, QY, Math.PI, modelVan);
   for (let k = 0; k < 5; k++) put(116 + k * 5.2, 17, QY, Math.PI, (b) => modelTruck(b, { bowser: k > 2 }));
   for (let k = 0; k < 4; k++) put(160 + k * 3.6, 16, QY, Math.PI, (b) => modelJeep(b));
   for (let k = 0; k < 4; k++) put(200 + k * 5.2, 17, QY, Math.PI, (b) => modelTruck(b));
-  put(14, 28, QY, Math.PI / 2, modelStaffCar); put(-14, 28, QY, -Math.PI / 2, (b) => modelJeep(b, 1));
+  // the staff's cars, by the tower and mission control and out by the laboratories
+  const PAINT = ['#7fb0b5', '#c9524a', '#e3c98f', '#5d7f6a', '#e6e2d6', '#3f4c63'].map((c) => col(c));
+  for (let k = 0; k < 7; k++) put(-20 + k * 3.4, 12, QY, Math.PI, (b) => modelCar(b, PAINT[k % 6]));
+  for (let k = 0; k < 8; k++) put(-12 + k * 3.4, 203, QY, 0, (b) => modelCar(b, PAINT[(k * 5 + 2) % 6]));
+  put(-16, 26, QY, -Math.PI / 2, (b) => modelJeep(b, 1));
+  // the rocket plane's: two tankers of liquid oxygen drawn up by it, and the crew's van
+  put(-304, 7.3, QY, 0, modelOxygen); put(-266, 7.3, QY, 0, modelOxygen); put(-257, 12, QY, 0.3, modelVan);
   // and out on the apron, between the stands (the fighters taxi straight out from theirs)
   put(130, 88, PAVE, 0.5, (b) => modelTruck(b, { bowser: true })); put(-130, 86, PAVE, -0.4, (b) => modelTruck(b, { bowser: true }));
   put(190, 84, PAVE, 1.4, (b) => modelJeep(b, 2)); put(-190, 84, PAVE, 0.3, (b) => modelJeep(b, 1));
@@ -166,39 +189,27 @@ export function planYard(push, F) {
   for (const hu of HANGARS) push(hu + 26, 66, (out) => {
     const b = out.plain, [x, z] = f.grid(hu + 26, 66);
     b.withPlacement(x, QY, z, yawV, () => {
-      for (let k = 0; k < 7; k++) b.cyl((k % 4) * 0.75 - 1.2, Math.floor(k / 4) * 0.75 - 4, 0, 0.95, 0.32, 0.32, 8, k % 3 ? OLIVE2 : col('#8a3a2c'));
+      for (let k = 0; k < 7; k++) b.cyl((k % 4) * 0.75 - 1.2, Math.floor(k / 4) * 0.75 - 4, 0, 0.95, 0.32, 0.32, 8, k % 3 ? BLUE2 : col('#8a3a2c'));
       b.box(-1.6, 0, -2.4, 0, 1.1, -0.9, col('#8a7448')); b.box(0.2, 0, -2.2, 1.3, 0.8, -1.1, col('#7a6640')); b.box(-1.3, 1.1, -2.2, -0.2, 1.9, -1.2, col('#8a7448'));
     });
   });
-  // the guns: at the ends of the airfield and along its far wall
-  for (const [u, v] of [[-300, 205], [300, 205], [-90, 222], [90, 222]]) put(u, v, QY, 0, modelGun);
-  // the barracks beyond the runway: long low brick huts under tiled roofs, lit windows, a path of whitewashed stones
-  for (const bu of [-235, -195, -155, 155, 195, 235]) push(bu, 214, (out) => {
-    const b = out.plain, [x, z] = f.grid(bu, 214);
-    b.withPlacement(x, QY, z, yawV, () => {
-      b.box(-13, 0, -5, 13, 3.4, 5, bu % 2 ? BRICK : STUCCO);
-      for (const sg of [-1, 1]) b.quad([-13.6, 3.3, sg * 5.7], [13.6, 3.3, sg * 5.7], [13.6, 6.2, 0], [-13.6, 6.2, 0], TILE, [0, 1, sg * 0.6]);
-      for (const sg of [-1, 1]) b.tri([sg * 13, 3.4, -5], [sg * 13, 3.4, 5], [sg * 13, 6.1, 0], shade(STUCCO, 0.9), [sg, 0, 0]);
-      for (let k = -4; k <= 4; k++) if (k) b.box(k * 2.7 - 0.6, 1.2, -5.08, k * 2.7 + 0.6, 2.5, -4.98, GLASS);
-      b.box(-0.7, 0, -5.1, 0.7, 2.3, -4.97, col('#4a3322'));
-      for (let k = -8; k <= 8; k++) if (Math.abs(k) > 0) b.box(k * 1.6 - 0.18, 0, -8.2, k * 1.6 + 0.18, 0.28, -7.8, WHITE);
-    });
-    const [lx, lz] = f.grid(bu, 214 - 5.3);
-    out.glow.box(lx - 0.25, QY + 2.7, lz - 0.25, lx + 0.25, QY + 3.1, lz + 0.25, GLOW);
-  });
 
-  // the men at their posts: at the gate, the berth, the tower's door, the hangars, and the crews by the fighters
+  // the people at their posts: at the gate, the berth, the tower's door, the hangars, and the crews by the fighters
   const post = (u, v, y, turn, pose, k = 0) => put(u, v, y, turn, (b) => modelStanding(b, pose, k));
   for (const [u, v] of [[-A + 40, VQ + 3], [-A + 40, VQ + 12], [BERTH[0] + 16, VQ + 4], [BERTH[0] - 15, VQ + 4], [80, VQ + 6], [84, VQ + 6]]) post(u, v, QY, Math.PI, 'guard');
-  for (const u of [-2.4, 2.4]) post(u, 46.5, QY, 0, 'guard', 1);
+  for (const u of [-3, 3]) post(u, 50, QY, 0, 'guard', 1);
   for (const [k, hu] of HANGARS.entries()) {
     post(hu - 19, 65, QY, 0, 'attention', k);
+    post(hu + 3, 66, QY, 2.4, 'engineer', k); post(hu + 4.2, 65.4, QY, -1.2, k % 2 ? 'engineer' : 'crew', k + 1);
     for (const [du, dv, t] of [[7, -6, -1.6], [-7, 2, 1.6], [6, 6, -2.2]]) post(hu + du, 92 + dv, PAVE, t, 'crew', k + Math.round(du + dv + 20));
   }
-  for (const [k, u] of [-222, -205, -190, -172, 128, 150, 172, 208].entries()) post(u, 9 + (k % 3), QY, k * 1.7, k % 2 ? 'crew' : 'attention', k);
-  // a parade before the barracks: two ranks and their sergeant
-  for (let k = 0; k < 16; k++) post(-12 + (k % 8) * 3, 206 + Math.floor(k / 8) * 2.2, QY, Math.PI, 'attention', k);
-  post(-1, 201, QY, 0, 'attention', 2);
+  for (const [k, u] of [-222, -205, -190, -172, 128, 150, 172, 208].entries()) post(u, 9 + (k % 3), QY, k * 1.7, ['engineer', 'crew'][k % 2], k);
+  // round the rocket plane: suited technicians at its flanks and the tankers, engineers looking on, and its pilot
+  for (const [k, [u, v, t, pose]] of [[-282.6, 8, -1.57, 'suit'], [-287.6, 6, 1.57, 'suit'], [-283, 2.6, -2.2, 'suit'], [-300.6, 4, -1.4, 'suit'], [-269.4, 5, 1.4, 'suit'], [-280, 14.5, -2.5, 'engineer'], [-279, 13.4, -2.2, 'engineer'], [-290.6, 14, 2.4, 'pilot'], [-291.8, 13.2, 1.9, 'engineer']].entries()) post(u, v, QY, t, pose, k);
+  // in its hangar, at the second one; by the blockhouse, the prototypes, mission control's door and the wind tunnel
+  for (const [k, [u, v, t, pose]] of [[-280.8, 33, -1.57, 'crew'], [-289, 36, 1.57, 'crew'], [-279, 40, -2, 'engineer'], [-296, 28, 0.6, 'crew'], [-272, 45, 0, 'crew'], [-292, 45.4, 0, 'engineer'],
+    [276, 94, 0.2, 'engineer'], [279, 94, -0.2, 'engineer'], [281, 95, 0.4, 'crew'], [-52, 202, 0.8, 'engineer'], [-53.4, 203, 1.2, 'engineer'], [-77, 206, -0.6, 'crew'], [52, 202, -0.7, 'engineer'], [112, 206, 1, 'crew'],
+    [40, 30, 0.2, 'engineer'], [41.4, 30.6, -1.6, 'engineer'], [46, 29, 1.2, 'attention'], [262, 27, 1.4, 'engineer'], [263, 25, 0.4, 'engineer'], [-31, 61.2, 0, 'crew'], [31, 65.2, 0, 'crew']].entries()) post(u, v, QY, t, pose, k);
 
   // the corner bastions' watch towers: a brick shaft, an open railed platform, a copper cap, the big lamp on top
   // (its glass always lit after dark; the light itself is life/fortressGuard.js), and a man up there

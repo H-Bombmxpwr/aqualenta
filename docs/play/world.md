@@ -162,27 +162,37 @@ River & locks (after the Brenta)
   - **Swing bridges:** they turn aside as you come.
 
 Sea fortress
-: An old star-shaped fort out on the water, long since turned air and naval station. Brick curtain walls with
+: An old star-shaped fort out on the water, long since turned military flight-test station. Brick curtain walls with
   a parapet run between grassed diamond bastions, each with a sentry box and two old bronze cannon. Through a
   water gate between two round towers lies the inner harbour, where an aircraft carrier is moored along the quay.
-  It's solid, and a helicopter can set down on its deck. Across the island is the airfield: brick hangars under
-  copper barrel roofs, a stone control tower with a clock, and the runway.
-  - **Flights:** fighters taxi out, take off, fly a wide circuit and land again, and helicopters lift off their
-    pads for a lap. They keep to the clock, so everyone in a shared world sees the same take-off. Fly low over
-    the runway while one is taking off or landing and the tower warns you off.
+  It's solid, and a helicopter can set down on its deck. Across the island is the station, all white steel,
+  concrete and orange paint, as such places were about 1960: numbered hangars, a control tower with a slanting
+  glass cab, laboratories, and the runway.
+  - **Flights:** fighters taxi out, take off, fly a wide circuit and land again, and olive military helicopters
+    lift off their pads for a lap. They keep to the clock, so everyone in a shared world sees the same take-off.
+    While you take off or land there the runway is yours: those on the ground hold short, and those in the air
+    circle until you're clear. Otherwise, fly low over the runway while one is using it and the tower warns you off.
+  - **Mission control:** the tracking dishes and cameras by it turn to follow whatever is flying, you first.
+  - **The engine stand:** out on the wall a rocket engine is held down in a steel tower. Every four minutes a siren
+    goes, and it fires for twelve seconds, out through a trench over the sea in a great cloud of steam. It goes by
+    the clock too, so everyone sees the same run.
+  - **The wind tunnel and the prototypes:** a big ring of pipe at the far end, and beyond the runway some odd
+    aircraft that never made it into service: a saucer, a tail-sitter, a wingless body, a flying wing, a bedstead.
   - **Flag and searchlights:** the flag on the tower comes down at dusk and goes up at dawn, with a bugle call
     if you're near. After dark, searchlights sweep out from the bastions.
-  - **The garrison:** olive-drab jeeps, canvas-topped lorries, fuel bowsers and armoured cars stand along the
-    hangars, sentries keep the gate and walk their beats, a squad marches round the quay, ground crews see to the
-    fighters, and there are brick barracks and old guns in sandbag rings beyond the runway.
+  - **The staff:** engineers in white shirts and ties, ground crews in overalls and guards in white helmets, with
+    blue jeeps and lorries, white fuel bowsers and orange-banded crew vans along the hangars. Sentries keep the gate
+    and walk their beats, and a squad marches round the quay.
   - **The watch towers:** a small tower stands on each corner bastion. Come into the inner harbour after dark in a
     small boat and their lights swing on to you and follow you, and the tower calls you up on the radio. That's
     all they do. Behind the moored carrier they lose sight of you.
   - **The rocket plane:** stop in the flight-line berth on the quay, on your right as you come in by the gate, and
     {kbd}`E` takes out the rocket plane. You can't miss the berth: a tall gantry striped yellow and black with a
     plane on its sign, a line of yellow buoys leading over to it, a gold ring on the water and a column of light
-    over it (it's on the maps too). Dark green, long and slim with stubby wings,
-    it runs down the runway and takes off. It flies at about 540 kn, and {kbd}`Shift` for full burn takes it to
+    over it (it's on the maps too). Dark green, long and slim with stubby wings, it stands by the quay with its
+    oxygen tankers steaming and technicians in silver suits round it, in front of an open hangar where a second one
+    is in pieces. Mission control counts you down from five at the end of the runway ({kbd}`E` again goes at once),
+    then it runs down it and takes off. It flies at about 540 kn, and {kbd}`Shift` for full burn takes it to
     about 1111. {kbd}`E` asks where to land: within 6 km of any sea fortress, on its runway, and once down and
     stopped you're back in your boat, at that fortress's own berth, whichever one you took off from; or on a carrier that comes to you, and then you drive the
     carrier. The flight panel counts down to the touchdown. A crash puts you back in your boat at the berth, and

@@ -1,12 +1,13 @@
 // Life at the sea fortress nearest you (world/regions/seaFortress.js builds its stone): the carrier moored in its
-// inner harbour (solid, and a helicopter sets down on its deck), two submarines along the outer wall, fighters on their stands and helicopters on their
-// pads, the rocket plane by its shed, the flag on the tower, and after dark the searchlights on the bastions.
+// inner harbour (solid, and a helicopter sets down on its deck), two submarines along the outer wall, fighters on their
+// stands and helicopters on their pads, the rocket plane before its hangar, the flag on the tower, and after dark the
+// searchlights on the bastions. (The staff on the move are fortressGuard.js; the dishes and the engine stand,
+// testStation.js.)
 //
-// The flights keep to the wall clock (Date.now()), not to anything of yours, so everyone in a shared world sees
-// the same fighter roll down the runway at the same moment with nothing sent between you: two fighters take turns
-// round a wide circuit (taxi out, take off, round, land, taxi back, park), and each helicopter lifts off its pad,
-// flies a lap and settles again. Fly low over the runway while one is taking off or landing and the tower warns
-// you off (once a flight; no more than that).
+// The flights (their ways and their timing are life/fortressTraffic.js) are the same for everyone in a shared world:
+// two fighters take turns round a wide circuit, and each helicopter flies a lap from its pad. While you take off or
+// land there the runway's yours: they wait. Otherwise, fly low over it while one is taking off or landing and the
+// tower warns you off (once a flight; no more than that).
 //
 // The flag comes down at dusk and goes up at dawn, a bugle call with it if you're near.
 //
@@ -19,6 +20,8 @@ import { toGrid } from '../world/layout.js';
 import { regionSpots } from '../world/regions/index.js';
 import { fortressPlaces } from '../world/regions/seaFortress.js';
 import { FortressGuard } from './fortressGuard.js';
+import { TestStation } from './testStation.js';
+import { FighterFlights, fighterTrack, heliTrack, HELI_P } from './fortressTraffic.js';
 import { CarrierBase } from '../boats/carrier.js';
 import { CARRIER, DECK_OUTLINE, inPoly } from '../boats/carrierModel.js';
 import { modelJet, modelRocketPlane, PLANES } from '../boats/jet.js';
@@ -26,7 +29,7 @@ import { modelMilitarySub } from '../boats/submarine.js';
 import { navLights, SPOTS } from '../boats/navLights.js';
 import { glowTexture } from '../environment/nightLights.js';
 import { PLAYER_BOATS } from '../boats/playerBoats.js';
-import { modelHeli, modelRotor, ROTOR } from '../boats/cruiseHeli.js';
+import { modelMilitaryHeli, modelBlades, modelTailRotor, MILITARY } from '../boats/militaryHeli.js';
 import { beamTexture } from '../boats/searchlight.js';
 import { GROUNDS } from '../physics/extras.js';
 import { TIDE } from '../environment/tide.js';
@@ -34,77 +37,10 @@ import { hash } from '../core/rng.js';
 
 const NEAR = 3500, FAR = 4200; // m: a fortress's life is built this near, and dropped this far
 const TOUCH = 180; // m in from the runway's -u end that a landing comes down
-const FIGHTER_P = 380, FIGHTER_OFF = [0, 120]; // s: one fighter's turn, and when in it each of the two starts
-const HELI_P = 160; // s: one helicopter's turn (each pad a third of one later than the last)
+const CLEAR = 2500; // m from the runway that a plane taking off has left it to the fortress's own again
 const BERTH_R = 16; // m from the berth's mark you can be to take out the rocket plane
 const BUGLE_R = 1500; // m: near enough to hear the bugle
 const DAWN = 6.5, DUSK = 19.5; // the flag goes up and comes down (hours)
-const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-
-// ---- a flight path: legs one after another in the runway's straight frame (u, v, y; heading phi: forward = cos, sin) ----
-class Track {
-  constructor() { this.legs = []; this.T = 0; this.end = null; }
-  _add(dur, at, kind) { this.legs.push({ t0: this.T, dur, at, kind }); this.T += dur; this.end = at(dur); return this; }
-  /** a straight run from where it is to b, its speed going evenly from v0 to v1 (m/s) */
-  line(b, v0, v1, kind = 'air') {
-    // (timed along its whole length, straight up included: a helicopter lifting off its pad)
-    const a = this.end, du = b[0] - a.u, dv = b[1] - a.v, dy = b[2] - a.y, L = Math.hypot(du, dv), L3 = Math.hypot(L, dy) || 1e-3;
-    const phi = L > 0.5 ? Math.atan2(dv, du) : a.phi, dur = (2 * L3) / Math.max(0.1, v0 + v1), acc = (v1 - v0) / dur;
-    const climb = L > 5 ? dy / L : 0; // (nose up only flying forward)
-    return this._add(dur, (t) => {
-      const s = Math.min(L3, v0 * t + 0.5 * acc * t * t), f = s / L3;
-      return { u: a.u + du * f, v: a.v + dv * f, y: a.y + dy * f, phi, turn: 0, climb, speed: v0 + acc * t, rotor: 1 };
-    }, kind);
-  }
-  /** round an arc about centre c (u, v) through `sweep` rad (positive: anticlockwise in u, v) at speed s, height to y1 */
-  arc(c, sweep, s, y1, kind = 'air') {
-    const a = this.end, r = Math.hypot(a.u - c[0], a.v - c[1]), a0 = Math.atan2(a.v - c[1], a.u - c[0]), dur = (r * Math.abs(sweep)) / s;
-    return this._add(dur, (t) => {
-      const f = t / dur, th = a0 + sweep * f, sg = Math.sign(sweep);
-      return { u: c[0] + Math.cos(th) * r, v: c[1] + Math.sin(th) * r, y: a.y + (y1 - a.y) * f, phi: th + sg * (Math.PI / 2), turn: (sg * s) / r, climb: (y1 - a.y) / (r * Math.abs(sweep)), speed: s, rotor: 1 };
-    }, kind);
-  }
-  /** turn on the spot to face phi1 */
-  pivot(phi1, dur, kind = 'taxi') {
-    const a = this.end, d = angle(phi1 - a.phi);
-    return this._add(dur, (t) => ({ ...a, phi: a.phi + d * (t / dur), turn: d / dur, climb: 0, speed: 0 }), kind);
-  }
-  /** stay put (rotor: how fast the blades go, 0 to 1, from rotor0 to rotor1) */
-  hold(dur, kind = 'park', rotor0 = 0, rotor1 = 0) {
-    const a = this.end;
-    return this._add(dur, (t) => ({ ...a, turn: 0, climb: 0, speed: 0, rotor: rotor0 + (rotor1 - rotor0) * (t / dur) }), kind);
-  }
-  at(t) {
-    for (const L of this.legs) if (t < L.t0 + L.dur) { const s = L.at(Math.max(0, t - L.t0)); s.kind = L.kind; return s; }
-    return { ...this.end, kind: 'park', turn: 0, climb: 0, speed: 0, rotor: 0 };
-  }
-}
-
-/** a fighter's turn from stand (su, sv): taxi out to the runway's nearer end, take off away from it, a wide
- *  racetrack round to the far side and back, land, roll out, taxi back and park facing the runway again */
-function fighterTrack(P, su, sv, Y) {
-  const { RV, RL } = P, dir = su > 0 ? -1 : 1, ue = -dir * (RL - 15), side = 1, R = 1400;
-  const ulo = ue + dir * 361, uc1 = ulo + dir * 2500, utd = ue + dir * (TOUCH - 15), uc2 = utd - dir * 3000, uro = utd + dir * 284;
-  const k = new Track();
-  k.end = { u: su, v: sv, y: Y, phi: Math.PI / 2, rotor: 0 };
-  k.line([su, RV, Y], 8, 8, 'taxi').pivot(dir > 0 ? Math.PI : 0, 3).line([ue, RV, Y], 10, 10, 'taxi').pivot(dir > 0 ? 0 : Math.PI, 3).hold(5, 'spool');
-  k.line([ulo, RV, Y], 0, 85, 'roll').line([uc1, RV, Y + 220], 85, 150, 'climb');
-  k.arc([uc1, RV + side * R], dir * side * Math.PI, 150, Y + 250).line([uc2, RV + 2 * side * R, Y + 250], 150, 150);
-  k.arc([uc2, RV + side * R], dir * side * Math.PI, 140, Y + 200).line([utd, RV, Y], 130, 72, 'final');
-  k.line([uro, RV, Y], 72, 8, 'rollout').pivot(Math.sign(su - uro) > 0 ? 0 : Math.PI, 3).line([su, RV, Y], 10, 10, 'taxi');
-  k.pivot(-Math.PI / 2, 3).line([su, sv, Y], 8, 8, 'taxi').pivot(Math.PI / 2, 4);
-  return k;
-}
-
-/** a helicopter's turn from its pad: spool up, lift, out to a lap round a ring off the fortress, back, down, wind down */
-function heliTrack(P, pu, pv, Y) {
-  const R = 320, c = [pu, pv + 560], H = Y + 80;
-  const k = new Track();
-  k.end = { u: pu, v: pv, y: Y, phi: Math.PI / 2, rotor: 0 };
-  k.hold(7, 'spool', 0, 1).line([pu, pv, Y + 30], 3, 3).line([c[0], c[1] - R, H], 8, 30);
-  k.arc(c, Math.PI * 2, 42, H).line([pu, pv, Y + 30], 30, 6).line([pu, pv, Y], 3, 1.5, 'down').hold(7, 'spool', 1, 0);
-  return k;
-}
 
 // the aircraft and the flag, built once and shared by every fortress
 let GEO = null;
@@ -113,7 +49,7 @@ function geos() {
   const part = (fn) => { const b = new MeshBuilder(false); fn(b); return b.build(); };
   GEO = {
     fighter: part((b) => modelJet(b)), fighterUp: part((b) => modelJet(b, { gear: false })),
-    heli: part((b) => modelHeli(b, { body: '#5d6b4f', trim: '#e9dcc0' })), rotor: part((b) => modelRotor(b, 5.4, 0.16)),
+    heli: part((b) => modelMilitaryHeli(b)), rotor: part((b) => modelBlades(b)), tail: part((b) => modelTailRotor(b)),
     rocket: part((b) => modelRocketPlane(b)), sub: part((b) => modelMilitarySub(b)),
     // the beam: a long cone, its tip at the lamp (z = 0), opening along +z
     beam: new THREE.ConeGeometry(30, 260, 18, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 130),
@@ -209,16 +145,16 @@ export class FortressLife {
     if (!P || p.speed > 1.5) return false;
     this.flightLine.flight = { places: P };
     this.flightLine.base = null;
+    this.leaving = P.id;
+    this.at.flights.clear(Date.now() / 1000);
     const h = P.runway.h, [x, z] = P.runway.local(-P.RL + 12, P.RV);
-    g._jetLaunch = { runway: true, deckY: P.pave - TIDE.h, heading: h };
+    g._jetLaunch = { runway: true, deckY: P.pave - TIDE.h, heading: h, count: 5 };
     g.setBoat('rocket');
     p.place(x, z, h);
     p.lift = P.pave - TIDE.h;
     p.updateVisual(0);
     g.wake.clear();
     g.rig.snap(p);
-    g.audio.whoosh();
-    g.ui.toast('The rocket plane: full power, down the runway', 2400);
     g.achievements.unlock('rocketPlane');
     return true;
   }
@@ -265,16 +201,15 @@ export class FortressLife {
     A.carrier.update(dt);
     const now = Date.now() / 1000, P = A.P;
     // the fighters: each of the two flights takes its turn from a stand; every other stand has its fighter parked
-    const busy = new Set();
-    for (let f = 0; f < FIGHTER_OFF.length; f++) {
-      const t = now + A.salt * FIGHTER_P - FIGHTER_OFF[f], n = Math.floor(t / FIGHTER_P), tt = t - n * FIGHTER_P;
-      const s = (((n * 2 + f) % A.stands.length) + A.stands.length) % A.stands.length, S = A.stands[s];
-      if (tt >= S.track.T) continue;
+    const busy = new Set(), mine = this._mine(p);
+    if (mine !== A.mine) this._tower(mine);
+    for (const { s, id, st } of A.flights.tick(now, !!mine || this._othersUse())) {
+      if (!st) continue;
+      const S = A.stands[s];
       busy.add(s);
-      const st = S.track.at(tt);
       this._pose(S, st, dt);
       S.mesh.geometry = st.y > P.y + 20 ? A.G.fighterUp : A.G.fighter; // (gear up, once well clear)
-      this._warn(p, st, `f${n}:${f}`, st.kind);
+      if (!mine) this._warn(p, st, id, st.kind);
       if (st.kind === 'roll' && !S.rolled) { S.rolled = true; g.audio.whoosh(S.root.position); }
       this._sound(S, st.kind === 'roll' || st.kind === 'climb' ? 1 : st.kind === 'air' ? 0.6 : 0.25);
     }
@@ -285,7 +220,7 @@ export class FortressLife {
       const st = H.track.at(tt);
       this._pose(H, st, dt);
       H.spin = (H.spin || 0) + dt * 22 * (st.rotor ?? 0);
-      H.rotor.rotation.y = H.spin;
+      H.rotor.rotation.y = H.spin; H.tail.rotation.x = H.spin * 2.3;
       H.lamps.visible = st.rotor > 0.05;
       if (st.rotor > 0.05) this._sound(H, 0.8 * st.rotor);
     });
@@ -295,6 +230,7 @@ export class FortressLife {
     A.rocket.visible = !(p.type === 'rocket' && this.flightLine.flight?.places.id === P.id);
     this._flag(dt, p, clock);
     A.guard.update(dt, { player: p, night });
+    A.station.update(dt, { player: p, night, up: A.stands.filter((S, s) => busy.has(s) && S.root.position.y > P.pave + 25).map((S) => S.root.position) });
     this._berthMark(p, now);
     // the searchlights, after dark: slow sweeps out over the water, each its own way
     const on = Math.max(0, Math.min(1, (night - 0.35) / 0.3));
@@ -338,6 +274,37 @@ export class FortressLife {
     const bank = st.kind === 'air' || st.kind === 'climb' || st.kind === 'final' ? Math.max(-1, Math.min(1, -st.turn * st.speed * 0.1)) : 0;
     S.bank = (S.bank ?? 0) + (bank - (S.bank ?? 0)) * Math.min(1, dt * 2);
     r.rotation.set(-Math.atan(st.climb || 0), h, -S.bank, 'YXZ');
+  }
+
+  /** are you using this fortress's runway? 'off' taking off (until you're well away from it), 'in' coming in to land */
+  _mine(p) {
+    const S = this.g.abilities.special, P = this.at.P;
+    if (!PLANES.includes(p.type) || !S) { this.leaving = null; return null; }
+    if (S.dest?.runway && S.dest.places.id === P.id && (S.phase === 'land' || S.phase === 'wire')) return 'in';
+    if (this.leaving !== P.id) return null;
+    const [x, z] = P.runway.local(0, P.RV);
+    if (Math.hypot(p.x - x, p.z - z) < CLEAR) return 'off';
+    this.leaving = null;
+    return null;
+  }
+
+  /** another player's plane on the runway, or low along either way in to it? (their own game holds the flights too) */
+  _othersUse() {
+    const P = this.at.P;
+    for (const r of this.g.mp?.others.values() ?? []) {
+      if (!PLANES.includes(r.boat?.type) || r.lift > 160) continue;
+      const [u, v] = P.runway.uv(r.x, r.z);
+      if (Math.abs(v - P.RV) < 60 && Math.abs(u) < P.RL + CLEAR) return true;
+    }
+    return false;
+  }
+
+  /** the tower, as the runway becomes yours to land on */
+  _tower(mine) {
+    this.at.mine = mine;
+    if (mine !== 'in') return;
+    this.g.audio.radioBlip(true);
+    this.g.ui.toast(`${this.at.P.name} tower: the runway is yours. Our own traffic is holding for you`, 4200);
   }
 
   /** the tower's warning: you flying low over the runway (or just off its ends) while a fighter takes off or lands */
@@ -400,10 +367,12 @@ export class FortressLife {
       return S;
     });
     const pads = P.pads.map((s) => {
-      const [pu, pv] = P.runway.uv(s.x, s.z), H = craft(G.heli, SPOTS.heli), rotor = new THREE.Mesh(G.rotor, g.boatMat);
-      rotor.position.set(...ROTOR);
-      H.root.add(rotor);
-      H.rotor = rotor;
+      const [pu, pv] = P.runway.uv(s.x, s.z), H = craft(G.heli, SPOTS.military), rotor = new THREE.Mesh(G.rotor, g.boatMat), tail = new THREE.Mesh(G.tail, g.boatMat);
+      rotor.position.set(...MILITARY.hub);
+      tail.position.set(...MILITARY.tail);
+      tail.rotation.set(0, 0, MILITARY.cant, 'ZYX'); // (canted over, and spinning about its own axle)
+      H.root.add(rotor, tail);
+      H.rotor = rotor; H.tail = tail;
       H.track = heliTrack(P, pu, pv, Y);
       return H;
     });
@@ -451,8 +420,8 @@ export class FortressLife {
     const C = P.carrier, carrier = new CarrierBase(g, C.x, C.z, C.h);
     const deck = (x, z) => { const [lx, lz] = carrier.local(x, z); return inPoly(lx, lz, DECK_OUTLINE) ? TIDE.h + CARRIER.deckY : -Infinity; };
     GROUNDS.push(deck);
-    const guard = new FortressGuard(g, P, carrier, root);
-    this.at = { P, root, stands, pads, rocket, flag, flagAt: clockUp(g.clock), flagUp: null, lights, lamps, subs, carrier, deck, salt, G, guard, mark, ring, column, told: false };
+    const guard = new FortressGuard(g, P, carrier, root), station = new TestStation(g, P, root, salt);
+    this.at = { P, root, stands, pads, rocket, flag, flagAt: clockUp(g.clock), flagUp: null, lights, lamps, subs, carrier, deck, salt, G, guard, station, mine: null, flights: new FighterFlights(P, stands.map((S) => S.track), salt), mark, ring, column, told: false };
   }
 
   _drop() {
@@ -461,6 +430,7 @@ export class FortressLife {
     this.g.scene.remove(A.root);
     for (const S of [...A.stands, ...A.pads]) S.lights.dispose();
     A.guard.dispose();
+    A.station.dispose();
     for (const o of [A.flag, A.ring, A.column, A.lamps]) o.geometry.dispose();
     A.column.material.map.dispose();
     for (const o of [A.ring, A.column, A.lamps]) o.material.dispose();

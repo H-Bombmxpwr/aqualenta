@@ -15,7 +15,12 @@ export const SPOTS = {
     { kind: 'red', at: [0.94, 2.6, -4.85] }, { kind: 'green', at: [-0.94, 2.6, -4.85] },
     { kind: 'white', at: [0, 2.9, -7.05] }, { kind: 'beacon', at: [0, 3.6, -0.7], size: 0.13 }, { kind: 'strobe', at: [0, 1.25, -0.6] },
   ],
-  // the cruise ship's, the escorts and the fortress's (one model)
+  // the sea fortress's military ones: the cabin's sides, the tail's end, and the beacon behind the mast
+  military: [
+    { kind: 'red', at: [1.3, 1.0, -1.6] }, { kind: 'green', at: [-1.3, 1.0, -1.6] },
+    { kind: 'white', at: [0, 1.75, -8.95] }, { kind: 'beacon', at: [0, 3.2, -1.3], size: 0.14 },
+  ],
+  // the cruise ship's and the escorts (one model)
   heli: [
     { kind: 'red', at: [1.05, 1.45, 0.6] }, { kind: 'green', at: [-1.05, 1.45, 0.6] },
     { kind: 'white', at: [0, 2.3, -7.95] }, { kind: 'beacon', at: [0, 3.1, -1.0], size: 0.14 },

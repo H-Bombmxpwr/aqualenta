@@ -24,7 +24,10 @@ import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
 import { navLights, SPOTS } from '../boats/navLights.js';
-import { rocketTrim, fighterTrim } from '../boats/jet.js';
+import { rocketTrim, fighterTrim, PLANES } from '../boats/jet.js';
+import { CarrierBase } from '../boats/carrier.js';
+import { CARRIER, carrierMovers } from '../boats/carrierModel.js';
+import { CAT } from '../boats/catapult.js';
 import { OrePour, oreHeaps, setHeaps } from '../boats/ironRunner.js';
 import { showOre } from '../life/oreDockLife.js';
 import { makeShark, barrelGeo, seatHunter } from '../boats/fishingBoat.js';
@@ -90,7 +93,8 @@ export class RemoteFx {
     this.heli = null;
     this.cops = []; // { b: PlayerBoat, lights: [sprite, sprite] }
     this.copSiren = null;
-    this.carrier = null; // (a PlayerBoat: their parked carrier)
+    this.carrier = null; // (a CarrierBase: their parked carrier)
+    this.catT = 0; // s their plane's been on its catapult
     this.t = 0;
   }
 
@@ -130,6 +134,7 @@ export class RemoteFx {
     this._keep('isle', IsleView, f.i, dt);
     this._keep('berg', BergView, f.b, dt);
     this._flare(dt, B, near && f.r);
+    if (B.type === 'carrier') (this.deckMoves ||= carrierMovers(B.tilt, B.material)).update(dt);
     // the sea helicopter's own lights (every other boat's are part of the boat: player.js)
     if (B.type === 'heli') (this.airLights ||= navLights(B.tilt, SPOTS.seaHeli)).update(dt, this.g.atmosphere.night || 0);
     // (the canopy, and the rocket plane's markings, that the flight adds: jet.js)
@@ -277,12 +282,22 @@ export class RemoteFx {
   // their carrier, parked while they fly its jet (drawn at any distance: it's 380 m long)
   _carrier(dt, a) {
     const g = this.g;
-    if (!a) { if (this.carrier) { g.scene.remove(this.carrier.root); this.carrier.root.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); }); this.carrier = null; } return; }
-    if (!this.carrier) { this.carrier = new PlayerBoat(g.scene, g.boatMat, 'carrier'); this.carrier.isPlayer = false; }
-    const b = this.carrier;
-    Object.assign(b, { x: a[0], z: a[1], heading: a[2], vx: 0, vz: 0, throttle: 0, rpm: 0.1 });
-    b.time = (b.time || 0) + dt;
-    b.updateVisual(dt);
+    if (!a) { this.carrier?.dispose(); this.carrier = null; return; }
+    if (!this.carrier) this.carrier = new CarrierBase(g, ...a); else this.carrier.moveTo(...a);
+    this._deck(dt, this.carrier);
+    this.carrier.update(dt);
+  }
+
+  // their plane on its deck works the catapult or the wires, as yours does (boats/jet.js): told from where it is
+  _deck(dt, C) {
+    const r = this.r, gear = C.movers.gear, v = Math.hypot(r.vx, r.vz), [x, z] = C.local(r.x, r.z), { cat, touch } = CARRIER;
+    const on = PLANES.includes(this.boat?.type) && Math.abs(r.lift - C.deckY) < 1.5 && Math.abs(z) < CARRIER.L / 2;
+    if (on && Math.abs(x - cat.x) < 2 && z > cat.z0 - 8) {
+      this.catT = v > 8 ? Math.max(CAT.shot, this.catT + dt) : Math.min(CAT.shot - 0.8, (this.catT || 0) + dt);
+      gear.launch(this.catT, z);
+    } else this.catT = 0;
+    const back = [r.x - Math.sin(r.heading) * 6.6, r.z - Math.cos(r.heading) * 6.6];
+    if (on && !this.catT && z > touch[1] - 5 && v > 1) { if (gear.caught) gear.pull(...C.local(...back)); else gear.take(...C.local(...back)); } else gear.release();
   }
 
   // their Iron Runner riding higher for each hold of ore gone over the side, and the ore going while it pours
@@ -377,6 +392,7 @@ export class RemoteFx {
   _clearBoat() {
     this._lightsOff();
     if (this.airLights) { this.airLights.dispose(); this.airLights = null; }
+    this.deckMoves?.dispose(); this.deckMoves = null;
     if (this.heli && this.heli.root.parent) this.heli.root.parent.remove(this.heli.root);
   }
 

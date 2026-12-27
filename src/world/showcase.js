@@ -129,11 +129,10 @@ const REGION = {
     const eye = r.f.grid(-r.A - 62, -10), at = r.f.grid(-r.A + ARSENALE_WALL * 0.5, 0);
     return G([eye[0], 5.5, eye[1]], [at[0], 12, at[1]], 58);
   },
-  // the sea fortress: from off to one side of its water gate, the towers either side and the carrier's island
-  // standing over the walls behind
+  // the sea fortress: from the air off its water gate, over the wall to the test station and the carrier
   seaFortress(r) {
-    const eye = r.f.grid(-FORT.A - 170, FORT.VG - 120), at = r.f.grid(-FORT.A + 60, FORT.VG + 30);
-    return G([eye[0], 16, eye[1]], [at[0], 14, at[1]], 56);
+    const eye = r.f.grid(-FORT.A - 60, FORT.VG - 60), at = r.f.grid(-FORT.A + 190, FORT.VG + 70);
+    return G([eye[0], 62, eye[1]], [at[0], 4, at[1]], 56);
   },
   // the ore dock: off its head to one side, the whole length of it running back to the shore
   oreDock(r) {

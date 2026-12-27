@@ -14,10 +14,12 @@ src/world/regions/
   marsh.js           fishFarms.js        ruins.js             lagoon places
   lido.js            arsenale.js         port.js   riverLocks.js   grandBridge.js
   deepTrench.js      no land: a floor far down (bed), an afloat dive station; its wrecks in world/below/wrecks.js
-  seaFortress.js     brick walls and bastions round a harbour (its carrier moored inside) and an airfield; what moves
+  seaFortress.js     brick walls and bastions round a harbour (its carrier moored inside) and a test airfield; what moves
                      there (the carrier, the flights, the flag, the searchlights) is life/fortressLife.js, and
                      the marching squad and the watch towers' lights life/fortressGuard.js
-  fortressYard.js    the fortress's vehicles, soldiers, barracks, watch towers and the marked flight-line berth
+  fortressTest.js    its flight-test station: hangars, control tower, mission control, engine stand, wind tunnel,
+                     prototypes; the dishes and the engine runs are life/testStation.js
+  fortressYard.js    the fortress's vehicles, staff, watch towers and the marked flight-line berth
   oreDock.js         a long steel dock, straight in the world rather than the grid (a rigid frame, taken back through
                      the warp); its chutes, train and loading are life/oreDockLife.js
   riverWorks.js      the working lock gates and swing bridges
