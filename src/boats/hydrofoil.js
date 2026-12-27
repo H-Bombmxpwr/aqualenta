@@ -3,6 +3,7 @@
 // foils lift the hull clear, the drag all but vanishes and it flies along a
 // metre up, at up to ~115 kn. A wake taken across the foils (or a knock) drops it back down.
 import { hull } from './models.js';
+import { onWake } from './wake.js';
 import { col } from '../world/meshbuilder.js';
 
 const L = 8.4;
@@ -148,15 +149,6 @@ export class Hydrofoil {
   }
 
   _crossingWake(p) {
-    for (const b of this.g.traffic.boats) {
-      if (!b.wake || b.speed < 3) continue;
-      const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
-      const dx = p.x - b.x, dz = p.z - b.z;
-      const along = -(dx * fx + dz * fz) - b.spec.L * 0.5;
-      if (along < 1 || along > 30) continue;
-      const lat = Math.abs(dx * fz - dz * fx);
-      if (Math.abs(Math.sin(p.heading - b.heading)) > 0.35 && Math.abs(lat - (b.spec.beam * 0.5 + along * 0.35)) < 1.2) return true;
-    }
-    return false;
+    return this.g.traffic.boats.some((b) => Math.abs(Math.sin(p.heading - b.heading)) > 0.35 && onWake(b, p.x, p.z, 30));
   }
 }

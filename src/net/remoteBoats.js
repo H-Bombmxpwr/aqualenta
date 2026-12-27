@@ -4,6 +4,7 @@
 // hopping, and runs on along its last heading for a moment if a packet is late.
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
+import { Wake, wakeFor } from '../boats/wake.js';
 import { settings } from '../core/settings.js';
 import { seaLift } from '../physics/extras.js';
 import { sunkBy } from './gunfire.js';
@@ -67,6 +68,7 @@ export class RemoteBoat {
     if (this.boat) this._drop();
     this.boat = withLook(look, () => new PlayerBoat(this.scene, this.material, look.type));
     this.boat.isPlayer = false;
+    if (this.wake) this.wake.configure(wakeFor(this.boat.spec)); else this.wake = new Wake(this.scene, wakeFor(this.boat.spec));
     this.boat.root.visible = this.snaps.length > 0;
     if (this.tag) this.boat.root.add(this.tag);
     this._placeTag();
@@ -151,6 +153,9 @@ export class RemoteBoat {
     }
     if (B.navOn !== night) B.setNight(night);
     B.updateVisual(dt);
+    // (no wake from the air, from under the water, or while their scene plays instead of the boat; a hydrofoil up on its foils still cuts the water)
+    const foils = this.look.type === 'hydrofoil', afloat = B.root.visible && !(b.flags & 1) && !B.foundering && Math.abs(lift) < (foils ? 1.5 : 0.6);
+    this.wake.update(dt, B, afloat ? (foils ? 1 - Math.min(0.8, Math.max(0, lift)) : 1) : 0);
     // the name: hidden far off, and under water (a dived sub shows only on the map)
     const d = Math.hypot(camPos.x - x, camPos.z - z);
     this.tag.visible = d < NAME_FAR && !(b.flags & 1) && lift > -1.5; // (flags & 1: dived)
@@ -165,6 +170,7 @@ export class RemoteBoat {
 
   dispose() {
     this._drop();
+    this.wake.dispose();
     if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); }
     if (this.fx) this.fx.dispose();
   }

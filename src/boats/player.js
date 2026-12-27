@@ -33,14 +33,6 @@ const WAVES = [
   { kx: -0.31, kz: 1.05, a: 0.3 },
   { kx: 1.6, kz: -0.9, a: 0.15 },
 ].map((w) => ({ ...w, w: Math.sqrt(9.8 * Math.hypot(w.kx, w.kz)) }));
-/** wake settings for a player boat, from its size (or spec.wake overrides) */
-export function wakeFor(spec, side = 0) {
-  const w = { halfBeam: spec.halfBeam * 0.85, sternOffset: -spec.length * 0.47, life: 7, spread: 0.55, ...(spec.wake || {}) };
-  // twin engines: one narrower wake behind each motor
-  if (spec.twinWake && side) Object.assign(w, { lateral: side * spec.twinWake, halfBeam: spec.halfBeam * 0.45 });
-  return w;
-}
-
 export function swell(x, z, t) {
   let h = 0;
   for (const w of WAVES) h += w.a * Math.sin(w.kx * x + w.kz * z - w.w * t);

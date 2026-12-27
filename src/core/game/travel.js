@@ -66,7 +66,7 @@ export const travelMethods = {
     this.abilities._skierOff();
     p.throttle = 0;
     p.updateVisual(0);
-    this.wakes.forEach((w) => w.clear());
+    this.wake.clear();
     this.spray.clear();
     this.world.buildAllNow(x, z);
     this.rig.snap(p);
@@ -153,7 +153,7 @@ export const travelMethods = {
     this.abilities._skierOff();
     p.throttle = 0;
     p.updateVisual(0);
-    this.wakes.forEach((w) => w.clear());
+    this.wake.clear();
     this.spray.clear();
     this.world.buildAllNow(x, z);
     this.rig.snap(p);

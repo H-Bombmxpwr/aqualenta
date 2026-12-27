@@ -19,7 +19,7 @@ import { Pilot, yawCommand } from '../navigation/pilot.js';
 import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween, cellOpen, sdfWorld, edgeAdjCells, slab } from '../world/layout.js';
 import { collideWalls } from '../physics/collide.js';
 import { makeSternLight } from '../environment/nightLights.js';
-import { Wake } from './wake.js';
+import { Wake, wakeFor } from './wake.js';
 import { windRel } from '../environment/wind.js';
 import { regionAtPoint } from '../world/regions/index.js';
 const BIG = ['barge', 'garbage', 'cruise'];
@@ -157,11 +157,7 @@ export class Traffic {
   _remove(b) {
     if (this.scene) this.scene.remove(b.root);
     if (this.spray) this.spray.acc.delete(b.id);
-    if (b.wake) {
-      this.scene.remove(b.wake.mesh);
-      b.wake.mesh.geometry.dispose();
-      b.wake.mesh.material.dispose();
-    }
+    if (b.wake) b.wake.dispose();
   }
 
   _spawn(player) {
@@ -292,7 +288,7 @@ export class Traffic {
       e: base.bounce ?? 0.25,
       caps: { accel: Math.min(3.5, base.thrust * 0.6), brake: caps.brake(), response: Math.min(5, base.response), latDrag: base.latDrag },
       phase: Math.random() * 10,
-      wake: spec.wake && this.scene ? new Wake(this.scene, { halfBeam: spec.beam * 0.45, sternOffset: -spec.L * 0.45, life: type === 'vaporetto' ? 7 : 5, spread: 0.45, ...(typeof spec.wake === 'object' ? spec.wake : {}) }) : null,
+      wake: spec.wake && this.scene ? new Wake(this.scene, wakeFor({ ...base, length: spec.L, halfBeam: spec.beam / 2, sail: base.sail || type.startsWith('sail') })) : null,
       id: Math.random(), yieldT: 0, shiftMax: 0, rock: 0, ctx: { bodies: [], obstacles: [] }, ctxT: 0,
     };
     boat.self = boat;
@@ -430,7 +426,7 @@ export class Traffic {
         b.oar.rotation.set(stroke * 0.25, stroke * 0.15, 0);
       }
       const state = { x: b.x, z: b.z, heading: b.heading, speed: s, yawRate: b.yawRate, throttle: 0.7, L: b.spec.L, beam: b.spec.beam };
-      if (b.wake) { b.wake.update(dt, state); b.wake.mesh.position.y = TIDE.h; }
+      if (b.wake) b.wake.update(dt, b);
       if (b.spec.spray && this.spray && Math.hypot(b.x - player.x, b.z - player.z) < 150) this.spray.emitBoat(b.id, dt, state, 0.55);
     }
   }

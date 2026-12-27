@@ -9,6 +9,7 @@ import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelWaterSkier } from './workboats.js';
 import { windRel } from '../environment/wind.js';
 import { sdfWorld } from '../world/layout.js';
+import { onWake } from './wake.js';
 import { Hydrofoil } from './hydrofoil.js';
 import { Fireboat } from './fireboat.js';
 import { Duck } from './duckboat.js';
@@ -477,20 +478,8 @@ export class Abilities {
   // ---- dinghy: hop when crossing another boat's wake at speed ----
   _wakeHop(p) {
     if (this.hopCool > 0 || p.speed < 6.5 || p.air > 0) return;
-    for (const b of this.g.traffic.boats) {
-      if (!b.wake || b.speed < 3) continue;
-      const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
-      const dx = p.x - b.x, dz = p.z - b.z;
-      const along = -(dx * fx + dz * fz) - b.spec.L * 0.5; // metres behind the stern
-      if (along < 1 || along > 28) continue;
-      const lat = Math.abs(dx * fz - dz * fx);
-      const edge = b.spec.beam * 0.5 + along * 0.35; // the V of the wake
-      const crossing = Math.abs(Math.sin(p.heading - b.heading)) > 0.35;
-      if (crossing && Math.abs(lat - edge) < 1.2) {
-        if (p.hop(1.4 + Math.min(1.6, p.speed * 0.07))) this.hopCool = 0.8;
-        return;
-      }
-    }
+    const crossing = this.g.traffic.boats.some((b) => Math.abs(Math.sin(p.heading - b.heading)) > 0.35 && onWake(b, p.x, p.z, 28));
+    if (crossing && p.hop(1.4 + Math.min(1.6, p.speed * 0.07))) this.hopCool = 0.8;
   }
 
   // ---- runabout: rooster tail plume + rocking the neighbours ----

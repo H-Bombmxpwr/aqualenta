@@ -1,14 +1,14 @@
 // The aircraft carrier: 380 m (twice the cruise ship), a grey hull under a flight deck that overhangs it far out
 // on both sides, the landing deck angled 9° off to port, two bow catapults, the island on the starboard edge
 // (bridge, flight control, a lattice mast with a radar that turns: carrier.js), a deck-edge elevator (half way
-// down with a jet on it), and the deck crowded the way a working one is: F-16-style jets parked along the
+// down with a jet on it), and the deck crowded the way a working one is: F-35C-style jets parked along the
 // starboard side and on the bow (some with their wings folded), grey helicopters by the island, tow tractors,
 // and crew in coloured jerseys. No markings, no number: an invented navy's ship.
 import * as THREE from 'three';
 import { hull } from './models.js';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { WINDOW_GLOW } from '../environment/nightLights.js';
-import { modelJet, JET } from './jet.js';
+import { modelLightning, JET } from './jet.js';
 import { modelHeli, modelRotor, ROTOR } from './cruiseHeli.js';
 
 const DECK = 21; // m: the flight deck above the waterline
@@ -142,7 +142,7 @@ export function modelCarrier(b) {
   // the deck-edge elevator aft of the island, half way down with a jet on it
   b.box(-56, at(-4.6), -42, -40.3, at(-4.0), -18, deckC, { bottom: true });
   b.box(-56.2, at(-4.6), -42.2, -55.8, at(-3.3), -17.8, yellow);
-  b.withPlacement(-48, at(-4.0), -30, 0, () => modelJet(b, { folded: true }));
+  b.withPlacement(-48, at(-4.0), -30, 0, () => modelLightning(b, { folded: true }));
 
   // the island: four levels, the bridge at the front of the top one, flight control aft, the mast on top
   const I = CARRIER.island;
@@ -182,11 +182,11 @@ export function modelCarrier(b) {
 
   // aircraft on deck: a row of jets along the starboard side aft, more on the bow, one waiting on catapult two
   const jets = [];
-  for (let k = 0; k < 7; k++) jets.push([-31, -168 + k * 13, 0.9, k % 2 === 1]);
+  for (let k = 0; k < 7; k++) jets.push([-31, -170 + k * 14.5, 0.9, k % 2 === 1]);
   for (let k = 0; k < 5; k++) jets.push([27, 102 + k * 15, -0.85, true]);
   jets.push([10, CARRIER.cat.z0 + 6, 0, false]);
-  jets.push([-30, 112, 0.6, false], [-31, 128, 0.6, true]);
-  for (const [x, z, yaw, folded] of jets) b.withPlacement(onDeck(x, z, yaw, folded ? 3.2 : JET.span / 2, JET.L / 2), DECK, z, yaw, () => modelJet(b, { folded }));
+  jets.push([-30, 111, 0.6, true], [-31, 129, 0.6, true]);
+  for (const [x, z, yaw, folded] of jets) b.withPlacement(onDeck(x, z, yaw, folded ? JET.folded : JET.wing, JET.L / 2), DECK, z, yaw, () => modelLightning(b, { folded }));
   // the helicopters by the island (the middle one's rotor turns: carrier.js), their blades parked on the others
   const pal = { body: '#6b737a', trim: '#4b5157' };
   for (const [x, z, yaw, rotor] of [[-26, -8, 0.25, true], [...CARRIER.heli, false], [-27, -56, 0.3, true]]) {

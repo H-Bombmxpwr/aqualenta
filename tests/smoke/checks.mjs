@@ -19,7 +19,8 @@ const teleport = async (page, kind) => { await page.ev(`(${G}.teleport('${kind}'
 const playAt = async (page, kind, id, boat = 'dinghy') => {
   // (their how-to cards read already: the check of the rings sees to those)
   await page.ev(`Promise.all([import('/src/attractions/game.js'), import('/src/attractions/attractions.js')]).then(([m, a]) => m.kept.set('how', Object.fromEntries(a.LIST.map((K) => [K.id, 1]))))`);
-  await page.ev(`(${G}.setBoat('${boat}'), ${G}.input.lever = 0, ${G}._tpHistory = {}, 1)`);
+  await page.ev(`(${G}.setBoat('${boat}'), ${G}.input.lever = 0, 1)`);
+  await home(page); // (from wherever the checks before left it, the nearest could be another one, set down out of sight of its ring)
   await teleport(page, kind);
   const at = `[...${G}.attractions.near.values()].find((A) => A.K.id === '${id}')`;
   await page.waitFor(() => page.ev(`!!${at}`), 8000, `the ring of ${id}`);
@@ -580,6 +581,51 @@ export const CHECKS = [
     await reset(page);
     s = await st();
     ok(!s.song && s.flip === 0, `out of the galleon its song stops: ${j(s)}`);
+  }],
+
+  ['wakes: they start at the boat, leave nothing behind when it’s changed or moved, are its own size, and on Ultra bend the water', async (page) => {
+    // the foam that shows, from the hull: the nearest and furthest of it (m), and how wide it spreads
+    const wake = () => page.ev(`(() => { const g = ${G}, w = g.wake, p = g.player, n = w.mesh.geometry.drawRange.count ? w.samples.length * 8 : 0, c = Math.cos(p.heading), s = Math.sin(p.heading);
+      const r = { n: 0, near: 1e9, far: 0, wide: 0, L: p.L, type: p.type, on: g.water.uniforms.uWake.value.w, map: !!g.water.uniforms.tWake.value };
+      for (let i = 0; i < n; i++) if (w.foam[i * 4] > 0.02) { const dx = w.pos[i * 3] - p.x, dz = w.pos[i * 3 + 2] - p.z, d = Math.hypot(dx, dz); r.n++; r.near = Math.min(r.near, d); r.far = Math.max(r.far, d); r.wide = Math.max(r.wide, Math.abs(dx * c - dz * s) * 2); }
+      return JSON.stringify(r); })()`).then(JSON.parse);
+    const was = await page.ev(`import('/src/core/settings.js').then((m) => m.settings.quality)`);
+    try {
+      await teleport(page, 'lake');
+      await toOpenWater(page, 120);
+      await throttle(page, 1);
+      await sleep(4000);
+      const small = await wake();
+      ok(small.n > 40 && small.near < small.L && small.far > 15, `the dinghy should trail a wake from its hull: ${j(small)}`);
+      await page.ev(`(${G}.setBoat('taxi'), 1)`);
+      const fresh = await wake();
+      ok(fresh.n === 0, `the old boat's wake should go with it, at once: ${j(fresh)}`);
+      await sleep(1500);
+      await page.ev(`(${G}.player.x += 60, 1)`);
+      await sleep(500);
+      const moved = await wake();
+      ok(moved.far < 45, `moved away, no wake should reach back to where it was: ${j(moved)}`);
+      await throttle(page, 0);
+      ok(await page.ev(`${G}.switchBoat('barge')`), 'no room for the barge on open water');
+      await throttle(page, 1);
+      await sleep(14000);
+      const big = await wake();
+      ok(big.n > 40 && big.wide > small.wide * 2.5, `the barge's wake should be far bigger than the dinghy's: ${j({ small, big })}`);
+      ok(await page.ev(`${G}.traffic.boats.some((b) => b.wake && b.wake.samples.length > 2)`), 'the traffic should leave wakes');
+      await page.ev(`(${G}.setQuality(3), 1)`);
+      await sleep(1500);
+      let u = await wake();
+      ok(u.on === 1 && u.map, `on Ultra the wakes should bend the water: ${j(u)}`);
+      await page.ev(`(${G}.setQuality(1), 1)`);
+      await sleep(1000);
+      u = await wake();
+      ok(u.on === 0 && !u.map, `off Ultra that should be put away: ${j(u)}`);
+    } finally {
+      await page.ev(`(${G}.setQuality(${was}), 1)`);
+      await throttle(page, 0);
+      await home(page);
+      await reset(page);
+    }
   }],
 
   ['the aircraft carrier: on the B card; E catapults a fighter off the bow, about 400 kn, Shift faster; lands itself back aboard; a crash puts you back on the carrier; V trades it for the seaplane; the cameras follow', async (page) => {
@@ -1172,6 +1218,11 @@ export const CHECKS = [
       for (let i = 0; i < 15; i++) { say({ t: 's', d: [p0.x + side[0] * 12, p0.z + side[1] * 12, p0.h, 0, 0, 0, 0] }); await sleep(100); }
       const seen = JSON.parse(await page.ev(`(() => { const g = ${G}, r = [...g.mp.others.values()][0]; return JSON.stringify(r && { type: r.boat.type, nick: r.nick, vis: r.boat.root.visible, d: Math.hypot(r.x - g.player.x, r.z - g.player.z), sky: g.mp.sky && g.mp.sky.wx, wx: g.weather.mode, clock: g.clock, map: g._markers().filter((m) => m.kind === 'player').length }); })()`));
       ok(seen && seen.type === 'gondola' && seen.nick === 'Bot' && seen.vis && Math.abs(seen.d - 12) < 3, `the other boat isn't drawn alongside: ${j(seen)}`);
+      // it leaves a wake as it goes by, and none reaching back when it's suddenly somewhere else
+      for (let i = 0; i < 12; i++) { say({ t: 's', d: [p0.x + side[0] * 12 + Math.sin(p0.h) * i * 0.4, p0.z + side[1] * 12 + Math.cos(p0.h) * i * 0.4, p0.h, 0, 4, 1, 0] }); await sleep(100); }
+      const left = await page.ev(`[...${G}.mp.others.values()][0].wake.samples.length`);
+      ok(left > 3, `the other boat should leave a wake: ${left}`);
+      for (let i = 0; i < 15; i++) { say({ t: 's', d: [p0.x + side[0] * 12, p0.z + side[1] * 12, p0.h, 0, 0, 0, 0] }); await sleep(100); }
       ok(seen.wx === 'fog' && Math.abs(seen.clock - 4.5) < 0.6, `the sky doesn't follow the world's opener: ${j(seen)}`);
       ok(seen.map === 1, 'the other player is not on the map');
       // not the opener: the sky's controls are greyed out and a change is refused; and a menu doesn't stop the world

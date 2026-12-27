@@ -170,7 +170,7 @@ export class CarrierDeck {
     g.setBoat('carrier');
     p.place(x, z, h);
     p.updateVisual(0);
-    g.wakes.forEach((w) => w.clear());
+    g.wake.clear();
     g.world.buildAllNow(x, z);
     g.rig.snap(p);
     if (why === 'landed') g.ui.toast('Down and stopped. Back on the carrier: E to launch again', 3000);

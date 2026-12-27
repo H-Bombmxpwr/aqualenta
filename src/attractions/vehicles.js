@@ -114,7 +114,7 @@ export class Loan extends Attraction {
     p.place(at.x, at.z, at.h);
     p.throttle = 0;
     p.updateVisual(0);
-    g.wakes.forEach((w) => w.clear());
+    g.wake.clear();
     g.input.resetLever();
     g.rig.snap(p);
   }

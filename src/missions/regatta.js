@@ -6,6 +6,7 @@
 // race stays a race.
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
+import { Wake, wakeFor } from '../boats/wake.js';
 import { sdfWorld } from '../world/layout.js';
 import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { deepFor } from '../boats/deepSubs.js';
@@ -78,7 +79,7 @@ export class Regatta {
       b.updateVisual(0);
       const lane = side * Math.min(1.6, B * 0.6);
       this.rivals.push({
-        b, lane, grid: { x, z }, name: NAMES[k], sub: under ? t : null, depth,
+        b, wake: under ? null : new Wake(this.scene, wakeFor(b.spec)), lane, grid: { x, z }, name: NAMES[k], sub: under ? t : null, depth,
         skill: 0.86 + 0.1 * Math.random(), s: 0, i: 0, stuck: 0, back: 0, done: false,
       });
       k++;
@@ -87,6 +88,7 @@ export class Regatta {
 
   clear() {
     for (const r of this.rivals) {
+      if (r.wake) r.wake.dispose();
       this.scene.remove(r.b.root);
       r.b.root.traverse((o) => o.geometry && o.geometry.dispose());
     }
@@ -171,6 +173,6 @@ export class Regatta {
   }
 
   updateVisual(dt, night) {
-    for (const r of this.rivals) { r.b.setNight(night); r.b.updateVisual(dt); }
+    for (const r of this.rivals) { r.b.setNight(night); r.b.updateVisual(dt); if (r.wake) r.wake.update(dt, r.b); }
   }
 }

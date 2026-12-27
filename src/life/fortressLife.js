@@ -215,7 +215,7 @@ export class FortressLife {
     p.place(x, z, h);
     p.lift = P.pave - TIDE.h;
     p.updateVisual(0);
-    g.wakes.forEach((w) => w.clear());
+    g.wake.clear();
     g.rig.snap(p);
     g.audio.whoosh();
     g.ui.toast('The rocket plane: full power, down the runway', 2400);
@@ -234,7 +234,7 @@ export class FortressLife {
     p.place(b.x, b.z, b.h);
     p.lift = 0;
     p.updateVisual(0);
-    g.wakes.forEach((w) => w.clear());
+    g.wake.clear();
     g.world.buildAllNow(b.x, b.z);
     g.rig.snap(p);
     if (why === 'landed') g.ui.toast(`Back in your boat, at ${P.name}’s flight line: E to take out the rocket plane`, 3200);

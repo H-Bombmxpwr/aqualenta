@@ -189,8 +189,13 @@ Moored boats
 
 ## Wakes and spray
 
-- **Wakes** (`boats/wake.js`): ribbons trailing behind every boat, shaped per boat (`wake: { life, spread,
-  scale, churn }`). A runabout has twin wakes.
+- **Wakes** (`boats/wake.js`): the V of the bow wave and the churned water behind the stern, for you, the traffic,
+  race rivals and other players. Nothing is set by hand: the size, spread and lifetime come from the hull's length
+  and beam and its speed (`wakeShape`, `wakeTan`), and boats without an engine leave hardly any churn. The newest
+  part is pinned to the hull, and a wake is cleared when its boat is swapped or put down somewhere else. A runabout
+  has a wash behind each of its two engines.
+- **Waves in the water** (`environment/wakeSwell.js`, Ultra only): the wakes near you are also drawn from above
+  into a small picture of slopes, which the water adds to its own ripples, so reflections bend in them.
 - **Wake waves** (`environment/wakeWaves.js`): a boat's wake spreads out at about 3.5 m/s, so it arrives a moment
   after the boat has passed. It's bigger from a fast, heavy boat. It rocks the moored boats, the traffic and
   you. The drawn wakes fold back off the quay walls.

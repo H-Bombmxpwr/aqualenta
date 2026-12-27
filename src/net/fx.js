@@ -19,6 +19,7 @@
 //      side, seconds in]; everyone near plays a copy of it there, in step, their boat hidden meanwhile
 import * as THREE from 'three';
 import { PlayerBoat } from '../boats/player.js';
+import { Wake, wakeFor } from '../boats/wake.js';
 import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
@@ -232,6 +233,7 @@ export class RemoteFx {
     while (this.cops.length > want) {
       const c = this.cops.pop();
       g.scene.remove(c.b.root);
+      c.wake.dispose();
       c.b.root.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); });
     }
     let nearest = Infinity, by = null;
@@ -242,7 +244,7 @@ export class RemoteFx {
         const b = new PlayerBoat(g.scene, g.boatMat, 'police');
         b.isPlayer = false;
         const lights = [[-0.28, 1.97, 0.55], [0.28, 1.97, 0.55]].map((pt, k) => { const s = new THREE.Sprite(g.abilities.lightMats[k].clone()); s.scale.setScalar(0.9); s.position.set(...pt); b.tilt.add(s); return s; });
-        c = this.cops[i] = { b, lights };
+        c = this.cops[i] = { b, lights, wake: new Wake(g.scene, wakeFor(b.spec)) };
         Object.assign(b, { x, z, heading: h });
       }
       const b = c.b, e = Math.min(1, dt * 6), ox = b.x, oz = b.z, oh = b.heading;
@@ -252,6 +254,7 @@ export class RemoteFx {
       if (dt > 0) { b.vx = (b.x - ox) / dt; b.vz = (b.z - oz) / dt; b.yawRate = (b.heading - oh) / dt; }
       b.rx = undefined; b.throttle = 0.8; b.rpm = 0.8; b.time += dt;
       b.updateVisual(dt);
+      c.wake.update(dt, b);
       const ph = (Math.floor(this.t * 6) + i) % 2;
       c.lights[0].visible = ph === 0; c.lights[1].visible = ph === 1;
       const far = Math.hypot(cam.x - b.x, cam.z - b.z);

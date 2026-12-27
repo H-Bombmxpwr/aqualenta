@@ -16,7 +16,7 @@ import { Hints } from '../ui/hints.js';
 import { PartyMusic } from '../easter/partyMusic.js';
 import { Music } from '../audio/music.js';
 import { wind, windNow, windRel, setWindFrom } from '../environment/wind.js';
-import { Wake } from '../boats/wake.js';
+import { Wake, wakeFor, WAKE_DETAIL } from '../boats/wake.js';
 import { Traffic } from '../boats/traffic.js';
 import { Pedestrians } from '../life/pedestrians.js';
 import { Birds } from '../life/birds.js';
@@ -72,6 +72,7 @@ import { LampPool, setNavNight, setLampNight, FOAM_LIGHT } from '../environment/
 import { Radio } from '../life/radio.js';
 import { Score } from '../audio/score.js';
 import { WakeWaves } from '../environment/wakeWaves.js';
+import { WakeSwell } from '../environment/wakeSwell.js';
 import { QuayLife } from '../life/quayLife.js';
 import { HullSounds } from '../audio/hullSounds.js';
 import { NavLights } from '../environment/navLights.js';
@@ -154,9 +155,8 @@ export class Game {
     this.boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     if (!PLAYER_BOATS[settings.boat]) settings.boat = 'dinghy';
     this.player = new PlayerBoat(this.scene, this.boatMat, settings.boat);
-    // [main wake, second wake for twin-engine boats]
-    this.wakes = [new Wake(this.scene), new Wake(this.scene)];
-    this._configureWakes(PLAYER_BOATS[settings.boat]);
+    this.wake = new Wake(this.scene, wakeFor(PLAYER_BOATS[settings.boat]));
+    this.wakeSwell = new WakeSwell(this.water);
     this.hints = new Hints();
     this.spray = new Spray(this.scene);
     this.spray.level = settings.spray ?? 0.5;
@@ -312,7 +312,7 @@ export class Game {
         const d = this.ghosts.split(i, t);
         if (d !== null) this.ui.toast(`👻 ${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} s ${d <= 0 ? 'ahead of' : 'behind'} the ghost`, 1600);
       },
-      onTeleport: () => { this.wakes.forEach((w) => w.clear()); this.spray.clear(); this.player.updateVisual(0); this.rig.snap(this.player); },
+      onTeleport: () => { this.wake.clear(); this.spray.clear(); this.player.updateVisual(0); this.rig.snap(this.player); },
       onRace: (t) => {
         if (this.race.humans) return; // (racing other players: they're the rivals)
         const last = t.route[t.route.length - 1];
@@ -588,7 +588,7 @@ export class Game {
     this.player.place(s.x, s.z, s.heading);
     this.player.updateVisual(0);
     this.player.root.updateMatrixWorld(true);
-    this.wakes.forEach((w) => w.clear());
+    this.wake.clear();
     this.spray.clear();
     this.world.buildAllNow(s.x, s.z);
     this.autopilot.enable(this.player);
@@ -1145,6 +1145,7 @@ export class Game {
     this.water.setQuality(p, window.innerWidth * pr, window.innerHeight * pr);
     this.world.setQuality(p.detail, p.radius, p.shadows);
     this.traffic.setMax(p.traffic);
+    WAKE_DETAIL.value = [0, 1, 1, 2][qualityLevel()];
     // street-lamp light pools after dark (none on Low)
     this.lampCount = p.reflections ? (p.shadowSize >= 2048 ? 12 : 6) : 0;
     this.lamps.active = this.lampCount;
@@ -1237,7 +1238,6 @@ export class Game {
     this.world.fleet.setTide(TIDE.h);
     this.world.setTide(TIDE.h);
     this.spray.points.position.y = TIDE.h;
-    for (const w of this.wakes) w.mesh.position.y = TIDE.h;
     this.audio.setRain(W.lv.rain);
     this._crowdT = (this._crowdT || 0) - dt;
     if (this._crowdT <= 0 && this._walkers !== undefined) {
@@ -1540,15 +1540,16 @@ export class Game {
       if (pl.boosting) this.input.rumble(0.05, 0.12 + Math.min(0.2, pl.speed * 0.006), 120);
       this._wasBoosting = pl.boosting;
       // out of the water (flying, or the duck boat ashore): no spray, no wake
-      const dry = pl.noWalls || (pl.wallSdf && pl.lift > 0.3) || pl.submerged; // (and a sub under water)
+      const dry = pl.noWalls || (pl.wallSdf && pl.lift > 0.3) || pl.submerged || !!this.cutscene; // (and a sub under water, or your boat put aside for a scene)
+      const wet = dry ? 0 : pl.type === 'hydrofoil' ? 1 - Math.min(0.8, pl.lift) : 1; // (up on its foils, only they cut the water)
       if (!dry) this.spray.emitBoat('player', dt, {
         x: pl.x, z: pl.z, heading: pl.heading, speed: pl.forwardSpeed, yawRate: pl.yawRate,
         throttle: pl.throttle, boosting: pl.boosting, L: pl.L, beam: pl.beam,
-      }, pl.type === 'hydrofoil' ? 1 - Math.min(0.8, pl.lift) : 1);
+      }, wet);
       this.player.bump = 0;
       this.player.updateVisual(dt);
       this.regatta.updateVisual(dt, !!this._navOn);
-      for (const w of this.wakes) if (w.mesh.visible) w.update(dt, dry ? { x: pl.x, z: pl.z, heading: pl.heading, speed: 0 } : this.player);
+      this.wake.update(dt, pl, wet);
       this.traffic.update(dt, this.player);
       this.air.update(dt, this.player, this.atmosphere.sunDir, this.atmosphere.night || 0);
       this.heliEscorts.update(dt, this.player, this.abilities.special && this.abilities.special.flying, this.atmosphere.night || 0);
@@ -1820,6 +1821,7 @@ export class Game {
       if (!this.bigMap) this.minimap.warm(this.player, qualityLevel() === 0 ? 0.8 : 1.5);
     }
     if (document.hidden) return; // (stepped behind a hidden tab, in a shared world: nothing to draw)
+    this.wakeSwell.update(this.renderer, this.player, qualityLevel() === 3);
     // photos show the place, not the game's markers (the viewpoint ring and its camera, beams, gates)
     const clean = this.photo.active || !!this._snapCb;
     const restore = clean ? this.jobs.hideMarkers() : null;

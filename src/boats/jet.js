@@ -1,6 +1,7 @@
-// The two planes you fly. The fighter (type 'jet'), in the F-16's mould (modelJet: a long slim fuselage over a chin
-// intake, a bubble canopy, cropped delta wings blended in with strakes, one tall fin), plain grey, no markings: every
-// carrier's E flings one off the bow catapult (carrier.js), and the parked ones on the decks are the same. The rocket
+// The two planes you fly. The fighter (type 'jet'), in the F-35C's mould (modelLightning), plain grey, no markings:
+// every carrier's E flings one off the bow catapult (carrier.js), and the parked ones on the decks are the same. The
+// fortresses' own fighters, which you only watch, are in the F-16's mould (modelJet: a long slim fuselage over a chin
+// intake, a bubble canopy, cropped delta wings blended in with strakes, one tall fin). The rocket
 // plane (type 'rocket'), in the X-15's mould and dark green (modelRocketPlane), belongs to the sea fortresses: stop in
 // a fortress's flight-line berth and E rolls it down the runway (life/fortressLife.js). Both fly like the other fliers,
 // holding their height by themselves, only much faster: the fighter about 400 kn (Shift about 600) and turning tighter,
@@ -17,7 +18,7 @@ import { whereAmI } from '../world/whereAmI.js';
 import { hitAhead, terrainAt } from './seaplane.js';
 import { planLanding, timeIn, HeightHold } from './landingPath.js';
 
-export const JET = { L: 15, span: 9.6 };
+export const JET = { L: 15, wing: 6.25, folded: 4.4 }; // the carrier's fighter: length, and half its width, wings spread and folded
 const CRUISE = 160; // m: cruising height
 // m/s: slowest, full throttle, full burn with Shift
 const SPEEDS = {
@@ -58,27 +59,95 @@ function slab(b, pts, off, c) {
   }
 }
 
-// a body lofted through six-sided sections { z, w: half width, yb, yt } (nose last or first, either way)
-function loft(b, secs, c, cap = null) {
-  const ring = (s) => {
-    const ym = (s.yb + s.yt) / 2;
-    return [[0.6 * s.w, s.yb], [s.w, ym], [0.6 * s.w, s.yt], [-0.6 * s.w, s.yt], [-s.w, ym], [-0.6 * s.w, s.yb]].map(([x, y]) => [x, y, s.z]);
-  };
+// a section's outline, [x, y] going round: six-sided; or with a flat belly, a sharp edge down each side at yc, and a
+// rounded back over them; or round
+const SIX = (s) => { const ym = (s.yb + s.yt) / 2; return [[0.6 * s.w, s.yb], [s.w, ym], [0.6 * s.w, s.yt], [-0.6 * s.w, s.yt], [-s.w, ym], [-0.6 * s.w, s.yb]]; };
+const EDGED = (s) => {
+  const half = [[0.62 * s.w, s.yb], [s.w, s.yc], [0.84 * s.w, s.yc + 0.55 * (s.yt - s.yc)], [0.5 * s.w, s.yc + 0.9 * (s.yt - s.yc)], [0.17 * s.w, s.yt]];
+  return [...half, ...half.toReversed().map(([x, y]) => [-x, y])];
+};
+const ROUND = (s) => Array.from({ length: 14 }, (_, i) => { const a = ((i + 0.5) / 14) * Math.PI * 2; return [Math.sin(a) * s.w, (s.yb + s.yt) / 2 - (Math.cos(a) * (s.yt - s.yb)) / 2]; });
+
+// a body lofted through sections { z, w: half width, yb, yt } (nose last or first, either way), each the outline `shape`
+function loft(b, secs, c, cap = null, shape = SIX) {
+  const ring = (s) => shape(s).map(([x, y]) => [x, y, s.z]);
   for (let i = 0; i < secs.length - 1; i++) {
     const A = ring(secs[i]), B = ring(secs[i + 1]), cc = Array.isArray(c[0]) ? c[i] : c; // (one colour, or one per segment)
-    for (let k = 0; k < 6; k++) {
-      const k1 = (k + 1) % 6, mx = (A[k][0] + A[k1][0]) / 2, my = (A[k][1] + A[k1][1]) / 2 - (secs[i].yb + secs[i].yt) / 2;
+    for (let k = 0; k < A.length; k++) {
+      const k1 = (k + 1) % A.length, mx = (A[k][0] + A[k1][0]) / 2, my = (A[k][1] + A[k1][1]) / 2 - (secs[i].yb + secs[i].yt) / 2;
       b.quad(A[k], A[k1], B[k1], B[k], cc, [mx, my, 0]);
     }
   }
   if (cap) {
     const s = secs[secs.length - 1], R = ring(s), dir = Math.sign(s.z - secs[secs.length - 2].z);
-    for (let k = 1; k < 5; k++) b.tri(R[0], R[k], R[k + 1], cap, [0, 0, dir]);
+    for (let k = 1; k < R.length - 1; k++) b.tri(R[0], R[k], R[k + 1], cap, [0, 0, dir]);
   }
 }
 
-/** a parked fighter, nose +z, its wheels on y = 0 (gear: drawn down; folded: the outer wings folded up) */
-export function modelJet(b, { gear = true, folded = false, canopy = true } = {}) {
+/** the carrier's fighter, in the F-35C's mould, nose +z and its wheels on y = 0 (gear: drawn down; folded: the outer
+ *  wings folded up): a deep, sharp-edged body with an intake each side, big wings, twin canted fins, one round nozzle */
+export function modelLightning(b, { gear = true, folded = false, canopy = true } = {}) {
+  const grey = col('#7b8188'), pale = col('#949a9f'), belly = col('#8b9196'), dark = col('#5a6067'), glass = col('#3a3526'), black = col('#141517'), steel = col('#5d5f62');
+  // the body: a faceted nose growing out into the shoulders the wings leave from (the radome's join a shade paler)
+  loft(b, [
+    { z: 7.5, w: 0.03, yb: 2.02, yt: 2.08, yc: 2.05 }, { z: 6.7, w: 0.36, yb: 1.8, yt: 2.28, yc: 2.03 }, { z: 5.75, w: 0.64, yb: 1.6, yt: 2.48, yc: 2.03 },
+    { z: 5.6, w: 0.67, yb: 1.57, yt: 2.51, yc: 2.03 }, { z: 4.3, w: 0.92, yb: 1.42, yt: 2.66, yc: 2.05 }, { z: 3.0, w: 1.08, yb: 1.33, yt: 2.74, yc: 2.08 },
+    { z: 1.2, w: 1.5, yb: 1.27, yt: 2.9, yc: 2.12 }, { z: -1.2, w: 1.72, yb: 1.27, yt: 2.98, yc: 2.14 }, { z: -3.6, w: 1.6, yb: 1.33, yt: 2.9, yc: 2.14 },
+    { z: -5.2, w: 1.15, yb: 1.48, yt: 2.74, yc: 2.12 }, { z: -6.15, w: 0.74, yb: 1.56, yt: 2.62, yc: 2.1 },
+  ], [grey, grey, pale, grey, grey, grey, grey, grey, grey, dark], null, EDGED);
+  loft(b, [{ z: -6.1, w: 0.62, yb: 1.47, yt: 2.71 }, { z: -6.5, w: 0.62, yb: 1.47, yt: 2.71 }, { z: LIGHTNING_NOZZLE, w: 0.5, yb: 1.59, yt: 2.59 }], [dark, steel], black, ROUND);
+  // the targeting window under the nose
+  loft(b, [{ z: 4.7, w: 0.1, yb: 1.44, yt: 1.5 }, { z: 5.15, w: 0.24, yb: 1.32, yt: 1.6 }, { z: 5.75, w: 0.1, yb: 1.52, yt: 1.64 }], glass);
+  for (const sg of [-1, 1]) {
+    // the intake: a raked black mouth, the fuselage bulging out in front of it to turn the slow air away
+    b.withPlacement(sg * 1.2, 0, 0, 0, () => loft(b, [{ z: -0.6, w: 0.42, yb: 1.32, yt: 2.5 }, { z: 1.4, w: 0.52, yb: 1.36, yt: 2.6 }, { z: 3.0, w: 0.46, yb: 1.46, yt: 2.52 }], grey, black));
+    b.withPlacement(sg * 0.98, 0, 0, 0, () => loft(b, [{ z: 2.7, w: 0.3, yb: 1.62, yt: 2.42 }, { z: 3.4, w: 0.2, yb: 1.75, yt: 2.34 }, { z: 4.3, w: 0.03, yb: 2.0, yt: 2.1 }], grey));
+    // the wings, paler along their leading edges; folded, the outer part stands up
+    const Y = 2.12, T = [0, 0.13, 0], P = (x, z, dy = 0) => [sg * x, Y + dy, z], FOLD = 4.25;
+    const le = (x) => 1.7 - (x - 1.3) * 0.68, te = (x) => -4.05 + (x - 1.3) * 0.2; // (the leading edge swept back, the trailing one forward)
+    const end = folded ? FOLD : JET.wing;
+    slab(b, [P(1.1, 2.7), P(1.6, le(1.6)), P(end, le(end)), P(end, te(end)), P(1.1, -4.05)], T, grey);
+    slab(b, [P(1.5, le(1.5) + 0.1), P(end, le(end) + 0.03), P(end, le(end) - 0.3), P(1.5, le(1.5) - 0.25)], [0, 0.15, 0], pale);
+    if (folded) {
+      const U = (x, z) => [sg * (FOLD + 0.04), Y + 0.1 + (x - FOLD), z];
+      slab(b, [U(FOLD, le(FOLD)), U(JET.wing, le(JET.wing)), U(JET.wing, te(JET.wing)), U(FOLD, te(FOLD))], [sg * 0.1, 0, 0], grey);
+    }
+    // the tailplanes, reaching back past the nozzle
+    slab(b, [[sg * 0.95, 2.02, -4.5], [sg * 1.25, 2.02, -4.6], [sg * 3.35, 2.0, -6.2], [sg * 3.35, 2.0, -7.1], [sg * 1.35, 2.02, -7.5], [sg * 0.95, 2.02, -6.9]], [0, 0.1, 0], grey);
+    // the fins, leaning outward, their tips a shade darker
+    const F = (h, z) => [sg * (1.22 + h * 0.46), 2.55 + h, z];
+    slab(b, [F(0, -2.7), F(1.85, -4.75), F(1.85, -5.85), F(0, -5.75)], [sg * 0.1, 0, 0], grey);
+    slab(b, [F(1.6, -4.45), F(1.87, -4.76), F(1.87, -5.87), F(1.6, -5.84)], [sg * 0.115, 0, 0], dark);
+    // the shut weapon-bay doors' sawtooth edges along the belly
+    for (let k = 0; k < 4; k++) b.box(sg * 0.18, 1.24, 1.6 - k * 1.1, sg * 0.86, 1.27, 1.66 - k * 1.1, belly);
+  }
+  // the canopy, and the spine it runs back into
+  if (canopy) modelLightningCanopy(b, glass);
+  loft(b, [{ z: -3.4, w: 0.4, yb: 2.7, yt: 2.93 }, { z: 0.2, w: 0.5, yb: 2.75, yt: 3.16 }, { z: 1.5, w: 0.5, yb: 2.7, yt: 3.22 }], grey, null, ROUND);
+  if (gear) modelLightningGear(b);
+}
+const LIGHTNING_NOZZLE = -7.05;
+
+/** its canopy, one piece hinged at the front */
+function modelLightningCanopy(b, c) {
+  loft(b, [{ z: 1.45, w: 0.48, yb: 2.6, yt: 3.21 }, { z: 2.3, w: 0.54, yb: 2.5, yt: 3.36 }, { z: 3.3, w: 0.54, yb: 2.42, yt: 3.32 }, { z: 4.3, w: 0.42, yb: 2.38, yt: 3.02 }, { z: 5.35, w: 0.06, yb: 2.44, yt: 2.56 }], c, null, ROUND);
+}
+
+/** its landing gear: a carrier plane's, twin nose wheels with the bar the catapult pulls, and stout main legs */
+function modelLightningGear(b) {
+  const white = col('#c4c8cb'), tyre = col('#1c1c1e');
+  b.rod([0, 1.5, 4.3], [0, 0.3, 4.5], 0.08, white);
+  b.rod([0, 0.45, 4.5], [0, 0.2, 5.3], 0.04, white); // the launch bar
+  for (const sg of [-1, 1]) {
+    b.box(sg * 0.2 - 0.08, 0, 4.22, sg * 0.2 + 0.08, 0.58, 4.78, tyre);
+    b.rod([sg * 1.15, 1.4, -1.5], [sg * 1.6, 0.42, -1.6], 0.1, white);
+    b.box(sg * 1.68 - 0.15, 0, -2.05, sg * 1.68 + 0.15, 0.88, -1.17, tyre);
+    b.box(sg * 1.02 - 0.02, 0.75, -2.2, sg * 1.02 + 0.02, 1.35, -0.9, white); // the bay's door, hanging open
+  }
+}
+
+/** the fortress's parked fighter, in the F-16's mould, nose +z, its wheels on y = 0 (gear: drawn down) */
+export function modelJet(b, { gear = true } = {}) {
   const grey = col('#8f969d'), belly = col('#a7adb3'), dark = col('#5c6268'), glass = col('#3b3a2c'), black = col('#18191b'), steel = col('#6d7177');
   const white = col('#e8e8e2');
   // the fuselage, the radome darker
@@ -92,21 +161,15 @@ export function modelJet(b, { gear = true, folded = false, canopy = true } = {})
   // the chin intake, its mouth black
   loft(b, [{ z: -1.5, w: 0.3, yb: 1.3, yt: 1.5 }, { z: 0, w: 0.6, yb: 1.0, yt: 1.5 }, { z: 4.3, w: 0.56, yb: 0.92, yt: 1.56 }], belly, black);
   // the canopy, and the spine behind it
-  if (canopy) modelJetCanopy(b, glass);
+  loft(b, [{ z: 0.6, w: 0.2, yb: 2.82, yt: 2.95 }, { z: 1.6, w: 0.38, yb: 2.82, yt: 3.25 }, { z: 3.0, w: 0.45, yb: 2.8, yt: 3.4 }, { z: 4.3, w: 0.42, yb: 2.74, yt: 3.25 }, { z: 5.0, w: 0.05, yb: 2.66, yt: 2.7 }], glass);
   loft(b, [{ z: -4.2, w: 0.3, yb: 2.6, yt: 2.85 }, { z: 0.6, w: 0.36, yb: 2.78, yt: 3.0 }], grey);
-  // the wings with their strakes, missiles on the tips; folded, the outer halves stand up
+  // the wings with their strakes, missiles on the tips
   const Y = 2.05, T = [0, 0.12, 0];
   for (const sg of [-1, 1]) {
     const P = (x, z) => [sg * x, Y, z];
-    if (!folded) slab(b, [P(0.7, 3.8), P(1.4, 1.2), P(4.7, -2.6), P(4.7, -3.6), P(0.85, -3.9)], T, grey);
-    else {
-      slab(b, [P(0.7, 3.8), P(1.4, 1.2), P(2.6, -0.2), P(2.6, -3.75), P(0.85, -3.9)], T, grey);
-      const U = (x, z) => [sg * 2.65, Y + (x - 2.6), z];
-      slab(b, [U(2.6, -0.2), U(4.7, -2.6), U(4.7, -3.6), U(2.6, -3.75)], [sg * 0.12, 0, 0], grey);
-    }
-    const tip = folded ? [sg * 2.75, Y + 2.1] : [sg * 4.78, Y];
-    b.rod([tip[0], tip[1], -3.8], [tip[0], tip[1], -0.6], 0.09, white); // the wingtip missile
-    b.rod([tip[0], tip[1], -0.6], [tip[0], tip[1], 0.1], 0.05, dark);
+    slab(b, [P(0.7, 3.8), P(1.4, 1.2), P(4.7, -2.6), P(4.7, -3.6), P(0.85, -3.9)], T, grey);
+    b.rod(P(4.78, -3.8), P(4.78, -0.6), 0.09, white); // the wingtip missile
+    b.rod(P(4.78, -0.6), P(4.78, 0.1), 0.05, dark);
     // the all-moving tailplanes
     slab(b, [[sg * 0.6, 1.98, -5.0], [sg * 2.85, 1.9, -6.7], [sg * 2.85, 1.9, -7.4], [sg * 0.6, 1.98, -7.3]], [0, 0.09, 0], grey);
     // a ventral fin under each side of the tail
@@ -119,12 +182,7 @@ export function modelJet(b, { gear = true, folded = false, canopy = true } = {})
   if (gear) modelJetGear(b);
 }
 
-/** the parked fighters' bubble canopy */
-function modelJetCanopy(b, c) {
-  loft(b, [{ z: 0.6, w: 0.2, yb: 2.82, yt: 2.95 }, { z: 1.6, w: 0.38, yb: 2.82, yt: 3.25 }, { z: 3.0, w: 0.45, yb: 2.8, yt: 3.4 }, { z: 4.3, w: 0.42, yb: 2.74, yt: 3.25 }, { z: 5.0, w: 0.05, yb: 2.66, yt: 2.7 }], c);
-}
-
-/** the landing gear, for a jet on the deck */
+/** its landing gear */
 function modelJetGear(b) {
   const steel = col('#b8bcc0'), tyre = col('#1c1c1e');
   b.rod([0, 0.95, 4.0], [0, 0.35, 4.0], 0.06, steel);
@@ -200,7 +258,7 @@ function geos() {
   const white = col('#ffffff');
   GEO = {
     rocket: { gear: part(modelRocketGear), canopy: part((b) => modelRocketCanopy(b, white)) },
-    jet: { gear: part(modelJetGear), canopy: part((b) => modelJetCanopy(b, white)) },
+    jet: { gear: part(modelLightningGear), canopy: part((b) => modelLightningCanopy(b, white)) },
     flame: new THREE.ConeGeometry(0.42, 1, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5),
   };
   return GEO;
@@ -311,7 +369,7 @@ export class Jet {
     const outer = new THREE.Mesh(G.flame, FLAME_MAT), core = new THREE.Mesh(G.flame, CORE_MAT);
     core.scale.set(0.55, 0.55, 0.6);
     for (const m of [outer, core]) { m.userData.shared = true; m.renderOrder = 3; this.flame.add(m); }
-    this.flame.position.set(0, 2.1, NOZZLE_Z);
+    this.flame.position.set(0, 2.1, this.rocket ? NOZZLE_Z : LIGHTNING_NOZZLE);
     this.flame.visible = false;
     this.canopy = this.rocket ? rocketTrim() : fighterTrim();
     p.tilt.add(this.gear, this.flame, this.canopy);

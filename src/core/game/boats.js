@@ -4,7 +4,7 @@ import { settings, saveSettings } from '../settings.js';
 import { sdfWorld } from '../../world/layout.js';
 import { groundAt, duckSdf } from '../../boats/duckboat.js';
 import { TIDE } from '../../environment/tide.js';
-import { wakeFor } from '../../boats/player.js';
+import { wakeFor } from '../../boats/wake.js';
 import { PLAYER_BOATS, BIG_SHIPS } from '../../boats/playerBoats.js';
 import { QUIRKS } from '../../boats/abilities.js';
 import { IS_TOUCH } from '../settings.js';
@@ -33,7 +33,7 @@ export const boatsMethods = {
     this.player.setType(type, keep);
     this.abilities.onBoat(this.player);
     this.player.updateVisual(0);
-    this._configureWakes(PLAYER_BOATS[type]);
+    this.wake.configure(wakeFor(PLAYER_BOATS[type]));
     // the yacht's song (or the yellow sub's, the galleon's, the steamboat's) replaces whatever is playing, right away, and loops until you leave
     const song = { yacht: this.partyMusic, yellowsub: this.subMusic, galleon: this.pirateMusic, steamboat: this.steamMusic }[type];
     for (const m of [this.partyMusic, this.subMusic, this.pirateMusic, this.steamMusic]) if (m !== song) m.stop();
@@ -218,11 +218,4 @@ export const boatsMethods = {
     return true;
   },
 
-  _configureWakes(spec) {
-    const twin = !!spec.twinWake;
-    this.wakes[0].configure(wakeFor(spec, twin ? -1 : 0));
-    this.wakes[1].configure(wakeFor(spec, 1));
-    this.wakes[1].mesh.visible = twin;
-    if (!twin) this.wakes[1].clear();
-  },
 };

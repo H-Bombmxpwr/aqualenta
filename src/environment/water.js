@@ -29,6 +29,9 @@ export class Water {
       uStorm: { value: 0 }, // 0 calm .. 1 storm-tossed: rougher, faster, big swells, whitecaps, darker
       // deep trenches nearby (regions/deepTrench.js): x, z, the deep disc's radius, the rim's outer radius (0: none)
       uDeep: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
+      // the wakes' waves near you, on Ultra (wakeSwell.js)
+      tWake: { value: null },
+      uWake: { value: new THREE.Vector4(0, 0, 1, 0) },
     };
     this.mesh = null;
     this.reflections = null;
@@ -64,6 +67,8 @@ export class Water {
           uniform float uNight;
           uniform float uStorm;
           uniform vec4 uDeep[4];
+          uniform sampler2D tWake;
+          uniform vec4 uWake;
           varying vec4 vReflUv;
           varying vec3 vWPos;
           float wCrest;
@@ -84,6 +89,11 @@ export class Water {
           }`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           vec3 wN = waterNormal(vWPos.xz);
+          if (uWake.w > 0.0) {
+            vec2 wk = (vWPos.xz - uWake.xy) / uWake.z; // (-0.5 .. 0.5 across the picture, fading out at its edge)
+            float inside = 1.0 - smoothstep(0.42, 0.49, max(abs(wk.x), abs(wk.y)));
+            if (inside > 0.0) { vec2 ws = texture2D(tWake, vec2(wk.x, -wk.y) + 0.5).rg * inside; wN = normalize(wN + vec3(ws.x, 0.0, ws.y)); }
+          }
           normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);`)
         .replace('#include <opaque_fragment>', `
           vec3 Vw = normalize(cameraPosition - vWPos);

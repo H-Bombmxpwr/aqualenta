@@ -25,7 +25,7 @@ import { modelGalleon, GALLEON, galleonGlow } from '../easter/galleon.js';
 import { modelLifeboat, LIFEBOAT } from '../easter/lifeboat.js';
 import { modelSteamboat, STEAMBOAT } from '../easter/steamboat.js';
 import { modelCarrier, CARRIER, carrierGlow } from './carrierModel.js';
-import { modelRocketPlane, modelJet, JET } from './jet.js';
+import { modelRocketPlane, modelLightning, JET } from './jet.js';
 import { hullMass, yawInertia } from '../physics/mass.js';
 import { VEHICLES } from '../attractions/vehicles.js';
 
@@ -135,7 +135,6 @@ export const PLAYER_BOATS = {
     engineSound: { pitch: 0.35, tone: 0.3, gain: 2.4, rumble: 1 },
     pitchHz: 0.22, rollHz: 0.28, damp: 0.6, trim: 0.15, bank: 0.2,
     openWaterOnly: true,
-    wake: { life: 26, spread: 0.32, scale: 6, churn: 1 },
   },  // ---- Venice's working boats ----
   taxi: {
     name: 'Water taxi',
@@ -326,7 +325,6 @@ PLAYER_BOATS.garbage = {
   hull: boxPts(50, 15), halfBeam: 15, length: 100, camDist: 115, camHeight: 38, build: 1.6,
   heavy: true, openWaterOnly: true,
   pitchHz: 0.3, rollHz: 0.35, damp: 0.6, trim: 0.15, bank: 0.2,
-  wake: { life: 24, spread: 0.32, scale: 5.5, churn: 1 },
   engineSound: { pitch: 0.42, tone: 0.35, gain: 2, rumble: 0.9 },
 };
 
@@ -345,7 +343,6 @@ PLAYER_BOATS.cruise = {
   hull: boxPts(CRUISE.L / 2, CRUISE.beam / 2), halfBeam: CRUISE.beam / 2, length: CRUISE.L, camDist: 210, camHeight: 75, build: 1.4,
   heavy: true, openWaterOnly: true,
   pitchHz: 0.18, rollHz: 0.22, damp: 0.65, trim: 0.08, bank: 0.15,
-  wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 },
   engineSound: { pitch: 0.32, tone: 0.28, gain: 2.3, rumble: 1 },
 };
 
@@ -363,7 +360,6 @@ PLAYER_BOATS.liner = {
   hull: boxPts(LINER.L / 2, LINER.beam / 2), halfBeam: LINER.beam / 2, length: LINER.L, camDist: 240, camHeight: 80, build: 1.4,
   heavy: true, openWaterOnly: true, hidden: true, noFish: true, // (too big to fish from, like the big ships)
   pitchHz: 0.18, rollHz: 0.22, damp: 0.65, trim: 0.08, bank: 0.15,
-  wake: { life: 32, spread: 0.3, scale: 7.5, churn: 1 },
   engineSound: { pitch: 0.3, tone: 0.25, gain: 2.4, rumble: 1 },
 };
 // hidden (L, then 5, on a big lake): the Iron Runner, a 222 m lake ore carrier laden with iron ore, with a storm
@@ -380,7 +376,6 @@ PLAYER_BOATS.iron = {
   hull: boxPts(IRON.L / 2, IRON.beam / 2), halfBeam: IRON.beam / 2, length: IRON.L, camDist: 230, camHeight: 70, build: 1.4,
   heavy: true, openWaterOnly: true, hidden: true, noFish: true, // (too big to fish from, like the big ships)
   pitchHz: 0.16, rollHz: 0.2, damp: 0.7, trim: 0.04, bank: 0.12,
-  wake: { life: 30, spread: 0.3, scale: 6.5, churn: 1 },
   engineSound: { pitch: 0.28, tone: 0.3, gain: 2.4, rumble: 1 },
 };
 // hidden (L, then 6, anywhere it fits): the fishing boat, an old wooden shark-fishing boat, with a shark scene of
@@ -395,7 +390,6 @@ PLAYER_BOATS.sharkboat = {
   hull: boxPts(FISHING.L / 2, FISHING.beam / 2), halfBeam: FISHING.beam / 2, length: FISHING.L, camDist: 20, camHeight: 7, build: 1.2,
   hidden: true,
   pitchHz: 0.6, rollHz: 0.7, damp: 0.45, trim: 0.5, bank: 0.5,
-  wake: { life: 12, spread: 0.3, scale: 1.6, churn: 0.6 },
   engineSound: { pitch: 0.55, tone: 0.5, gain: 1.4, rumble: 0.7 },
 };
 // a hidden boat (L, then 7): the little white tour boat; its cinematic camera offers the castaway island
@@ -409,7 +403,6 @@ PLAYER_BOATS.tourboat = {
   hull: boxPts(TOUR.L / 2, TOUR.beam / 2), halfBeam: TOUR.beam / 2, length: TOUR.L, camDist: 17, camHeight: 6, build: 1.1,
   hidden: true,
   pitchHz: 0.7, rollHz: 0.8, damp: 0.42, trim: 0.5, bank: 0.5,
-  wake: { life: 10, spread: 0.3, scale: 1.4, churn: 0.6 },
   engineSound: { pitch: 0.65, tone: 0.5, gain: 1.2, rumble: 0.6 },
 };
 // a hidden boat (L, then 8): the lifeboat, with a tiger in it (easter/lifeboat.js); its cinematic camera offers what
@@ -423,7 +416,6 @@ PLAYER_BOATS.lifeboat = {
   hull: hullPts(LIFEBOAT.L / 2, LIFEBOAT.beam / 2), halfBeam: LIFEBOAT.beam / 2, length: LIFEBOAT.L, camDist: 11, camHeight: 4.6, build: 0.9,
   hidden: true, noEngine: true,
   pitchHz: 0.75, rollHz: 0.8, damp: 0.35, trim: 0.3, bank: 0.4,
-  wake: { life: 8, spread: 0.3, scale: 1, churn: 0.3 },
 };
 // a hidden boat (L, then 9): the cartoon steamboat, with her song (easter/steamboat.js)
 PLAYER_BOATS.steamboat = {
@@ -436,7 +428,6 @@ PLAYER_BOATS.steamboat = {
   hull: boxPts(STEAMBOAT.L / 2, 3.3), halfBeam: 3.3, length: STEAMBOAT.L, camDist: 21, camHeight: 8, build: 1.2, // (3.3 m: out to her paddle boxes)
   hidden: true,
   pitchHz: 0.6, rollHz: 0.7, damp: 0.42, trim: 0.5, bank: 0.5,
-  wake: { life: 12, spread: 0.32, scale: 1.8, churn: 0.9 },
   engineSound: { pitch: 0.4, tone: 0.35, gain: 0.7, rumble: 0.7 }, // (low: her song's the thing)
 };
 /** the big ships B cycles through on a lake */
@@ -455,7 +446,6 @@ PLAYER_BOATS.military = {
   hull: hullPts(50, 5.2), halfBeam: 5.2, length: 100, camDist: 95, camHeight: 26, build: 1.6,
   heavy: true, openWaterOnly: true,
   pitchHz: 0.2, rollHz: 0.25, damp: 0.65, trim: 0.05, bank: 0.1,
-  wake: { life: 26, spread: 0.3, scale: 5, churn: 0.8 },
   engineSound: { pitch: 0.3, tone: 0.25, gain: 1.8, rumble: 1 },
 };
 
@@ -471,7 +461,6 @@ PLAYER_BOATS.yacht = {
   hull: boxPts(35.5, 6.6), halfBeam: 6.8, length: 73, camDist: 92, camHeight: 30,
   pitchHz: 0.25, rollHz: 0.3, damp: 0.6, trim: 0.1, bank: 0.1,
   heavy: true, openWaterOnly: true, hidden: true,
-  wake: { life: 22, spread: 0.32, scale: 4.5, churn: 0.8 },
   engineSound: { pitch: 0.5, tone: 0.45, gain: 1.6, rumble: 0.7 },
 };
 
@@ -505,7 +494,6 @@ PLAYER_BOATS.galleon = {
   hull: boxPts(GALLEON.L / 2, GALLEON.beam / 2), halfBeam: GALLEON.beam / 2, length: GALLEON.L, camDist: 72, camHeight: 24, build: 1.4,
   heavy: true, openWaterOnly: true, hidden: true,
   pitchHz: 0.25, rollHz: 0.3, damp: 0.6, trim: 0.1, bank: 0.15,
-  wake: { life: 22, spread: 0.32, scale: 4, churn: 0.6 },
 };
 
 // from the big ships (B): the 380 m aircraft carrier, twice the cruise ship; E launches its fighter (boats/carrier.js)
@@ -522,7 +510,6 @@ PLAYER_BOATS.carrier = {
   hull: boxPts(CARRIER.L / 2, CARRIER.beam / 2), halfBeam: 30, length: CARRIER.L, camDist: 400, camHeight: 140, build: 1.4,
   heavy: true, openWaterOnly: true,
   pitchHz: 0.14, rollHz: 0.18, damp: 0.7, trim: 0.05, bank: 0.1,
-  wake: { life: 36, spread: 0.3, scale: 9, churn: 1 },
   engineSound: { pitch: 0.28, tone: 0.25, gain: 2.4, rumble: 1 },
 };
 
@@ -533,11 +520,11 @@ PLAYER_BOATS.jet = {
   name: 'Fighter',
   blurb: '',
   model: (b) => {
-    modelJet(b, { gear: false, canopy: false }); // (the gear and a see-through canopy are the flight's own parts: Jet)
+    modelLightning(b, { gear: false, canopy: false }); // (the gear and a see-through canopy are the flight's own parts: Jet)
     return {
       sternZ: -7.5, gunwale: 2.4, deckY: 2.4, noOutboard: true, searchlight: [0, 1.5, 6.2],
-      driver: [0, 1.9, 2.4], eye: [0, 3.4, 3.4], // (you: in the bubble canopy, just ahead of the pilot's head)
-      sideLights: [4.72, 2.2, -3.1], sternLight: [0, 5.45, -7.1], // (on the wingtips, and the top of the fin)
+      driver: [0, 1.75, 2.4], eye: [0, 3.4, 3.4], // (you: in the canopy, just ahead of the pilot's head)
+      sideLights: [6.2, 2.24, -2.3], sternLight: [0, 2.75, -6.1], // (on the wingtips, and over the nozzle)
     };
   },
   thrust: 5, linDrag: 0.04, quadDrag: dragFor(60, 5, 0.04), spool: 1.2, latDrag: 1.6, turn: 0.6, response: 2.8, speedDamp: 0, // (it turns tighter than the rocket plane)

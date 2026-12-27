@@ -105,6 +105,7 @@ export class Spray {
     this.acc.set(key, acc - n);
     const hb = b.beam * 0.5, hl = b.L * 0.5;
     const turn = b.yawRate || 0;
+    const big = Math.max(0.8, Math.min(3.5, Math.sqrt(b.beam / 1.8))); // (a big hull throws bigger sheets of it)
     for (let q = 0; q < n; q++) {
       const r = Math.random();
       if (r < 0.5) {
@@ -113,20 +114,20 @@ export class Spray {
         const out = (0.9 + Math.random() * 1.8) * Math.min(1.4, s / 9);
         const up = (0.3 + Math.random() * 1.0) * Math.min(1.4, s / 10) * lv;
         const px = b.x + fx * hl * 0.45 + lx * side * hb * 0.95, pz = b.z + fz * hl * 0.45 + lz * side * hb * 0.95;
-        this.spawn(px, 0.15, pz, vx * 0.55 + lx * side * out, up, vz * 0.55 + lz * side * out, 0.6 + Math.random() * 0.6, 0.2 + Math.random() * 0.3);
+        this.spawn(px, 0.15, pz, vx * 0.55 + lx * side * out, up, vz * 0.55 + lz * side * out, 0.6 + Math.random() * 0.6, (0.2 + Math.random() * 0.3) * big);
       } else if (r < 0.85) {
         // stern rooster tail
         const up = (0.4 + Math.random() * 1.1) * (0.4 + Math.max(0, b.throttle || 0) * 0.6) * Math.min(1.3, s / 10) * (b.boosting ? 1.25 : 1) * lv;
         const px = b.x - fx * hl * 1.02, pz = b.z - fz * hl * 1.02;
-        const spread = (Math.random() - 0.5) * 1.6;
-        this.spawn(px, 0.1, pz, vx * 0.25 - fx * Math.random() * 1.5 + lx * spread, up, vz * 0.25 - fz * Math.random() * 1.5 + lz * spread, 0.8 + Math.random() * 0.7, 0.3 + Math.random() * 0.45);
+        const spread = (Math.random() - 0.5) * 1.6 * big;
+        this.spawn(px, 0.1, pz, vx * 0.25 - fx * Math.random() * 1.5 + lx * spread, up, vz * 0.25 - fz * Math.random() * 1.5 + lz * spread, 0.8 + Math.random() * 0.7, (0.3 + Math.random() * 0.45) * big);
       } else if (Math.abs(turn) > 0.35) {
         // sheet off the outside of a hard turn (turning right => outside is left)
         const side = turn < 0 ? 1 : -1;
         const out = (1.6 + Math.random() * 2) * Math.min(1.5, Math.abs(turn)) * Math.min(1.3, s / 8);
         const along = (Math.random() - 0.3) * hl;
         const px = b.x + fx * along + lx * side * hb, pz = b.z + fz * along + lz * side * hb;
-        this.spawn(px, 0.1, pz, vx * 0.4 + lx * side * out, (0.5 + Math.random() * 1.1) * lv, vz * 0.4 + lz * side * out, 0.7 + Math.random() * 0.5, 0.3 + Math.random() * 0.4);
+        this.spawn(px, 0.1, pz, vx * 0.4 + lx * side * out, (0.5 + Math.random() * 1.1) * lv, vz * 0.4 + lz * side * out, 0.7 + Math.random() * 0.5, (0.3 + Math.random() * 0.4) * big);
       }
     }
   }
