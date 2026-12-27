@@ -54,6 +54,61 @@ test('taken off and set down again, the two stretches aren’t joined', () => {
   assert.ok(foam(w).every(([, z]) => z < up + 5 || z > down - 6), 'no foam where it was in the air');
 });
 
+// how far each arm's middle is out from the hull's own middle line (m, + on the arm's own side), alongside the hull
+const alongside = (w, b) => {
+  const r = [], c = Math.cos(b.heading), s = Math.sin(b.heading);
+  for (let i = 0; i < w.samples.length; i++) for (const strip of [0, 1]) {
+    const v = (i * 4 + strip) * 2, x = (w.pos[v * 3] + w.pos[v * 3 + 3]) / 2 - b.x, z = (w.pos[v * 3 + 2] + w.pos[v * 3 + 5]) / 2 - b.z;
+    if (Math.abs(x * s + z * c) < w.shape.L * 0.45) r.push([strip ? 1 : -1, (strip ? 1 : -1) * (x * c - z * s), x * s + z * c]);
+  }
+  return r;
+};
+
+test('skidding through a turn, the hull pushes its wave aside: it never shows through the boat', () => {
+  for (const type of ['dinghy', 'runabout', 'taxi']) for (const way of [1, -1]) {
+    const w = make(type), v = 16, b = boat(v);
+    sail(w, b, 1);
+    let seen = 0;
+    for (let t = 0; t < 2; t += 1 / 60) { // turning at 0.8 rad/s, pointing 20° inside of the way it's going
+      b.heading += (way * 0.8) / 60;
+      const go = b.heading - way * 0.35 * Math.min(1, t * 2);
+      b.vx = Math.sin(go) * v; b.vz = Math.cos(go) * v;
+      b.x += b.vx / 60; b.z += b.vz / 60;
+      w.update(1 / 60, b);
+      for (const [, off, along] of alongside(w, b)) {
+        seen++;
+        const half = (w.shape.beam / 2) * (1 - Math.max(0, (along / w.shape.L - 0.15) / 0.35) ** 2);
+        assert.ok(off > half * 0.98, `${type}: foam ${off.toFixed(2)} m out, inside the hull (${half.toFixed(2)} m), ${along.toFixed(1)} m along it`);
+      }
+    }
+    assert.ok(seen > 100, 'some of the wake should lie alongside');
+    // turning to its +x side, the outside is the -x one: that arm's the stronger and the wider
+    const at = (strip) => { const i = (8 + strip) * 2; return [w.foam[i * 4], Math.hypot(w.pos[i * 3] - w.pos[i * 3 + 3], w.pos[i * 3 + 2] - w.pos[i * 3 + 5])]; };
+    const [outer, inner] = way > 0 ? [at(0), at(1)] : [at(1), at(0)];
+    assert.ok(outer[0] > inner[0] * 1.8 && outer[1] > inner[1] * 1.3, `${type}: the bigger wave should be on the outside: ${outer} against ${inner}`);
+  }
+});
+
+test('stopped and backed away, the wash astern isn’t joined to the wash ahead through the hull', () => {
+  const w = make('taxi'), b = boat(6);
+  sail(w, b, 2);
+  b.vz = -3;
+  for (let t = 0; t < 1; t += 1 / 60) {
+    sail(w, b, 1 / 60);
+    for (let i = 0; i < w.samples.length - 1; i++) {
+      const v = (i * 4 + 2) * 2, a = w.pos[v * 3 + 2] - b.z, c = w.pos[v * 3 + 26] - b.z; // (its two ends, along the hull)
+      if (a * c < 0) assert.ok(w.foam[v * 4] < 0.01 && w.foam[v * 4 + 32] < 0.01, 'foam from one end of the boat to the other');
+    }
+  }
+});
+
+test('sailing straight, both sides are the same', () => {
+  const w = make('taxi'), b = boat(8);
+  sail(w, b, 3);
+  const arms = [0, 1].map((s) => [1, 5, 9].map((i) => { const v = (i * 4 + s) * 2; return [w.foam[v * 4], Math.abs((w.pos[v * 3] + w.pos[v * 3 + 3]) / 2 - b.x)].map((n) => n.toFixed(3)); }));
+  assert.deepEqual(arms[0], arms[1]);
+});
+
 test('a wake is the size of its boat', () => {
   const wide = (type, v) => { const w = make(type), b = boat(v); sail(w, b, w.shape.life); const xs = foam(w).map(([x]) => x); return Math.max(...xs) - Math.min(...xs); };
   const sizes = [['skiff', 6], ['taxi', 6], ['vaporetto', 6], ['barge', 6]].map(([t, v]) => wide(t, v));

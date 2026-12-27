@@ -193,7 +193,9 @@ Moored boats
   race rivals and other players. Nothing is set by hand: the size, spread and lifetime come from the hull's length
   and beam and its speed (`wakeShape`, `wakeTan`), and boats without an engine leave hardly any churn. The newest
   part is pinned to the hull, and a wake is cleared when its boat is swapped or put down somewhere else. A runabout
-  has a wash behind each of its two engines.
+  has a wash behind each of its two engines. The V opens square to the way the boat is really going, not to where it
+  points. In a turn the outside throws the bigger wave and the inside a small one, and a sliding stern leaves a wider
+  wash. The hull pushes its own wave aside (`_shove`), so the foam never shows through a banked boat.
 - **Waves in the water** (`environment/wakeSwell.js`, Ultra only): the wakes near you are also drawn from above
   into a small picture of slopes, which the water adds to its own ripples, so reflections bend in them.
 - **Wake waves** (`environment/wakeWaves.js`): a boat's wake spreads out at about 3.5 m/s, so it arrives a moment

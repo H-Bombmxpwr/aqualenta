@@ -597,6 +597,15 @@ export const CHECKS = [
       await sleep(4000);
       const small = await wake();
       ok(small.n > 40 && small.near < small.L && small.far > 15, `the dinghy should trail a wake from its hull: ${j(small)}`);
+      // a hard turn: the bigger wave on the outside, and none of the V inside the banked hull
+      await page.ev(`(window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' })), 1)`);
+      await sleep(1200);
+      const turn = JSON.parse(await page.ev(`(() => { const w = ${G}.wake, [x, z, h] = w.at, c = Math.cos(h), s = Math.sin(h), { L, beam } = w.shape, r = { roll: ${G}.player.roll, arms: [w.foam[32], w.foam[40]], in: 9, n: 0 };
+        for (let i = 0; i < w.samples.length; i++) for (const k of [0, 1]) { const v = (i * 4 + k) * 6, dx = (w.pos[v] + w.pos[v + 3]) / 2 - x, dz = (w.pos[v + 2] + w.pos[v + 5]) / 2 - z; if (Math.abs(dx * s + dz * c) < L * 0.15) { r.n++; r.in = Math.min(r.in, Math.abs(dx * c - dz * s) - beam / 2); } }
+        return JSON.stringify(r); })()`));
+      await page.ev(`(window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA' })), 1)`);
+      ok(Math.abs(turn.roll) > 0.1 && turn.n > 0 && turn.in > -0.02, `in a turn the wave should stay outside the hull: ${j(turn)}`);
+      ok(turn.arms[0] > turn.arms[1] * 1.3, `turning left, the wave off the right side should be the bigger: ${j(turn)}`);
       await page.ev(`(${G}.setBoat('taxi'), 1)`);
       const fresh = await wake();
       ok(fresh.n === 0, `the old boat's wake should go with it, at once: ${j(fresh)}`);
