@@ -206,7 +206,7 @@ Sea fortress
     then it runs down it and takes off. It flies at about 540 kn, and {kbd}`Shift` for full burn takes it to
     about 1111. {kbd}`E` asks where to land: within 6 km of any sea fortress, on its runway, and once down and
     stopped you're back in your boat, at that fortress's own berth, whichever one you took off from; or on a carrier that comes to you, and then you drive the
-    carrier. An automatic landing takes about 15 seconds (up to 20 on to a runway from 4 to 6 km out), and a big count on
+    carrier. An automatic landing is flown as you'd fly it, with the plane's own turns, throttle and brakes, and the afterburner on a long leg: about 15 seconds to a carrier called up ahead, longer if the runway's behind you. A big count on
     the screen says how long is left. It comes in from whichever end of the runway is quicker. A crash puts you back in your boat at the berth, and
     {kbd}`V` trades the plane for the seaplane, still flying, on the spot. The carrier's fighter can land on the
     runway too.
@@ -243,7 +243,8 @@ The *Teleport* panel (top bar, left) jumps to the nearest place of any kind. It'
 - **Shores:** big island, barrier beach, walled shipyard, mainland port, river & locks, sea fortress, ore dock.
 
 Each place has a picture. Pressing the same place again goes to the next one along. A jump costs **€150** from your
-purse (the same for **Teleport within 1.5 km** on the Next line). Every picture carries its price tag,
+purse (the same for **Teleport within 1.5 km** on the Next line). The **Lion Quay** is free, whatever's in your purse, unless you have a
+lion aboard to bring home. Every picture carries its price tag,
 and the line under the title shows what's in your purse. With less than €150 the pictures are greyed out, and
 the Next line's button says you're short and stays put.
 

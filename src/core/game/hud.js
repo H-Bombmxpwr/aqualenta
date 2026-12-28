@@ -82,7 +82,7 @@ export const hudMethods = {
     if (this.input.boost) this.hints.done('boost');
     if (Math.abs(this.input.throttle) > 0.3 && Math.abs(this.input.steer) > 0.3) this.hints.done('drive');
     const hint = this.autopilot.enabled || this.player.type === 'yacht' || this.tutorial.active ? null : this.hints.update(dt, () => this._markers(), this.player);
-    if (hint) return this.ui.setPrompt(hint.text, hint.action);
+    if (hint && !this.abilities.prompt?.key) return this.ui.setPrompt(hint.text, hint.action); // (there's something to press E for: that first)
     if (jobMsg) return this.ui.setPrompt(jobMsg);
     if (delMsg) return this.ui.setPrompt(delMsg);
     this._tideMsgT = Math.max(0, (this._tideMsgT || 0) - dt);

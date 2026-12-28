@@ -823,7 +823,7 @@ export const CHECKS = [
       ok(away === 1, `no open water 7 km or more from the carrier to try the call from: ${away}`);
       await sleep(500);
       // the carrier you left is on the map only (a pointer on the minimap's rim): the arrow up top stays with the
-      // lion you follow, and with nothing followed there's no arrow
+      // lion you're after
       const home = JSON.parse(await page.ev(`(async () => { const g = ${G}, $ = (id) => document.getElementById(id), B = g.carrierDeck.base, L = g.lions, was = JSON.stringify(L.data), away = L.away;
         const wait = () => new Promise((r) => setTimeout(r, 700)), arrow = () => ($('lead').classList.contains('hidden') ? null : $('lead-title').textContent);
         L.away = true; await wait();
@@ -832,7 +832,7 @@ export const CHECKS = [
         const lion = arrow(), kept = !!L.lead && L.lead.id === l.id, label = L.lead && L.lead.label;
         L.data = JSON.parse(was); L._setupClues(); L.away = away; L._save();
         return JSON.stringify({ mark: g._markers().some((m) => m.kind === 'carrier' && m.x === B.x && m.z === B.z), none, lion, label, kept }); })()`));
-      ok(home.mark && home.none === null && home.kept && home.lion === home.label, `flying the jet, the carrier should be on the map only, the arrow staying with the lion you follow: ${j(home)}`);
+      ok(home.mark && home.kept && home.lion.toLowerCase() === `next: find the ${home.label.toLowerCase()}`, `flying the jet, the carrier should be on the map only, the arrow staying with the lion you follow: ${j(home)}`);
       let called = false;
       for (let k = 0; k < 8 && !called; k++) {
         await page.ev(`(${G}.player.heading = ${k} * Math.PI / 4, ${G}.action('ability'), 1)`);
@@ -1498,11 +1498,17 @@ export const CHECKS = [
     // the menu as it opens with n in the purse: the fee line, and each card's price tag and whether it can be pressed
     const menu = (n) => page.ev(`(() => { const g = ${G}; g.jobs.earned = ${n}; g.ui.openMenu('teleport-menu');
       const cards = [...document.querySelectorAll('#teleport-menu [data-tp]')];
-      const out = { line: document.getElementById('tp-fee').textContent, off: cards.filter((b) => b.disabled).length, n: cards.length,
+      const quay = cards.shift(); // (the Lion Quay's comes first, and it's free)
+      const out = { quay: !quay.disabled && quay.dataset.tp + ' ' + quay.querySelector('.tp-price').textContent, line: document.getElementById('tp-fee').textContent, off: cards.filter((b) => b.disabled).length, n: cards.length,
         tags: cards.filter((b) => (b.querySelector('.tp-price') || {}).textContent === '€150').length };
       g.ui.closeMenu(); return JSON.stringify(out); })()`);
     const short = JSON.parse(await menu(100));
     ok(short.n > 10 && short.off === short.n && short.tags === short.n && /€150.*You have €100/.test(short.line), `with €100 every card should be greyed out, priced, the line saying why: ${j(short)}`);
+    ok(short.quay === 'lionQuay Free', `the Lion Quay should be free whatever's in the purse: ${j(short)}`);
+    // (but not with a lion aboard)
+    const cargo = JSON.parse(await page.ev(`(() => { const g = ${G}, L = g.lions, was = JSON.stringify(L.data); L.data.core = [...new Set([...L.data.core, 'column'])]; L.data.home = [];
+      const fee = g._teleportFee('lionQuay'); L.data = JSON.parse(was); return JSON.stringify([fee, g._teleportFee('lionQuay')]); })()`));
+    ok(cargo[0] === 150 && cargo[1] === 0, `a teleport home with a lion aboard should cost €150: ${j(cargo)}`);
     const rich = JSON.parse(await menu(200));
     ok(rich.off === 0 && rich.tags === rich.n && /you have €200/.test(rich.line), `with €200 every card should be open: ${j(rich)}`);
     const paid = JSON.parse(await page.ev(`(() => { const g = ${G}, x = g.player.x;
@@ -1651,8 +1657,8 @@ export const CHECKS = [
     await shift('keyup');
     await throttle(page, 0);
     ok(s === '1111 1111', `on full burn the rocket plane should go 1111 kn, and both readouts say so: ${s}`);
-    // back near the fortress, E: a choice of its runway or a carrier. Its runway: flown in, within 15 s, on the
-    // centreline from the last turn down (whichever end it comes in by), no slide and no angle
+    // back near the fortress, E: a choice of its runway or a carrier. Its runway: flown in, on the
+    // centreline over the threshold (whichever end it comes in by), and never turned harder than its helm can
     const landAt = async (type) => {
       await page.ev(`(() => { const g = ${G}, p = g.player, [x, z] = window.__fort; p.x = x + 1500; p.z = z + 1500; p.vx = p.vz = 0; g.world.buildAllNow(p.x, p.z); g.rig.snap(p); return 1; })()`);
       await sleep(1200);
@@ -1662,7 +1668,7 @@ export const CHECKS = [
       ok(s.pick && s.pick[0] === 'fort' && s.pick.includes('auto'), `E near the fortress should offer its runway or a carrier: ${j(s)}`);
       await page.ev(`(() => { document.querySelector('#ship-pick button[data-v="fort"]').click(); const g = ${G}, p = g.player, S = g.abilities.special, T = S.dest.touch(); window.__in = []; window.__took = 0;
         window.__roll = [0, 0]; // (s from the touchdown to being back in the boat; s of it stood still)
-        const u = S.update.bind(S); S.update = (dt, q) => { if (S.phase === 'wire') { window.__roll[0] += dt; if (p.speed < 0.5) window.__roll[1] += dt; window.__end = S.dest.places.uv(p.x, p.z)[0] / S.dest.places.RL; } if (S.phase === 'land') window.__took += dt; if (S.phase === 'land' && S.toGo < 440) window.__in.push([(p.x - T.x) * Math.cos(T.h) - (p.z - T.z) * Math.sin(T.h), Math.asin(Math.sin(p.heading - T.h))]); return u(dt, q); }; return 1; })()`);
+        const u = S.update.bind(S); S.update = (dt, q) => { if (S.phase === 'wire') { window.__roll[0] += dt; if (p.speed < 0.5) window.__roll[1] += dt; window.__end = S.dest.places.uv(p.x, p.z)[0] / S.dest.places.RL; } if (S.phase === 'land') window.__took += dt; if (S.phase === 'land' && S.toGo < 150) window.__in.push([(p.x - T.x) * Math.cos(T.h) - (p.z - T.z) * Math.sin(T.h), Math.asin(Math.sin(p.heading - T.h))]); return u(dt, q); }; return 1; })()`);
       await sleep(300);
       s = JSON.parse(await st());
       ok(s.phase === 'land' && s.mode === 'auto' && s.runway, `choosing the runway should fly you in to it: ${j(s)}`);
@@ -1672,9 +1678,9 @@ export const CHECKS = [
       ok(met === 0, `you’re landing: its own fighters should keep off the runway till you’re down and out of the way: ${who}`);
       ok(back && back.type === 'dinghy' && back.berth < 3, `down on the runway and stopped, you should be back in your boat at the berth: ${j(back || JSON.parse(await st()))}`);
       const way = JSON.parse(await page.ev(`JSON.stringify([window.__in.length, Math.max(...window.__in.map((q) => Math.abs(q[0]))), Math.max(...window.__in.map((q) => Math.abs(q[1])))])`));
-      ok(way[0] > 30 && way[1] < 0.5 && way[2] < 0.01, `the last 440 m should be flown straight down the centreline: [samples, m off it, rad] ${j(way)}`);
+      ok(way[0] > 30 && way[1] < 1 && way[2] < 0.015, `the last 150 m should be flown straight down the centreline: [samples, m off it, rad] ${j(way)}`);
       const took = await page.ev('window.__took');
-      ok(took > 3 && took < 15.5, `from E to the wheels touching should be 15 s at the most: ${took}`);
+      ok(took > 12 && took < 45, `from E to the wheels touching: ${took}`);
       const roll = JSON.parse(await page.ev(`JSON.stringify([...window.__roll, window.__end])`));
       ok(roll[0] > 9 && roll[1] > 2.5 && Math.abs(roll[2]) < 0.97, `the landing should be watched to a stand, on the runway: [s, s stood, how far down it] ${j(roll)}`);
     };
@@ -2778,6 +2784,9 @@ export const CHECKS = [
       await page.waitFor(() => page.ev(`${G}.jobs.markers.some((m) => m.kind === 'taxi')`), 15000, 'a passenger to show');
       await page.ev(`(() => { const g = ${G}, p = g.player, m = g.tutorial.line.at; p.place(m.x, m.z, 0); ${stop} return 1; })()`);
       await step(2, 'the passenger to get in');
+      await sleep(400);
+      const one = JSON.parse(await page.ev(`JSON.stringify([document.getElementById('lead').classList.contains('hidden'), document.getElementById('job-step').textContent])`));
+      ok(one[0] && /^3 of 5 Follow the gold line/.test(one[1]), `with the fare on, the step should be a line in its panel, not a panel of its own: ${j(one)}`);
       await page.ev(`(() => { const g = ${G}, p = g.player, d = g.jobs.taxi.dest.water; p.place(d[0], d[1], 0); ${stop} return 1; })()`);
       await step(3, 'the passenger to get out');
       await page.waitFor(() => page.ev(`!!${G}.lions.lead`), 15000, 'their clue');

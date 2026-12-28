@@ -1,8 +1,10 @@
-// The planes' automatic landing, planned in one piece before it's flown (boats/jet.js): a turn, a straight, a turn, and
-// a long straight final down the centreline (Dubins' shortest path for something that can only turn so tightly). Each
-// piece runs into the next without a kink, so the plane is on the centreline and pointing down it from far out; it used
-// to steer for the line and be eased onto it at the end, which showed as a slide sideways over the last few hundred
-// metres. And since the whole way in is known, so is how long it takes: the countdown on the flight panel.
+// The planes' automatic landing (boats/jet.js), planned before it's flown: straight on while it slows for the turn, a
+// turn, a straight, a turn, and a long straight final down the centreline (Dubins' shortest path for something that can
+// only turn so tightly). The plan keeps well inside what the plane does in your own hands: how fast it can turn, how it
+// gathers speed and brakes, how fast it sinks. Then it's steered along it with the same helm and throttle you have
+// (steerAlong), so it rolls into its turns, and out of them, as it does when you fly it. It used to be moved along the
+// line, turning at once and harder than the plane can. And since the whole way in is known, so is how long it takes:
+// the countdown on the flight panel.
 //
 // Pure functions. A pose is { x, z, h }: heading h goes (sin h, cos h), and grows to the left as you look along it.
 
@@ -36,6 +38,8 @@ export class HeightHold {
 
 const TAU = Math.PI * 2;
 const mod = (a) => ((a % TAU) + TAU) % TAU;
+const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // Dubins' four turn-straight-turn paths, for turns of radius 1 (a, b: the headings at either end, from the line
 // between them, d long): [first turn's sign, its angle, the straight, second turn's angle, second turn's sign]
@@ -51,10 +55,18 @@ function words(a, b, d) {
   return out;
 }
 
-/** the shortest way from pose A to pose B turning no tighter than R (m), then `final` m straight on:
- *  { L: its length, final, at(s): { x, z, h } s metres along (past the end: straight on) } */
-export function planPath(A, B, R, final = 0) {
-  const dz = B.z - A.z, dx = B.x - A.x, th = Math.atan2(dx, dz), d = Math.hypot(dx, dz) / R;
+// along a leg turning k rad/m from pose P
+function along(P, k, s) {
+  if (!k) return { x: P.x + Math.sin(P.h) * s, z: P.z + Math.cos(P.h) * s, h: P.h };
+  const h = P.h + k * s;
+  return { x: P.x - (Math.cos(h) - Math.cos(P.h)) / k, z: P.z + (Math.sin(h) - Math.sin(P.h)) / k, h };
+}
+
+/** `lead` m straight on from pose A, the shortest way from there to pose B turning no tighter than R (m), then `final` m
+ *  straight on: { L: its length, final, legs: [[turn (rad/m), length]], at(s): { x, z, h } s metres along (past the
+ *  end: straight on) } */
+export function planPath(A, B, R, final = 0, lead = 0) {
+  const A1 = along(A, 0, lead), dz = B.z - A1.z, dx = B.x - A1.x, th = Math.atan2(dx, dz), d = Math.hypot(dx, dz) / R;
   let best = null, len = Infinity;
   for (const w of words(mod(A.h - th), mod(B.h - th), d)) {
     // (a whole turn round that rounding made out of none)
@@ -62,61 +74,99 @@ export function planPath(A, B, R, final = 0) {
     const l = w[1] + w[2] + w[3];
     if (l < len) { len = l; best = w; }
   }
-  const [s1, t, p, q, s2] = best, legs = [[s1 / R, t * R], [0, p * R], [s2 / R, q * R], [0, final]], starts = [{ x: A.x, z: A.z, h: A.h }];
-  // along a leg turning k rad/m from pose P
-  const go = (P, k, s) => {
-    if (!k) return { x: P.x + Math.sin(P.h) * s, z: P.z + Math.cos(P.h) * s, h: P.h };
-    const h = P.h + k * s;
-    return { x: P.x - (Math.cos(h) - Math.cos(P.h)) / k, z: P.z + (Math.sin(h) - Math.sin(P.h)) / k, h };
-  };
-  for (const [k, l] of legs) starts.push(go(starts[starts.length - 1], k, l));
+  const [s1, t, p, q, s2] = best, legs = [[0, lead], [s1 / R, t * R], [0, p * R], [s2 / R, q * R], [0, final]], starts = [{ x: A.x, z: A.z, h: A.h }];
+  for (const [k, l] of legs) starts.push(along(starts[starts.length - 1], k, l));
   const L = legs.reduce((n, e) => n + e[1], 0);
   return {
-    L, final,
+    L, final, legs,
     at(s) {
       let i = 0;
-      while (i < 3 && s > legs[i][1]) s -= legs[i++][1];
-      return go(starts[i], legs[i][0], s);
+      while (i < legs.length - 1 && s > legs[i][1]) s -= legs[i++][1];
+      return along(starts[i], legs[i][0], s);
     },
   };
 }
 
-/** seconds to fly the last d m from speed v, wanting speed(d) at each point, gaining `up` and shedding `down` m/s² */
-export function timeIn(d, v, speed, up, down) {
-  let t = 0;
-  for (const ds = 10; d > 0; d -= ds) {
-    const w = speed(d), dt = Math.min(ds, d) / Math.max(1, v);
-    v = w > v ? Math.min(w, v + up * dt) : Math.max(w, v - down * dt);
-    t += dt;
+export const TOUCH_V = 80; // m/s (155 kn) over the wire, and for the last SETTLE m before it
+const SETTLE = 120;
+export const BRAKE = 40, GATHER = 24, BURN = 36; // m/s²: the air brakes out, gathering speed, and with the afterburner lit
+const EASY = 0.85; // of the brakes, and
+const SHARE = 0.75; // of the helm: what the plan uses of them. The rest is for keeping to it
+const LONG = 2500; // m: a straight worth lighting the afterburner for
+const STEP = 20; // m between the speeds worked out along the way
+const FINALS = [1000, 1600, 2600, 4200, 7000, 12000]; // m straight down the centreline at the end: the shortest there's time to come down in
+
+// the way down: 4.9 m/s at the end (3.5° at landing speed), up to 14.9 m/s before that, eased from one to the other
+const FLARE = 4.9, SINK = 10, FROM = 4, OVER = 3;
+/** the height over the deck to be at, t s before the touchdown */
+export function heightAt(t) {
+  const x = clamp((t - FROM) / OVER, 0, 1);
+  return FLARE * t + SINK * (OVER * (x ** 3 - x ** 4 / 2) + Math.max(0, t - FROM - OVER));
+}
+/** s it takes to come down from h m over the deck, the push over into it included */
+const downFrom = (h) => (h + SINK * (FROM + OVER / 2)) / (FLARE + SINK) + 1;
+
+// how fast it goes along a way, turning at `vt` m/s and starting at v (easy: no faster than this on the straights): { speed(d), time(d): d m from the touchdown }, or
+// null if it can't be slow enough in time
+function pace(way, v, vt, easy, { cruise, top }) {
+  const N = Math.ceil(way.L / STEP), ds = way.L / N, V = new Float64Array(N + 1), T = new Float64Array(N + 1), brake = 2 * BRAKE * EASY * ds;
+  // the most it may do at each point, from the end back
+  let i = 0, end = way.L;
+  for (let j = way.legs.length - 1; j >= 0; j--) {
+    const [k, l] = way.legs[j], most = k ? vt : easy || (l > LONG ? top : Math.max(vt, cruise));
+    end -= l;
+    // (into and out of a turn it's already at the turn's speed: the roll takes a moment)
+    for (; i <= N && way.L - i * ds >= end - 1e-6; i++) V[i] = i * ds <= SETTLE ? TOUCH_V : Math.min(most, Math.sqrt(V[i - 1] ** 2 + brake));
   }
-  return t;
+  // and what it can be doing there, from where it is now
+  let u = v;
+  for (let n = N; n >= 0; n--) {
+    if (n < N) u = u > V[n] ? Math.max(V[n], Math.sqrt(Math.max(0, u * u - brake))) : Math.min(V[n], Math.sqrt(u * u + 2 * (u < cruise ? GATHER : BURN) * EASY * ds));
+    if (u > V[n] + 4 && n < N && (n * ds <= SETTLE || turning(way, way.L - n * ds))) return null;
+    V[n] = u;
+  }
+  for (let n = 1; n <= N; n++) T[n] = T[n - 1] + (2 * ds) / Math.max(2, V[n] + V[n - 1]);
+  const read = (A) => (d) => { const q = clamp(d / ds, 0, N), n = Math.min(N - 1, Math.floor(q)); return A[n] + (A[n + 1] - A[n]) * (q - n); };
+  return { speed: read(V), time: read(T), t: T[N] };
+}
+function turning(way, s) {
+  for (const [k, l] of way.legs) { if (s < l) return k !== 0 && l > 1; s -= l; }
+  return false;
 }
 
-const TOUCH_V = 80; // m/s (155 kn) over the wire, and for the last SETTLE m before it
-const SETTLE = 120, UP_A = 80, DOWN_A = 80; // m/s²: how hard it gathers speed and brakes on the way in
-const TURNS = [0.4, 0.6, 0.8, 1]; // rad/s: how hard it banks round, the gentlest that will do
-const FINALS = [1000, 700, 450]; // m straight down the centreline at the end, the longest that will do
-
-/** The way in flown for you, from pose A at v m/s to one of `ends` (touchdown poses: a runway has two), down within
- *  `limit` s if it can be: at the speed it has (cruising speed at least), or as much faster, up to `top`, and turning
- *  as much harder as that takes; failing that, the quickest there is. { way: planPath's, end, speed(d): m/s wanted d m
- *  from the touchdown, t: s it takes } */
-export function planLanding(A, ends, v, { cruise, top }, limit) {
-  const lo = Math.min(top, Math.max(v, cruise)), stop = Math.max(0, v * v - TOUCH_V * TOUCH_V) / (2 * DOWN_A) + SETTLE;
+/** The way in flown for you, from pose A at v m/s, h m over the deck, to one of `ends` (touchdown poses: a runway has
+ *  two), as quick as the plane can fly it. P: { cruise, top: m/s, turn: rad/s, the fastest its helm turns it }.
+ *  { way: planPath's, end, speed(d): m/s to be doing d m from the touchdown, time(d): s from there, t: s in all } */
+export function planLanding(A, ends, v, h, P) {
   let best = null;
-  for (const turn of TURNS) for (let k = 0; k <= 5; k++) for (const f of [...FINALS, Math.max(FINALS[0], stop)]) for (const end of ends) {
-    const peak = lo + ((top - lo) * k) / 5, R = Math.max(150, peak / turn);
-    const way = planPath(A, { x: end.x - Math.sin(end.h) * f, z: end.z - Math.cos(end.h) * f, h: end.h }, R, f);
-    if (way.L < stop) continue; // (no room to slow down in; the longest straight always has it)
-    // (as fast as it may be and still brake in what's left)
-    const speed = (d) => Math.min(peak, Math.sqrt(TOUCH_V * TOUCH_V + 2 * 0.85 * DOWN_A * Math.max(0, d - SETTLE)));
-    const t = secondsIn(way.L, v, speed);
-    if (!best || t < best.t) best = { way, end, speed, t };
-    if (t <= limit) return best;
+  const turn = P.turn * SHARE, down = downFrom(h);
+  for (const f of FINALS) {
+    for (const vt of new Set([110, 140, 170, P.cruise, Math.max(P.cruise, v)])) {
+      // (straight on first: slowing to the speed it turns at, or only as long as it takes to roll)
+      const lead = v * 0.5 + Math.max(0, v * v - vt * vt) / (2 * BRAKE * EASY);
+      for (const end of ends) {
+        const way = planPath(A, { x: end.x - Math.sin(end.h) * f, z: end.z - Math.cos(end.h) * f, h: end.h }, vt / turn, f, lead);
+        // (too close to come down in the time it takes flat out: slower, rather than round the houses)
+        let p = null;
+        for (const easy of [0, 200, 170, 140, 110]) if (!easy || easy >= vt) { p = pace(way, v, vt, easy, P); if (!p || p.t >= down) break; }
+        if (!p || (p.t < down && f !== FINALS[FINALS.length - 1])) continue;
+        if (!best || p.t < best.t) best = { way, end, ...p };
+      }
+    }
+    if (best) return best;
   }
   return best;
 }
-/** s to touchdown, d m from it at v m/s */
-export const secondsIn = (d, v, speed) => timeIn(d, Math.max(1, v), speed, UP_A, DOWN_A);
-/** its speed dt s on */
-export const paceIn = (v, want, dt) => (want > v ? Math.min(want, v + UP_A * dt) : Math.max(want, v - DOWN_A * dt));
+
+/** Steering along a way: from `pose` at v m/s and turning at yaw rad/s, last reckoned s m along it, with a plane that takes `lag` s to answer the
+ *  helm: { s: how far along it is now, off: m to the left of it, rate: rad/s to turn at, left positive } */
+export function steerAlong(way, s, pose, v, lag, yaw) {
+  let at = way.at(s);
+  s += (pose.x - at.x) * Math.sin(at.h) + (pose.z - at.z) * Math.cos(at.h);
+  at = way.at(s);
+  const off = (pose.x - at.x) * Math.cos(at.h) - (pose.z - at.z) * Math.sin(at.h);
+  // the turn there'll be when the plane has answered, and back on to the line, gently
+  const on = (t) => way.at(clamp(s + v * t, 0, way.L)).h, bend = angle(on(lag + 0.5) - on(lag - 0.5));
+  const back = -clamp((off * 1.1) / Math.max(20, v), -0.35, 0.35);
+  return { s, off, rate: bend + 4 * angle(on(lag) + back - pose.h - yaw * lag) };
+}

@@ -130,7 +130,7 @@ export class CarrierDeck {
     const anyWay = !!timeTo;
     // (automatic: wider and further out too, if need be, since it flies itself there)
     const sides = anyWay ? [0, 300, -300, 600, -600, 1000, -1000, 1500, -1500, 2500, -2500, 3500, -3500] : [0];
-    const dists = anyWay ? [1800, 2000, 3200, 2700, 3800, 4500, 2200, 5200, 6000, 7000, 8500, 10000] : [3200, 2700, 3800, 4500, 2200, 5200, 6000];
+    const dists = anyWay ? [1800, 2000, 2400, 2700, 3200, 3800, 4500, 2200, 5200, 6000, 7000, 8500, 10000] : [3200, 2700, 3800, 4500, 2200, 5200, 6000];
     const ways = [0];
     if (anyWay) for (let k = 1; k < 12; k++) ways.push((k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6));
     // every place it might come up, the least flying first (automatic: a near one across your way beats one far

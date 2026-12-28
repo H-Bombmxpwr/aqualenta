@@ -509,6 +509,9 @@ body.touch #countdown { top: 52%; }
 #countdown { top: 40%; }
 
 #job.hidden { display: none; }
+#job-step { margin: 0.1rem auto 0.4rem; padding-bottom: 0.35rem; border-bottom: 1px solid rgba(214, 178, 106, 0.4); font-size: 0.85rem; color: #ffe39a; } /* the first voyage's step, said here while a job's on */
+#job-step.hidden { display: none; }
+#job-step b { margin-right: 0.35rem; font-weight: 600; color: #ffd76a; }
 #job .trial-time.low { color: #ffb08a; }
 body.menu-open #job { visibility: hidden; }
 #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 60; }

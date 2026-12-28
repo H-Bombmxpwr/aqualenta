@@ -108,12 +108,15 @@ function modelPedestal(b) {
   b.box(-0.9, 0.6, -0.9, 0.9, PED_H, 0.9, stone);
 }
 
+const BEAM = 260; // m
 /** every shape the lions need, built once: { bronze, silver, gold, column, boat, raft, pedestal, beam } */
 export function lionGeos() {
   const made = (model, ...args) => { const b = new MeshBuilder(false); model(b, ...args); return b.build(); };
-  // a column of light over a lion you have a clue to, once you're near: the clue's promise kept
-  const beam = new THREE.CylinderGeometry(1.4, 2.2, 90, 12, 1, true);
-  beam.translate(0, 45, 0);
+  // a column of light over a lion you have a clue to, once you're near: the clue's promise kept. Tall enough to look up to
+  // over the roofs from a canal, and fading out at the top
+  const beam = new THREE.CylinderGeometry(3.2, 2.2, BEAM, 14, 1, true), up = beam.attributes.position;
+  beam.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: up.count }, (_, i) => [1, 1, 1, up.getY(i) > 0 ? 0 : 1]).flat(), 4));
+  beam.translate(0, BEAM / 2, 0);
   return {
     bronze: made(modelLion), silver: made(modelLion, 'silver'), gold: made(modelLion, true), statue: made(modelLion, false, false), // (home, on its plinth: quay.js)
     column: made(modelColumn, COLUMN_H), boat: made(modelLionBoat), raft: made(modelLionRaft), pedestal: made(modelPedestal), beam,

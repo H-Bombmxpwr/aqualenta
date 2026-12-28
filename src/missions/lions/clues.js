@@ -5,7 +5,7 @@
 import { hash } from '../../core/rng.js';
 import { CORE, silverHow } from './places.js';
 
-const CIRCLE_R = 260; // m: the light over the lion shows from 350 m, so by the time you're in the circle you see it
+const CIRCLE_R = 260; // m: the light over the lion shows from 700 m, so by the time you're in the circle you see it
 const QUIET_MS = 120000; // no clue for this long after a lion's found
 const DIRS = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'];
 const dirTo = (dx, dz) => DIRS[Math.round(((Math.atan2(dx, dz) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];

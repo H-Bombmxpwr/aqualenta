@@ -381,6 +381,17 @@ export class PlayerBoat {
   /** driven by the wind: a sailing boat, with its masts in the air (the black galleon can roll them under) */
   get sailing() { return !!this.spec.sail && (this.flip || 0) < Math.PI / 2; }
 
+  /** rad/s it turns at with the helm hard over, going vf m/s */
+  helm(vf = this.forwardSpeed) {
+    const sp = this.spec;
+    // an outboard works with thrust even at low speed; air rudders (the fan boat) only work in the propeller's blast:
+    // the throttle steers, and with it closed there's next to nothing to turn with
+    const authority = sp.airRudder
+      ? 0.22 + 1.05 * Math.min(1, Math.abs(this.throttle) * 1.15 + (this.boosting ? 0.25 : 0)) + 0.18 * Math.min(1, Math.abs(vf) / 8)
+      : 0.35 + 0.85 * Math.min(1, Math.abs(vf) / 3.5) + 0.35 * Math.abs(this.throttle);
+    return authority * (1 - (sp.speedDamp ?? 0.35) * Math.min(1, Math.max(0, vf - 6) / 10)) * sp.turn;
+  }
+
   step(dt, input) {
     const sp = this.spec;
     this.time += dt;
@@ -451,20 +462,14 @@ export class PlayerBoat {
     // heavy hulls slow down when you come off the throttle
     if (sp.coastDrag && this.throttle < 0.1) vf -= vf * sp.coastDrag * (1 - Math.max(0, this.throttle) * 10) * dt;
 
-    // outboard steering: works with thrust even at low speed; right input = turn right
-    // air rudders (the fan boat) only work in the propeller's blast: the throttle
-    // steers, and with it closed there's next to nothing to turn with
-    const authority = sp.airRudder
-      ? 0.22 + 1.05 * Math.min(1, Math.abs(this.throttle) * 1.15 + (this.boosting ? 0.25 : 0)) + 0.18 * Math.min(1, Math.abs(vf) / 8)
-      : 0.35 + 0.85 * Math.min(1, Math.abs(vf) / 3.5) + 0.35 * Math.abs(this.throttle);
-    const highSpeedDamp = 1 - (sp.speedDamp ?? 0.35) * Math.min(1, Math.max(0, vf - 6) / 10);
+    // right input = turn right
     // backing up, the stern leads, so the helm turns the other way (as a car's does), but only when you mean
     // to: knocked backwards off a wall with the throttle still open, left stays left. And it eases over rather
     // than snapping, so the helm never jerks the other way mid-turn
     const backing = !sp.airRudder && vf < -0.3 && this.throttle < -0.05;
     this.revBlend = (this.revBlend ?? 1) + ((backing ? -1 : 1) - (this.revBlend ?? 1)) * Math.min(1, dt * 4);
     const dir = this.revBlend;
-    const targetYaw = -this.steer * authority * highSpeedDamp * dir * sp.turn * md.turn;
+    const targetYaw = -this.steer * this.helm(vf) * dir * md.turn;
     this.hitHeat = Math.max(0, this.hitHeat - dt * 0.45); // (fades over ~2 s: long enough that a boosted boat crossing a canal is still "back to back")
     // knocked silly: the helm barely holds the spin, which the water slows down by itself
     const tum = this.tumble;

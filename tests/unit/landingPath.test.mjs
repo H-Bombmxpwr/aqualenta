@@ -1,7 +1,8 @@
-// The automatic landing's planned way in: from anywhere, smooth all the way, and dead on the centreline at the end.
+// The automatic landing: planned from anywhere, flown with nothing but the plane's own helm, throttle and brakes, and
+// dead on the centreline at the end.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planLanding, paceIn, timeIn, HeightHold } from '../../src/boats/landingPath.js';
+import { planLanding, steerAlong, heightAt, HeightHold, BRAKE, GATHER, BURN, TOUCH_V } from '../../src/boats/landingPath.js';
 import { setSeed } from '../../src/core/rng.js';
 import { resetLayoutCache, toGrid, toWorld } from '../../src/world/layout.js';
 import { resetRegions } from '../../src/world/regions/index.js';
@@ -32,55 +33,57 @@ test('over a giant island’s mountains the planes ride smoothly, well clear of 
 });
 
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const T = { x: 400, z: -900, h: 2.1 }, FAR_END = { x: 1900, z: -1700, h: 2.1 + Math.PI }, LIMIT = 14.5;
-const PLANES = { fighter: { cruise: 206, top: 309 }, rocket: { cruise: 278, top: 571.9 } };
+const T = { x: 400, z: -900, h: 2.1 }, FAR_END = { x: 1900, z: -1700, h: 2.1 + Math.PI };
+// (as playerBoats.js and jet.js have them: response, 1/s, and rad/s with the helm hard over and the throttle closed)
+const PLANES = { fighter: { cruise: 206, top: 309, turn: 0.72, response: 2.8 }, rocket: { cruise: 278, top: 571.9, turn: 0.504, response: 2.4 } };
 const starts = [];
 for (let r = 100; r <= 6000; r += 590) for (let a = 0; a < 6.28; a += 0.5) for (let h = -3; h < 3.2; h += 0.9) starts.push({ x: T.x + Math.sin(a) * r, z: T.z + Math.cos(a) * r, h });
 
-test('every way in ends on the centreline, headed down it, from at least 450 m out', () => {
-  for (const V of Object.values(PLANES)) for (const A of starts) {
-    const { way: P, end: E } = planLanding(A, [T, FAR_END], 150, V, LIMIT);
-    for (const back of [0, 200, 449]) {
-      const q = P.at(P.L - back), x = q.x - E.x, z = q.z - E.z;
-      assert.ok(Math.abs(x * Math.cos(E.h) - z * Math.sin(E.h)) < 0.01, `off the line ${back} m out`);
-      assert.ok(Math.abs(x * Math.sin(E.h) + z * Math.cos(E.h) + back) < 0.01, `not ${back} m out`);
-      assert.ok(Math.abs(angle(q.h - E.h)) < 1e-6, `at an angle ${back} m out`);
-    }
+/** flown as jet.js flies it, at the game's step: the helm put over at the rate your hand does it, the plane answering */
+function fly(A, ends, v, alt, V) {
+  const P = planLanding(A, ends, v, alt, V), dt = 1 / 60, q = { ...A };
+  let s = 0, t = 0, steer = 0, yaw = 0, climb = 0, aim = null, y = alt, worst = 0, hardest = 0, jerk = 0, sank = 0;
+  const near = [];
+  while (P.way.L - s > 0 && t < 200) {
+    const left = P.way.L - s, want = P.speed(left);
+    v = want > v ? Math.min(want, v + (want > V.cruise + 5 ? BURN : GATHER) * dt) : Math.max(want, v - BRAKE * dt);
+    const S = steerAlong(P.way, s, q, v, 1 / V.response + 1 / 6, yaw), was = yaw;
+    s = S.s;
+    steer += (Math.max(-1, Math.min(1, S.rate / V.turn)) - steer) * dt * 6;
+    yaw += (steer * V.turn - yaw) * dt * V.response;
+    q.h += yaw * dt; q.x += Math.sin(q.h) * v * dt; q.z += Math.cos(q.h) * v * dt;
+    const h = Math.min(alt, heightAt(P.time(left))), falls = aim == null ? 0 : (h - aim) / dt, up = climb;
+    aim = h;
+    climb += Math.max(-20 * dt, Math.min(20 * dt, falls + (h - y) * 1.2 - climb));
+    y += climb * dt; t += dt;
+    worst = Math.max(worst, Math.abs(S.off)); hardest = Math.max(hardest, Math.abs(yaw)); sank = Math.min(sank, climb);
+    jerk = Math.max(jerk, Math.abs(yaw - was) / dt, Math.abs(climb - up) / dt / 20);
+    if (left < 150) near.push([Math.abs((q.x - P.end.x) * Math.cos(P.end.h) - (q.z - P.end.z) * Math.sin(P.end.h)), Math.abs(angle(q.h - P.end.h))]);
+  }
+  return { P, t, v, y, worst, hardest, jerk, sank, off: Math.max(...near.map((n) => n[0])), askew: Math.max(...near.map((n) => n[1])) };
+}
+
+test('from anywhere, at any speed, it’s flown in with the helm it has: no jumps, on the centreline, down at landing speed', () => {
+  for (const [name, V] of Object.entries(PLANES)) for (const v of [90, V.cruise, V.top]) for (const [i, A] of starts.entries()) {
+    if (i % 3) continue;
+    const F = fly(A, [T, FAR_END], v, 157, V), say = `${name} from ${Math.round(A.x)}, ${Math.round(A.z)} heading ${A.h.toFixed(1)} at ${v} m/s`;
+    assert.ok(F.off < 1 && F.askew < 0.015, `${say}: ${F.off.toFixed(2)} m off the line, ${F.askew.toFixed(3)} rad askew in the last 150 m`);
+    assert.ok(F.worst < 60, `${say}: ${F.worst.toFixed(0)} m off its way`);
+    assert.ok(F.hardest <= V.turn * 0.95, `${say}: turning at ${F.hardest.toFixed(2)} rad/s`);
+    assert.ok(F.v < TOUCH_V + 2 && F.y < 6 && F.y > -1.5, `${say}: ${F.v.toFixed(0)} m/s and ${F.y.toFixed(1)} m over the deck at the wire`);
+    assert.ok(F.sank > -23, `${say}: sinking at ${F.sank.toFixed(0)} m/s`);
+    assert.ok(Math.abs(F.t - F.P.t) < 1.5, `${say}: the countdown said ${F.P.t.toFixed(1)} s, it took ${F.t.toFixed(1)}`);
   }
 });
 
-test('it starts from your own pose, never jumps, and never turns tighter than 150 m', () => {
-  for (const A of starts) {
-    const { way: P } = planLanding(A, [T], 206, PLANES.fighter, LIMIT);
-    let q = P.at(0);
-    assert.ok(Math.hypot(q.x - A.x, q.z - A.z) < 1e-6 && Math.abs(angle(q.h - A.h)) < 1e-6);
-    for (let s = 5; s < P.L; s += 5) {
-      const n = P.at(s);
-      assert.ok(Math.hypot(n.x - q.x, n.z - q.z) < 5.001, 'a jump');
-      assert.ok(Math.abs(angle(n.h - q.h)) < 5 / 150 + 1e-6, 'too tight a turn');
-      q = n;
-    }
+test('a carrier called up a little way ahead: about 15 s', () => {
+  for (const V of Object.values(PLANES)) {
+    const quickest = Math.min(...[1800, 2000, 2400, 2700, 3200, 3800].map((z) => planLanding({ x: 0, z: 0, h: 0 }, [{ x: 0, z, h: 0 }], V.cruise, 160, V)).filter(Boolean).map((p) => p.t));
+    assert.ok(quickest < 16.5, `${quickest.toFixed(1)} s`);
   }
 });
 
-test('it’s quick: 15 s from anywhere near, never faster than the plane goes, and at its landing speed at the end', () => {
-  for (const V of Object.values(PLANES)) for (const v of [80, V.cruise, V.top]) {
-    // called up 2 km ahead, lined up or a little across: always
-    for (const h of [0, 0.5, -0.5]) for (const o of [0, 300]) {
-      const { t } = planLanding({ x: 0, z: 0, h: 0 }, [{ x: o, z: 2000, h }], v, V, LIMIT);
-      assert.ok(t <= 15, `${t.toFixed(1)} s to a carrier 2 km ahead at ${v} m/s`);
-    }
-    for (const A of starts) {
-      const { way, speed, t } = planLanding(A, [T, FAR_END], v, V, LIMIT);
-      let u = v, d = way.L, s = 0;
-      for (const dt = 1 / 60; d > 0; s += dt) { u = paceIn(u, speed(d), dt); d -= u * dt; assert.ok(u <= V.top + 1e-6, 'faster than it goes'); }
-      assert.ok(u < 84, `${u.toFixed(0)} m/s over the wire`);
-      assert.ok(Math.abs(s - t) < 1, `the countdown said ${t.toFixed(1)} s, it took ${s.toFixed(1)}`);
-    }
-  }
-});
-
-test('the countdown: the time a steady speed takes, and longer when it has to slow down', () => {
-  assert.ok(Math.abs(timeIn(1000, 100, () => 100, 20, 20) - 10) < 0.01);
-  assert.ok(timeIn(4000, 200, (d) => Math.min(200, 80 + d * 0.07), 24, 26) > 20);
+test('higher up, there’s a longer way in to come down on', () => {
+  const t = (h) => planLanding({ x: 0, z: 0, h: 0 }, [{ x: 0, z: 3000, h: 0 }], 206, h, PLANES.fighter).t;
+  assert.ok(t(700) > t(160) + 15 && heightAt(t(700)) > 690);
 });

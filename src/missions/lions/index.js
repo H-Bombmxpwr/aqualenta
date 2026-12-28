@@ -23,6 +23,7 @@ export { CORE, N_LIONS };
 
 const STORE = 'acqua-lenta-lions-v3', OLD_STORES = ['acqua-lenta-lions-v2', 'acqua-lenta-lions-v1'];
 const LION_S = 1.4; // lions are a little larger than life, to be seen
+const BEAM_SEEN = 700; // m: how near the column of light over a lion you know something of shows
 const TOGETHER_R = 60; // m: how near a friend who finds a lion you have to be for it to count for you too
 
 /** silver lions (from as many worlds) for the silver figurehead, and gold lions for the gold one */
@@ -48,7 +49,8 @@ export class Lions extends LionClues {
     this.geos = lionGeos();
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.beamMat = new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    // (laid over what's behind it, not added to it: added to a bright sky, it can't be seen)
+    this.beamMat = new THREE.MeshBasicMaterial({ color: 0xffc83d, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const glow = (color, more) => new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...more });
     // a glint off the metal now and then, to catch the eye of anyone passing; and after dark a warm glow (the silver
     // one's cool), seen from far off and from the air
@@ -209,8 +211,9 @@ export class Lions extends LionClues {
     mesh.scale.setScalar(p.raft ? 0.85 : p.afloat ? 1.15 : LION_S); // (afloat it's smaller: the boat's only so big)
     const lights = lionLights(mesh, this.glintMat, p.gold ? this.silverHaloMat : this.haloMat, p.column ? 16 : 11);
     root.add(under, mesh);
-    const beam = p.column ? null : new THREE.Mesh(geos.beam, this.beamMat);
-    if (beam) { beam.visible = false; root.add(beam); }
+    const beam = new THREE.Mesh(geos.beam, this.beamMat);
+    beam.visible = false;
+    root.add(beam);
     this.group.add(root);
     const wy = (p.column ? SLAB_TOP : p.afloat ? 0 : y) + base + 2.6;
     return { ...p, root, ...lights, beam, wy, phase: hash(p.x | 0, p.z | 0, 9102) * 6 };
@@ -256,10 +259,10 @@ export class Lions extends LionClues {
 
   /** its lights: the column of light once you know something of it and are near, the glint by day, the halo by night */
   _shine(l, player, d, got) {
-    if (l.beam) {
-      l.beam.visible = !got && !!this.known(l) && d < 350;
-      if (l.beam.visible) this.beamMat.opacity = 0.14 + 0.06 * Math.sin(this.t * 2.4);
-    }
+    // (up in the air you see the lion itself, its glint and its halo: a light over one on a column would only hide it)
+    const up = (player.lift || 0) > 20;
+    l.beam.visible = !got && !!this.known(l) && (up ? !l.column && d < 350 : d < BEAM_SEEN);
+    if (l.beam.visible) this.beamMat.opacity = (up ? 0.2 : 0.5) + 0.1 * Math.sin(this.t * 2.4);
     // lions still to find catch the light every few seconds (three lions: from twice as far)
     const ph = (this.t + l.phase) % 4.5;
     l.glint.scale.setScalar(!got && d < (this.count >= 3 ? 180 : 90) && ph < 0.5 ? Math.sin((ph / 0.5) * Math.PI) * Math.max(1.6, d * 0.03) : 0.01);

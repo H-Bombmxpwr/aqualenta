@@ -272,13 +272,13 @@ export class Game {
       onTrial: (t) => this.startTrial(t),
       onGhostRace: () => this.raceGhost(),
       onChallenge: () => this.copyChallenge(),
-      onTeleport: (k) => this.teleport(k, TELEPORT_FEE),
+      onTeleport: (k) => this.teleport(k, this._teleportFee(k)),
       onMenuOpen: (id) => {
         if (id === 'album-menu') { this.ui.renderAlbum(this.album.cards, (at) => { this.album.remove(at); this.ui.renderAlbum(this.album.cards); }); this.ui.renderCatch(this.fishing.entries); }
         if (id === 'daily-menu') this._renderDaily();
         if (id === 'boats-menu') this.ui.renderShop(this.player.type, this.lions.count);
         if (id === 'tides-menu') this._renderTides();
-        if (id === 'teleport-menu') this.ui.renderTeleportFees(TELEPORT_FEE, this.jobs.earned);
+        if (id === 'teleport-menu') this.ui.renderTeleportFees(TELEPORT_FEE, this.jobs.earned, !this._teleportFee('lionQuay'));
         if (id === 'cabinet-menu') this._renderCabinet();
         if (id === 'news-menu') this.ui.renderNews();
         if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));

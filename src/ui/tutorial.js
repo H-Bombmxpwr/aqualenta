@@ -33,6 +33,7 @@ const STEPS = [
   },
   {
     title: 'Take them across the city',
+    job: true,
     sub: 'Follow the gold line to their quay, and stop',
     at: (g) => g.jobs.taxi && { x: g.jobs.taxi.dest.water[0], z: g.jobs.taxi.dest.water[1] },
     begin: (g, s) => { s.fares = g.jobs.stats.fares; },
@@ -103,7 +104,7 @@ export class Tutorial {
   /** the step for the "Next" line, or null */
   get line() {
     const s = STEPS[this.i], say = (v) => (typeof v === 'function' ? v(this.g) : v);
-    return s ? { title: say(s.title), sub: say(s.sub), at: say(s.at) || null, n: this.i + 1, of: STEPS.length } : null;
+    return s ? { title: say(s.title), sub: say(s.sub), at: say(s.at) || null, job: s.job, n: this.i + 1, of: STEPS.length } : null;
   }
 
   update(dt, camera) {

@@ -439,18 +439,20 @@ export class UI {
     return this.hudHidden;
   }
 
-  /** the Teleport menu: the price on every card, and every card greyed out while the purse can't pay it */
-  renderTeleportFees(fee, purse) {
+  /** the Teleport menu: the price on every card, and every card greyed out while the purse can't pay it (homeFree: but the
+   *  Lion Quay's, free as long as no lion's aboard) */
+  renderTeleportFees(fee, purse, homeFree) {
     const short = purse < fee, have = `€${Math.floor(purse).toLocaleString()}`;
     $('tp-fee').innerHTML = short
-      ? `Each teleport costs <b>€${fee}</b>. You have ${have}: earn the rest to teleport`
-      : `Each teleport costs <b>€${fee}</b> from your purse (you have ${have})`;
+      ? `Each teleport costs <b>€${fee}</b>. You have ${have}: earn the rest to teleport${homeFree ? '. The Lion Quay is free' : ''}`
+      : `Each teleport costs <b>€${fee}</b> from your purse (you have ${have}). The Lion Quay is ${homeFree ? 'free' : 'free too, but not with a lion aboard'}`;
     $('tp-fee').classList.toggle('short', short);
     document.querySelectorAll('#teleport-menu [data-tp]').forEach((b) => {
-      b.disabled = short;
+      const free = homeFree && b.dataset.tp === 'lionQuay';
+      b.disabled = short && !free;
       let tag = b.querySelector('.tp-price');
       if (!tag) { tag = document.createElement('i'); tag.className = 'tp-price'; b.prepend(tag); }
-      tag.textContent = `€${fee}`;
+      tag.textContent = free ? 'Free' : `€${fee}`;
     });
   }
 
@@ -716,7 +718,10 @@ export class UI {
   /** the "Next" line (nextLine.js), with how far off it is and which way (relative to the heading); null: none */
   leadUpdate(n, dist = 0, bearing = 0) {
     const el = $('lead');
-    if (!n) { el.classList.add('hidden'); return; }
+    const step = $('job-step');
+    step.classList.toggle('hidden', !n?.folded);
+    if (n?.folded) step.replaceChildren(Object.assign(document.createElement('b'), { textContent: n.step }), ` ${forTouch(n.sub)}`);
+    if (!n || n.folded) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
     $('lead-step').textContent = n.step || '';
     $('lead-title').textContent = n.title;

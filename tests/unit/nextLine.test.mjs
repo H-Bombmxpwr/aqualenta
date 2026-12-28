@@ -22,7 +22,10 @@ test('a lion to look for: no arrow till there’s a clue, a circle to head for, 
 test('what comes first: the fruit boat’s café, the first voyage, then the lion; nothing over a job’s own panel', () => {
   const voyage = { title: 'Drive out', sub: 'W', at: null, n: 1, of: 5 }, market = { ...at, label: 'A café' };
   assert.equal(nextLine({ market, voyage, lion, busy: true, hidden: true }).title, 'A café');
-  assert.equal(nextLine({ voyage, lion, busy: true }).step, '1 of 5');
+  const during = nextLine({ voyage, lion, busy: true });
+  assert.deepEqual([during.step, during.folded, during.sub], ['1 of 5', true, 'Drive out, after this'], 'a line in the job’s own panel');
+  assert.equal(nextLine({ voyage: { ...voyage, job: true }, busy: true }).sub, 'W');
+  assert.equal(nextLine({ voyage }).folded, false);
   assert.equal(nextLine({ lion, busy: true }), null);
   assert.equal(nextLine({ voyage, lion, hidden: true }), null, 'put away');
   assert.equal(nextLine({ lion: null }), null, 'every lion found');
