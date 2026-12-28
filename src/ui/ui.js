@@ -1,10 +1,13 @@
 // DOM overlay: title screen, fading HUD, toasts, settings menu, speed-trial
 // HUD and results, touch buttons.
 import { settings, saveSettings, IS_TOUCH, CAMERA_NAMES } from '../core/settings.js';
-import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { fmtClock } from '../environment/timeOfDay.js';
-import { SILVER_FIGURE, GOLD_FIGURE } from '../missions/lions/index.js';
 import { boatsPanel } from './panels/boats.js';
+import { cabinetPanel } from './panels/cabinet.js';
+import { dailyPanel } from './panels/daily.js';
+import { tidesPanel } from './panels/tides.js';
+import { albumPanel } from './panels/album.js';
+import { newsPanel } from './panels/news.js';
 import { BINDINGS, keyFor, keyName } from '../input/input.js';
 import { forTouch } from './touchText.js';
 
@@ -12,7 +15,7 @@ import { forTouch } from './touchText.js';
 const PAD = { throttleUp: 'RT', throttleDown: 'LT', steerLeft: 'left stick', steerRight: 'left stick', boost: 'A', autopilot: 'X', ability: 'B', searchlight: 'LB',
   fish: 'RB', camera: 'Y', map: 'Back', hud: 'L3', photo: 'R3', trial: 'D-pad ↑', minimap: 'D-pad ↓', cycleBoat: 'D-pad ←', favBoat: 'D-pad →', menu: 'Start' };
 const TOUCH = { throttleUp: 'stick up, or the lever (bottom right)', throttleDown: 'stick down, or the lever', cut: 'double-tap the lever', steerLeft: 'stick (bottom left)', steerRight: 'stick (bottom left)',
-  sonar: 'the sonar button over boost (in a sub)', chat: 'the 💬 button (in a shared world)', boost: 'Boost button', autopilot: '<svg class="ic"><use href="#i-wheel"/></svg>', ability: '<svg class="ic"><use href="#i-spark"/></svg> over boost (glows when ready), or tap the prompt', searchlight: '<svg class="ic"><use href="#i-lamp"/></svg> over boost', cycleBoat: 'Menu › Boats', favBoat: 'Menu › Boats',
+  sonar: 'the sonar button over boost (in a sub)', chat: 'the chat button (in a shared world)', boost: 'Boost button', autopilot: '<svg class="ic"><use href="#i-wheel"/></svg>', ability: '<svg class="ic"><use href="#i-spark"/></svg> over boost (glows when ready), or tap the prompt', searchlight: '<svg class="ic"><use href="#i-lamp"/></svg> over boost', cycleBoat: 'Menu › Boats', favBoat: 'Menu › Boats',
   barge: 'Menu › Boats › Big ships', garbage: 'tap the prompt (in the barge)', fish: 'tap the prompt / panel', trial: 'Menu › Trials', photo: 'Menu › Photo mode', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: '<svg class="ic"><use href="#i-map"/></svg> in the dock, or tap the minimap', menu: '<svg class="ic"><use href="#i-menu"/></svg> top left', hud: 'Menu › Hide the HUD', minimap: 'Menu › Minimap', fullscreen: 'Menu › Full screen', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
 const GROUPS = { drive: 'Driving', do: 'Things to do', screen: 'Camera & screen', sail: 'Sailing' };
 const NOTES = {
@@ -22,15 +25,6 @@ const NOTES = {
     'Acqua alta: people stranded on flooded campi wave from the edge; stop by them to ferry them to a dry quay'],
   screen: ['Look around: drag the mouse / right stick / drag on the right side'],
 };
-
-/** a medal: a ribbon in the Venetian colours and a disc of brass, silver or gold with its emblem */
-export function medalSVG(a, won = true) {
-  const icon = a.secret && !won ? '' : `<svg x="20" y="36" width="24" height="24" class="mi"><use href="#i-${a.icon}"/></svg>`;
-  return `<svg viewBox="0 0 64 76" class="medal t-${a.tier}${won ? '' : ' locked'}" aria-hidden="true">
-    <path d="M17 0h12l8 26H25z" class="rib r1"/><path d="M35 0h12l-8 26H27z" class="rib r2"/>
-    <circle cx="32" cy="48" r="24" class="disc"/><circle cx="32" cy="48" r="19.5" class="ring"/>
-    ${icon}${a.secret && !won ? '<text x="32" y="56" text-anchor="middle" class="q">?</text>' : ''}</svg>`;
-}
 
 const $ = (id) => document.getElementById(id);
 const UNIT = { kn: ['kn', 1.94384], kmh: ['km/h', 3.6], mph: ['mph', 2.23694] };
@@ -44,9 +38,6 @@ export function fmtTime(t) {
 }
 
 /** a world coordinate, in metres from 0, 0 (where every voyage starts) */
-/** no emoji in the notifications: strip pictographs (and their joiners and variation marks) from a message */
-export const plain = (t) => String(t ?? '').replace(/(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]|\u{FE0F}|\u{200D}|\u{20E3})+\s*/gu, '').replace(/\s{2,}/g, ' ').trim();
-
 export const fmtXY = (x, z) => `${Math.round(x).toLocaleString()}, ${Math.round(z).toLocaleString()}`;
 
 export class UI {
@@ -199,14 +190,6 @@ export class UI {
     }));
     if (IS_TOUCH) this._buildSheet();
 
-  }
-
-  /** a themed tally plate: how many, and a bar to the figurehead they earn (done: it's yours already) */
-  _tally(kind, n, need, noun, extra = '', done = n >= need) {
-    const f = done ? 1 : n / need;
-    return `<div class="tally ${kind}${done ? ' done' : ''}"><div class="tl-n"><b>${n}</b><span>${noun}${n === 1 ? '' : 's'}${extra ? ` <i>${extra}</i>` : ''}</span></div>`
-      + `<div class="tl-bar"><div style="width:${(f * 100).toFixed(1)}%"></div></div>`
-      + `<div class="tl-t">${done ? `The ${kind} lion figurehead is yours: set it in the Boats panel` : `${need - n} more for the ${kind} lion figurehead <em>${Math.min(n, need)} / ${need}</em>`}</div></div>`;
   }
 
   /** a button that acts the moment a finger lands (a mouse still clicks) */
@@ -411,28 +394,6 @@ export class UI {
     $('chase-bar').style.width = `${Math.min(100, (d / escape) * 100)}%`;
   }
 
-  /** remember a message for the Recent panel (kind: 'msg', 'radio' or 'trophy') */
-  note(kind, text, extra = '', action = null) {
-    text = plain(text); extra = plain(extra);
-    if (!text || (kind === 'msg' && text.length < 8)) return; // ("Hop!", "BWAAAH": not worth keeping)
-    const L = (this.news = this.news || []);
-    const last = L[0];
-    if (last && last.text === text && Date.now() - last.at < 5000) return;
-    L.unshift({ kind, text, extra, action, at: Date.now() });
-    if (L.length > 80) L.length = 80;
-    if (this.openPanel === 'news-menu') this.renderNews();
-    else this._newsCount((this._unread || 0) + 1);
-  }
-
-  /** how many messages you haven't looked at yet: a number on the Log's bell (0 hides it) */
-  _newsCount(n) {
-    this._unread = n;
-    for (const d of document.querySelectorAll('#tb-news .news-dot, #ts-news .news-dot')) {
-      d.classList.toggle('hidden', !n);
-      d.textContent = n > 9 ? '9+' : n ? String(n) : '';
-    }
-  }
-
   /** the top bar shows what's going on: { pin, trial, daily, quirk, ready } */
   setBadges(b) {
     const k = `${b.pin}${b.trial}${b.daily}${b.quirk}${b.ready}`;
@@ -445,59 +406,16 @@ export class UI {
     q('[data-action="ability"]').forEach((x) => { x.classList.toggle('dim', !b.quirk); x.classList.toggle('ready', b.ready); });
   }
 
-  /** a new world: forget what belonged to the old one (its messages, radio clues and their Follow buttons);
-   *  trophies are your career, they stay */
-  resetNews() {
-    this.news = (this.news || []).filter((n) => n.kind === 'trophy');
-    if (this.openPanel === 'news-menu') this.renderNews();
-    this._newsCount(0);
-  }
-
-  /** the Recent panel */
-  renderNews() {
-    this._newsCount(0);
-    const L = this.news || [];
-    const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
-    const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-    $('news-list').innerHTML = L.length
-      ? L.map((n, i) => `<div class="news-item ${n.kind}"><span class="news-k">${n.kind === 'trophy' ? '<svg class="ic"><use href="#i-trophy"/></svg>' : n.kind === 'radio' ? '<svg class="ic"><use href="#i-radio"/></svg>' : '<svg class="ic"><use href="#i-bell"/></svg>'}</span><div><b>${esc(n.text)}</b>${n.extra ? `<span>${esc(n.extra)}</span>` : ''}</div>${n.action ? `<button class="news-act" data-i="${i}">${esc(n.action.label)} →</button>` : ''}<em>${ago(n.at)}</em></div>`).join('')
-      : '';
-    // the newest slip types itself out, like the radio
-    clearInterval(this._newsType);
-    const first = $('news-list').querySelector('.news-item:first-child b');
-    if (first && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const full = first.textContent;
-      let k = 0;
-      first.textContent = '';
-      first.classList.add('nw-typing');
-      this._newsType = setInterval(() => {
-        k += 2;
-        first.textContent = full.slice(0, k);
-        if (k >= full.length) { clearInterval(this._newsType); first.classList.remove('nw-typing'); }
-      }, 1000 / 30);
-    }
-    for (const b of $('news-list').querySelectorAll('.news-act')) b.onclick = () => { const n = L[+b.dataset.i]; if (n && n.action) { n.action.fn(); this.closeMenu(); } };
-  }
-
-  /** a message up top; with action ({ label, fn }) it's a button too: click it to act */
-  toast(msg, ms = 1800, action = null, log = ms >= 3000 || !!action) {
-    msg = forTouch(plain(msg));
+  /** a message up top; log: kept in Recent too */
+  toast(msg, ms = 1800, log = ms >= 3000) {
+    msg = forTouch(String(msg ?? ''));
     if (!msg) return;
     // answering a key or button press, with button notices off: say nothing (game.action sets `pressing`)
-    if (this.pressing && settings.pressNotes === false && !action) return;
+    if (this.pressing && settings.pressNotes === false) return;
     // into Recent only the real announcements: not quick flashes (a boat's name, "Hop!", "Siren off")
-    if (log) this.note('msg', msg, '', action);
+    if (log) this.note('msg', msg);
     const t = $('toast');
     t.textContent = msg;
-    t.classList.toggle('act', !!action);
-    t.onclick = null;
-    if (action) {
-      const b = document.createElement('button');
-      b.className = 'toast-act';
-      b.textContent = `${action.label} →`;
-      t.appendChild(b);
-      t.onclick = () => { action.fn(); t.classList.remove('show', 'act'); t.onclick = null; };
-    }
     t.classList.add('show');
     clearTimeout(this._toastT);
     this._toastT = setTimeout(() => t.classList.remove('show'), ms);
@@ -648,115 +566,7 @@ export class UI {
     setTimeout(() => { line.classList.add('out'); setTimeout(() => line.remove(), 600); }, 3200);
   }
 
-  /**
-   * the tide planner: pts [{t (h ahead), clock, h (m), kind}], marks (high/low/alta lines),
-   * alta (m), block (m: the level at which your boat is stopped by the low bridges, or null)
-   */
-  renderTides({ pts, now, items, alta, block, stopped }) {
-    const cv = $('td-chart'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
-    const L = 46, R = 12, T = 14, B = 40;
-    const lo = -0.7, hi = 1.4;
-    const X = (t) => L + (t / 24) * (W - L - R), Y = (h) => T + (1 - (h - lo) / (hi - lo)) * (H - T - B);
-    g.clearRect(0, 0, W, H);
-    g.font = '11px system-ui, sans-serif';
-    // the weather forecast along the bottom
-    const WX = { clear: '#8fb7c9', rain: '#5d6f7a', fog: '#a9a39a', storm: '#3d4650' };
-    for (let i = 0; i < pts.length - 1; i++) { g.fillStyle = WX[pts[i].kind] || '#888'; g.fillRect(X(pts[i].t), H - B + 4, X(pts[i + 1].t) - X(pts[i].t) + 0.5, 8); }
-    // levels
-    g.strokeStyle = 'rgba(255,245,230,0.12)'; g.lineWidth = 1; g.fillStyle = 'rgba(255,245,230,0.55)'; g.textAlign = 'right'; g.textBaseline = 'middle';
-    for (let h = -0.5; h <= 1.25; h += 0.25) { g.beginPath(); g.moveTo(L, Y(h)); g.lineTo(W - R, Y(h)); g.stroke(); if (Math.abs(h * 4 - Math.round(h * 4)) < 1e-6 && Math.round(h * 4) % 2 === 0) g.fillText(`${h >= 0 ? '+' : '−'}${Math.abs(h).toFixed(1)}`, L - 6, Y(h)); }
-    // acqua alta band
-    g.fillStyle = 'rgba(255,111,181,0.14)'; g.fillRect(L, T, W - L - R, Y(alta) - T);
-    g.strokeStyle = 'rgba(255,111,181,0.7)'; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(L, Y(alta)); g.lineTo(W - R, Y(alta)); g.stroke();
-    if (block != null && block < hi) { g.strokeStyle = '#e6c35c'; g.beginPath(); g.moveTo(L, Y(block)); g.lineTo(W - R, Y(block)); g.stroke(); }
-    g.setLineDash([]);
-    // the water
-    g.beginPath();
-    pts.forEach((p, i) => (i ? g.lineTo(X(p.t), Y(p.h)) : g.moveTo(X(p.t), Y(p.h))));
-    g.lineTo(X(24), Y(lo)); g.lineTo(X(0), Y(lo)); g.closePath();
-    g.fillStyle = 'rgba(80,160,190,0.35)'; g.fill();
-    g.beginPath();
-    pts.forEach((p, i) => (i ? g.lineTo(X(p.t), Y(p.h)) : g.moveTo(X(p.t), Y(p.h))));
-    g.strokeStyle = '#9fd6e8'; g.lineWidth = 2.2; g.stroke();
-    // flooded stretches drawn pink on the line
-    g.strokeStyle = '#ff6fb5'; g.lineWidth = 3;
-    for (let i = 0; i < pts.length - 1; i++) if (pts[i].h > alta && pts[i + 1].h > alta) { g.beginPath(); g.moveTo(X(pts[i].t), Y(pts[i].h)); g.lineTo(X(pts[i + 1].t), Y(pts[i + 1].h)); g.stroke(); }
-    // hours along the bottom
-    g.fillStyle = 'rgba(255,245,230,0.7)'; g.textAlign = 'center'; g.textBaseline = 'top';
-    for (let t = 0; t <= 24; t += 3) g.fillText(t === 0 ? 'now' : fmtClock(pts[Math.min(pts.length - 1, Math.round(t * 4))].clock), X(t), H - B + 16);
-    // now
-    g.fillStyle = '#fbf3e6'; g.beginPath(); g.arc(X(0), Y(pts[0].h), 4, 0, Math.PI * 2); g.fill();
-    $('td-now').textContent = now + (stopped ? ' · the clock is stopped (Time menu): this is how the next day would go' : '');
-    $('td-list').innerHTML = items.map((x) => `<li>${x}</li>`).join('');
-  }
-
-  /** a trophy won: the medal and its name, for a few seconds */
-  trophy(a) {
-    this.note('trophy', `Trophy won: ${a.real || a.name}`, a.realText || a.text);
-    const el = $('trophy-pop');
-    el.innerHTML = `${medalSVG(a)}<div><small>Trophy won</small><b>${a.real || a.name}</b><span>${a.realText || a.text}</span></div>`;
-    el.classList.remove('hidden');
-    el.classList.remove('show');
-    void el.offsetWidth;
-    el.classList.add('show');
-    clearTimeout(this._trophyT);
-    this._trophyT = setTimeout(() => el.classList.remove('show'), 5200);
-  }
-
-  /** the logbook: the lion you're after, the collection, and medals won and to win. onLion(id): go after that one;
-   *  with no id, buy a chart to the current one */
-  renderCabinet(list, lions, onLion) {
-    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    const hex = (k) => (parseInt(k, 16) >>> 0).toString(16).padStart(8, '0');
-    const won = list.filter((a) => a.won).length;
-    $('cab-sum').textContent = `${won} of ${list.length} medals`;
-    $('cab-medals').innerHTML = list.map((a) => {
-      const name = a.secret && !a.won ? a.name : a.real || a.name, text = a.secret && !a.won ? a.text : a.realText || a.text;
-      return `<div class="medal-card${a.won ? ' won' : ''}">${medalSVG(a, a.won)}<b>${name}</b><span>${text}</span>${a.won ? `<em>${new Date(a.at).toLocaleDateString()}</em>` : ''}</div>`;
-    }).join('');
-    const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
-    // the lion you're after, what's known of it, and its chart
-    const L = lions.looking;
-    $('cab-looking').innerHTML = !L ? '<div class="looking"><b>Every lion in this world is home</b><span>Other worlds have a silver one each.</span></div>'
-      : `<div class="looking"><small>Looking for</small><b>${esc(L.name)}</b><span>About ${L.far} to the ${L.dir}, ${esc(L.how)}.</span>`
-        + `<em>${{ pin: 'It’s pinned on your maps: follow the gold line.', circle: 'It’s somewhere in the circle on your maps.' }[L.known] || 'No clue yet. Passengers, dock hands, bottles and the radio have them.'}</em></div>`
-        + (L.known === 'pin' ? '' : `<button class="chart-buy" data-pick=""><b>Buy its chart · €${lions.price}</b><span>A pin on your maps, right on the lion. You have €${Math.floor(lions.money).toLocaleString()}</span></button>`);
-    // the bronze ones, each named, with where it's found: click one to go after it instead
-    const NEEDS = { seaplane: 'the seaplane', gondola: 'the gondola', minisub: 'a submarine', duck: 'the duck boat' };
-    $('cab-lions').innerHTML = lions.collection.map((c) => {
-      const open = !c.got && c.here, on = open && L && c.at === L.id, tag = open ? 'button' : 'div';
-      return `<${tag} class="lt${c.got ? ' got' : ''}${on ? ' on' : ''}" title="${esc(c.how)}"${open ? ` data-pick="${esc(c.at)}"` : ''}><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'Home' : !c.here ? 'Not in this world' : on ? 'Looking for it' : c.need ? `Needs ${NEEDS[c.need]}` : 'Still to find'}</em></${tag}>`;
-    }).join('');
-    // this world: its own silver lion, and the silver lions of every world you've found (once they're next, or you have one)
-    document.querySelector('.cab-tabs [data-tab="silver"]').classList.toggle('hidden', !lions.silverKnown);
-    $('cab-world-h').textContent = `This world · seed ${hex(lions.seed)}`;
-    const others = lions.goldSeeds.filter((k) => k !== lions.seed);
-    const where = lions.silverHow || 'on a raft by a quay';
-    $('cab-n-bronze').textContent = `${lions.count}/${lions.total}`;
-    $('cab-n-gold').textContent = `${lions.luck || 0}`;
-    const ln = lions.luck || 0;
-    $('cab-gold').innerHTML = `<div class="lt luck${ln ? ' got' : ''}"><span class="lion luck${ln ? ' got' : ''}">${icon}</span><b>Gold lions</b><em>The rarest, and on no chart. Now and then one drifts by on a bit of wreckage near a shore, glinting in the sun or glowing at night. Reach it before it drifts off: +€250.</em></div>`
-      + this._tally('gold', ln, GOLD_FIGURE, 'gold lion', '', this.h.goldFigure());
-    $('cab-n-silver').textContent = `${lions.goldCount}`;
-    if (!this._cabTabs) {
-      this._cabTabs = true;
-      for (const b of document.querySelectorAll('.cab-tabs button')) b.addEventListener('click', () => {
-        for (const o of document.querySelectorAll('.cab-tabs button')) o.classList.toggle('on', o === b);
-        for (const t of document.querySelectorAll('.cab-tab')) t.classList.toggle('hidden', t.dataset.tab !== b.dataset.tab);
-      });
-    }
-    const tag = lions.goldHere || !lions.silverAt ? 'div' : 'button';
-    $('cab-world').innerHTML =
-      `<${tag} class="lt gold${lions.goldHere ? ' got' : ''}"${tag === 'button' ? ` data-pick="${esc(lions.silverAt)}"` : ''}><span class="lion gold${lions.goldHere ? ' got' : ''}">${icon}</span><b>Silver lion</b><em>${lions.goldHere ? 'Found (+€100)' : `Still hidden: ${where}, somewhere in this world (it could be kilometres off). Click to go after it`}</em></${tag}>` +
-      this._tally('silver', lions.goldCount, SILVER_FIGURE, 'silver lion', 'in all, one per world') +
-      (others.length ? `<details class="cab-worlds"><summary><span>The other worlds you've found one in</span><b>${others.length}</b></summary><div class="cw-list">${others.map((k) => `<a class="cw" href="${location.pathname}?autostart#${hex(k)}" title="Sail to world #${hex(k)}">#${hex(k)}</a>`).join('')}</div><small>Tap one to sail there: it opens that world.</small></details>` : '');
-    $('cab-lion-hint').textContent = lions.count >= lions.total
-      ? `All ${lions.total} bronze lions are home: gold leaf, the winged lion flag and the bronze figurehead are yours.`
-      : `The same ${lions.total} stand in every world, and one you’ve found is yours for good. Click one to go after it.`;
-    for (const b of $('cabinet-menu').querySelectorAll('[data-pick]')) b.onclick = () => onLion(b.dataset.pick);
-  }
-
-  /** Trials panel: best per trial in this Venice ({ sprint: s, …, timeattack: gates }) */
+  /** Trials panel: best per trial in this world ({ sprint: s, …, timeattack: gates }) */
   renderTrials(bests) {
     for (const t of ['sprint', 'tour', 'timeattack', 'regatta']) {
       const el = $(`tr-${t}`), b = bests[t];
@@ -798,12 +608,13 @@ export class UI {
   }
 
   // ---- a job you came upon (a town's board, an air job's beam): take it (Y) or leave it (X) ----
-  /** owner: who asked (only they can take it back); o: { icon, did, title, desc, accept, decline } */
+  /** owner: who asked (only they can take it back); o: { icon (a symbol in index.html), did, title, desc, accept, decline } */
   ask(owner, key, o) {
     if (this._ask && this._ask.key === key) return;
     this._ask = { owner, key, ...o };
     $('ask-did').textContent = o.did;
-    $('ask-t').textContent = `${o.icon ? o.icon + ' ' : ''}${o.title}?`;
+    $('ask-t').innerHTML = o.icon ? `<svg class="ic"><use href="#i-${o.icon}"/></svg> ` : '';
+    $('ask-t').append(`${o.title}?`); // (another player's name may be in it: as text)
     $('ask-d').textContent = o.desc || '';
     $('ask-ky').textContent = keyName(keyFor('accept'));
     $('ask-kn').textContent = keyName(keyFor('decline'));
@@ -836,16 +647,13 @@ export class UI {
   get asking() { return this._ask ? this._ask.key : null; }
 
   // ---- the radio: a little wireless set at the top left; its line types out as it's spoken ----
-  setRadio(text, urgent = false, action = null) {
+  setRadio(text, urgent = false) {
     const el = $('radio');
     clearInterval(this._radioType);
-    if (!text) { el.classList.remove('show', 'act', 'on-air'); el.onclick = null; return; }
-    text = plain(text);
+    if (!text) { el.classList.remove('show', 'on-air'); return; }
     const t = $('radio-t');
     t.textContent = '';
-    this.note('radio', text, '', action);
-    el.classList.toggle('act', !!action);
-    el.onclick = null;
+    this.note('radio', text);
     // the dial: a station for the kind of line (an urgent call comes in on the harbour channel)
     const freq = $('radio-f');
     if (freq) freq.textContent = urgent ? 'CH 16 · HARBOUR' : `RADIO LAGUNA · ${(96 + (text.length % 30) / 10).toFixed(1)}`;
@@ -861,13 +669,6 @@ export class UI {
       if (i >= text.length) {
         clearInterval(this._radioType);
         el.classList.remove('on-air');
-        if (action) {
-          const b = document.createElement('button');
-          b.className = 'toast-act';
-          b.textContent = `${action.label} →`;
-          t.appendChild(b);
-          el.onclick = () => { action.fn(); el.classList.remove('act'); el.onclick = null; b.remove(); };
-        }
       }
     };
     el.classList.add('on-air');
@@ -901,38 +702,10 @@ export class UI {
     }
   }
 
-  // ---- the daily challenge panel ----
-  renderDaily(d) {
-    $('dl-day').innerHTML = `${d.today ? 'Today' : 'Challenge for'}: <b>${d.pretty}</b> · in the <b>${d.boat}</b>`;
-    $('dl-streak').innerHTML = d.streak ? `<svg class="ic"><use href="#i-flame"/></svg> ${d.streak}-day streak${d.playedToday ? '' : ': play today to keep it'}` : 'Play today to start a streak'; // (only numbers in it)
-    for (const ev of ['sprint', 'delivery']) {
-      const b = d.best[ev], f = d.friend[ev];
-      $(`dl-${ev}`).textContent = (b ? `best ${fmtTime(b)}` : 'not played yet') + (f ? ` · to beat ${fmtTime(f)}` : '');
-    }
-    const fr = Object.keys(d.friend).length;
-    $('dl-friend').classList.toggle('hidden', !fr);
-    $('dl-friend').textContent = fr ? '🔗 A friend sent you their times for this day: beat them!' : '';
-    $('dl-today').classList.toggle('hidden', d.today);
-    $('dl-link').disabled = !d.best.sprint && !d.best.delivery;
-  }
-
-  /** the day's shared boards: { sprint: [...], delivery: [...] }, or { error }, or null while loading */
-  renderDailyBoards(b, myName) {
-    const el = $('dl-boards');
-    if (!b) { el.innerHTML = '<div class="none">Loading the day’s board…</div>'; return; }
-    if (b.error) { el.innerHTML = `<div class="none">${b.error === 'offline' || b.error === 404 ? 'No shared board here (offline, or a server without one): your times stay on this device.' : 'The board isn’t answering just now.'}</div>`; return; }
-    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    el.innerHTML = [['sprint', '<svg class="ic"><use href="#i-watch"/></svg> Time trial'], ['delivery', '<svg class="ic"><use href="#i-crate"/></svg> Delivery run']].map(([ev, title]) => {
-      const rows = (b[ev] || []).map((e) => `<li class="${myName && e.name === myName ? 'me' : ''}">${esc(e.name)}${e.ghost ? `<button class="race" data-race="${esc(e.id)}" title="Race their ghost" aria-label="Race ${esc(e.name)}'s ghost"><svg class="ic"><use href="#i-watch"/></svg></button>` : ''}<span class="t">${fmtTime(e.time)}</span></li>`).join('');
-      return `<div><h4>${title}</h4>${rows ? `<ol>${rows}</ol>` : '<div class="none">Nobody yet: be the first</div>'}</div>`;
-    }).join('');
-  }
-
   // ---- free-roam jobs ----
   jobShow() { $('job').classList.remove('hidden'); }
   jobHide() { $('job').classList.add('hidden'); }
 
-  /** the lion lead you're following: an arrow, how far, and what to do; null hides it */
   /** where you're bound: its coordinate, under the arrow (the job panel and the lead panel) */
   _at(id, at) {
     const el = $(id);
@@ -1012,54 +785,6 @@ export class UI {
     void f.offsetWidth;
     f.classList.add('on');
   }
-  /** the album panel: a grid of postcards; click one to see it big */
-  renderCatch(entries) {
-    const el = $('catch-log');
-    if (!entries.length) return;
-    el.innerHTML = '<table>' + entries.map((e) => `<tr><td>${e.boot ? '🥾' : '🐟'} ${e.name}</td><td>× ${e.n}</td><td>${e.boot ? '' : `best ${e.best} kg`}</td></tr>`).join('') + '</table>';
-  }
-
-  renderAlbum(cards, onDelete) {
-    if (onDelete) this._albumDel = onDelete;
-    const grid = $('album-grid');
-    grid.innerHTML = '';
-    $('album-empty').classList.toggle('hidden', cards.length > 0);
-    $('album-view').classList.add('hidden');
-    const label = (c) => `${c.name} · ${fmtClock(c.hour ?? 12)} · ${PLAYER_BOATS[c.boat]?.name || ''}${c.vessel ? ` “${c.vessel}”` : ''}`;
-    for (const c of cards) {
-      const b = document.createElement('button');
-      b.className = 'card';
-      b.title = label(c);
-      const img = document.createElement('img');
-      img.src = c.img;
-      img.alt = c.name;
-      const cap = document.createElement('span');
-      cap.textContent = c.name;
-      b.append(img, cap);
-      b.addEventListener('click', () => {
-        $('album-view-img').src = c.img;
-        $('album-view-cap').textContent = `${label(c)} · ${new Date(c.at).toLocaleDateString()}`;
-        $('album-view').classList.remove('hidden');
-        $('album-del').onclick = () => this._albumDel && this._albumDel(c.at);
-        $('album-view').scrollIntoView({ block: 'nearest' });
-      });
-      grid.append(b);
-    }
-  }
-
-  /** the postcard just taken: the picture, where, and how many so far */
-  showPhoto(img, name, n) {
-    const el = $('photo');
-    $('photo-img').src = img;
-    $('photo-cap').textContent = name;
-    $('photo-n').textContent = `Postcard ${n}`;
-    el.classList.remove('show');
-    void el.offsetWidth; // restart the animation
-    el.classList.add('show');
-    clearTimeout(this._photoT);
-    this._photoT = setTimeout(() => el.classList.remove('show'), 5200);
-  }
-
   setLog(s) {
     $('m-log').textContent = `€${s.earned} from ${s.fares} taxi fares and ${s.deliveries} deliveries · ${s.bottles} bottles · ${s.postcards} postcards · ${s.parked} parked`;
   }
@@ -1146,4 +871,4 @@ export class UI {
   }
 }
 
-Object.assign(UI.prototype, boatsPanel);
+Object.assign(UI.prototype, boatsPanel, cabinetPanel, dailyPanel, tidesPanel, albumPanel, newsPanel);

@@ -8,7 +8,7 @@ import { TELEPORT_FEE } from '../core/game/travel.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clockText = (h) => (h == null ? '' : `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`);
-const WX = { clear: '☀', rain: '🌧', fog: '🌫', storm: '⛈' };
+const WX = { clear: 'clear', rain: 'rain', fog: 'fog', storm: 'storm' };
 
 export class Lobby {
   constructor(game, mp) {
@@ -87,7 +87,7 @@ export class Lobby {
   render() {
     const mp = this.mp;
     const status = mp.state === 'connecting' ? 'Connecting…' : mp.on
-      ? `${mp.isHost ? 'Your world is open' : 'You’re in a shared world'} · ${mp.others.size + 1} of ${mp.max} here · ${IS_TOUCH ? 'chat with the 💬 button' : 'Enter to chat'}`
+      ? `${mp.isHost ? 'Your world is open' : 'You’re in a shared world'} · ${mp.others.size + 1} of ${mp.max} here · ${IS_TOUCH ? 'chat with the chat button' : 'Enter to chat'}`
       : 'Playing alone. Open your world and anyone with this seed can sail in it with you, or join a world below.';
     $('wd-status').textContent = status;
     $('wd-open').textContent = mp.want ? 'Leave' : 'Open my world';

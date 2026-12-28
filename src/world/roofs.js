@@ -26,7 +26,7 @@ export function flatRoof(b, c, y, color) {
   b.quad(P(c[0]), P(c[1]), P(c[2]), P(c[3]), color, [0, 1, 0]);
 }
 
-// Venetian merlons: a low parapet topped by little pointed blocks.
+// Merlons: a low parapet topped by little pointed blocks.
 export function merlons(b, c, y, color, spacing = 1.15) {
   edges(c, (A, B, ux, uz, len, ix, iz, mx, mz) => {
     const px = mx + ix * 0.18, pz = mz + iz * 0.18;

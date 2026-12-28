@@ -306,7 +306,7 @@ export class Garbage {
     g.jobs.earn(pay);
     g.audio.bump(2);
     g.audio.chime(1);
-    g.ui.toast(`🗑 ${it.name} (${it.kg} kg) in the ${this.c.K < 1 ? 'skip' : 'hold'} · +€${pay} · ${this.load.n} hauled, ${this.load.kg >= 1000 ? `${(this.load.kg / 1000).toFixed(1)} t` : `${this.load.kg} kg`}`, 2600);
+    g.ui.toast(`${it.name} (${it.kg} kg) in the ${this.c.K < 1 ? 'skip' : 'hold'} · +€${pay} · ${this.load.n} hauled, ${this.load.kg >= 1000 ? `${(this.load.kg / 1000).toFixed(1)} t` : `${this.load.kg} kg`}`, 2600);
   }
 
   dispose() {

@@ -13,7 +13,7 @@ const TAKEOFF = 20.6, LAND = 17;
 const LIFT = 1.15; // m the hull rises when it's flying
 
 export function modelHydrofoil(b) {
-  // a lagoon foiler in the Venetian launch tradition: ivory topsides with a
+  // a lagoon foiler in the lines of an old launch: ivory topsides with a
   // burgundy sheer stripe, a varnished mahogany deck, a brass-framed screen,
   // cream leather, a red-and-gold pennant astern, and bronze foils below
   const ivory = col('#efe6d2'), burgundy = col('#7a1f2b'), wood = col('#7a3e1f'), seam = col('#d8c7a0');

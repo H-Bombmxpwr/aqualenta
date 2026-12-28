@@ -111,7 +111,7 @@ export class Pursuit {
     this._enlist(cop, 'chase');
     this.siren = this.h.audio.siren('wail', cop);
     this.h.ui.setChase(true);
-    this.h.ui.toast(`🚨 ${why} Get ${ESCAPE} m from the nearest police boat to lose them`, 3500);
+    this.h.ui.toast(`${why} Get ${ESCAPE} m from the nearest police boat to lose them`, 3500);
   }
 
   // ramming the police: a star up and several more boats called in to chase
@@ -122,7 +122,7 @@ export class Pursuit {
     const room = MAX_COPS - this.cops.length - this.pending.length;
     for (let k = 0; k < Math.min(RAM_BACKUP, room); k++) this.pending.push('chase');
     if (this.stars === 3 && !this.cops.some((r) => r.role === 'block') && !this.pending.includes('block')) this.pending.push('block');
-    this.h.ui.toast(`🚨 ${why} ${'★'.repeat(this.stars)} Backup is on the way: get ${ESCAPE} m from every one of them`, 3500);
+    this.h.ui.toast(`${why} ${'★'.repeat(this.stars)} Backup is on the way: get ${ESCAPE} m from every one of them`, 3500);
   }
 
   _raise(player, why) {
@@ -132,7 +132,7 @@ export class Pursuit {
     // another boat joins the chase; at three stars, a roadblock ahead as well
     if (this.cops.length + this.pending.length < MAX_COPS) this.pending.push('chase');
     if (this.stars === 3) this.pending.push('block');
-    this.h.ui.toast(`🚨 ${why} ${'★'.repeat(this.stars)} More police on the way`, 3000);
+    this.h.ui.toast(`${why} ${'★'.repeat(this.stars)} More police on the way`, 3000);
   }
 
   _enlist(b, role) {
@@ -223,7 +223,7 @@ export class Pursuit {
     const bounty = BOUNTY[this.stars];
     this.h.jobs.earn(bounty);
     this.h.audio.chime(3);
-    this.end(`🚨 ${why} ${'★'.repeat(this.stars)} bounty +€${bounty}`);
+    this.end(`${why} ${'★'.repeat(this.stars)} bounty +€${bounty}`);
   }
 
   end(msg) {
@@ -334,7 +334,7 @@ export class Pursuit {
       const fine = Math.min(FINE[this.stars], Math.max(0, this.h.jobs.earned));
       if (fine > 0) this.h.jobs.earn(-fine);
       this.h.audio.fail();
-      this.end(fine > 0 ? `🚨 Pulled over: fined €${fine.toFixed(2)}` : '🚨 Pulled over: let off with a warning');
+      this.end(fine > 0 ? `Pulled over: fined €${fine.toFixed(2)}` : 'Pulled over: let off with a warning');
     }
   }
 }

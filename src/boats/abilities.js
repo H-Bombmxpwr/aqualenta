@@ -256,7 +256,7 @@ export class Abilities {
         return;
       }
       case 'siren':
-        if (this.siren) { this._sirenOff(); ui.toast('Siren off'); } else { this._sirenOn(p); ui.toast('🚨 Siren on: boats ahead pull over'); }
+        if (this.siren) { this._sirenOff(); ui.toast('Siren off'); } else { this._sirenOn(p); ui.toast('Siren on: boats ahead pull over'); }
         return;
       case 'call':
         if (g.jobs.taxi && g.jobs.taxi.kind === 'emergency') { if (this.siren) this._sirenOff(); else this._sirenOn(p); return; }
@@ -266,19 +266,19 @@ export class Abilities {
       case 'sing':
         this.singing = !this.singing;
         g.audio.serenade(this.singing);
-        ui.toast(this.singing ? '♪ Your gondolier starts to sing' : 'The song ends');
+        ui.toast(this.singing ? 'Your gondolier starts to sing' : 'The song ends');
         if (!this.singing) g.pedestrians.listen = null;
         return;
       case 'tack':
         this.quickTack(p, 3);
-        ui.toast('⛵ Ready about… tacking through the wind', 1800);
+        ui.toast('Ready about… tacking through the wind', 1800);
         return;
       case 'horn':
         g.audio.horn(false);
         g.mp.event('horn');
         g.traffic.clearWay(p, { radius: 70, hold: 3, shift: 1.5 });
-        if (this.line && Math.hypot(this.line.st.water[0] - p.x, this.line.st.water[1] - p.z) < 180) { this.line.horned = true; ui.toast(`📯 Toot! They’ve heard you at ${this.line.name}: more riders are coming down to the stop`, 2400); }
-        else ui.toast('📯 Toot!', 1200);
+        if (this.line && Math.hypot(this.line.st.water[0] - p.x, this.line.st.water[1] - p.z) < 180) { this.line.horned = true; ui.toast(`Toot! They’ve heard you at ${this.line.name}: more riders are coming down to the stop`, 2400); }
+        else ui.toast('Toot!', 1200);
         return;
       case 'foghorn':
         if (this.clearCool > 0) return;
@@ -289,7 +289,7 @@ export class Abilities {
         ui.toast('BWAAAH');
         return;
       default:
-        ui.toast(`${q ? q.name : 'Quirk'}: ${q ? q.text : ''}`, 3200);
+        ui.toast(`${q ? q.name : 'Its own move'}: ${q ? q.text : ''}`, 3200);
     }
   }
 
@@ -454,7 +454,7 @@ export class Abilities {
         g.spray.spawn(p.x + rx * sg * 1.25 + fx * u, 0.2, p.z + rz * sg * 1.25 + fz * u,
           rx * sg * (2 + Math.random() * 3) + p.vx * 0.3, 1.8 + Math.random() * 2.2, rz * sg * (2 + Math.random() * 3) + p.vz * 0.3, 0.6 + Math.random() * 0.5, 0.45 + Math.random() * 0.3);
       }
-      this.driftMsg = D.t > 0.6 ? `🌀 Drift ${Math.round(D.d)} m · ${Math.round((D.max * 180) / Math.PI)}°` : null;
+      this.driftMsg = D.t > 0.6 ? `Drift ${Math.round(D.d)} m · ${Math.round((D.max * 180) / Math.PI)}°` : null;
     } else if (this.drift) {
       const D = this.drift;
       D.calm += dt;
@@ -469,7 +469,7 @@ export class Abilities {
           const record = score > best;
           if (record) try { localStorage.setItem('acqua-lenta-drift-v1', String(score)); } catch { /* ignore */ }
           g.audio.chime(record ? 3 : 1);
-          g.ui.toast(`🌀 Drift! ${Math.round(D.d)} m sideways at up to ${deg}° · ${score} points${record ? ' · your best yet' : ` (best ${best})`}`, 2600);
+          g.ui.toast(`Drift! ${Math.round(D.d)} m sideways at up to ${deg}° · ${score} points${record ? ' · your best yet' : ` (best ${best})`}`, 2600);
           if (g.achievements) g.achievements.note('drift', { dist: D.d, score });
         }
       }
@@ -605,7 +605,7 @@ export class Abilities {
       // the timetable: the run at ~16 kn plus some slack
       this.line = { st, name: this._stopName(st), t: d / 8 + 28, horned: false, dwell: 0 };
       g.ui.jobShow();
-      g.ui.toast(`🚤 Line ${1 + (Math.abs(st.id.length * 7) % 9)}: next stop ${this.line.name}, ${Math.round(d)} m`, 3200);
+      g.ui.toast(`Line ${1 + (Math.abs(st.id.length * 7) % 9)}: next stop ${this.line.name}, ${Math.round(d)} m`, 3200);
     }
     const L = this.line, dx = L.st.water[0] - p.x, dz = L.st.water[1] - p.z, d = Math.hypot(dx, dz);
     L.t -= dt;

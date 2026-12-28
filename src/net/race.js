@@ -70,7 +70,7 @@ export class SharedRace {
     this.rid = Math.floor(Math.random() * 1e9);
     this.t = ASK;
     mp.race({ op: 'invite', to: near, rid: this.rid, type, boat: p.type, under: this.under });
-    g.ui.toast(`🏁 ${near.length === 1 ? `${this._nickOf(near[0])} is` : `${near.length} players nearby are`} asked to race. Starting in ${ASK} s`, 3000);
+    g.ui.toast(`${near.length === 1 ? `${this._nickOf(near[0])} is` : `${near.length} players nearby are`} asked to race. Starting in ${ASK} s`, 3000);
     return true;
   }
 
@@ -132,7 +132,7 @@ export class SharedRace {
         const name = TRIALS[m.type].name, boat = PLAYER_BOATS[m.boat] ? PLAYER_BOATS[m.boat].name.toLowerCase() : 'boat';
         const nick = this._nickOf(m.from);
         g.ui.ask('race', `race${m.rid}`, {
-          icon: '🏁', title: `Race ${nick}`, did: `${nick} is starting ${m.under ? 'an underwater' : 'a'} ${name} nearby.`,
+          icon: 'flag', title: `Race ${nick}`, did: `${nick} is starting ${m.under ? 'an underwater' : 'a'} ${name} nearby.`,
           desc: `You'd race in their ${boat}, from beside them, and get your own boat back after. ${ASK} s to answer.`,
           accept: () => {
             if (this.busy || g.trials.active) return;
@@ -143,7 +143,7 @@ export class SharedRace {
             this.type = m.type;
             this.t = WAIT_GO;
             g.mp.race({ op: 'join', to: [m.from], rid: m.rid });
-            g.ui.toast(`🏁 You're in ${nick}'s ${name}: the start's in a moment`, 3000);
+            g.ui.toast(`You're in ${nick}'s ${name}: the start's in a moment`, 3000);
           },
         });
         this._askT = ASK;
@@ -152,7 +152,7 @@ export class SharedRace {
       case 'join':
         if (this.state !== 'inviting' || m.rid !== this.rid) return;
         this.racers.set(m.from, { nick: this._nickOf(m.from), gate: 0 });
-        g.ui.toast(`🏁 ${this._nickOf(m.from)} is in`, 1800);
+        g.ui.toast(`${this._nickOf(m.from)} is in`, 1800);
         return;
       case 'go': {
         if (this.state !== 'joined' || m.rid !== this.rid || m.from !== this.starter) return;
@@ -207,7 +207,7 @@ export class SharedRace {
       r.order = ++this.order;
       if (this.cutoff === null && this.mine === undefined) {
         this.cutoff = CUTOFF;
-        this.g.ui.toast(`🏁 ${r.nick} is home! ${CUTOFF} s to finish`, 3000);
+        this.g.ui.toast(`${r.nick} is home! ${CUTOFF} s to finish`, 3000);
       }
     }
     this._board();
@@ -317,7 +317,7 @@ export class SharedRace {
       this.cutoff -= dt;
       if (this.cutoff <= 0) {
         this.cutoff = 0;
-        if (this.state === 'racing') this._out('⏱ Time’s up: out of the race');
+        if (this.state === 'racing') this._out('Time’s up: out of the race');
         for (const r of this.racers.values()) if (r.time === undefined) r.time = null;
         this._board();
         this.cutoff = null;

@@ -132,7 +132,7 @@ export class Attraction {
     const ui = this.g.ui, was = ui.pressing;
     if (this.g.attractions.card) return;
     ui.pressing = false;
-    ui.toast(text, Math.max(ms, 1000 + text.length * 60), null, false);
+    ui.toast(text, Math.max(ms, 1000 + text.length * 60), false);
     ui.pressing = was;
   }
   trophy() { this.g.achievements.unlock(this.C.id); }

@@ -15,7 +15,7 @@ export const BINDINGS = [
   ['cut', 'Space', null, 'Cut the throttle', 'drive'],
   ['boost', 'ShiftLeft', 'ShiftRight', 'Boost', 'drive'],
   ['autopilot', 'KeyP', null, 'Autopilot', 'drive'],
-  ['ability', 'KeyE', null, 'Your boat’s quirk', 'drive'],
+  ['ability', 'KeyE', null, 'Your boat’s own move', 'drive'],
   ['searchlight', 'KeyQ', null, 'Searchlight', 'drive'],
   ['sonar', 'KeyG', null, 'Submarine: sonar ping', 'drive'],
   ['chat', 'Enter', null, 'Chat (in a shared world)', 'do'],

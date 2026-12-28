@@ -216,7 +216,9 @@ function gridPath(x0, z0, x1, z1) {
  * Near goals (or in sight) are found at once; far ones off the canal network by a water
  * search that runs a few ms a frame, the old line staying up meanwhile */
 export class Guide {
-  constructor() {
+  /** round: takes a route and gives it back clear of what stands in open water (the Lion Quay) */
+  constructor(round = (path) => path) {
+    this.round = round;
     this.path = null;
     this.goal = null;
     this.t = 0;
@@ -234,7 +236,7 @@ export class Guide {
       this.t = far > 600 ? 4 : 0.6; // (long ways: less often)
       this.goal = { x: goal.x, z: goal.z };
       const r = canalPath(player.x, player.z, goal.x, goal.z);
-      if (r) { this.path = r; this.job = null; }
+      if (r) { this.path = this.round(r); this.job = null; }
       else this.job = { it: waterPath(player.x, player.z, goal.x, goal.z) };
     }
     // the water search: a slice of it each frame
@@ -244,7 +246,7 @@ export class Guide {
       do v = this.job.it.next(); while (!v.done && performance.now() - t0 < 4);
       if (v.done) {
         this.job = null;
-        if (v.value) this.path = straighten(v.value);
+        if (v.value) this.path = this.round(straighten(v.value));
       }
     }
     if (this.path) this.path[0] = [player.x, player.z];

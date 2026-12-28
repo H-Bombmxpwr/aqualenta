@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { sdfWorld, findStart } from '../../src/world/layout.js'; // (first: the world's modules import each other in a ring)
 import { setSeed } from '../../src/core/rng.js';
 import { nextLine } from '../../src/ui/nextLine.js';
-import { quaySite } from '../../src/missions/lions/quay.js';
+import { quaySite, roundQuay } from '../../src/missions/lions/quay.js';
 
 const lion = { name: 'Beach lion', at: null };
 const at = { x: 5, z: 9 };
@@ -37,4 +37,28 @@ test('the Lion Quay: in open water, near where the world starts, in every world'
     assert.ok(Math.hypot(q.x - s.x, q.z - s.z) < 1500, `${Math.hypot(q.x - s.x, q.z - s.z)} m off in world ${seed}`);
     assert.equal(quaySite(), q, 'the same one, asked again');
   }
+});
+
+test('a route goes out of the quay by its mouth and round its stone, whichever way it’s bound; one well clear is left alone', () => {
+  const at = { x: 100, z: -50, yaw: 0.7 }, off = (x, z) => Math.hypot(x - at.x, z - at.z);
+  const mouth = (x, z) => Math.abs(Math.atan2(Math.sin(Math.atan2(x - at.x, z - at.z) - at.yaw), Math.cos(Math.atan2(x - at.x, z - at.z) - at.yaw))) < 0.95;
+  const clear = (path) => path.every((q, i) => {
+    if (!i) return true;
+    const p = path[i - 1];
+    for (let t = 0; t <= 1; t += 0.002) {
+      const x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t, r = off(x, z);
+      if (r > 11 && r < 20 && !mouth(x, z)) return false;
+    }
+    return true;
+  });
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2, far = [at.x + Math.sin(a) * 300, at.z + Math.cos(a) * 300], over = [at.x - Math.sin(a + 0.05) * 90, at.z - Math.cos(a + 0.05) * 90];
+    for (const path of [[[at.x, at.z], far], [far, [at.x, at.z]], [over, far], [over, [at.x, at.z], far]]) {
+      const got = roundQuay(path, at);
+      assert.deepEqual([got[0], got.at(-1)].map((p) => p.map(Math.round)), [path[0], path.at(-1)].map((p) => p.map(Math.round)));
+      assert.ok(clear(got), `through the stone, bound ${k}: ${JSON.stringify(got.map((p) => p.map(Math.round)))}`);
+    }
+  }
+  const past = [[at.x + 60, at.z - 200], [at.x + 60, at.z + 200]];
+  assert.equal(roundQuay(past, at), past);
 });

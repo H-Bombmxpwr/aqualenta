@@ -1,4 +1,4 @@
-// Venice's working boats: water taxi, topo (cargo), speedboat, police and
+// The working boats: water taxi, topo (cargo), speedboat, police and
 // ambulance launches, vaporetto, plus the moored rowing skiff. Each model
 // returns the same info the player boat uses (driver seat, stern, cockpit eye)
 // so traffic and the player share one set of hulls.
@@ -35,7 +35,7 @@ export function modelTaxi(b) {
   // a cushioned bench in the aft cockpit for a passenger up front with the driver (port side)
   b.box(-0.8, 0.05, -2.75, -0.05, 0.38, -2.25, shade(wood, 0.8));
   b.box(-0.82, 0.38, -2.78, -0.03, 0.46, -2.22, cream);
-  // Venetian taxi drivers steer standing in the open aft cockpit, over the cabin roof
+  // Taxi drivers here steer standing in the open aft cockpit, over the cabin roof
   return {
     sternZ: -4.5, gunwale: sec(0).h, noOutboard: true, standing: true,
     driver: [0.35, 0.05, -2.5], passenger: [-0.42, 0.46, -2.55], eye: [0.35, 2.75, -2.0],

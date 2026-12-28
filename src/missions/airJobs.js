@@ -28,7 +28,7 @@ const DESC = {
   race: 'Eight gold rings at cruising height, against the clock.',
   photo: 'Photograph three landmarks from the air for your album.',
 };
-const ICON = { rescue: '🚁', taxi: '🛩', race: '🏁', photo: '📷' };
+const ICON = { rescue: 'siren', taxi: 'gondola', race: 'flag', photo: 'camera' }; // (index.html's symbols)
 const COLOUR_NAME = { rescue: 'orange', taxi: 'blue', race: 'gold', photo: 'violet' };
 const BADGE_R = 450; // m: the beam's icon shows only this close (from further off, the coloured light alone)
 const PICK_R = 26, PICK_V = 2.5; // m, m/s: right beside the stage, and all but stopped
@@ -256,11 +256,11 @@ export class AirJobs {
       if (d > START_R || o.declined) continue;
       if (!flier) {
         // a boat comes upon the wreck: someone's in trouble, but it's a job for the helicopter
-        if (o.kind === 'rescue' && d < 60 && !(o.warned > performance.now())) { o.warned = performance.now() + 20000; ui.toast('🛟 A boat adrift, waving a flare: they need a helicopter’s winch. Switch to it (Boats → Flying) to take the job'); }
+        if (o.kind === 'rescue' && d < 60 && !(o.warned > performance.now())) { o.warned = performance.now() + 20000; ui.toast('A boat adrift, waving a flare: they need a helicopter’s winch. Switch to it (Boats → Flying) to take the job'); }
         continue;
       }
       if (o.kind === 'rescue' && player.type !== 'heli') {
-        if (!(o.warned > performance.now())) { o.warned = performance.now() + 8000; ui.toast('🚁 A rescue needs the helicopter: V swaps to it in the air'); }
+        if (!(o.warned > performance.now())) { o.warned = performance.now() + 8000; ui.toast('A rescue needs the helicopter: V swaps to it in the air'); }
         continue;
       }
       near = o;
@@ -281,15 +281,15 @@ export class AirJobs {
     if (o.kind === 'rescue') {
       const boat = o.wreck || this._wreck(o.x, o.z);
       this.job = { kind: 'rescue', stage: 'winch', target: { x: o.x, z: o.z }, boat, prog: 0, left: 480, t: 0 };
-      ui.toast('🚁 Mayday! Come down (E) over the boat, or beside it on the water, and hold still for the winch', 3600);
+      ui.toast('Mayday! Come down (E) over the boat, or beside it on the water, and hold still for the winch', 3600);
     } else if (o.kind === 'taxi') {
       this.job = { kind: 'taxi', stage: 'pickup', target: { x: o.x, z: o.z }, left: 240, t: 0 };
       this.job.stop = this._taxiStop(o.x, o.z, 0x2f6fa8); // a landing stage with the passenger waving on it
-      ui.toast('🛩 A passenger is waiting: come down beside the beam to pick them up', 3200);
+      ui.toast('A passenger is waiting: come down beside the beam to pick them up', 3200);
     } else if (o.kind === 'race') {
       const rings = this._course(o.x, o.z, player.heading);
       this.job = { kind: 'race', stage: 'race', rings, i: 0, t: 0, id: o.id, target: { x: rings[0].x, z: rings[0].z } };
-      ui.toast('🏁 Ring race: through all eight gold rings. The clock starts now!', 3200);
+      ui.toast('Ring race: through all eight gold rings. The clock starts now!', 3200);
     } else if (o.kind === 'photo') {
       const stops = [{ x: o.x, z: o.z, name: o.name }];
       for (let k = 0; k < 2; k++) {
@@ -298,7 +298,7 @@ export class AirJobs {
         if (n) stops.push(n);
       }
       this.job = { kind: 'photo', stage: 'frame', stops, i: 0, hold: 0, left: 120 + stops.length * 110, t: 0, target: stops[0], shots: 0 };
-      ui.toast(`📷 Aerial photos: ${stops.length} landmarks. Fly toward each and hold it ahead of you for its picture`, 4000);
+      ui.toast(`Aerial photos: ${stops.length} landmarks. Fly toward each and hold it ahead of you for its picture`, 4000);
     }
     this.h.audio.radioBlip(true);
     if (!flying && o.kind !== 'taxi') ui.toast('Get airborne first (E)');
@@ -307,7 +307,7 @@ export class AirJobs {
   _step(dt, player, special, flying) {
     const j = this.job, ui = this.h.ui;
     j.t += dt;
-    if (j.left != null) { j.left -= dt; if (j.left <= 0) return this.cancel('⌛ Out of time: the job’s gone to someone else'); }
+    if (j.left != null) { j.left -= dt; if (j.left <= 0) return this.cancel('Out of time: the job’s gone to someone else'); }
     if (player.type !== 'seaplane' && player.type !== 'heli') return this.cancel('The air job’s off: you left your aircraft');
     const dx = j.target.x - player.x, dz = j.target.z - player.z, d = Math.hypot(dx, dz);
     let sub = '';
@@ -326,14 +326,14 @@ export class AirJobs {
           j.target = pad;
           j.left = Math.max(j.left, 180 + Math.hypot(pad.x - player.x, pad.z - player.z) / 25);
           this._padMesh(pad);
-          ui.toast('🚑 Everyone’s aboard! Fly them to the hospital pad and land on it', 3200);
+          ui.toast('Everyone’s aboard! Fly them to the hospital pad and land on it', 3200);
           this.h.audio.radioBlip(true);
           setTimeout(() => this._removeWreck(j), 1500);
         }
       } else {
         sub = landed ? (d < 45 ? 'Up on the roof: lift off (E) and set down on the pad' : 'Land on the hospital’s roof pad (E)') : 'Land on the hospital’s roof pad (E)';
         this._placePad(j);
-        if (landed && d < HOSP_R + 1.5) return this._done(`🏥 Delivered safe and sound · €${this._pay(220, j)}`, 220, j);
+        if (landed && d < HOSP_R + 1.5) return this._done(`Delivered safe and sound · €${this._pay(220, j)}`, 220, j);
       }
     } else if (j.kind === 'taxi') {
       if (j.stage === 'pickup') {
@@ -353,7 +353,7 @@ export class AirJobs {
             j.dist = Math.hypot(dest.x - player.x, dest.z - player.z);
             j.left = 80 + j.dist / 35;
             j.stop = this._taxiStop(dest.x, dest.z, 0x8a5a2b, false); // someone waiting to meet them
-            ui.toast(`🛩 Aboard! ${(j.dist / 1000).toFixed(1)} km to go: land by the beam`, 3000);
+            ui.toast(`Aboard! ${(j.dist / 1000).toFixed(1)} km to go: land by the beam`, 3000);
           }
         } else if (j.ferry && !landed) { this._removeLaunch(j.ferry); j.ferry = null; j.stop.who.visible = true; } // (took off before they were aboard: back on the stage)
       } else {
@@ -364,7 +364,7 @@ export class AirJobs {
           this._fadeStop(j.stop, this._launch(j.stop, player, false));
           j.stop = null;
           const pay = Math.round(80 + j.dist * 0.08);
-          return this._done(`🛩 Fare paid · €${this._pay(pay, j)}`, pay, j);
+          return this._done(`Fare paid · €${this._pay(pay, j)}`, pay, j);
         }
       }
     } else if (j.kind === 'race') {
@@ -380,7 +380,7 @@ export class AirJobs {
           const isBest = !prev || j.t < prev;
           if (isBest) { this.best[this._bestKey(j)] = j.t; try { localStorage.setItem(BEST_KEY, JSON.stringify(this.best)); } catch { /* full */ } }
           const pay = 120 + (isBest && prev ? 60 : 0);
-          return this._done(`🏁 ${fmt(j.t)}${isBest ? (prev ? ' · a new best!' : ' · your first time on this course') : ` · best ${fmt(prev)}`} · €${pay}`, pay, j);
+          return this._done(`${fmt(j.t)}${isBest ? (prev ? ' · a new best!' : ' · your first time on this course') : ` · best ${fmt(prev)}`} · €${pay}`, pay, j);
         }
         j.target = { x: j.rings[j.i].x, z: j.rings[j.i].z };
         this._ringLook(j);
@@ -396,14 +396,14 @@ export class AirJobs {
         j.shots++;
         this._shoot(st.name);
         j.i++;
-        if (j.i >= j.stops.length) { const pay = 60 * j.shots + 80; return this._done(`📷 All ${j.shots} photographed · €${pay} (they’re in your album)`, pay, j); }
+        if (j.i >= j.stops.length) { const pay = 60 * j.shots + 80; return this._done(`All ${j.shots} photographed · €${pay} (they’re in your album)`, pay, j); }
         j.target = j.stops[j.i];
-        ui.toast(`📷 Got it! Next: ${j.target.name}`, 2200);
+        ui.toast(`Got it! Next: ${j.target.name}`, 2200);
       }
     }
     if (!this.panel) { ui.jobShow(); this.panel = true; }
     ui.jobUpdate({
-      title: `${{ rescue: '🚁', taxi: '🛩', race: '🏁', photo: '📷' }[j.kind]} ${NAMES[j.kind]}`,
+      title: NAMES[j.kind],
       at: [j.target.x, j.target.z], time: j.kind === 'race' ? j.t : j.left, up: j.kind === 'race', dist: d, bearing: Math.atan2(dx, dz) - player.heading, sub,
     });
   }

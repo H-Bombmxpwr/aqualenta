@@ -149,7 +149,7 @@ export class RiverWorks {
         if (onRiver && Math.abs(rel) > LOCK_HL && Math.abs(rel) < LOCK_HL + 45 && slow) {
           w.side = end; w.state = 'opening'; w.timer = GATE_T;
           this.h.audio.chime(2);
-          say('🔔 The lock keeper swings the gates open: in you go, and stop inside');
+          say('The lock keeper swings the gates open: in you go, and stop inside');
         }
         break;
       }
@@ -159,7 +159,7 @@ export class RiverWorks {
         else if (!onRiver || Math.abs(rel) > LOCK_HL + 90) { w.state = 'shutting'; w.timer = GATE_T; }
         break;
       case 'closing':
-        if ((w.timer -= dt) <= 0) { w.state = 'filling'; w.timer = FILL_T; say('🌊 The sluices open and the chamber fills', 3000); }
+        if ((w.timer -= dt) <= 0) { w.state = 'filling'; w.timer = FILL_T; say('The sluices open and the chamber fills', 3000); }
         break;
       case 'filling': {
         w.timer -= dt;
@@ -203,7 +203,7 @@ export class RiverWorks {
     const { t, across } = riverCoords(w.r, gx, gz);
     const d = t - w.tb, onRiver = Math.abs(across) < RIVER_HW + 8;
     const coming = onRiver && Math.abs(d) < 80;
-    if (coming && w.want === 0) { w.want = 1; this.h.audio.chime(1); this.h.ui.toast('🔔 The bridge keeper swings the bridge aside', 2400); }
+    if (coming && w.want === 0) { w.want = 1; this.h.audio.chime(1); this.h.ui.toast('The bridge keeper swings the bridge aside', 2400); }
     if (w.want === 1 && (!onRiver || Math.abs(d) > 110)) w.want = 0;
     w.open += Math.max(-dt / 6, Math.min(dt / 6, w.want - w.open));
     MOVING.set(w.id, w.open);

@@ -39,6 +39,37 @@ export function quaySite() {
   }
   return memo.site;
 }
+/** a route ([[x, z], ...]) kept clear of the quay's stone: out and in by its mouth, and round it, not through it */
+export function roundQuay(path, at = quaySite()) {
+  if (!at || !path) return path;
+  const sin = Math.sin(at.yaw), cos = Math.cos(at.yaw), R = 30, CLEAR = 23; // m: the way round it, and what counts as clear
+  // (in its own frame: the mouth is towards +z, an angle is from there towards +x)
+  const own = path.map(([x, z]) => [(x - at.x) * cos - (z - at.z) * sin, (x - at.x) * sin + (z - at.z) * cos]);
+  const polar = (a, r) => [Math.sin(a) * r, Math.cos(a) * r], len = (p) => Math.hypot(p[0], p[1]), inside = (p) => len(p) < OUT;
+  const near = (p, q) => {
+    const dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, -(p[0] * dx + p[1] * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(p[0] + dx * t, p[1] + dz * t);
+  };
+  const out = [own[0]];
+  const to = (q) => {
+    const p = out[out.length - 1];
+    if (near(p, q) < Math.min(CLEAR, len(p) - 0.1, len(q) - 0.1)) {
+      // off along a tangent, round the shorter way, and on along another
+      const a = Math.atan2(p[0], p[1]), full = Math.PI * 2, turn = (((Math.atan2(q[0], q[1]) - a) % full) + full) % full;
+      const off = Math.acos(Math.min(1, R / len(p))), end = Math.acos(Math.min(1, R / len(q)));
+      const s = turn <= Math.PI ? 1 : -1, sweep = Math.max(0, (s > 0 ? turn : full - turn) - off - end), n = Math.max(1, Math.ceil(sweep / 0.35));
+      for (let k = 0; k <= n; k++) out.push(polar(a + s * (off + (sweep * k) / n), R));
+    }
+    out.push(q);
+  };
+  for (let i = 1; i < own.length; i++) {
+    const p = own[i - 1], q = own[i];
+    if (inside(p) && inside(q)) { out.push(q); continue; }
+    if (inside(p)) out.push([0, R]);
+    if (inside(q)) { to([0, R]); out.push(q); } else to(q);
+  }
+  return out.length === own.length ? path : out.map(([x, z]) => [at.x + x * cos + z * sin, at.z - x * sin + z * cos]);
+}
 /** by the city (a cell of it next door, so no marked channel runs here), with no lighthouse or other place near */
 function roomy(x, z) {
   const [gx, gz] = toGrid(x, z), ci = Math.floor(gx / S), cj = Math.floor(gz / S);

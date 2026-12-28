@@ -83,7 +83,7 @@
 
     <canvas id="minimap"></canvas>
     <div id="mini-xy" class="mini-xy"><span></span></div>
-    <button id="pin-clear" class="pin-clear hidden" aria-label="Remove your map pin" title="Remove your map pin">📍<b>✕</b></button>
+    <button id="pin-clear" class="pin-clear hidden" aria-label="Remove your map pin" title="Remove your map pin"><svg class="ic"><use href="#i-pin"/></svg><b>✕</b></button>
     <div id="where" class="where" aria-live="polite"></div>
     <button id="lion-badge" class="lion-badge" title="Lions"></button>
     <div id="purse" class="purse" title="Your money: earned from fares, deliveries, salvage and lions"></div>
@@ -95,7 +95,7 @@
       <div id="bigmap-where" class="where"></div>
       <div id="bigmap-xy" title="Where you are: metres from 0, 0, where every voyage starts (X, Y)"></div>
       <div class="bigmap-bar">
-        <button id="bigmap-pin-clear" class="hidden" aria-label="Remove your pin" title="Remove your pin">📍<b>✕</b></button>
+        <button id="bigmap-pin-clear" class="hidden" aria-label="Remove your pin" title="Remove your pin"><svg class="ic"><use href="#i-pin"/></svg><b>✕</b></button>
         <button id="bigmap-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
         <button id="bigmap-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
         <button id="bigmap-close" aria-label="Close map">✕</button>
@@ -178,7 +178,7 @@
     </div>
     <button id="prompt" class="hidden"></button>
     <div id="countdown"></div>
-    <div id="chase"><div class="chase-t">🚨 Police pursuit <span id="chase-stars"></span> <span id="chase-d"></span></div><div class="chase-track"><div id="chase-bar"></div></div><small>get away to lose them</small></div>
+    <div id="chase"><div class="chase-t">Police pursuit <span id="chase-stars"></span> <span id="chase-d"></span></div><div class="chase-track"><div id="chase-bar"></div></div><small>get away to lose them</small></div>
 
     <div id="how" class="hidden"><div id="how-title"></div><p id="how-goal"></p><div id="how-keys"></div><div id="how-trophy"></div><div id="how-go"></div></div>
     <div id="job" class="hidden">
@@ -194,7 +194,7 @@
       <button class="trial-cancel" id="job-cancel"><span class="desktop-only"><kbd>T</kbd> cancel</span><span class="touch-only">✕ Cancel</span></button>
     </div>
     <div id="flash"></div>
-    <!-- Radio Venezia: one line at a time -->
+    <!-- Radio Laguna: one line at a time -->
     <div id="lead" class="hidden">
       <div class="lead-row"><svg class="ic"><use href="#i-lion"/></svg><small id="lead-step"></small><b id="lead-title"></b><button id="lead-x" title="Put this line away (Settings brings it back)">✕</button></div>
       <div class="lead-row" id="lead-go"><span class="trial-arrow" id="lead-arrow"><svg viewBox="0 0 16 28" width="14" height="24" aria-hidden="true"><path d="M8 0 L15 11 L10 10 L10 28 L6 28 L6 10 L1 11 Z" fill="currentColor"/></svg></span><span id="lead-dist">0 m</span></div>
@@ -215,7 +215,7 @@
     <div id="tut-arrow" class="hidden"><i>▼</i><span></span></div>
     <div id="fishing" class="hidden" data-action="fish"><div class="fi-t"></div><div class="fi-bar"><div class="fi-zone"></div><div class="fi-mk"></div></div></div>
     <div id="photo-mode" class="hidden">
-      <div class="ph-top"><b>📷 Photo mode</b><span class="desktop-only"> · drag to look · click to focus · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Q</kbd>/<kbd>E</kbd> down/up · wheel zoom · <kbd>I</kbd> leave</span><span class="touch-only"> · drag to look</span>
+      <div class="ph-top"><b>Photo mode</b><span class="desktop-only"> · drag to look · click to focus · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Q</kbd>/<kbd>E</kbd> down/up · wheel zoom · <kbd>I</kbd> leave</span><span class="touch-only"> · drag to look</span>
         <button id="ph-hide" title="Hide the controls">▾</button></div>
       <div class="ph-grid">
         <label>Time <input id="ph-hour" type="range" min="0" max="23.99" step="0.05" /></label>
@@ -228,7 +228,7 @@
       <div class="seg" id="ph-filter">
         <button data-v="none" class="on">None</button><button data-v="warm">Warm</button><button data-v="cool">Cool</button><button data-v="vivid">Vivid</button><button data-v="mono">B&amp;W</button><button data-v="sepia">Sepia</button><button data-v="noir">Noir</button>
       </div>
-      <div class="ph-btns"><button id="ph-exit">Leave</button><button id="ph-capture" class="primary">📷 Capture</button></div>
+      <div class="ph-btns"><button id="ph-exit">Leave</button><button id="ph-capture" class="primary">Capture</button></div>
     </div>
     <figure id="photo"><img id="photo-img" alt="The postcard you just took" /><figcaption><span id="photo-cap"></span><small id="photo-n"></small></figcaption></figure>
 
@@ -247,7 +247,7 @@
         </div>
         <div class="row center" id="res-ghost-row">
           <button id="res-ghost">Race your ghost</button>
-          <button id="res-link">🔗 Copy challenge link</button>
+          <button id="res-link">Copy challenge link</button>
         </div>
       </div>
     </div>
@@ -269,7 +269,7 @@
     <!-- touch: the right thumb's buttons, bottom right: the boat's quirk and the lamp over boost -->
     <div id="touch-pad" class="touch-only">
       <button id="touch-lamp" data-action="searchlight" aria-label="Searchlight"><svg class="ic"><use href="#i-lamp"/></svg></button>
-      <button id="touch-quirk" data-action="ability" aria-label="Quirk"><svg class="ic"><use href="#i-spark"/></svg><span></span></button>
+      <button id="touch-quirk" data-action="ability" aria-label="Your boat’s own move"><svg class="ic"><use href="#i-spark"/></svg><span></span></button>
       <button id="touch-chat" class="hidden" data-action="chat" aria-label="Chat"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v10H10l-4 3.6V15H4z"/></svg></button>
       <button id="touch-sonar" class="hidden" data-action="sonar" aria-label="Sonar"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></button>
     </div>
@@ -287,6 +287,7 @@
         <linearGradient id="g-silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#bfc3c6"/><stop offset="1" stop-color="#6d7276"/></linearGradient>
         <linearGradient id="g-bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3c08e"/><stop offset=".5" stop-color="#b0703a"/><stop offset="1" stop-color="#5e3416"/></linearGradient>
         <symbol id="i-gondola" viewBox="0 0 24 24"><path d="M1.6 13.4c5 4.6 13.6 4.4 19.6-1.4-5.6 2.6-13.6 3.2-19.6 1.4z" fill="currentColor"/><path d="M1.6 13.4c-.7-1.5-.1-2.8 1.3-2.9"/><path d="M21.2 12l.5-4.6M20.2 8.6h2.4M20.4 10.2h2"/><path d="M8 15V9.4"/><circle cx="8" cy="7.6" r="1.2" fill="currentColor"/><path d="M5.4 5.2l5.2 13.6"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.5s-6.5-6.6-6.5-11.6a6.5 6.5 0 0 1 13 0c0 5-6.5 11.6-6.5 11.6z"/><circle cx="12" cy="9.8" r="2.3"/></symbol>
         <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.4l5.4-2 7.2 2.4 5.4-2v13.4l-5.4 2-7.2-2.4-5.4 2z"/><path d="M8.4 4.4v13.4M15.6 6.8v6"/><path d="M15.6 21.4s-3.4-3.6-3.4-6a3.4 3.4 0 0 1 6.8 0c0 2.4-3.4 6-3.4 6z" fill="currentColor" stroke="none"/><circle cx="15.6" cy="15.2" r="1.2" fill="#1a1f22" stroke="none"/></symbol>
         <symbol id="i-watch" viewBox="0 0 24 24"><circle cx="12" cy="13.6" r="7.6"/><path d="M10.2 3.2h3.6M12 3.2v2.8M18 6.6l1.3-1.3"/><path d="M12 13.6V9.4M12 13.6l3 2"/><path d="M12 7.2v.6M18.4 13.6h-.6M12 20v-.6M5.6 13.6h.6"/></symbol>
         <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.8" y="5.2" width="16.4" height="15.2" rx="1.8"/><path d="M3.8 9.6h16.4M8.2 3v4.2M15.8 3v4.2"/><path d="M12 11.6l1 2.3 2.4.2-1.8 1.6.6 2.4L12 16.8l-2.2 1.3.6-2.4-1.8-1.6 2.4-.2z" fill="currentColor"/></symbol>
@@ -340,7 +341,7 @@
       </div>
         <div class="tb-group" data-label="Helm">
           <button data-action="autopilot" data-tip="Autopilot · P"><svg class="ic"><use href="#i-wheel"/></svg></button>
-          <button data-action="ability" data-tip="Boat quirk · E"><svg class="ic"><use href="#i-spark"/></svg></button>
+          <button data-action="ability" data-tip="Your boat’s own move · E"><svg class="ic"><use href="#i-spark"/></svg></button>
           <button data-action="camera" data-tip="Camera view · C"><svg class="ic"><use href="#i-spyglass"/></svg></button>
         </div>
       </div>
@@ -519,7 +520,7 @@
         <div class="row center wd-me">
           <label>Your name <input id="wd-nick" class="field" maxlength="16" placeholder="Choose one" autocomplete="off" spellcheck="false"></label>
           <button id="wd-open" class="primary">Open my world</button>
-          <button id="wd-link">🔗 Copy invite link</button>
+          <button id="wd-link">Copy invite link</button>
         </div>
         <div class="row center wd-note hidden" id="wd-name-note"></div>
         <div id="wd-here-box" class="hidden"><h3>Here with you</h3><div class="wd-list" id="wd-here"></div></div>
@@ -547,7 +548,7 @@
         </div>
         <div class="row hint">Everyone gets the same world, the same boat and the same two courses today, and a new one tomorrow. Finish an event and your best time goes up on the day's board (untick Share to keep it to yourself); race anyone's time trial ghost with the stopwatch by their name. Each knock adds 5 s to the delivery run.</div>
         <div class="row center">
-          <button id="dl-link">🔗 Copy result link</button>
+          <button id="dl-link">Copy result link</button>
           <button id="dl-today" class="hidden">Today's challenge</button>
           <button class="primary close-panel">Close</button>
         </div>
@@ -580,7 +581,7 @@
         <h2>Time &amp; weather</h2>
         <div class="clock" id="m-clock">18:54</div>
         <div class="row hint center" id="m-city"></div>
-        <div class="row hint center hidden" id="m-sky-lock">⛵ You’re in someone else’s world: its opener sets the time, the weather and the tide for everyone in it.</div>
+        <div class="row hint center hidden" id="m-sky-lock">You’re in someone else’s world: its opener sets the time, the weather and the tide for everyone in it.</div>
         <div class="row center">
           <div class="seg" id="m-time">
             <button data-v="cycle">Day &amp; night</button><button data-v="day">Midday</button><button data-v="golden">Golden hour</button><button data-v="night">Night</button>
@@ -604,7 +605,7 @@
             <button data-v="10">10 min</button><button data-v="30">30 min</button><button data-v="60">1 hour</button>
           </div>
         </div>
-        <div class="row center"><button id="m-festa">🎆 A festa tonight: fireworks and a lantern procession</button></div>
+        <div class="row center"><button id="m-festa">A festa tonight: fireworks and a lantern procession</button></div>
         <div class="row hint">At night the street lamps and lighthouses come on, and your boat shows its red and green sidelights and white stern light.</div>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>

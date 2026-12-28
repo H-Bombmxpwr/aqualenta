@@ -503,7 +503,7 @@ export function modelBarge(b, bulk = false) {
 }
 
 // ---------- sailboat ----------
-// A Venetian lagoon daysailer: white hull, varnished deck forward, ochre sails.
+// A lagoon daysailer: white hull, varnished deck forward, ochre sails.
 export function modelSailboat(b, pal = { bottom: '#2b3a4f', side: '#f3efe6', stripe: '#1f3f66' }) {
   const sec = hull(b, {
     L: 7.2, stations: 16,

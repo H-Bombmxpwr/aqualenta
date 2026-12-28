@@ -38,7 +38,7 @@ export const actionsMethods = {
         if (this.photo.active) break;
         const on = this.searchlight.toggle();
         this.audio.beep(on ? 880 : 520, 0.05);
-        this.ui.toast(on ? '🔦 Searchlight on' : 'Searchlight off', 1200);
+        this.ui.toast(on ? 'Searchlight on' : 'Searchlight off', 1200);
         break;
       }
       case 'camera': {
@@ -196,7 +196,7 @@ export const actionsMethods = {
           const S = this.abilities.special, need = SUBS.military.peri + SUBS.military.keel + 1;
           if (!at || seabedDepth(at.x, at.z) + TIDE.h < need) { this.ui.toast('No room for the military sub down here: it needs a deep lake'); break; }
           this._bigShip('military');
-          this.ui.toast(`The military submarine, ${S && S.level === 2 ? 'still deep' : 'at periscope depth'} · V: back to a small sub`, 2600, null, false);
+          this.ui.toast(`The military submarine, ${S && S.level === 2 ? 'still deep' : 'at periscope depth'} · V: back to a small sub`, 2600, false);
           break;
         }
         this.ui.openShipPick(BIG_SHIPS.map((t) => ({ type: t, name: PLAYER_BOATS[t].name, cur: t === this.player.type, ok: t === this.player.type || !!this.roomFor(t) })), (t) => this.switchBoat(t));
@@ -230,15 +230,15 @@ export const actionsMethods = {
         break;
       case 'fish': {
         if (this.fishing.active) { this.fishing.press(this.player); break; }
-        if (this.player.lift < -0.5) { this.ui.toast('🎣 Surface first to fish'); break; }
+        if (this.player.lift < -0.5) { this.ui.toast('Surface first to fish'); break; }
         const p = this.player;
         if (this.trials.active) break;
         if (BIG_SHIPS.includes(p.type) || p.spec.noFish) this.ui.toast('No fishing from the big ships: take a smaller boat (V)');
-        else if (this._onDryLand()) this.ui.toast('🎣 Not on dry land: fishing is from the water');
+        else if (this._onDryLand()) this.ui.toast('Not on dry land: fishing is from the water');
         else if (this.fortress.inside(p.x, p.z)) this.ui.toast('No fishing inside the fortress');
-        else if (!this._openWater) this.ui.toast('🎣 Fishing is out on open water, away from the canals');
-        else if (p.speed > 0.8) this.ui.toast('🎣 Stop the boat to cast a line');
-        else if (this.jobs.taxi) this.ui.toast('🎣 Not with a passenger aboard');
+        else if (!this._openWater) this.ui.toast('Fishing is out on open water, away from the canals');
+        else if (p.speed > 0.8) this.ui.toast('Stop the boat to cast a line');
+        else if (this.jobs.taxi) this.ui.toast('Not with a passenger aboard');
         else { if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); } this.fishing.press(p); }
         break;
       }

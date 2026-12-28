@@ -146,7 +146,7 @@ export class Duck {
     const lift = ashore ? Math.max(0, h0 - w + 0.8) : Math.max(0, h0 - w + 0.25);
     p.lift += (lift - p.lift) * Math.min(1, dt * 10);
     if (ashore !== this.ashore) {
-      if (ashore && !this.told) { g.ui.toast('🦆 Wheels down: you’re ashore. Drive on, round the houses', 2600); this.told = true; }
+      if (ashore && !this.told) { g.ui.toast('Wheels down: you’re ashore. Drive on, round the houses', 2600); this.told = true; }
       if (!ashore && p.speed > 2) { g.spray.burst(p.x + fx * hl, p.z + fz * hl, fx, fz, Math.min(3, 1 + p.speed * 0.3)); g.audio.splash(8); }
       this.ashore = ashore;
     }

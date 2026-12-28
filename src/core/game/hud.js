@@ -86,8 +86,8 @@ export const hudMethods = {
     if (jobMsg) return this.ui.setPrompt(jobMsg);
     if (delMsg) return this.ui.setPrompt(delMsg);
     this._tideMsgT = Math.max(0, (this._tideMsgT || 0) - dt);
-    if (this._tideMsgT > 0) return this.ui.setPrompt('🌊 The tide is too high: this boat won\'t fit under the bridge');
-    if (this._shallow && this.player.speed > 1) return this.ui.setPrompt('🌊 Low water: scraping the bottom in this narrow rio');
+    if (this._tideMsgT > 0) return this.ui.setPrompt('The tide is too high: this boat won\'t fit under the bridge');
+    if (this._shallow && this.player.speed > 1) return this.ui.setPrompt('Low water: scraping the bottom in this narrow rio');
     if (parkMsg) return this.ui.setPrompt(parkMsg);
     if (this.player.type === 'yacht') return this.ui.setPrompt(null); // the hidden yacht: no prompts at all
     if (this.fishing.active) return this.ui.setPrompt(null);

@@ -1,5 +1,5 @@
 // The city's voice: gondoliers calling "Oé!" as they come round a corner,
-// water taxis tooting when you sit in their way, and Radio Venezia in a line at
+// water taxis tooting when you sit in their way, and Radio Laguna in a line at
 // the top of the screen: weather alerts, acqua alta warnings, a festa tonight,
 // police calls during a chase, and the odd time check or traffic report.
 // Everything here can be switched off in Settings (Radio & hails).
@@ -52,10 +52,10 @@ export class Radio {
   }
 
   /** queue a line; urgent ones go first and jump the gap */
-  say(text, urgent = false, action = null) {
+  say(text, urgent = false) {
     if (!this.on) return;
-    if (urgent) this.queue.unshift({ text, urgent, action });
-    else if (this.queue.length < 4) this.queue.push({ text, urgent, action });
+    if (urgent) this.queue.unshift({ text, urgent });
+    else if (this.queue.length < 4) this.queue.push({ text, urgent });
   }
 
   // ---- events the game reports ----
@@ -90,7 +90,7 @@ export class Radio {
       if (this.lineT <= 0) this.h.setLine(null);
     } else if (this.queue.length && (this.quiet <= 0 || this.queue[0].urgent)) {
       const m = this.queue.shift();
-      this.h.setLine(m.text, m.urgent, m.action);
+      this.h.setLine(m.text, m.urgent);
       this.h.audio.radioBlip(m.urgent);
       this.lineT = SHOW + Math.min(6, m.text.length / 25); // (it types out as it comes over the air)
       this.quiet = this.lineT + GAP;

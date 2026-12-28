@@ -220,7 +220,7 @@ export class PlayerBoat {
     // your flag, your boat's name, an awning, a lantern (the boat shop)
     this.decor = buildDecor(this.type, info, this.spec.halfBeam / sc, hull.geometry, this.material, Math.max(1, Math.min(4, this.spec.length / 9)) / sc);
     if (this.decor) this.tilt.add(this.decor);
-    // the gilt lion figurehead (all ten lions of St Mark; toggled in the Boats panel)
+    // the gilt lion figurehead (all ten lions; toggled in the Boats panel)
     if (settings.figurehead && !this.spec.noFigurehead && !this.spec.hidden) { // (never on a hidden boat: they're somebody else's)
       const fig = buildFigurehead(hull.geometry, this.spec.halfBeam / sc, this.material, modelLion, settings.figurehead === 'silver' || settings.figurehead === 'gold' ? settings.figurehead : 'bronze');
       const at = this.spec.figurehead && this.spec.figurehead.at;

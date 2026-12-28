@@ -233,7 +233,7 @@ export class Jobs {
         if (d < 4 - 0.3) {
           if (player.speed < 1) {
             v.hold = (v.hold || 0) + dt;
-            prompt = 'Hold still… 📷';
+            prompt = 'Hold still…';
             if (v.hold > 0.8) this._photo(v);
           } else prompt = 'Viewpoint: slow to a stop for a postcard';
         } else {
@@ -301,7 +301,7 @@ export class Jobs {
       this.beam.position.set(f.dest.water[0], 35, f.dest.water[1]);
       this.beam.material.opacity = 0.16 + 0.07 * Math.sin(this.t * 3);
       this.ui.jobUpdate({
-        title: f.kind === 'emergency' ? `🚑 Emergency: ${f.dest.name}` : f.kind === 'ferry' ? `🌊 Ferry to the passerelle, ${f.dest.name}` : `Taxi to ${f.dest.name}`,
+        title: f.kind === 'emergency' ? `Emergency: ${f.dest.name}` : f.kind === 'ferry' ? `Ferry to the passerelle, ${f.dest.name}` : `Taxi to ${f.dest.name}`,
         time: f.time, dist: d, bearing: Math.atan2(dx, dz) - player.heading, at: f.dest.water,
         sub: f.kind === 'emergency' ? (f.time > 0 ? `€${Math.round(f.fare * (player.spec.fareMult || 1))} + a bonus for speed; half once the clock runs out` : `Late: get there anyway, for half (€${this._fee(f, player)})`)
           : P ? P.sub(f.time == null || f.time > 0 ? `Fare €${Math.round(f.fare * (player.spec.fareMult || 1))} + tip if on time` : 'Late: no tip')
@@ -322,7 +322,7 @@ export class Jobs {
     // now and then the message is a clue to a lion
     if (this.onBottle && this.onBottle(b)) return;
     const msg = MESSAGES[Math.floor(Math.abs(Math.sin(b.x * 12.9 + b.z * 78.2)) * MESSAGES.length)];
-    this.ui.toast(`🍾 Message in a bottle: “${msg}”`, 4200);
+    this.ui.toast(`Message in a bottle: “${msg}”`, 4200);
   }
 
   _photo(v) {
@@ -333,7 +333,7 @@ export class Jobs {
     // show the shot itself, as a postcard
     const n = this.stats.postcards;
     if (this.snap) this.snap((img) => { this.ui.showPhoto(img, v.name, n); if (this.onPhoto) this.onPhoto(img, v.name); });
-    else this.ui.toast(`📷 Postcard: ${v.name}`, 3200);
+    else this.ui.toast(`Postcard: ${v.name}`, 3200);
   }
 
   /**
@@ -366,7 +366,7 @@ export class Jobs {
     f.expected = f.time;
     if (P.timeMult == null) f.time = null;
     else f.time = f.total = Math.round(f.time * P.timeMult);
-    this.ui.toast(`💬 ${P.name}: “${f.dest.name}, please. ${P.hello}”`, 4200);
+    this.ui.toast(`${P.name}: “${f.dest.name}, please. ${P.hello}”`, 4200);
   }
 
   // acqua alta: someone stranded on a flooded quay, ferried to the raised
@@ -377,7 +377,7 @@ export class Jobs {
     const f = this.taxi;
     f.time = f.total = Math.round(f.dist * 2.7 / 10 + 55);
     const who = FERRY_LINES[Math.floor(Math.random() * FERRY_LINES.length)];
-    this.ui.toast(`🌊 “${who}” To the passerelle at ${f.dest.name}`, 4200);
+    this.ui.toast(`“${who}” To the passerelle at ${f.dest.name}`, 4200);
     this.ferries = (this.ferries || 0) + 1;
   }
 
@@ -409,7 +409,7 @@ export class Jobs {
     if (this.taxi) return false;
     if (!this._book({ id: 'radio', quay: [player.x, player.z], water: [player.x, player.z] }, player, kind)) return false;
     const d = this.taxi.dest.name;
-    this.ui.toast(kind === 'emergency' ? `🚑 Emergency! Get the patient to the hospital stand at ${d}` : `📻 Radio fare: “Pick-up done, ${d} please!”`, 3000);
+    this.ui.toast(kind === 'emergency' ? `Emergency! Get the patient to the hospital stand at ${d}` : `Radio fare: “Pick-up done, ${d} please!”`, 3000);
     return true;
   }
 
@@ -454,7 +454,7 @@ export class Jobs {
   }
 
   _say(P, line) {
-    this.ui.toast(`💬 ${P.name}: “${line}”`, 2600);
+    this.ui.toast(`${P.name}: “${line}”`, 2600);
   }
 
   /** the boat knocked into something: a passenger may have a word to say */
@@ -487,9 +487,9 @@ export class Jobs {
     this.ui.jobHide();
     this.audio.fanfare(tip > 0);
     if (this.onFare) setTimeout(() => this.onFare(player), 4800); // (a word from the passenger, after the thanks)
-    if (f.kind === 'ferry') this.ui.toast(`🌊 Dry feet at last! “Grazie mille!” €${fare}${tip ? ` + €${tip}` : ''} (€${this.earned} earned)`, 3800);
+    if (f.kind === 'ferry') this.ui.toast(`Dry feet at last! “Grazie mille!” €${fare}${tip ? ` + €${tip}` : ''} (€${this.earned} earned)`, 3800);
     else if (f.kind === 'emergency') this.ui.toast(tip ? `Patient delivered in time! €${fare} + €${tip} bonus (€${this.earned} earned)` : `Patient delivered, but late: half pay, €${fare} (€${this.earned} earned)`, 3500);
-    else if (f.pax) this.ui.toast(`💬 ${f.pax.name}: “${line}” · Fare €${fare}${tip ? ` + €${tip} tip` : ', no tip'} (€${this.earned} earned)`, 4500);
+    else if (f.pax) this.ui.toast(`${f.pax.name}: “${line}” · Fare €${fare}${tip ? ` + €${tip} tip` : ', no tip'} (€${this.earned} earned)`, 4500);
     else this.ui.toast(tip ? `Fare €${fare} + €${tip} tip! (€${this.earned} earned)` : `Fare €${fare}. A bit late, no tip. (€${this.earned} earned)`, 3500);
   }
 

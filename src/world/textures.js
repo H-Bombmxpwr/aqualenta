@@ -188,7 +188,7 @@ function paintFacade(pal) {
     g.fillRect(wx - 14, wb + 4, ww + 28, 10); // sill
   }
 
-  // Row 2: Venetian gothic ogee window pair
+  // Row 2: gothic ogee window pair
   {
     const y = R * 2;
     stucco(g, 0, y, W, R, r);

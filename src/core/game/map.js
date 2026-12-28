@@ -127,7 +127,7 @@ export const mapMethods = {
       if (last && now - last.at < 450 && Math.hypot(last.m.x - m.x, last.m.z - m.z) < 1) {
         this._mapTapM = null;
         this._setPin({ x: m.x, z: m.z, name });
-        return this._mapTip(e.clientX, e.clientY, `📍 Heading for: ${name} · ${this._dist(m.x, m.z)}`);
+        return this._mapTip(e.clientX, e.clientY, `Heading for: ${name} · ${this._dist(m.x, m.z)}`);
       }
       return this._mapTip(e.clientX, e.clientY, `${name}${m.open === false ? ' · closed now' : ''} · ${this._dist(m.x, m.z)} · double-click to go there`);
     }
@@ -138,9 +138,9 @@ export const mapMethods = {
     this.mapPin = pin;
     this._pinArrive = false;
     this._pinButtons();
-    if (!pin) { this.autopilot.setRoute(null); this.ui.toast('📍 Pin cleared', 1400, null, false); return; }
+    if (!pin) { this.autopilot.setRoute(null); this.ui.toast('Pin cleared', 1400, false); return; }
     const wet = sdfWorld(pin.x, pin.z) > 0;
-    this.ui.toast(`📍 ${pin.name ? `Route set to ${pin.name}` : 'Pin dropped'} · ${this._dist(pin.x, pin.z)}${wet ? '' : ' (on land: the line leads to the nearest water)'} · the line on the map leads there${this.autopilot.enabled ? ', and the autopilot is on its way' : ' · P to let the autopilot take you'}`, 3200, null, false);
+    this.ui.toast(`${pin.name ? `Route set to ${pin.name}` : 'Pin dropped'} · ${this._dist(pin.x, pin.z)}${wet ? '' : ' (on land: the line leads to the nearest water)'} · the line on the map leads there${this.autopilot.enabled ? ', and the autopilot is on its way' : ' · P to let the autopilot take you'}`, 3200, false);
   },
 
   /** each frame: feed the route to the autopilot, and arrive */
@@ -162,7 +162,7 @@ export const mapMethods = {
       this._pinButtons();
       this.autopilot.setRoute(null);
       if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
-      this.ui.toast('📍 You’re there', 2200);
+      this.ui.toast('You’re there', 2200);
       this.pinArrivals = (this.pinArrivals || 0) + 1;
     }
   },
@@ -195,10 +195,10 @@ export const mapMethods = {
     const tideNext = this.tide.target((this.clock + 0.5) % 24, this.weather.lv);
     const tideDir = tideNext > this.tide.h + 0.01 ? '↑ rising' : tideNext < this.tide.h - 0.01 ? '↓ falling' : 'slack';
     const strip = document.getElementById('bigmap-strip');
-    strip.innerHTML = `<span>🕰 ${fmtClock(this.clock)}</span><span>${this.weather.label()}</span>`
+    strip.innerHTML = `<span>${fmtClock(this.clock)}</span><span>${this.weather.label()}</span>`
       + `<span><i class="wind-dot" style="transform:rotate(${from + 180}deg)">↑</i> ${w.name} · ${w.kn} kn</span>`
       + `<span>Tide ${this.tide.h >= 0 ? '+' : ''}${this.tide.h.toFixed(2)} m ${tideDir}</span>`
-      + (this.mapPin ? `<span class="pin">📍 ${this._dist(this.mapPin.x, this.mapPin.z)}</span>` : '');
+      + (this.mapPin ? `<span class="pin">${this._dist(this.mapPin.x, this.mapPin.z)}</span>` : '');
     const counts = {};
     for (const m of this._markers()) { const k = m.kind === 'lionArea' || m.kind === 'lionArrow' ? 'lion' : m.kind; if (MARKER_NAMES[k]) counts[k] = (counts[k] || 0) + 1; }
     const boats = this.traffic.boats.length, fl = this._fliers().length;

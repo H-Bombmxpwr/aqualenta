@@ -446,7 +446,7 @@ export class AudioEngine {
     notes.forEach((f, k) => this._tone(f, t0 + k * 0.11, 0.25, 'sine', 0.06));
   }
 
-  /** Venice's acqua alta warning: rising tones, one per 10 cm expected (here 2-4) */
+  /** The acqua alta warning: rising tones, one per 10 cm expected (here 2-4) */
   altaSiren(steps = 3) {
     if (!this.ctx) return;
     this._cap('alta', `acqua alta siren: ${steps} rising tones`, null, 5);

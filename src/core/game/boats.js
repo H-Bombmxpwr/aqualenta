@@ -46,7 +46,7 @@ export const boatsMethods = {
     this.ui.setSeg('m-boat', type);
     if (this.ui.openPanel === 'boats-menu') this.ui.renderShop(type, this.lions.count);
     this.rowing.reset();
-    if (type === 'gondola' && this.started) this.ui.toast(IS_TOUCH ? '🚣 Tap Row each time the oar comes forward (the marker in the green)' : '🚣 You row: tap W each time the oar comes forward (the marker in the green). S is a back stroke', 4500);
+    if (type === 'gondola' && this.started) this.ui.toast(IS_TOUCH ? 'Tap Row each time the oar comes forward (the marker in the green)' : 'You row: tap W each time the oar comes forward (the marker in the green). S is a back stroke', 4500);
   },
 
   /** no changing boats in a trial, solo or shared (its time belongs to one boat), nor while waiting for a shared
@@ -125,7 +125,7 @@ export const boatsMethods = {
     }
     if (BIG_SHIPS.includes(type)) {
       // a big ship from the menu (what B does on a keyboard): it's put where there's open water to move in
-      if (this._bigShip(type)) { this.ui.toast(SHIP_TIPS[type] || `${PLAYER_BOATS[type].name} · ${QUIRKS[type].name} (E)`, 3000, null, false); return true; }
+      if (this._bigShip(type)) { this.ui.toast(SHIP_TIPS[type] || `${PLAYER_BOATS[type].name} · ${QUIRKS[type].name} (E)`, 3000, false); return true; }
       this.ui.toast(`No room for the ${PLAYER_BOATS[type].name.toLowerCase()} here: find wide open water`);
       this.ui.setSeg('m-boat', this.player.type);
       return false;

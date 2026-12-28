@@ -4,7 +4,7 @@
 
 <h1 align="center">Acqua Lenta</h1>
 
-<p align="center">An endless boat ride through a procedurally generated Venice, in the browser.</p>
+<p align="center">An endless boat ride through a procedurally generated canal city, in the browser.</p>
 
 <p align="center">
   <a href="https://h-bombmxpwr.github.io/aqualenta/">
@@ -34,7 +34,7 @@ npm run preview    # production build, http://localhost:3000
 | Camera | `C` | Y |
 | Searchlight | `Q` | LB |
 | Fish | `J` | |
-| Photo mode | `O` | |
+| Photo mode | `I` | |
 | Map / menu | `M` / `Esc` | — / Start |
 
 Keys can be remapped in the Controls panel. Touch controls appear on phones.
@@ -43,9 +43,9 @@ Keys can be remapped in the Controls panel. Touch controls appear on phones.
 
 - **Boats:** twenty-one to drive, from a skiff and a rowed gondola to a hydrofoil, a fireboat, an amphibious duck
   boat, a seaplane and two submarines (a mini-sub and a tourist sub that dive to periscope depth in the canals and
-  deep in the lagoon, onto a seabed with weed, rocks and fish), plus four big ships for the lakes (B cycles them:
+  deep in the lagoon, onto a seabed with weed, rocks and fish), plus five big ships for the lakes (B picks one:
   a barge, a garbage barge with a crane, a 190 m cruise ship, which also sails the biggest lakes on its own, and a
-  100 m military submarine), and a paint shop.
+  100 m military submarine and an aircraft carrier), and a shop to dress them up in.
 - **World:** canal mazes, lagoons, islands, giant islands with rivers, and fourteen regions. The regions are a fishing
   town, a painted village, glassworks, a salt marsh, fish farms, abandoned islands, a barrier beach, a walled
   shipyard, a port, a river with locks, a grand bridge between two town quarters, a sea fortress (an airfield

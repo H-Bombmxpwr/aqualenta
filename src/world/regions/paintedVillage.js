@@ -1,4 +1,4 @@
-// The painted village (after Burano): a small island of the city in its own
+// The painted village: a small island of the city in its own
 // lagoon. Low houses, two or three floors, each painted its own bright colour
 // (pink beside blue beside green beside yellow), little canals, washing out
 // everywhere, and in the middle a campo with a bell tower leaning well off

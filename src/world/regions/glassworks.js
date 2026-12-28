@@ -1,4 +1,4 @@
-// The glassworks town (after Murano): an island of the city in its own
+// The glassworks town: an island of the city in its own
 // lagoon, cut in two by one wide grand canal. Brick and ochre houses, and
 // behind them the furnace halls: long brick sheds with tall chimneys whose
 // mouths glow at night, furnace doors burning orange, and shop windows full of
@@ -90,7 +90,7 @@ export default {
     }
   },
   build(out, r, ci, cj, quality) {
-    // Murano's lighthouse at one mouth of the grand canal
+    // The glass town's lighthouse at one mouth of the grand canal
     const c = r.axis === 0 ? r.cz : r.cx, line = r.l0 * CELL;
     const along = c - (r.town + 110);
     const g = r.axis === 0 ? [line + 45, along] : [along, line + 45];

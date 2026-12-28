@@ -13,7 +13,7 @@
 : Boats · Teleport · Trials · Daily · Time & weather · Tide planner · Photo
 
 **Helm** (left, next to Voyage)
-: Autopilot · your boat's quirk · camera view
+: Autopilot · your boat's own move · camera view
 
 **Log** (right)
 : Postcard album · Logbook · Controls · Settings
@@ -43,7 +43,7 @@ Sound
       accordion waltz in the city, a flute on the open lagoon, bells in the air, a jig in a fishing town, a
       mandolin in a painted village, bells at the glassworks, a slow flute at night. A pulse joins at speed,
       drums in a chase, and a tarantella on festa nights.
-    - *Playlist:* a classical playlist of Venetian pieces.
+    - *Playlist:* a classical playlist of boat songs and slow movements.
   - **Radio & hails:** Radio Laguna and the gondoliers' and taxis' calls.
 
 Units

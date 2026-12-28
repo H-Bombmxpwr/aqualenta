@@ -1,8 +1,8 @@
-// The fan boat: an Everglades airboat dressed for Venice. A flat-bottomed punt
+// The fan boat: an Everglades airboat dressed for the canals. A flat-bottomed punt
 // with nothing under the water (no keel, no rudder, no propeller): an
 // aircraft-style engine on the stern turns a two-blade propeller inside a
 // brass guard cage, and three air rudders in its blast do the steering, worked
-// by a stick beside the raised driver's seat. Venetian dress: oxblood lacquer
+// by a stick beside the raised driver's seat. In canal dress: oxblood lacquer
 // with a gold-leaf stripe, mahogany decks, red velvet seats with gold piping,
 // a brass ferro comb on the bow and a brass lantern. Kept low (cage top about
 // 2.5 m) so it fits under the canal bridges.

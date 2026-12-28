@@ -105,7 +105,7 @@ Adaptive (`audio/score.js`)
   missing, and the score then sat on a single loop, so `tests/unit/score.test.mjs` checks the composer.
 
 Playlist (`audio/music.js`)
-: A shuffled playlist of seven freely licensed recordings of Venetian pieces, streamed one at a time from
+: A shuffled playlist of seven freely licensed recordings of boat songs and slow movements, streamed one at a time from
   `public/music/`. It plays through the game's audio graph, so the volume and mute apply. See
   {doc}`../credits` for every recording and its licence.
 

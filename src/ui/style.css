@@ -861,7 +861,7 @@ table.ctl kbd { white-space: nowrap; }
 body.touch table.ctl th:nth-child(2), body.touch table.ctl td:nth-child(2):not(.note),
 body.touch table.ctl th:nth-child(3), body.touch table.ctl td:nth-child(3) { display: none; }
 
-/* ---- Radio Venezia ---- */
+/* ---- Radio Laguna ---- */
 #radio {
   position: fixed; left: max(1rem, env(safe-area-inset-left)); top: max(1rem, env(safe-area-inset-top)); z-index: 15;
   max-width: min(48vw, 480px); min-width: 300px; display: flex; gap: 0; align-items: stretch;
@@ -1004,8 +1004,6 @@ body.menu-open #voyage { visibility: hidden; }
 #tut-arrow.edge i { animation: none; }
 @keyframes tut-bob { from { translate: 0 -4px; } to { translate: 0 6px; } }
 body.menu-open #tut-arrow, body.photo-mode #tut-arrow { visibility: hidden; }
-.tut-glow { animation: tut-glow 1.2s ease-in-out infinite alternate; border-radius: 12px; }
-@keyframes tut-glow { from { box-shadow: 0 0 0 2px rgba(255, 210, 74, 0.35); } to { box-shadow: 0 0 0 5px rgba(255, 210, 74, 0.9), 0 0 22px rgba(255, 210, 74, 0.6); } }
 
 /* ---- the daily challenge ---- */
 #daily-menu .streak { font-size: 1.05rem; font-weight: 600; }
@@ -1223,11 +1221,6 @@ input[type='checkbox']:focus-visible { outline: 2px solid #e9c46a; outline-offse
 #touch-sheet .ts-tile .news-dot:empty { min-width: 8px; height: 8px; padding: 0; }
 .news-dot.hidden { display: none; }
 
-/* messages and radio lines you can act on (a lion rumour: Follow) */
-#toast.act, #radio.act { pointer-events: auto; cursor: pointer; }
-.toast-act { margin-left: 0.9rem; padding: 0.25rem 0.9rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.85); background: rgba(214, 178, 106, 0.25); color: #ffe39a; font: 600 0.95rem Georgia, serif; font-style: normal; cursor: pointer; }
-.toast-act:hover { background: rgba(214, 178, 106, 0.45); }
-.news-act { align-self: center; padding: 0.2rem 0.7rem; border-radius: 999px; border: 1px solid rgba(214, 178, 106, 0.7); background: rgba(214, 178, 106, 0.18); color: #ffe39a; cursor: pointer; font: inherit; font-size: 0.82rem; white-space: nowrap; }
 /* the lion lead you're following: under the trial or job panel's spot, top centre */
 #lead { position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); top: calc(max(1rem, env(safe-area-inset-top)) + 5.6rem); min-width: 220px; padding: 0.45rem 0.9rem 0.5rem; border-radius: 14px; background: var(--glass); border: 1px solid rgba(214, 178, 106, 0.5); color: #fbf3e6; text-align: center; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 #lead.hidden { display: none; }
@@ -1636,8 +1629,6 @@ body.touch .pin-clear { right: calc(var(--t-r) + var(--t-map) + 8px); top: calc(
 #news-menu .news-item.trophy .news-k { background: radial-gradient(circle at 40% 35%, #f0c540, #a8761c); }
 #news-menu .news-item.trophy .news-k svg.ic { color: #3a2408; }
 #news-menu .news-item:first-child b.nw-typing::after { content: '▌'; color: #9a3a26; animation: rd-caret 0.5s steps(2) infinite; }
-#news-menu .news-act { border-color: #8a6a2a; background: linear-gradient(180deg, #f6dfa6, #c9a45a); color: #3a2408; font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
-#news-menu .news-act:hover { filter: brightness(1.08); }
 #news-menu .news:empty::before { content: 'Nothing on the wire yet.'; display: block; padding: 1rem; text-align: center; font: italic 0.95rem Georgia, serif; color: #e9d6b0; opacity: 0.7; }
 #news-menu .primary { background: linear-gradient(180deg, #f6dfa6, #c9a45a); color: #3a2408; border: 1px solid #8a6a2a; }
 

@@ -103,7 +103,7 @@ export class CruiseHeli {
     }
     this.phase = 0; this.t = 0;
     g.audio.whoosh();
-    g.ui.toast('🚁 The helicopter’s rotors spool up: it’s off for a lap round the ship', 3200);
+    g.ui.toast('The helicopter’s rotors spool up: it’s off for a lap round the ship', 3200);
   }
 
   /** where it is in the ship's frame, phase p at fraction f */
@@ -136,7 +136,7 @@ export class CruiseHeli {
       if (f >= 1) {
         this.t = 0;
         this.phase++;
-        if (this.phase >= PLAN.length) { this.phase = -1; this.spin = 0; this.pos.copy(this.pad); this.g.ui.toast('🚁 Back on the pad', 2000); }
+        if (this.phase >= PLAN.length) { this.phase = -1; this.spin = 0; this.pos.copy(this.pad); this.g.ui.toast('Back on the pad', 2000); }
       }
     }
     this._place(dt);

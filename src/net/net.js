@@ -181,7 +181,7 @@ export class Multiplayer {
         for (const p of m.players) this._add(p);
         if (m.sky && m.host !== m.id) this._takeSky(m.sky);
         this.lookKey = ''; this.skyT = 0; this.whereT = 0; this.fxKey = '';
-        this.g.ui.toast(m.players.length ? `In ${m.players.length === 1 ? m.players[0].nick + "'s" : 'a shared'} world · ${m.players.length + 1} here · ${IS_TOUCH ? 'the 💬 button to chat' : 'Enter to chat'}` : 'Your world is open: anyone on this seed can join (Worlds panel)', 4000);
+        this.g.ui.toast(m.players.length ? `In ${m.players.length === 1 ? m.players[0].nick + "'s" : 'a shared'} world · ${m.players.length + 1} here · ${IS_TOUCH ? 'the chat button to talk' : 'Enter to chat'}` : 'Your world is open: anyone on this seed can join (Worlds panel)', 4000);
         break;
       case 'join':
         this._add(m);

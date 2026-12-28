@@ -1,4 +1,4 @@
-// The seaplane: a little high-wing floatplane in cream and Venetian red. On the
+// The seaplane: a little high-wing floatplane in cream and oxide red. On the
 // water it taxis like a boat, wings and all, so it only fits on the wide
 // canals and the lagoon. With 30 kn on and clear water ahead, E takes off; up
 // there nothing's in the way, it climbs over the islands' mountains by itself,
@@ -165,7 +165,7 @@ export class Seaplane {
     this.climbBoost = 18; // m/s: a steep first climb, up out of the canal before the buildings close in
     this.nose = p.pitch; this.bank = p.roll; // ease on from the water's attitude, no snap
     g.audio.whoosh();
-    g.ui.toast('✈ Airborne! E to come down again (onto open water)', 2600);
+    g.ui.toast('Airborne! E to come down again (onto open water)', 2600);
   }
 
   pre(dt, p, m) {
@@ -222,7 +222,7 @@ export class Seaplane {
         g.rig.addShake(0.3);
         g.ui.toast('Boing! Clipped the rooftops: line up on the water and try again', 2200);
       }
-      if (this.alt < 20 && water < 1.2) msg = '✈ Not over water: you’ll bounce off';
+      if (this.alt < 20 && water < 1.2) msg = 'Not over water: you’ll bounce off';
     }
     // into a tower, a palazzo or a mountainside? (not touching down on the water)
     if (!(this.landing && this.alt < 3)) {
@@ -278,7 +278,7 @@ export class Seaplane {
     p.pitch = p.roll = 0;
     p.place(at[0], at[1], p.heading); // (velocity and turn rate to zero)
     g.spray.burst(at[0], at[1], 0, 0, 3);
-    g.ui.toast('💥 Crash! You flew straight into it. The plane’s been fished out, patched up and set down on the nearest open water', 4500);
+    g.ui.toast('Crash! You flew straight into it. The plane’s been fished out, patched up and set down on the nearest open water', 4500);
     this.msg = null;
   }
 

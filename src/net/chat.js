@@ -3,7 +3,7 @@
 // shown as the filter will leave it (filter.js); the server filters it again, and everyone, you included,
 // sees the line as the server passed it on. Nothing is kept: lines are gone when you leave.
 // Until you've chatted once, the first time someone else is in the world (or says something) a hint under
-// the lines says how: "Enter to chat" (whatever key chat is bound to), or the 💬 button on a touch screen.
+// the lines says how: "Enter to chat" (whatever key chat is bound to), or the chat button on a touch screen.
 import { cleanChat, CHAT_MAX } from './filter.js';
 import { IS_TOUCH } from '../core/settings.js';
 import { keyFor, keyName } from '../input/input.js';
@@ -40,7 +40,7 @@ export class Chat {
   showHint() {
     if (!this.hint.classList.contains('hidden') || hinted()) return;
     const key = keyName(keyFor('chat'));
-    this.hint.innerHTML = IS_TOUCH ? 'Tap 💬 to chat' : key ? `<kbd></kbd> to chat` : 'Set a chat key in Controls';
+    this.hint.innerHTML = IS_TOUCH ? 'Tap the chat button to talk' : key ? `<kbd></kbd> to chat` : 'Set a chat key in Controls';
     if (!IS_TOUCH && key) this.hint.querySelector('kbd').textContent = key;
     this.hint.classList.remove('hidden');
   }

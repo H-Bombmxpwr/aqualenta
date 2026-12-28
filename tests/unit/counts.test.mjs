@@ -8,12 +8,14 @@ import { join, relative, extname } from 'node:path';
 import '../../src/world/layout.js'; // (first: what the lions import needs it loaded)
 import { CORE } from '../../src/missions/lions/index.js';
 import { KINDS } from '../../src/world/regions/index.js';
+import { BOAT_ORDER, BIG_SHIPS } from '../../src/boats/playerBoats.js';
 
 const ROOT = join(import.meta.dirname, '../..');
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+for (let k = 1; k < 10; k++) WORDS.push(`twenty-${WORDS[k]}`);
 const num = (w) => (/^\d+$/.test(w) ? +w : WORDS.indexOf(w.toLowerCase()));
-const N = '(\\d+|' + WORDS.join('|') + ')';
+const N = '(\\d+|' + WORDS.toReversed().join('|') + ')'; // ("twenty-one" before "twenty")
 
 // what each count is, and how it's written: (the number is the first group)
 const RULES = [
@@ -21,6 +23,8 @@ const RULES = [
   { what: 'kinds of region', want: Object.keys(KINDS).length, re: [`${N} (?:\\*\\*)?regions?\\b(?! lions)`, `${N} region kinds`, `${N} kinds of (?:\\*\\*)?(?:region|place)`] },
   // (the lions aboard a gilded boat: off every kind with a shore, inside the shipyard giant; the trench's stands on its floor)
   { what: 'region lions on boats', want: Object.values(KINDS).filter((k) => !k.lionSpot || k.lionAfloat).length, re: [`${N} region lions`] },
+  { what: 'boats in the list', want: BOAT_ORDER.length, re: [`${N} boats to switch`, `${N} to drive, from`] },
+  { what: 'big ships', want: BIG_SHIPS.length, re: [`${N} big ships for`, `a card of the ${N}\\b`] },
 ];
 const MIN = 5; // (smaller numbers are about something else: "two regions side by side")
 
@@ -32,7 +36,17 @@ function* files(dir) {
   }
 }
 
-test('every written-out count of lions and regions matches the game', () => {
+test('no emoji in anything the game says (the stars of the chat filter and the ratings aside)', () => {
+  const found = [];
+  for (const f of [join(ROOT, 'index.html'), ...files(join(ROOT, 'src'))]) if (/\.(js|html)$/.test(f)) {
+    readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      if (/(?![★↗▶◀])\p{Extended_Pictographic}/u.test(line)) found.push(`${relative(ROOT, f)}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(found, []);
+});
+
+test('every written-out count of lions, regions and boats matches the game', () => {
   const where = [join(ROOT, 'README.md'), join(ROOT, 'index.html'), ...files(join(ROOT, 'docs')), ...files(join(ROOT, 'src'))];
   const wrong = [];
   for (const f of where) {

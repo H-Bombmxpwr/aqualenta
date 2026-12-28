@@ -1,6 +1,6 @@
 // The fireworks barge: a flat steel pontoon moored out on the water for a festa,
 // its deck lined with racks of mortar tubes, a little hut for the pyro crew, a
-// string of lights along the rail and the banner of St Mark at the stern. Every
+// string of lights along the rail and the winged lion's banner at the stern. Every
 // shell of the show goes up from one of its tubes (see festival.js).
 import { col, shade } from '../world/meshbuilder.js';
 
@@ -39,7 +39,7 @@ export function modelFireworksBarge(b) {
   // rail stanchions and the bow and stern posts for the light string (lamps: festival.js)
   for (let z = -10; z <= 10; z += 2.5) for (const x of [-W / 2 + 0.15, W / 2 - 0.15]) b.cyl(x, z, deck, deck + 0.9, 0.03, 0.03, 4, col('#9a9a96'));
   for (const z of [-L / 2 + 0.6, L / 2 - 0.6]) b.cyl(0, z, deck, deck + 4.2, 0.07, 0.07, 6, col('#3a3a3a'));
-  // the banner of St Mark on the stern post
+  // the winged lion's banner on the stern post
   b.quad([0, deck + 3.2, -L / 2 + 0.6], [0, deck + 4.1, -L / 2 + 0.6], [0, deck + 4.0, -L / 2 - 0.9], [0, deck + 3.3, -L / 2 - 0.9], col('#a3161f'), [1, 0, 0]);
   b.box(-0.01, deck + 3.5, -L / 2 - 0.4, 0.01, deck + 3.8, -L / 2 + 0.1, col('#e7c35a'));
   // bollards and a mooring line to a buoy

@@ -10,8 +10,9 @@ stylesheet.</p>
 | File | What |
 | --- | --- |
 | `index.html` | The page: the HUD, every panel and menu, and the **brass icon set**, inline SVG `<symbol id="i-…">` elements used as `<svg class="ic"><use href="#i-wheel"/></svg>`. |
-| `src/ui/ui.js` | The `UI` class: builds the top bar, wires every button to a hook, renders the speedometer, panels, trophies, toasts, prompts and the controls list. |
+| `src/ui/ui.js` | The `UI` class: builds the top bar, wires every button to a hook, renders the speedometer, toasts, prompts, the radio, the job and trial panels and the controls list. |
 | `src/ui/panels/boats.js` | The Boats panel: the boat list and its card, the skipper and the boat shop. Methods of `UI`, mixed in. |
+| `src/ui/panels/`: `cabinet.js`, `daily.js`, `tides.js`, `album.js`, `news.js` | The other big panels, one file each, mixed into `UI` the same way: the logbook and trophies, the daily challenge, the tide planner, the album and its catch log, the Recent list. |
 | `src/ui/style.css` | All the styling: glass panels, the brass palette, cards, the teleport grid, medals. |
 | `src/ui/minimap.js` | The minimap and the big map. |
 | `src/ui/photoMode.js` | Photo mode. |

@@ -484,7 +484,7 @@ export class Submarine {
     g.audio.whoosh();
     const next = this.level === SURFACE ? 'Surfacing' : this.level === PERISCOPE ? 'Periscope depth' : 'Diving deep';
     const more = this.level === PERISCOPE && max === PERISCOPE ? ': as deep as it goes here' : '';
-    g.ui.toast(`${this.level === SURFACE ? '⬆' : '⬇'} ${next}${more}`, 2000);
+    g.ui.toast(next + more, 2000);
   }
 
   /** the dive panel over the speedometer (as the fliers' flight panel): speed, depth, water under the keel,
@@ -530,7 +530,7 @@ export class Submarine {
     this.ring.visible = true;
     g.audio.sonar();
     const n = (w) => found.filter((c) => c.what === w).length;
-    g.ui.toast(`🔊 Sonar ping · ${n('boat')} boats, ${n('fish')} shoals, ${n('salvage')} to salvage`, 2600, null, false);
+    g.ui.toast(`Sonar ping · ${n('boat')} boats, ${n('fish')} shoals, ${n('salvage')} to salvage`, 2600, false);
   }
 
   _sonar(dt) {
@@ -579,7 +579,7 @@ export class Submarine {
     if (this.level > max) {
       this.level = max;
       this.dir = -1;
-      g.ui.toast(max === SURFACE ? `⬆ Surfacing: ${this.why === 'the locks' ? 'the locks are surface only' : this.why === 'low tide' ? 'low tide in the canals' : 'the bottom comes up ahead'}` : '⬆ Up to periscope depth: the bottom rises ahead', 2400);
+      g.ui.toast(max === SURFACE ? `Surfacing: ${this.why === 'the locks' ? 'the locks are surface only' : this.why === 'low tide' ? 'low tide in the canals' : 'the bottom comes up ahead'}` : 'Up to periscope depth: the bottom rises ahead', 2400);
     }
     // ease towards the level's depth: slow down, quicker up, quickest when the bottom is rising
     const target = this._target(), was = this.depth;

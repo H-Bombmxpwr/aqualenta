@@ -93,11 +93,11 @@ Fishing town (after Chioggia)
   drying on poles. The quays are a working waterfront, stacked with fish crates, heaps of net, orange buoys
   and lobster pots.
 
-Painted village (after Burano)
+Painted village
 : Little rii between houses painted every bright colour there is, washing at every window, and a leaning
   campanile. Striped awnings and door curtains, pots of geraniums and benches line the fondamenta.
 
-Glassworks (after Murano)
+Glassworks
 : A brick town on a grand canal of its own. Furnace halls glow through their doors, glass shops light the
   quays and side canals, and tall chimneys stand over the roofs. Heaps of coloured broken glass wait by
   the furnaces, and a great blue glass comet stands on the grand canal. A lighthouse marks the canal's
@@ -296,7 +296,7 @@ The big map is alive and labelled:
 - **A strip along the top:** the time, the weather, the wind and the tide (rising or falling).
 - **A legend:** what's on the map (fares, cargo, fires, junk, bottles, lions…) and how many of each. Tap a
   marker on the map to see what it is and how far.
-- **A pin:** tap or click anywhere on the map to drop a pin, again to move it, and on the pin to clear it. A 📍✕ button on the big map's bar, and another by the minimap, removes it too.
+- **A pin:** tap or click anywhere on the map to drop a pin, again to move it, and on the pin to clear it. A pin button with a ✕ on the big map's bar, and another by the minimap, removes it too.
   The yellow line leads there, the minimap shows it too (on its rim when it's further off), and with the
   autopilot on ({kbd}`P`) your boat steers itself there along the canals and stops when it arrives.
 

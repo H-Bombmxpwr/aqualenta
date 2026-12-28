@@ -14,13 +14,13 @@ import { TIDE } from '../environment/tide.js';
 import { fmtClock } from '../environment/timeOfDay.js';
 
 export const TOWN_JOBS = {
-  paintedVillage: { id: 'market', name: 'Morning market', icon: '🍑', open: 6, close: 12, col: 0xeaa6bd, css: '#eaa6bd',
+  paintedVillage: { id: 'market', name: 'Morning market', icon: 'crate', open: 6, close: 12, col: 0xeaa6bd, css: '#eaa6bd',
     desc: 'Fetch the produce barge from out on the water and bring it in before the stalls open.',
     radio: (n) => `${n} market: the produce barge is waiting out on the water, and the stalls open soon. Any skipper free?` },
-  glassworks: { id: 'glass', name: 'Fragile glass', icon: '🏺', open: 8, close: 18, col: 0x6fd3e0, css: '#6fd3e0',
+  glassworks: { id: 'glass', name: 'Fragile glass', icon: 'bottle', open: 8, close: 18, col: 0x6fd3e0, css: '#6fd3e0',
     desc: 'Carry four pieces of fresh glass to a shop in the city. Every hard knock breaks one.',
     radio: (n) => `${n} furnaces here: a crate of fresh glass for the city. Gently does it, please.` },
-  fishingTown: { id: 'nets', name: 'Dawn nets', icon: '🐟', open: 4, close: 11, col: 0x8fd18a, css: '#8fd18a',
+  fishingTown: { id: 'nets', name: 'Dawn nets', icon: 'fish', open: 4, close: 11, col: 0x8fd18a, css: '#8fd18a',
     desc: 'Haul three net buoys out in the lagoon, then sell the catch back at the quay.',
     radio: (n) => `${n} harbour: the nets are out and full. Haul them in and the fishmonger will pay well.` },
 };
@@ -135,8 +135,8 @@ export class TownJobs {
       if (!this.job && !flying && d < BOARD_R && !canAsk && !B.declined) {
         if (!(this._nagT > performance.now())) {
           this._nagT = performance.now() + 9000;
-          if (!B.open) this.h.ui.toast(`${B.T.icon} ${B.T.name} at ${B.name}: open ${fmtClock(B.T.open)}–${fmtClock(B.T.close)}. Come back then`, 3200);
-          else if (this.h.busy()) this.h.ui.toast(`${B.T.icon} Finish what you’re doing first`, 2200);
+          if (!B.open) this.h.ui.toast(`${B.T.name} at ${B.name}: open ${fmtClock(B.T.open)}–${fmtClock(B.T.close)}. Come back then`, 3200);
+          else if (this.h.busy()) this.h.ui.toast(`Finish what you’re doing first`, 2200);
         }
       }
     }
@@ -151,18 +151,18 @@ export class TownJobs {
       const p = this._water(B.x, B.z, 400, 900, 10);
       j.todo.push({ ...p, what: 'the produce barge', mesh: this._crates(p) });
       j.left = (Math.hypot(p.x - B.x, p.z - B.z) * 2.2) / 7 + 50;
-      ui.toast(`🍑 Fetch the produce barge and bring it in to ${B.name} before the stalls open`, 3600);
+      ui.toast(`Fetch the produce barge and bring it in to ${B.name} before the stalls open`, 3600);
     } else if (T.id === 'glass') {
       const p = this._cityQuay(player, 500, 1300) || this._water(B.x, B.z, 500, 1200, 6);
       j.todo.push({ ...p, what: 'the glass shop', mesh: this._shop(p) });
       j.pieces = 4;
       j.heat = player.hitHeat || 0;
       j.left = (Math.hypot(p.x - B.x, p.z - B.z) * 1.9) / 7 + 45;
-      ui.toast(`🏺 Four pieces of fresh glass for the shop${p.name ? ` at ${p.name}` : ''} (a teal awning, a lantern and a teal post in the water). Every hard knock breaks one!`, 4200);
+      ui.toast(`Four pieces of fresh glass for the shop${p.name ? ` at ${p.name}` : ''} (a teal awning, a lantern and a teal post in the water). Every hard knock breaks one!`, 4200);
     } else {
       for (let k = 0; k < 3; k++) { const p = this._water(B.x, B.z, 300, 700, 12); j.todo.push({ ...p, what: 'a net', mesh: this._buoy(p), haul: 0 }); }
       j.left = 240;
-      ui.toast('🐟 Three nets to haul: pull up slowly beside each buoy, then bring the catch back here', 3600);
+      ui.toast('Three nets to haul: pull up slowly beside each buoy, then bring the catch back here', 3600);
     }
     this.job = j;
     this.h.audio.radioBlip(true);
@@ -172,7 +172,7 @@ export class TownJobs {
     const j = this.job, ui = this.h.ui;
     j.t += dt;
     j.left -= dt;
-    if (j.left <= 0) return this._end(j.kind === 'market' ? '⌛ The stalls opened without the produce' : j.kind === 'glass' ? '⌛ Too late: the shop has closed' : '⌛ The catch has spoiled');
+    if (j.left <= 0) return this._end(j.kind === 'market' ? 'The stalls opened without the produce' : j.kind === 'glass' ? 'Too late: the shop has closed' : 'The catch has spoiled');
     const next = this.goal;
     const d = Math.hypot(next.x - player.x, next.z - player.z);
     // nothing is handed over, loaded or hauled from the air: down on the water (or ground) first
@@ -185,11 +185,11 @@ export class TownJobs {
       if (heat > j.heat + 0.5) {
         j.pieces--;
         this.h.audio.bump && this.h.audio.bump(1);
-        ui.toast(j.pieces > 0 ? `💥 Crash! A piece broke: ${j.pieces} left` : '💥 That was the last of the glass', 2200);
+        ui.toast(j.pieces > 0 ? `Crash! A piece broke: ${j.pieces} left` : 'That was the last of the glass', 2200);
         if (j.pieces <= 0) return this._end(null);
       }
       j.heat = heat;
-      sub = `${'🏺'.repeat(j.pieces)} · steady now`;
+      sub = `${j.pieces} of 4 whole · steady now`;
       // the shop stands on its quay: set at the quay's real height once its block is built (close by)
       const shop = j.todo[0].mesh;
       if (shop && !shop.userData.grounded && d < 350 && this.h.world) {
@@ -198,17 +198,17 @@ export class TownJobs {
       }
       if (near(16) && Math.abs(player.forwardSpeed) < 3) {
         const pay = j.pieces * 45 + (j.pieces === 4 ? 40 : 0) + Math.round(Math.max(0, j.left) * 0.4);
-        return this._done(`🏺 Delivered ${j.pieces} of 4${j.pieces === 4 ? ', not a scratch' : ''} · €${pay}`, pay);
+        return this._done(`Delivered ${j.pieces} of 4${j.pieces === 4 ? ', not a scratch' : ''} · €${pay}`, pay);
       }
       if (d < 16) sub = up ? 'Land first to hand it over' : 'Slow down to hand it over';
     } else if (j.kind === 'market') {
       const p = j.todo[0];
       if (!p.done) {
         sub = `Fetch ${p.what}`;
-        if (near(15)) { p.done = true; this._drop(p); j.back = j.board; ui.toast(`🍑 Loaded! Back to ${j.town}`, 2200); }
+        if (near(15)) { p.done = true; this._drop(p); j.back = j.board; ui.toast(`Loaded! Back to ${j.town}`, 2200); }
       } else {
         sub = `Bring it in to ${j.town}`;
-        if (near(BOARD_R)) { const pay = 110 + Math.round(Math.max(0, j.left) * 0.5); return this._done(`🍑 Just in time for the market · €${pay}`, pay); }
+        if (near(BOARD_R)) { const pay = 110 + Math.round(Math.max(0, j.left) * 0.5); return this._done(`Just in time for the market · €${pay}`, pay); }
       }
     } else {
       const p = j.todo.find((q) => !q.done);
@@ -219,16 +219,16 @@ export class TownJobs {
         if (p.haul > 1.6) {
           p.done = true; this._drop(p);
           const left = j.todo.filter((q) => !q.done).length;
-          ui.toast(left ? `🐟 Net in! ${left} to go` : `🐟 All in! Sell the catch at ${j.town}`, 2000);
+          ui.toast(left ? `Net in! ${left} to go` : `All in! Sell the catch at ${j.town}`, 2000);
           if (!left) j.back = j.board;
         }
       } else {
         sub = `Sell the catch at ${j.town}`;
-        if (near(BOARD_R)) { const pay = 50 * j.todo.length + 60 + Math.round(Math.max(0, j.left) * 0.3); return this._done(`🐟 The fishmonger pays €${pay} for the catch`, pay); }
+        if (near(BOARD_R)) { const pay = 50 * j.todo.length + 60 + Math.round(Math.max(0, j.left) * 0.3); return this._done(`The fishmonger pays €${pay} for the catch`, pay); }
       }
     }
     if (!this.panel) { ui.jobShow(); this.panel = true; }
-    ui.jobUpdate({ title: `${j.T.icon} ${j.T.name}`, at: [next.x, next.z], time: j.left, dist: d, bearing: Math.atan2(next.x - player.x, next.z - player.z) - player.heading, sub });
+    ui.jobUpdate({ title: j.T.name, at: [next.x, next.z], time: j.left, dist: d, bearing: Math.atan2(next.x - player.x, next.z - player.z) - player.heading, sub });
   }
 
   _done(msg, pay) {

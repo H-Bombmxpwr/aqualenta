@@ -91,7 +91,7 @@ export class Fires {
       const pay = Math.round(25 + 45 * Math.max(0, f.left / LIMIT));
       this.jobs.earn(pay);
       this.audio.fanfare(true);
-      this.ui.toast(`🚒 The fire at ${f.name} is out! +€${pay}`, 3200);
+      this.ui.toast(`The fire at ${f.name} is out! +€${pay}`, 3200);
       f.fade = 3;
     }
   }
@@ -153,7 +153,7 @@ export class Fires {
     if (!this.panel) { this.ui.jobShow(); this.panel = true; }
     const dx = f.x - player.x, dz = f.z - player.z;
     this.ui.jobUpdate({
-      title: `🔥 Fire at ${f.name}`, at: [f.x, f.z], time: f.left, dist: Math.hypot(dx, dz), bearing: Math.atan2(dx, dz) - player.heading,
+      title: `Fire at ${f.name}`, at: [f.x, f.z], time: f.left, dist: Math.hypot(dx, dz), bearing: Math.atan2(dx, dz) - player.heading,
       sub: f.hosed > 0 ? `Keep it on! ${Math.max(0, Math.round((1 - f.hp / f.hp0) * 100))}% out` : 'E: cannons on, then get within 45 m',
     });
   }
@@ -185,7 +185,7 @@ export class Fires {
     };
     this.root.visible = true;
     this.audio.radioBlip(true);
-    this.ui.toast(`📻 Fire reported at ${st.name}! Follow the smoke`, 3600);
+    this.ui.toast(`Fire reported at ${st.name}! Follow the smoke`, 3600);
   }
 
   _end() {

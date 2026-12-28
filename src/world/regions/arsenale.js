@@ -137,7 +137,7 @@ function plan(r) {
       b.withPlacement(w0x, 0, w0z, yawV, () => {
         b.box(-2.2, 17, -GATE - 1, 2.2, 20.5, GATE + 1, BRICK, { bottom: true });
         b.box(-2.4, 20.5, -GATE - 1, 2.4, 21, GATE + 1, STONE);
-        b.box(-1.2, 21.6, -1.2, 1.2, 23.6, 1.2, col('#d4a640')); // the gilded lion of St Mark
+        b.box(-1.2, 21.6, -1.2, 1.2, 23.6, 1.2, col('#d4a640')); // the gilded lion
       });
       for (const sg of [-1, 1]) {
         const [lx, lz] = f.grid(-A - 2, sg * (GATE + 8));

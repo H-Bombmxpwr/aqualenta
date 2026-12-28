@@ -50,7 +50,7 @@ played, alone.
 - **No pausing:** playing alone, a menu, photo mode or switching to another tab stops the game. In a shared world
   (yours open, or one you've joined) it all runs on, as it does for everyone else: your boat keeps going and the
   clock keeps time while you're away.
-- **Chat:** {kbd}`Enter` (or the 💬 button on a touch screen) opens the box; {kbd}`Enter` sends, {kbd}`Esc`
+- **Chat:** {kbd}`Enter` (or the chat button on a touch screen) opens the box; {kbd}`Enter` sends, {kbd}`Esc`
   closes it. Lines fade after a few seconds. The first time someone else is with you, a hint says how. The key
   can be changed in Controls.
 

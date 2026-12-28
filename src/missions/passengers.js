@@ -80,12 +80,12 @@ export class Passenger {
   }
 
   get face() {
-    return this.mood > 0.75 ? '🙂' : this.mood > 0.4 ? '😐' : '😣';
+    return this.mood > 0.75 ? 'happy' : this.mood > 0.4 ? 'uneasy' : 'unhappy';
   }
 
   /** the job panel's second line */
   sub(base) {
-    return `${this.name} ${this.face} · ${this.k.sub || base}`;
+    return `${this.name}, ${this.face} · ${this.k.sub || base}`;
   }
 
   /** a knock against something (strength ~0.6..3); returns a remark or null */

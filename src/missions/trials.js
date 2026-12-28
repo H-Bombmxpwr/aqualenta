@@ -243,7 +243,7 @@ export class Trials {
     const atDepth = !this.under || (player.submerged && Math.abs((player.lift || 0) - g.y) < 8);
     if (this.state === 'running' && (crossed || dist < Math.max(2.5, g.w * 0.3)) && !atDepth) {
       this.diveNag -= dt;
-      if (this.diveNag <= 0) { this.diveNag = 3; this.ui.toast('⬇ Dive deep (E): the gates are under water', 2200); }
+      if (this.diveNag <= 0) { this.diveNag = 3; this.ui.toast('Dive deep (E): the gates are under water', 2200); }
     } else if (this.state === 'running' && (crossed || dist < Math.max(2.5, g.w * 0.3))) this._passGate(player);
     else if (dist > 320) this.cancel('Trial abandoned: off course');
 

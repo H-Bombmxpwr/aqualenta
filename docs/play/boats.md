@@ -1,9 +1,9 @@
 # Boats
 
-<p class="lede">Twenty-one boats to switch between, and the big ships besides, each with its own handling and one trick of its own: its quirk.</p>
+<p class="lede">Twenty-one boats to switch between, and the big ships besides, each with its own handling and one move of its own.</p>
 
 Change boat in the *Boats* panel (top bar, left), or cycle with {kbd}`V`. {kbd}`R` jumps to your saved
-favourite. Your boat's quirk is described in the panel. Where a quirk has an action, it's on {kbd}`E`.
+favourite. Your boat's own move is described in the panel. Where a move needs a key, it's on {kbd}`E`.
 
 <div class="shots">
   <figure><img src="../_static/shots/boat-skiff.webp" alt="Skiff" loading="lazy" /><figcaption>Skiff</figcaption></figure>
@@ -47,14 +47,14 @@ The Boats panel sorts them into groups: **Small & fast**, **Classic**, **Working
 through them in that order. The **Big ships** come by {kbd}`B` (see the note below). Speeds are each boat's
 top speed flat out on {kbd}`W`; boost adds a little more.
 
-| Boat | Character | Quirk |
+| Boat | Character | Its own move |
 | --- | --- | --- |
 | ***Small & fast*** | | |
 | **Skiff** | Tiny and yellow, with painted eyes on the bow and oars stowed inside; the sharpest in the narrow canals (~28 kn). | *Snap turn:* {kbd}`E` at speed flicks you round in a sliding 180°, the way you're steering (left if you aren't). Boost is plain boost. |
 | **Dinghy** | Sky blue and hung with fat blue fenders, with a lifebuoy and an anchor aboard; quick and handy anywhere (~40 kn). | *Rubber fender:* bounces off walls without losing speed and hops off wakes. {kbd}`E` hops, and the light rubber hull hangs in the air. |
 | **Runabout** | Racing red twin-engine with racing roundels, pinstriped mahogany and a chrome stern rail; the fastest of the small boats (~62 kn), heavy in the turns. | *Rooster tail:* boost throws a plume of spray that rocks the boats around you. |
 | **Speedboat** | A long, low tow boat (~89 kn). | *Water-skier:* {kbd}`E` sends a skier out on the tow line. They swing wide in the turns. |
-| **Hydrofoil** | A Venetian runabout on foils: an ivory hull with a burgundy stripe, a varnished mahogany deck, leather seats and brass fittings (~37 kn in the water, ~115 kn up on its foils). | *Foils:* it handles nimbly in the water; it rises onto its foils once you boost ({kbd}`Shift`) past about 40 kn on open water (it makes only about 37 kn on {kbd}`W` alone), and only up there does it get fast, building speed gradually to about 115 kn, a little quicker than the speedboat. Up there it's fast but slow to answer the helm, and it slides in the turns. Drop below about 33 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
+| **Hydrofoil** | A classic launch on foils: an ivory hull with a burgundy stripe, a varnished mahogany deck, leather seats and brass fittings (~37 kn in the water, ~115 kn up on its foils). | *Foils:* it handles nimbly in the water; it rises onto its foils once you boost ({kbd}`Shift`) past about 40 kn on open water (it makes only about 37 kn on {kbd}`W` alone), and only up there does it get fast, building speed gradually to about 115 kn, a little quicker than the speedboat. Up there it's fast but slow to answer the helm, and it slides in the turns. Drop below about 33 kn, take a wake or a knock, or meet rough water, and it falls back in (~23 kn). |
 | **Fan boat** | A flat-bottomed airboat in oxblood and gold leaf (~38 kn). | *Air rudder:* nothing grips the water, so it slides. Keep the throttle on to turn. Long drifts are scored. |
 | ***Classic*** | | |
 | **Gondola** | Rowed by you, in rhythm (~4.5 kn). | *Serenade:* {kbd}`E` and your gondolier sings. Fares pay double. |
@@ -170,7 +170,7 @@ The gondola keeps its gondolier.
 
 ## The boat shop
 
-<figure class="shot narrow"><img src="../_static/shots/panel-boats.webp" alt="The Boats panel: pick a boat, read its quirk, paint it" loading="lazy" /><figcaption>The Boats panel: pick a boat, read its quirk, paint it</figcaption></figure>
+<figure class="shot narrow"><img src="../_static/shots/panel-boats.webp" alt="The Boats panel: pick a boat, read its move, paint it" loading="lazy" /><figcaption>The Boats panel: pick a boat, read its move, paint it</figcaption></figure>
 
 While the *Boats* panel is open, a model of your boat (or flier) stands beside it, in its paint, flag, name, skipper and
 figurehead, and changes the moment you do. It starts three-quarter on, bow toward you; drag it to turn it round. On a

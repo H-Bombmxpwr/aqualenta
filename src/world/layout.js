@@ -1,4 +1,4 @@
-// Procedural Venice layout.
+// The canal city's layout, generated from the seed.
 //
 // The city lives on an infinite square grid in "grid space". Grid lines may hold
 // canals (edges between grid nodes). Each grid cell is a block of land ("slab")

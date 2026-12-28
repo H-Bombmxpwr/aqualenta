@@ -1,5 +1,5 @@
 // Seeded, stateless hashing and noise. Everything in the world derives from these
-// so the same seed always produces the same Venice.
+// so the same seed always produces the same world.
 
 let SEED = 0x715b8c74;
 

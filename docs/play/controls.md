@@ -11,13 +11,13 @@
 | Cut the throttle | {kbd}`Space` | | double-tap the lever |
 | Boost | {kbd}`Shift` | A | Boost, bottom right corner |
 | Autopilot | {kbd}`P` | X | ship's wheel in the dock |
-| Your boat's quirk (in a submarine: dive a level / come up) | {kbd}`E` | | sparkle button over Boost (glows when ready), or tap the prompt |
-| Searchlight (after dark): a lamp rises on the bow, sized to the boat (on a submarine's tower) | {kbd}`Q` | LB | lamp button, over the quirk |
+| Your boat's own move (in a submarine: dive a level / come up) | {kbd}`E` | | sparkle button over Boost (glows when ready), or tap the prompt |
+| Searchlight (after dark): a lamp rises on the bow, sized to the boat (on a submarine's tower) | {kbd}`Q` | LB | lamp button, over the move |
 | Next boat (in a big ship: back to your own; under water: the other small sub) | {kbd}`V` | | Menu → Boats |
 | Your saved boat | {kbd}`R` | | |
 | Big ships: a card of the five (barge, garbage barge, cruise ship, military submarine, aircraft carrier), {kbd}`1`–{kbd}`5` to pick | {kbd}`B` | | Menu → Boats → Big ships |
 | Submarine sonar ping | {kbd}`G` | | the sonar button (in a sub) |
-| Chat (in a shared world): Enter sends, Esc closes | {kbd}`Enter` | | the 💬 button (in a shared world) |
+| Chat (in a shared world): Enter sends, Esc closes | {kbd}`Enter` | | the chat button (in a shared world) |
 
 Backing up ({kbd}`S` with the boat going astern), the helm works as a car's does: the stern swings the way
 you steer. Knocked backwards off a wall with the throttle still ahead, it doesn't: left stays left.

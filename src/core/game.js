@@ -1,6 +1,6 @@
 // Wires every module together and runs the main loop.
 import * as THREE from 'three';
-import { settings, saveSettings, preset, qualityLevel, session } from './settings.js';
+import { settings, saveSettings, preset, qualityLevel } from './settings.js';
 import { setSeed, getSeed, seedFromHash, seedToHex, randomSeed, hash } from './rng.js';
 import * as layout from '../world/layout.js';
 import { findStart, resetLayoutCache, sdfWorld, toGrid, cellOpen, S } from '../world/layout.js';
@@ -16,7 +16,7 @@ import { Hints } from '../ui/hints.js';
 import { PartyMusic } from '../easter/partyMusic.js';
 import { Music } from '../audio/music.js';
 import { wind, windNow, windRel, setWindFrom } from '../environment/wind.js';
-import { Wake, wakeFor, WAKE_DETAIL } from '../boats/wake.js';
+import { Wake, wakeFor } from '../boats/wake.js';
 import { Traffic } from '../boats/traffic.js';
 import { Pedestrians } from '../life/pedestrians.js';
 import { Birds } from '../life/birds.js';
@@ -46,7 +46,7 @@ import { Jobs } from '../missions/jobs.js';
 import { RiverWorks } from '../world/regions/riverWorks.js';
 import { IS_TOUCH } from './settings.js';
 import { collidePair, collideAnchored } from '../physics/collide.js';
-import { PRESET_HOURS, fmtClock } from '../environment/timeOfDay.js';
+import { PRESET_HOURS } from '../environment/timeOfDay.js';
 import { Album } from '../ui/album.js';
 import { Soundscape } from '../audio/soundscape.js';
 import { Weather, WEATHER_MODES } from '../environment/weather.js';
@@ -65,10 +65,9 @@ import { Fishing } from '../missions/fishing.js';
 import { Wildlife } from '../life/wildlife.js';
 import { Festival } from '../life/festival.js';
 import { Ghosts, decodeChallenge, encodeChallenge } from '../missions/ghost.js';
-import { Leaderboard } from '../missions/leaderboard.js';
 import { Tide, TIDE } from '../environment/tide.js';
 import { nearestEdge, edgeBetween, edgeHW } from '../world/layout.js';
-import { LampPool, setNavNight, setLampNight, FOAM_LIGHT } from '../environment/nightLights.js';
+import { LampPool } from '../environment/nightLights.js';
 import { Radio } from '../life/radio.js';
 import { Score } from '../audio/score.js';
 import { WakeWaves } from '../environment/wakeWaves.js';
@@ -80,15 +79,15 @@ import { Searchlight } from '../boats/searchlight.js';
 import { cityPhase } from '../life/schedule.js';
 import { Lions, SILVER_FIGURE } from '../missions/lions/index.js';
 import { Guide } from '../navigation/guide.js';
+import { roundQuay } from '../missions/lions/quay.js';
 import { AirTraffic } from '../life/airTraffic.js';
 import { HeliEscorts } from '../life/heliEscorts.js';
 import { Achievements } from '../missions/achievements.js';
 import { migratePaint, nameAll, paintFor } from '../boats/paint.js';
 import { SKIPPER, wear, own, price, nameOf as shopName } from '../boats/cosmetics.js';
-import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
+import { Daily, dayKey, validKey, decodeBeat, KNOCK_S } from '../missions/daily.js';
 import { Rowing } from '../boats/rowing.js';
 import { Tutorial } from '../ui/tutorial.js';
-import { QUALITY_PRESETS } from './settings.js';
 
 // (Game's methods are spread over core/game/*.js by topic, and mixed in at the bottom)
 import { mapMethods } from './game/map.js';
@@ -97,6 +96,9 @@ import { boatsMethods } from './game/boats.js';
 import { travelMethods, TELEPORT_FEE } from './game/travel.js';
 import { lionsMethods } from './game/lions.js';
 import { hudMethods } from './game/hud.js';
+import { skyMethods } from './game/sky.js';
+import { dailyMethods } from './game/daily.js';
+import { qualityMethods } from './game/quality.js';
 import { passesUnder, SUBS } from '../boats/submarine.js';
 import { DeepSubs } from '../boats/deepSubs.js';
 import { BoatPreview } from '../ui/boatPreview.js';
@@ -109,7 +111,6 @@ import { Lobby } from '../net/lobby.js';
 
 const STEP = 1 / 60;
 const CLUE_ODDS = 1 / 3; // how often a fare, a delivery or a bottle has a clue to the lion you're after
-const NIGHT_NEAR = 900; // m: as near another player's night-time cinematic scene as gives you its night too
 
 export class Game {
   constructor(container) {
@@ -184,7 +185,7 @@ export class Game {
     this.jawsMusic = new PartyMusic(this.audio, { clip: '/easter/boat-jaws.mp3', startAt: 25, loop: false }); // (the fishing boat's scene, from 25 s in)
     this.minnowMusic = new PartyMusic(this.audio, { clip: '/easter/boat-minnow.mp3', startAt: 21, loop: false }); // (the tour boat's scene, from 21 s in)
     // the background playlist; a quiet note names each track as it starts
-    this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`♪ ${t.by} · ${t.title}`, 3200); });
+    this.music = new Music(this.audio, (t) => { if (this.started) this.ui.toast(`${t.by} · ${t.title}`, 3200); });
     this.score = new Score(this.audio); // the adaptive score (Settings: Music style)
     this.festaBand = new FestaBand(this.audio); // the tarantella from the fireworks barge's loudspeakers
     // Leaving the tab: the throttle comes off and the boat stops where it is, and
@@ -259,7 +260,7 @@ export class Game {
         const n = paintFor(this.player.type).name || '';
         nameAll(n);
         this._repaint();
-        this.ui.toast(n ? `⛵ Every boat is the ${n} now` : 'Every boat’s name painted out', 2600);
+        this.ui.toast(n ? `Every boat is the ${n} now` : 'Every boat’s name painted out', 2600);
       },
       onDaily: (ev) => this.startDaily(ev, this._dailyKey || dayKey()),
       onDailyLink: () => this.copyDailyLink(),
@@ -316,7 +317,7 @@ export class Game {
       onGate: (i, t) => {
         this.race.gate(i);
         const d = this.ghosts.split(i, t);
-        if (d !== null) this.ui.toast(`👻 ${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} s ${d <= 0 ? 'ahead of' : 'behind'} the ghost`, 1600);
+        if (d !== null) this.ui.toast(`${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(1)} s ${d <= 0 ? 'ahead of' : 'behind'} the ghost`, 1600);
       },
       onTeleport: () => { this.wake.clear(); this.spray.clear(); this.player.updateVisual(0); this.rig.snap(this.player); },
       onRace: (t) => {
@@ -358,7 +359,7 @@ export class Game {
       const code = raw.trim().toUpperCase().replace(/\s+/g, '');
       const L = this.lions, J = this.jobs;
       const plate = (c) => { const f = document.getElementById('m-cheat'); f.classList.remove('ok', 'bad'); void f.offsetWidth; f.classList.add(c); };
-      const done = (msg) => { plate('ok'); this.audio.chime(3); this.ui.toast(`✨ ${msg}`, 3200); document.getElementById('m-cheat-note').textContent = `Done: ${msg}`; this._lionKey = null; this._updateLionBadge(); };
+      const done = (msg) => { plate('ok'); this.audio.chime(3); this.ui.toast(`${msg}`, 3200); document.getElementById('m-cheat-note').textContent = `Done: ${msg}`; this._lionKey = null; this._updateLionBadge(); };
       switch (code) {
         case 'LEONI': { const t0 = this._lionTiers(); const fin = L.cheatAll(); if (fin && L.h.onAll) L.h.onAll(); this._lionsAdded(t0); return done(`every bronze lion is in your collection (${L.total} of ${L.total}, and this world's silver one)`); }
         case 'LEONE': { const t0 = this._lionTiers(); const c = L.cheatOne(); if (!c) return done('you already have every lion'); return done(`${c.name} added to your collection (${L.count} of ${L.total})${this._lionsAdded(t0)}`); }
@@ -393,7 +394,7 @@ export class Game {
       if (this.next?.at) this.teleportNear(this.next.at.x, this.next.at.z, TELEPORT_FEE);
     });
     document.getElementById('lead-x').addEventListener('click', () => this._hideNext());
-    this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)
+    this.guide = new Guide(roundQuay); // the way along the canals to a fare, a delivery or the next gate (minimap)
     this.lions = new Lions(this.scene, this.boatMat, {
       ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) },
       onTaken: (id) => this.mp.lion(id), // (friends beside you get it too)
@@ -445,7 +446,7 @@ export class Game {
       onExit: (hour) => { if (!this.mp.on) this.clock = hour; this.rig.snap(this.player); },
       setHour: (h) => { if (!this.mp.on) this.clock = h; },
       getHour: () => this.clock,
-      onCapture: (img) => { this._toAlbum(img, 'Photo mode'); this.ui.toast('📷 Saved: full size to your downloads, a copy in the album', 3200); },
+      onCapture: (img) => { this._toAlbum(img, 'Photo mode'); this.ui.toast('Saved: full size to your downloads, a copy in the album', 3200); },
       toast: (m) => this.ui.toast(m, 1200),
       clean: () => this.jobs.hideMarkers(),
     });
@@ -484,7 +485,7 @@ export class Game {
     };
     this.radio = new Radio({
       audio: this.audio,
-      setLine: (t, urgent, action) => this.ui.setRadio(t, urgent, action),
+      setLine: (t, urgent) => this.ui.setRadio(t, urgent),
       placeName: (x, z) => { const st = this.jobs.nearStand(x, z, 160); return st ? st.name : null; },
       lionClue: (x, z) => this.lions.clue(x, z),
     });
@@ -593,13 +594,13 @@ export class Game {
 
   spawn() {
     const s = findStart();
-    // each Venice hides its own lions, round where it starts
+    // each world hides its own lions, round where it starts
     if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this._lionStart = [s.x, s.z]; this.lions.setup(s.x, s.z); this._lionsKeepClear(); this._tiersHad = this._lionTiers();
       this.deepSubs.clear();
       this._lanternEarned();
       // (a figurehead worn without the lions for it comes off)
       const lost = this._figureheadEarned();
-      if (lost) { this._repaint(); this.ui.toast(`🦁 Off the bow: ${lost}: your lions don’t earn it${/silver/.test(lost) ? ` (it takes ${SILVER_FIGURE} worlds’ silver lions)` : ''}`, 6000); }
+      if (lost) { this._repaint(); this.ui.toast(`Off the bow: ${lost}: your lions don’t earn it${/silver/.test(lost) ? ` (it takes ${SILVER_FIGURE} worlds’ silver lions)` : ''}`, 6000); }
     }
     // (behind the title the boat cruises the canals; you start at the Lion Quay)
     this._setDown((this.started && this.lions.quay.berth(this.player.spec.length)) || s);
@@ -776,7 +777,7 @@ export class Game {
       setTimeout(() => {
         if (run.boat !== this.player.type) this.setBoat(run.boat);
         this.startTrial(run.course.type, run);
-        this.ui.toast(`👻 Challenge: beat ${fmtTime(run.time)} on this course`, 4000);
+        this.ui.toast(`Challenge: beat ${fmtTime(run.time)} on this course`, 4000);
       }, 400);
     }
   }
@@ -796,7 +797,7 @@ export class Game {
     if (!c) return;
     const run = this.ghosts.bestFor(c.id) || c.run;
     const url = `${location.origin}${location.pathname}?ghost=${encodeChallenge(run)}#${seedToHex(getSeed())}`;
-    const done = () => this.ui.toast('🔗 Challenge link copied: send it to a friend', 3000);
+    const done = () => this.ui.toast('Challenge link copied: send it to a friend', 3000);
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => window.prompt('Copy this link:', url));
     else window.prompt('Copy this link:', url);
   }
@@ -806,140 +807,6 @@ export class Game {
     if (!this.started && !this.audio.ctx) return;
     if ((settings.musicStyle || 'adaptive') === 'adaptive') { this.music.stop(); this.score.start(); }
     else { this.score.stop(); this.music.start(); }
-  }
-
-  // ---- the daily challenge ----
-  _renderDaily() {
-    const key = this._dailyKey || dayKey();
-    const f = this.daily.friend.key === key ? this.daily.friend : {};
-    this.ui.renderDaily({
-      key, today: key === dayKey(), pretty: prettyDay(key), boat: PLAYER_BOATS[dailyBoat(key)].name,
-      streak: this.daily.streak, playedToday: this.daily.playedToday, best: this.daily.best(key),
-      friend: Object.fromEntries(Object.entries(f).filter(([k]) => DAILY_EVENTS[k])),
-    });
-    this._loadBoard(key);
-  }
-
-  /** the shared board for the day, into the daily panel */
-  async _loadBoard(key) {
-    this.ui.renderDailyBoards(null);
-    const b = await Leaderboard.board(key);
-    if ((this._dailyKey || dayKey()) === key) this.ui.renderDailyBoards(b, settings.nick || 'Gondolier');
-  }
-
-  /** race someone's daily time trial from the board */
-  async raceDailyGhost(id) {
-    const key = this._dailyKey || dayKey();
-    const g = await Leaderboard.ghost(key, id);
-    if (!g) return this.ui.toast('That ghost has gone (or the board is offline)');
-    this.startDaily('sprint', key, g.run);
-    if (this.ghosts.ghost) this.ui.toast(`👻 Racing ${g.name}'s ${fmtTime(g.run.time)}`, 3000);
-  }
-
-  /** event: 'sprint' (the time trial) or 'delivery'; key: the day */
-  startDaily(event, key = dayKey(), ghost = null) {
-    if (!this.started || !DAILY_EVENTS[event]) return;
-    this.ui.closeMenu();
-    this.ui.hideResult();
-    this.attractions.stop('teleport');
-    this.trials.cancel(null);
-    this.deliveries.cancel(null);
-    this.jobs.cancelTaxi(null, this.player);
-    this.pursuit.end(null);
-    this.fishing.cancel(null);
-    this.festival.stop();
-    this.ghosts.stop();
-    this.input.resetLever();
-    // the day's Venice, from the start everyone gets, in the day's boat
-    const seed = dailySeed(key);
-    if (seed !== getSeed()) this.regenerate(seed);
-    else this.spawn();
-    if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
-    const boat = dailyBoat(key);
-    if (this.player.type !== boat) this.setBoat(boat);
-    this.player.vx = this.player.vz = 0;
-    this._fpsGrace = 5;
-    this.dailyRun = { key, event };
-    if (event === 'sprint') {
-      this.startTrial('sprint', ghost, seededRandom(seed ^ 0x5eed));
-      if (!this.trials.active) { this.dailyRun = null; return; }
-      this.ui.toast(`Daily time trial: ${prettyDay(key)}`, 2500);
-      return;
-    }
-    // the delivery: crates aboard at the start, to the same quay for everyone
-    const p = this.player, rnd = seededRandom(seed ^ 0xde11);
-    const need = p.beam * 0.5 + 1.8, cands = [];
-    this.jobs._around(p.x, p.z, 10, (c) => {
-      for (const st of c.stands) {
-        if ((st.hw ?? 99) < need) continue;
-        const d = Math.hypot(st.water[0] - p.x, st.water[1] - p.z);
-        if (d > 350 && d < 700) cands.push([d, st]);
-      }
-    });
-    if (!cands.length) { this.dailyRun = null; return this.ui.toast('No delivery today in this world, sorry'); }
-    cands.sort((a, b) => (a[1].id < b[1].id ? -1 : 1));
-    const [dist, dest] = cands[Math.floor(rnd() * cands.length)];
-    this.deliveries.startFixed(p, dest, dist, { daily: true });
-    this.audio.chime(2);
-    this.ui.toast(`Daily delivery: crates for ${dest.name}, ${Math.round(dist)} m away. The clock's running, and every knock costs ${KNOCK_S} s`, 4200);
-  }
-
-  _dailyDone(event, score) {
-    const run = this.dailyRun;
-    this.dailyRun = null;
-    if (!run) return;
-    const r = this.daily.record(run.key, event, score);
-    const vs = r.friend ? (r.beatFriend ? ` · beat your friend's ${fmtTime(r.friend)}!` : ` · your friend's ${fmtTime(r.friend)} still stands`) : '';
-    setTimeout(() => this.ui.toast(`Daily ${DAILY_EVENTS[event].toLowerCase()}: ${fmtTime(score)}${r.improved ? ' (your best today)' : ` (best ${fmtTime(r.best)})`} · ${r.streak}-day streak${vs}`, 5500), 600);
-    // up on the shared board (the sprint with its ghost, so others can race it)
-    if (r.improved) {
-      const ghost = event === 'sprint' && this._lastCourse ? encodeChallenge(this._lastCourse.run) : null;
-      Leaderboard.submit(run.key, event, score, ghost).then((res) => {
-        if (res && res.rank) setTimeout(() => this.ui.toast(`${res.rank === 1 ? 'Top of the board' : `#${res.rank} of ${res.of}`} on the day's ${DAILY_EVENTS[event].toLowerCase()} board`, 3500), 6500);
-      });
-    }
-  }
-
-  copyDailyLink() {
-    const key = this._dailyKey || dayKey();
-    const beat = encodeBeat(this.daily.best(key));
-    const url = `${location.origin}${location.pathname}?daily=${key}${beat ? `&beat=${beat}` : ''}#${seedToHex(dailySeed(key))}`;
-    const done = () => this.ui.toast('🔗 Daily result link copied: send it to a friend', 3000);
-    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => window.prompt('Copy this link:', url));
-    else window.prompt('Copy this link:', url);
-  }
-
-  // ---- auto quality: a level down while the frame rate stays low, back up when
-  // there's room again. Only for this visit: your own pick in Settings is kept.
-  _autoQuality(rawDt, paused) {
-    this._fpsGrace = Math.max(0, (this._fpsGrace || 0) - rawDt);
-    if (settings.autoQuality === false || paused || !this.started || document.hidden || this._fpsGrace > 0 || rawDt > 0.5) {
-      this._slowT = 0;
-      this._fastT = 0;
-      return;
-    }
-    this._fpsAvg = (this._fpsAvg || 60) + (1 / Math.max(1e-3, rawDt) - (this._fpsAvg || 60)) * Math.min(1, rawDt * 1.5);
-    this._slowT = this._fpsAvg < 42 ? (this._slowT || 0) + rawDt : Math.max(0, (this._slowT || 0) - rawDt * 2);
-    this._fastT = this._fpsAvg > 56 ? (this._fastT || 0) + rawDt : 0;
-    const level = qualityLevel();
-    if (this._slowT > 8 && level > 0) {
-      session.qualityCap = level - 1;
-      this._applyAutoLevel(`Graphics eased to ${QUALITY_PRESETS[level - 1].name} for now to keep things smooth (Settings → Auto quality)`);
-    } else if (session.qualityCap != null && this._fastT > 25 && (this._autoUps || 0) < 2) {
-      // plenty of headroom: back up a level (twice at most a visit, so it can't see-saw)
-      this._autoUps = (this._autoUps || 0) + 1;
-      session.qualityCap = level + 1 >= settings.quality ? null : level + 1;
-      this._applyAutoLevel(`Graphics back up to ${preset().name}`);
-    }
-  }
-
-  _applyAutoLevel(msg) {
-    this.applyQuality();
-    this.ui.setSeg('m-quality', String(qualityLevel()));
-    this.ui.toast(msg, 4000);
-    this._slowT = this._fastT = 0;
-    this._fpsAvg = 60;
-    this._fpsGrace = 8;
   }
 
   /** no moored boat sits on a lion's boat or raft */
@@ -1122,41 +989,6 @@ export class Game {
     if (scene) scene.offer();
   }
 
-  setQuality(q) {
-    settings.quality = q;
-    settings.qualityPicked = true;
-    session.qualityCap = null; // your pick stands (auto quality may ease it again if it must)
-    this._autoUps = 0;
-    saveSettings();
-    this.applyQuality();
-    this.world.buildAllNow(this.player.x, this.player.z);
-    this._fpsGrace = 5;
-    this.ui.toast(`${preset().name} graphics`);
-  }
-
-  applyQuality() {
-    const p = preset();
-    const r = this.renderer;
-    r.setPixelRatio(p.pixelRatio);
-    const shadowsChanged = r.shadowMap.enabled !== p.shadows;
-    r.shadowMap.enabled = p.shadows;
-    this.atmosphere.setQuality(p);
-    const pr = r.getPixelRatio();
-    this.water.setQuality(p, window.innerWidth * pr, window.innerHeight * pr);
-    this.world.setQuality(p.detail, p.radius, p.shadows);
-    this.traffic.setMax(p.traffic);
-    WAKE_DETAIL.value = [0, 1, 1, 2][qualityLevel()];
-    // street-lamp light pools after dark (none on Low)
-    this.lampCount = p.reflections ? (p.shadowSize >= 2048 ? 12 : 6) : 0;
-    this.lamps.active = this.lampCount;
-    this.lamps.lights.forEach((l, i) => { l.visible = i < this.lampCount; });
-    this.water.setReflect(settings.reflect ?? 0.5);
-    this.ui?.setReflectEnabled(p.reflections);
-    this._walkers = p.walkers; // thinned out by rain and night (see _timeOfDay)
-    this.pedestrians.setMax(p.walkers);
-    if (shadowsChanged) this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
-  }
-
   _applyVolumes() {
     this.audio.vol.master = settings.master;
     this.audio.vol.engine = settings.engine;
@@ -1165,114 +997,6 @@ export class Game {
     this.audio.applyVolumes();
     this.music.apply();
     this.score.apply();
-  }
-
-  resize() {
-    const w = window.innerWidth, h = window.innerHeight;
-    this.renderer.setSize(w, h);
-    if (this.photo) this.photo.resize(w, h);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-    const pr = this.renderer.getPixelRatio();
-    this.water.resize(w * pr, h * pr, preset());
-    this.spray.setViewport(h * pr, this.camera.fov);
-  }
-
-  setTimeMode(m, silent = false) {
-    settings.timeMode = m;
-    if (PRESET_HOURS[m] !== undefined) this.clock = PRESET_HOURS[m];
-    if (m === 'custom') settings.hour = this.clock;
-    saveSettings();
-    this.ui.setTime(m, this.clock);
-    if (!silent) this.ui.toast({ cycle: 'Time passes: day, dusk and night', day: 'Midday', golden: 'Golden hour', night: 'Night', custom: `Time stopped at ${fmtClock(this.clock)}` }[m] || '');
-  }
-
-  /** game hours per real second (0 when the time is stopped) */
-  _hourRate() {
-    return settings.timeMode === 'cycle' ? 24 / (60 * (settings.dayMinutes || 30)) : 0;
-  }
-
-  /** the hour a cinematic scene set at night wants here: 'own' while you play one, another player's scene's hour
-   *  when you're near it (NIGHT_NEAR), else null */
-  _sceneNight() {
-    if (this.scenes.some((s) => s.active && !s.watching && s.NIGHT != null)) return 'own';
-    for (const r of this.mp.others.values()) {
-      const S = r.fx && r.fx.scene;
-      if (S && S.active && S.NIGHT != null && S.near(NIGHT_NEAR)) return S.NIGHT;
-    }
-    return null;
-  }
-
-  // the clock, and everything that follows it: sky, light, lamps, nav lights
-  _timeOfDay(dt) {
-    // a cinematic scene set at night: yours holds the hour it set (whoever's world it is); another player's, near
-    // you, gives you its hour too, and your own back after. Otherwise: in someone else's world, their clock; or yours
-    const sc = this._sceneNight();
-    if (sc === 'own') { /* (the scene put the clock where it wants it, and puts it back after) */ } else if (sc != null) {
-      if (!this._skyHeld) this._skyHeld = { clock: this.clock, at: performance.now() };
-      this.clock = sc;
-    } else {
-      if (this._skyHeld) { // (theirs is over: your own clock again, as far on as it would have gone)
-        const away = (performance.now() - this._skyHeld.at) / 1000;
-        this.clock = (this._skyHeld.clock + away * this._hourRate()) % 24;
-        this._skyHeld = null;
-      }
-      const theirs = this.mp.skyClock(dt, this.clock);
-      if (theirs != null) this.clock = theirs;
-      else if (settings.timeMode === 'cycle') this.clock = (this.clock + (dt * 24) / (60 * (settings.dayMinutes || 30))) % 24;
-    }
-    const a = this.atmosphere;
-    a.setHour(this.clock);
-    // weather on top of the hour's light
-    const W = this.weather;
-    W.rate = this._hourRate();
-    const turned = W.update(dt, this.clock, this.camera);
-    W.apply(a);
-    if (turned && this.started) { this.ui.toast(turned); this.radio.weather(turned); }
-    if (W.bolt) this.audio.thunder(W.bolt.delay, W.bolt.close);
-    // the tide follows the moon, and storms pile water on top
-    if (!this._tideInit) { this._tideInit = true; this.tide.snap(this.clock, W.lv); }
-    const tev = this.tide.update(dt, this.clock, W.lv);
-    if (tev && this.started) this.ui.toast(tev === 'alta' ? '🌊 Acqua alta! The water is over the fondamenta, and the low bridges are too low for tall boats' : 'The acqua alta is going down', 4000);
-    if (this.ui.menuOpen) this.ui.setTideLabel(this.tide.label());
-    this.world.fleet.setTide(TIDE.h);
-    this.world.setTide(TIDE.h);
-    this.spray.points.position.y = TIDE.h;
-    this.audio.setRain(W.lv.rain);
-    this._crowdT = (this._crowdT || 0) - dt;
-    if (this._crowdT <= 0 && this._walkers !== undefined) {
-      this._crowdT = 2;
-      // the city's day: who is out on the water, and how many people on the quays
-      const ph = cityPhase(this.clock);
-      if (ph !== this._phase) {
-        const first = !this._phase;
-        this._phase = ph;
-        this.traffic.setSchedule(ph);
-        if (!first && this.started && this.radio && settings.radio !== false) this.radio.say(`City desk: ${ph.line}.`);
-        const el = document.getElementById('m-city');
-        if (el) el.textContent = ph.line;
-      }
-      this.pedestrians.setMax(Math.round(this._walkers * (1 - 0.75 * W.lv.rain) * ph.people * (TIDE.h > 0.85 ? 0.45 : 1)));
-    }
-    const n = a.night;
-    this.renderer.toneMappingExposure = a.exposure;
-    this.world.setNight(n);
-    this.world.city.sky(a.hemi.color, this.scene.fog.color); // (in the windows)
-    this.lions.setNight(n);
-    this.water.setNight(n);
-    setLampNight(n);
-    FOAM_LIGHT.value = 1 - 0.72 * n; // white wake and spray would glow in the dark
-    const on = (this._navOn = setNavNight(n));
-    this.player.setNight(on);
-    this.traffic.setNight(on);
-    this._lampT = (this._lampT || 0) - dt;
-    if (this._lampT <= 0) {
-      this._lampT = 0.4;
-      this._lampList = [];
-      if (n > 0.2) this.world.near(this.player.x, this.player.z, 2, (d) => { for (const l of d.lampsW || []) this._lampList.push(l); });
-    }
-    this.lamps.update(dt, this.player, this._lampList, this.lampCount ? n : 0);
-    if (this.ui.menuOpen) this.ui.setClock(this.clock);
   }
 
   // One fixed step of the water world: who is steering what, then everything
@@ -1632,7 +1356,7 @@ export class Game {
         // the first time it gets properly dark, a word about the searchlight
         if (night > 0.6 && !this._lightHinted && this.started && !this.searchlight.on) {
           this._lightHinted = true;
-          this.ui.toast(`🔦 It's dark: ${keyName(keyFor('searchlight'))} switches on your searchlight`, 4000);
+          this.ui.toast(`It's dark: ${keyName(keyFor('searchlight'))} switches on your searchlight`, 4000);
         }
       }
       if (this.started) {
@@ -1841,4 +1565,4 @@ export class Game {
   }
 }
 
-Object.assign(Game.prototype, mapMethods, actionsMethods, boatsMethods, travelMethods, lionsMethods, hudMethods);
+Object.assign(Game.prototype, mapMethods, actionsMethods, boatsMethods, travelMethods, lionsMethods, hudMethods, skyMethods, dailyMethods, qualityMethods);

@@ -1,4 +1,4 @@
-// The daily challenge: one Venice per calendar day (its seed comes from the
+// The daily challenge: one world per calendar day (its seed comes from the
 // date), the same boat for everyone, and two events on it: a time trial along
 // a fixed course and a delivery run to a fixed quay. Best results and a streak
 // of days played are kept on this device; a result link lets a friend race

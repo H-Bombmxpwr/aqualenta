@@ -68,7 +68,7 @@ export class Deliveries {
     this.job = { dest, dist, crates: n, pay: Math.round(n * (5 + dist / 45)), broken: 0, t: 0, par };
     this.cool.set(dock.id, 90);
     this.audio.chime(2);
-    this.ui.toast(`📦 ${n} crate${n > 1 ? 's' : ''} aboard for ${dest.name} (€${this.job.pay}). Mind the walls: knocks break the goods`, 3800);
+    this.ui.toast(`${n} crate${n > 1 ? 's' : ''} aboard for ${dest.name} (€${this.job.pay}). Mind the walls: knocks break the goods`, 3800);
     this.ui.jobShow();
   }
 
@@ -117,7 +117,7 @@ export class Deliveries {
       j.broken = Math.min(j.crates, j.broken + KNOCK * j.crates);
       if (!j.daily && j.broken >= j.crates - 1e-6) {
         // nothing left worth delivering: the job's off
-        this.cancel('💥 Every crate is smashed: the delivery is off. Pick up another at a loading dock');
+        this.cancel('Every crate is smashed: the delivery is off. Pick up another at a loading dock');
         return;
       }
       this.ui.toast(`Crash! Some of the goods are broken (−${Math.round(KNOCK * 100)}%)`, 1500);

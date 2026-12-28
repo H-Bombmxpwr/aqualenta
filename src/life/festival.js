@@ -58,7 +58,7 @@ export class Festival {
     this._showBarge();
     this._procession();
     if (this.h.onStart) this.h.onStart();
-    this.h.ui.toast(why || '🎆 Festa tonight! Fireworks from the barge out on the water, and a lantern procession nearby: fall in behind it', 5000);
+    this.h.ui.toast(why || 'Festa tonight! Fireworks from the barge out on the water, and a lantern procession nearby: fall in behind it', 5000);
   }
 
   // Where the barge moors: open water with room round it (best a couple of

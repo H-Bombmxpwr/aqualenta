@@ -124,8 +124,8 @@ export class Fishing {
     if (eur) this.h.jobs.earn(eur);
     this.h.audio.chime(3);
     this._end(f.id === 'boot'
-      ? '🥾 An old boot. Into the bin with it.'
-      : `🐟 ${f.name}, ${kg} kg${record ? ' (your biggest!)' : ''}. Sold at the market: +€${eur}`);
+      ? 'An old boot. Into the bin with it.'
+      : `${f.name}, ${kg} kg${record ? ' (your biggest!)' : ''}. Sold at the market: +€${eur}`);
   }
 
   cancel(why) {

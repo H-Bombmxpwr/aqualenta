@@ -136,7 +136,7 @@ export const PLAYER_BOATS = {
     engineSound: { pitch: 0.35, tone: 0.3, gain: 2.4, rumble: 1 },
     pitchHz: 0.22, rollHz: 0.28, damp: 0.6, trim: 0.15, bank: 0.2,
     openWaterOnly: true,
-  },  // ---- Venice's working boats ----
+  },  // ---- The working boats ----
   taxi: {
     name: 'Water taxi',
     blurb: 'varnished mahogany limousine: smooth, quick and steady',

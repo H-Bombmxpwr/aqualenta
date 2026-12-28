@@ -154,7 +154,7 @@ function flagTexture(kind) {
     g.fillRect(44, 29, 40, 4);
     lionGlyph(g, 64, 52, 0.7);
   } else {
-    // the banner of St Mark: crimson with a golden winged lion, and tails
+    // the winged lion's banner: crimson with a golden winged lion, and tails
     const gold = kind === 'lion';
     g.fillStyle = gold ? '#d4af37' : '#a3161f';
     g.fillRect(0, 0, 96, 80);

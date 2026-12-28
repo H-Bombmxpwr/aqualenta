@@ -87,7 +87,7 @@ On a touch screen the game lays its controls out for two thumbs, and works uprig
 roomier):
 - **Bottom left: the stick.** Put your thumb down anywhere in the lower left and drag: sideways steers, up and down
   drives. A faint ring shows where it is until you've used it.
-- **Bottom right: your right thumb's buttons.** *Boost* in the corner, the boat's *quirk* above it (it glows when
+- **Bottom right: your right thumb's buttons.** *Boost* in the corner, the boat's *own move* above it (it glows when
   there's something to do with it, such as a hop or a take-off) and the *searchlight* above that. Beside them, a
   *throttle lever* that stays where you leave it: once you've touched it the stick only steers, and a double tap
   sets it back to neutral. The gondola swaps the lever for a big *Row* button.
@@ -97,7 +97,7 @@ roomier):
   the camera and the autopilot.
 - **Top right:** the minimap, your coordinates and where you are, with your lions and money beside it.
 
-The buttons react the moment your finger lands, so you can tap the quirk or boost while your other thumb keeps
+The buttons react the moment your finger lands, so you can tap the move or boost while your other thumb keeps
 steering. Drag anywhere in the open middle or right of the screen to look around. Panels open full screen.
 
 Graphics start on the *Low* preset on phones. *Auto quality* also eases the detail down if the frame rate drops.
