@@ -9,7 +9,8 @@ const FLAT = 0.9995; // two triangles facing this nearly the same way (cos) are 
 /**
  * @param b the MeshBuilder
  * @param o { uv: keep its uvs, footings: draw what stands in the water down to the seabed }
- * @returns { attrs: { name: [array, itemSize, normalized] }, index, sphere: [x, y, z, r], moved: old vertex -> new }
+ * @returns { attrs: { name: [array, itemSize, normalized] }, index, main: how much of the index comes before the small trim,
+ *   sphere: [x, y, z, r], box: [x0, y0, z0, x1, y1, z1], moved: old vertex -> new (as long as none of it is trim) }
  *
  * Colours are 16 bits a channel (8 would band in the shadows: they're in linear light), and colours and normals come in
  * fours, the last one spare: graphics cards read three odd bytes slowly, and Direct3D (Windows) not at all.
@@ -34,12 +35,12 @@ export function pack(b, { uv = false, footings = false } = {}) {
       && (!uvs || (U[i * 2] === U[j * 2] && U[i * 2 + 1] === U[j * 2 + 1]));
   };
   const N = [0, 0, 0], M = [0, 0, 0];
-  for (let v = 0; v < nv; v += 3) {
+  const run = (from, to) => { for (let v = from; v < to; v += 3) {
     moved[v / 3] = n;
     if (!facing(P, v, N)) continue; // (no area: nothing to draw)
     const w = v + 3;
     // a quad's two triangles come one after the other: a b c, a c d (or a c b, a d c, turned the other way)
-    const way = w < nv && same(v, w) ? (same(v + 2, w + 1) ? 1 : same(v + 1, w + 2) ? 2 : 0) : 0;
+    const way = w < to && same(v, w) ? (same(v + 2, w + 1) ? 1 : same(v + 1, w + 2) ? 2 : 0) : 0;
     if (way && facing(P, w, M) && N[0] * M[0] + N[1] * M[1] + N[2] * M[2] > FLAT) {
       const l = Math.hypot(N[0] + M[0], N[1] + M[1], N[2] + M[2]), x = (N[0] + M[0]) / l, y = (N[1] + M[1]) / l, z = (N[2] + M[2]) / l;
       const a = put(v, x, y, z), c = put(v + 1, x, y, z), d = put(v + 2, x, y, z);
@@ -49,11 +50,17 @@ export function pack(b, { uv = false, footings = false } = {}) {
       index[ni++] = a; index[ni++] = way === 1 ? d : e; index[ni++] = way === 1 ? e : c;
       v = w;
     } else for (let k = 0; k < 3; k++) index[ni++] = put(v + k, N[0], N[1], N[2]);
-  }
+  } };
+  // everything but the small trim first, then the trim, so that a picture can stop before it
+  let from = 0;
+  for (const [a, z] of b.trims || []) { run(from, a); from = z; }
+  run(from, nv);
+  const main = ni;
+  for (const [a, z] of b.trims || []) run(a, z);
   moved[nv / 3] = n;
   const attrs = { position: [pos.slice(0, n * 3), 3, false], color: [color.slice(0, n * 4), 4, true], normal: [normal.slice(0, n * 4), 4, true] };
   if (uvs) attrs.uv = [uvs.slice(0, n * 2), 2, false];
-  return { attrs, index: n < 65536 ? Uint16Array.from(index.subarray(0, ni)) : index.slice(0, ni), sphere: ball(attrs.position[0]), moved: (v) => moved[v / 3] };
+  return { attrs, index: n < 65536 ? Uint16Array.from(index.subarray(0, ni)) : index.slice(0, ni), main, ...bounds(attrs.position[0]), moved: (v) => moved[v / 3] };
 }
 
 /** the way the triangle at corner v faces, into out; false if it has no area */
@@ -66,12 +73,12 @@ function facing(P, v, out) {
   return true;
 }
 
-/** a ball round all the points: [x, y, z, r] */
-function ball(p) {
+/** a ball round all the points, [x, y, z, r], and the box round them, [x0, y0, z0, x1, y1, z1] */
+function bounds(p) {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < p.length; i++) { const k = i % 3; if (p[i] < lo[k]) lo[k] = p[i]; if (p[i] > hi[k]) hi[k] = p[i]; }
   const x = (lo[0] + hi[0]) / 2, y = (lo[1] + hi[1]) / 2, z = (lo[2] + hi[2]) / 2;
   let r = 0;
   for (let i = 0; i < p.length; i += 3) r = Math.max(r, (p[i] - x) ** 2 + (p[i + 1] - y) ** 2 + (p[i + 2] - z) ** 2);
-  return [x, y, z, Math.sqrt(r)];
+  return { sphere: [x, y, z, Math.sqrt(r)], box: [...lo, ...hi] };
 }

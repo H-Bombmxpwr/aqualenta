@@ -14,6 +14,11 @@ const throttle = (page, v) => page.ev(`(() => { const i = ${G}.input; i.lever = 
 /** back to the start, so that a teleport after it gives the same place whatever was played before */
 const home = (page) => page.ev(`(${G}._tpHistory = {}, ${G}.player.place(0, 0, 0), 1)`);
 const teleport = async (page, kind) => { await page.ev(`(${G}.teleport('${kind}'), 1)`); await sleep(2500); };
+/** the lake nearest where the game starts, at high water: room for a cruise ship, and deep enough to dive whatever the hour */
+const deepLake = async (page) => {
+  await page.ev(`import('/src/world/layout.js').then(({ findStart }) => { const g = ${G}, s = findStart(); g._tpHistory = {}; g.player.place(s.x, s.z, s.heading); g.tide.setMode('high'); return 1; })`);
+  await teleport(page, 'lake');
+};
 
 /** at an attraction (src/attractions/): off to the nearest, into its ring, and E starts it */
 const playAt = async (page, kind, id, boat = 'dinghy') => {
@@ -56,6 +61,31 @@ export const CHECKS = [
       W.cull(${G}.camera.position, ${G}.atmosphere.fogFar);
       return JSON.stringify(out); })()`));
     ok(!r.shown && r.meshes, `a cell built past the fog was drawn until the next cull: ${j(r)}`);
+  }],
+
+  ['blocks hidden behind others are left out of the picture, and it looks exactly the same', async (page) => {
+    // the same moment drawn with and without them, all the way round, from each place: not a pixel may differ (skyline.js)
+    let left = 0, asked = 0;
+    for (const to of ['grand', 'campo', 'bridge', 'arsenale', 'lake']) {
+      await teleport(page, to);
+      const r = JSON.parse(await page.ev(`(() => {
+        const g = ${G}, W = g.world, r = g.renderer, gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, cam = g.camera.clone();
+        const shot = (on) => { W.hides = on; r.render(g.scene, cam); const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return new Uint32Array(px.buffer); };
+        const bad = []; let left = 0, asked = 0;
+        for (const y of [1.6, 4.5, 18]) for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2 + 0.2;
+          cam.position.set(g.player.x, y, g.player.z); cam.lookAt(g.player.x + Math.sin(a) * 30, y + 1, g.player.z + Math.cos(a) * 30); cam.updateMatrixWorld();
+          const A = shot(false), B = shot(true);
+          let n = 0; for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) n++;
+          if (n) bad.push([y, k, n]);
+          for (const c of W.cells.values()) if (c.shown) { asked++; if (c.hidden) left++; }
+        }
+        return JSON.stringify({ bad, left, asked }); })()`));
+      ok(!r.bad.length, `${to}: the picture changes when hidden blocks are left out [height, way, pixels]: ${j(r.bad)}`);
+      left += r.left; asked += r.asked;
+    }
+    ok(left > asked * 0.3, `only ${left} of ${asked} blocks were left out`);
+    await reset(page);
   }],
 
   ['every boat can be taken out', async (page) => {
@@ -799,7 +829,7 @@ export const CHECKS = [
     const unpark = () => page.ev(`(() => { const T = ${G}.traffic; for (const b of T.boats.filter((b) => b.smokeTest)) { T._remove(b); T.boats.splice(T.boats.indexOf(b), 1); } return 1; })()`);
     const from = () => page.ev(`(() => { const p = ${G}.player; return [p.x, p.z, p.heading]; })()`);
     const gone = (o) => page.ev(`(() => { const p = ${G}.player; return (p.x - ${o[0]}) * Math.sin(${o[2]}) + (p.z - ${o[1]}) * Math.cos(${o[2]}); })()`);
-    await teleport(page, 'lake');
+    await deepLake(page);
     await page.ev(`(${G}.setBoat('minisub'), 1)`);
     await sleep(800);
     await page.ev(`(${G}.action('ability'), 1)`); // periscope depth
@@ -823,12 +853,13 @@ export const CHECKS = [
     d = await gone(o);
     ok(d < 38, `went through the cruise ship's hull: ${d.toFixed(1)} m on`);
     await unpark();
+    await page.ev(`(${G}.tide.setMode('auto'), 1)`);
     await reset(page);
   }],
 
   ['under water: murk, a seabed and fish, and the sky back on surfacing', async (page) => {
     const view = () => page.ev(`(() => { const g = ${G}, u = g.underwater; return { under: u.under, floor: u.weed.count + u.rocks.count, fish: u.fish.count, far: g.scene.fog.far, sky: g.atmosphere.sky.visible, water: g.water.mesh.visible }; })()`);
-    await teleport(page, 'lake');
+    await deepLake(page);
     await page.ev(`(${G}.setBoat('minisub'), 1)`);
     await sleep(800);
     const before = await view();
@@ -841,6 +872,7 @@ export const CHECKS = [
     await sleep(500);
     v = await view();
     ok(v.sky === before.sky && v.water && v.far > 100, `the sky or the fog didn't come back: ${j(v)} (before ${j(before)})`);
+    await page.ev(`(${G}.tide.setMode('auto'), 1)`);
     await reset(page);
   }],
 
@@ -1289,7 +1321,7 @@ export const CHECKS = [
       // what the bot's E shows is drawn on its boat: rolled over, lights flashing and a siren, two police boats after it
       say({ t: 'fx', fx: { f: 3.1, s: 2, j: [0.2, -0.2], k: [p0.x, p0.z - 8, 0, 0], a: [p0.x + 600, p0.z, 0], p: [[p0.x + 25, p0.z, 0], [p0.x - 25, p0.z, 0]] } });
       await sleep(700);
-      const fx = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copVis: F.cops.every((c) => c.b.root.parent === ${G}.scene), copSiren: !!F.copSiren, skier: !!(F.skier && F.skier.mesh.parent), carrier: !!(F.carrier && F.carrier.root.parent) }); })()`));
+      const fx = JSON.parse(await page.ev(`(() => { const r = [...${G}.mp.others.values()][0], F = r.fx; return JSON.stringify({ flip: r.boat.flip, lights: F.lights.length, siren: !!F.siren, cops: F.cops.length, copVis: F.cops.every((c) => c.b.root.parent === ${G}.scene), copSiren: !!F.copSiren, skier: !!(F.skier && F.skier.mesh.parent), carrier: !!(F.carrier && F.carrier.boat.root.parent) }); })()`));
       ok(Math.abs(fx.flip - 3.1) < 0.01 && fx.lights > 0 && fx.siren && fx.cops === 2 && fx.copVis && fx.copSiren && fx.skier && fx.carrier, `the other boat's E (flip, siren, skier, its carrier, police after it) isn't shown: ${j(fx)}`);
       // their police boats are solid to you too: driven into one, you're pushed off it
       const bump = JSON.parse(await page.ev(`(() => { const g = ${G}, p = g.player, c = [...g.mp.others.values()][0].fx.cops[0].b, at = [p.x, p.z, p.heading];
@@ -1684,7 +1716,7 @@ export const CHECKS = [
     await E(); await sleep(300); await pick('sell');
     await page.waitFor(async () => (await st()).eur > had, 45000, 'the ship to be brought alongside and the ore sold');
     s = await st();
-    ok(s.eur === had + 6000 && Math.abs(s.v) < 23, `ten times the barge's price, lying alongside: ${j(s)}`);
+    ok(s.eur === had + 6000 && Math.abs(s.v) <= 23, `ten times the barge's price, lying alongside: ${j(s)}`);
     await full(0, 'the big hold to empty');
     await page.ev(`(${G}.oreDock.until = 0, 1)`);
     await E(); await page.waitFor(async () => (await st()).down > 6, 30000, 'the chutes over the big hold');

@@ -16,7 +16,8 @@
     "smoke": "node tests/smoke/run.mjs",
     "check": "npm run lint && npm test && npm run build && npm run smoke",
     "lint": "eslint .",
-    "shots": "node tests/smoke/shots.mjs"
+    "shots": "node tests/smoke/shots.mjs",
+    "perf": "node tests/smoke/perf.mjs"
   },
   "dependencies": {
     "nipplejs": "^1.0.4",

@@ -22,7 +22,7 @@ import { taxiSign, fruitStand, placePoles } from './cell/props.js';
 
 /**
  * One cell worked out in full, its geometry as plain arrays ready for the GPU:
- * { data: its gameplay data, parts: [{ key, attrs: { name: [array, itemSize, normalized] }, index, sphere: [x, y, z, r] }] }.
+ * { data: its gameplay data, parts: [{ key, attrs: { name: [array, itemSize, normalized] }, index, main, sphere, box }] } (cell/pack.js).
  * It touches nothing on the page, so the same code runs there and in the worker (cellWorker.js).
  */
 export function cellParts(ci, cj, detail, paint = null) {
@@ -34,7 +34,7 @@ export function cellParts(ci, cj, detail, paint = null) {
     if (!b || b.empty) continue;
     // (the footings: what stands in the water reaches the seabed)
     const walls = key === 'facade', moves = key === 'cloth' || key === 'afloat';
-    const { attrs, index, sphere, moved } = pack(b, { uv: walls || moves, footings: walls || key === 'plain' });
+    const { attrs, index, main, sphere, box, moved } = pack(b, { uv: walls || moves, footings: walls || key === 'plain' });
     if (walls) for (const f of data.fronts) { f.skin = moved(f.skin); f.skinEnd = moved(f.skinEnd); }
     if (moves) {
       // the washing's phase and hang, and what holds a pontoon fast, were put in the uvs (see emptyCell)
@@ -42,7 +42,7 @@ export function cellParts(ci, cj, detail, paint = null) {
       delete attrs.uv;
       if (key === 'cloth') { attrs.aPh = [of(0), 1]; attrs.aHang = [of(1), 1]; } else attrs.aHeld = [of(1), 1];
     }
-    parts.push({ key, attrs, index, sphere });
+    parts.push({ key, attrs, index, main, sphere, box });
   }
   return { data, parts };
 }
@@ -53,6 +53,7 @@ const emptyCell = (paint) => ({
   cloth: new MeshBuilder(), // washing hung out to dry: sways in the wind (uv.y = how far below the line)
   afloat: new MeshBuilder(), // what floats on the tide: the docks' pontoons (uv.y = 1 where held fast instead)
   paint, fronts: [], // the coats of paint you've given its houses, and the houses you could (attractions/housePaint.js)
+  walls: [], // its houses' outer walls, for what they hide (skyline.js)
   walkPaths: [], pigeonSpots: [], moored: [], obstacles: [], bridges: [], lights: [], lamps: [], cafes: [], parking: [], loaders: [], piers: [],
   navLights: [], // channel markers that light up after dark and in fog: { g, y, kind: 'red'|'green'|'amber' }
 });

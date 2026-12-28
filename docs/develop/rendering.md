@@ -109,6 +109,20 @@ Pixel ratio is capped per preset as well. **Auto quality** (`Game._autoQuality`)
 stays under about 42 fps it steps down a preset for the visit, and steps back up when there's room. The saved
 preset isn't touched.
 
+### Drawing only what shows
+
+Down on a canal, the houses beside you hide most of the city. `world/skyline.js` works out which blocks: it draws the
+walls of the nearer houses into a skyline all the way round the camera, and any block that stays wholly below the
+skyline in front of it is left out of the view and of the water's mirror. It is asked again for every picture, from
+that picture's own camera, and always errs towards drawing, so nothing pops in. At the start of a voyage about nine
+blocks in ten are hidden.
+
+- **Only city blocks** are ever left out: never a boat, a player or anyone on a quay.
+- **Shadows** still come from every block, as a hidden tower can shade the canal. Small trim (sills, flower boxes, ivy
+  leaves: whatever is built inside `MeshBuilder.trim`) throws none, and is left out of far reflections.
+- **Checks:** `tests/unit/skyline.test.mjs` traces lines of sight through the real city, and a smoke check draws the
+  same moment with and without the hidden blocks and compares every pixel. `npm run perf` prints what a frame costs.
+
 Some habits keep it fast:
 - **No per-frame allocation in hot loops.** Reuse vectors (`_v`, `_q`) and arrays.
 - **Build off the page.** A worker builds the cells ({doc}`world-generation`). Heavy planning (a region's layout, a

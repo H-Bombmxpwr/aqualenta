@@ -151,6 +151,7 @@ export class Game {
     this.tide = new Tide();
     this.tide.setMode(settings.tide || 'auto');
     this.world = new World(this.scene, this.renderer);
+    this.world.mirror = () => this.water.mesh?.getRenderTarget?.();
     this.farLod = new FarLod(this.scene);
     this.boatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     if (!PLAYER_BOATS[settings.boat]) settings.boat = 'dinghy';

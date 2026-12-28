@@ -2,8 +2,9 @@
 // and what's on that (funnel chimneys, wooden terraces, roof gardens). Used for the city's blocks, the islands'
 // villages and the regions' towns.
 import { rngFrom } from '../../core/rng.js';
-import { SLAB_TOP } from '../layout.js';
+import { SLAB_TOP, toWorld } from '../layout.js';
 import { col, shade, mix } from '../meshbuilder.js';
+import { houseWalls } from '../skyline.js';
 import { rowV } from '../textures.js';
 import * as CD from '../cityDetail.js';
 import { flatRoof, merlons, balustradeRoof, pyramidRoof } from '../roofs.js';
@@ -46,7 +47,7 @@ export function building(out, _rng, c, nf, o) {
     wall(facade, A, B, mx, mz, len, bays, isFront, tint, o, shut);
     if (isFront && o.paintable) {
       out.fronts.push((front = { id: `${k0},${k1}`, a: A, b: B, n: nf, top, base: o.base, mid: SLAB_TOP + GROUND_H, bays, style: o.style, floors: o.floors, color: o.color, skin }));
-      if (coat) joinery(plain, A, B, nf, o, bays, coat);
+      if (coat) plain.trim(() => joinery(plain, A, B, nf, o, bays, coat));
     }
     const nl = Math.hypot(mx, mz) || 1;
     if (!shut && len > 3) {
@@ -59,9 +60,11 @@ export function building(out, _rng, c, nf, o) {
       const ox = (mx / nl) * 0.18, oz = (mz / nl) * 0.18;
       plain.quad([A[0] + ox, top - 0.35, A[1] + oz], [B[0] + ox, top - 0.35, B[1] + oz], [B[0] + ox, top, B[1] + oz], [A[0] + ox, top, A[1] + oz], CORNICE, [mx, 0, mz]);
     }
-    if (isFront && o.frontDetails && o.quality > 0) windowBoxes(plain, drng, A, B, nf, len, bays, o);
+    if (isFront && o.frontDetails && o.quality > 0) plain.trim(() => windowBoxes(plain, drng, A, B, nf, len, bays, o));
   }
   if (front) front.skinEnd = facade.pos.length / 3;
+  const at = c.map(([x, z]) => (facade.xf ? facade.xf([x, 0, z]) : [x, 0, z]));
+  houseWalls(out.walls, at.map(([x, , z]) => toWorld(x, z)), top + at[0][1], (e) => (o.against?.[e] || 0) >= o.floors);
 
   if (o.roof === 'crenel') {
     flatRoof(plain, c, top, shade(tint, 0.55));

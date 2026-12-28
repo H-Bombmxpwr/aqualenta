@@ -9,6 +9,7 @@ import { cellGameplay } from './cellGameplay.js';
 import { MooredFleet } from '../boats/moored.js';
 import { lampGlowMesh, trackLampGroup } from '../environment/nightLights.js';
 import { DockWorkers } from '../life/dockWorkers.js';
+import { Skyline } from './skyline.js';
 
 // cells further than this (in cells, ~72 m each) from the boat are built plainly:
 // no facade relief, window frames or balconies. You can't make those out that far
@@ -23,6 +24,10 @@ const LOD_KEEP = 1.3;
 const LEAD_T = 2.6, LEAD_MAX = 2.2 * 72;
 // a cell this much past the fog's far edge (m) is drawn as solid fog colour anyway: skip it
 const FOG_SLACK = 25;
+// above this (m) no block's hidden behind another's houses worth the asking
+const HIDE_UP = 60;
+// a block further than this (m) shows in the water's mirror without its sills and flower boxes: under a pixel there
+const MIRROR_TRIM = 80;
 // cells asked of the worker at once: enough that it's never left waiting for the page's next frame, few enough that a
 // turn's new cells don't wait behind a line of old ones
 const ASKED = 3;
@@ -59,6 +64,10 @@ export class World {
     this.workers = new DockWorkers(scene);
     // moored boats: pushable bodies drawn as instances (not baked into the cells)
     this.fleet = new MooredFleet(scene, this.mats.plain);
+    this.skyline = new Skyline();
+    this.hides = true; // leave out the blocks hidden behind others (off: to compare, tests/smoke/perf.mjs)
+    this.mirror = null; // () => the water's mirror picture (set by the game: environment/water.js)
+    this._drawOnlyWhatShows(scene, renderer);
   }
 
   // Rotating lighthouse beams: a long soft cone, or two back to back, plus a lamp glow.
@@ -304,8 +313,8 @@ export class World {
   _place(ci, cj, detail, { data, parts }, coat = this.repainted.get(`${ci},${cj}`) || 0) {
     const k = `${ci},${cj}`, old = this.cells.get(k);
     if (old) this._dispose(old);
-    const meshes = [];
-    for (const { key, attrs, index, sphere: [x, y, z, r] } of parts) {
+    const meshes = [], box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (const { key, attrs, index, main, sphere: [x, y, z, r], box: b } of parts) {
       const geo = new THREE.BufferGeometry();
       for (const [name, [array, size, normalized]] of Object.entries(attrs)) geo.setAttribute(name, new THREE.BufferAttribute(array, size, normalized));
       geo.setIndex(new THREE.BufferAttribute(index, 1));
@@ -314,8 +323,11 @@ export class World {
       m.castShadow = this.shadows && key !== 'glow';
       m.receiveShadow = this.shadows && key !== 'glow';
       m.matrixAutoUpdate = false;
+      m.userData.main = main;
       this.scene.add(m);
       meshes.push(m);
+      // (a little over: the washing swings and the pontoons ride the tide)
+      for (let i = 0; i < 3; i++) { box[i] = Math.min(box[i], b[i] - 1); box[i + 3] = Math.max(box[i + 3], b[i + 3] + 1); }
     }
     // world-space helpers for gameplay
     // obstacles with their masses, and the moored boats as live bodies
@@ -356,7 +368,7 @@ export class World {
     // painted lamplight, seen from afar after dark
     const lampGlow = lampGlowMesh(data.lampsW);
     if (lampGlow) { this.scene.add(lampGlow); trackLampGroup(lampGlow, true); }
-    const c = { ci, cj, meshes, beams, data, lampGlow, detail, coat, shown: true };
+    const c = { ci, cj, meshes, beams, data, lampGlow, detail, coat, shown: true, box, walls: data.walls, near: 0, hidden: false };
     // built hidden if it's past the fog: at speed the city ahead is built out there, and shown until the next
     // cull its buildings stand as flat fog-coloured shapes against the sky, then vanish, then come back (a blink)
     if (this._fog && !this._inSight(c, false)) this._setShown(c, false);
@@ -470,6 +482,49 @@ export class World {
   _setShown(c, on) {
     c.shown = on;
     for (const m of c.meshes) m.visible = on; // (lighthouse beams stay: they shine through fog)
+  }
+
+  /**
+   * What each picture of a frame needs of the city, settled just before it's drawn (three.js calls these for the view
+   * and for the water's mirror; the shadows come between). Blocks hidden behind nearer houses (skyline.js) are left out
+   * of the view and the mirror, but still throw their shadows; small trim is left out of the shadows, and of the mirror
+   * further off. Only the city's own blocks: never a boat, a player or anyone on a quay. Between pictures every block
+   * is as cull() left it, for whatever else asks.
+   */
+  _drawOnlyWhatShows(scene, renderer) {
+    const eye = new THREE.Vector3(), draw = (c, on, trim) => {
+      for (const m of c.meshes) {
+        m.visible = on && c.shown;
+        m.geometry.drawRange.count = trim ? Infinity : m.userData.main;
+      }
+    };
+    const all = (trim) => { for (const c of this.cells.values()) draw(c, true, trim); };
+    // (what's to be drawn is listed before the shadows are, so what they change here doesn't touch the picture)
+    const shadowsOf = (map) => {
+      const render = map.render.bind(map);
+      map.render = (lights, s, camera) => {
+        if (!map.enabled || !lights.length || !(map.autoUpdate || map.needsUpdate)) return; // (the mirror uses the view's)
+        all(false);
+        render(lights, s, camera);
+        all(true);
+      };
+      map.trimmed = true;
+    };
+    scene.onBeforeRender = (r, s, camera, target) => {
+      if (!renderer.shadowMap.trimmed) shadowsOf(renderer.shadowMap); // (a new one after the graphics card was lost and found)
+      if (target && target === this.mirror?.()) {
+        // the mirror's eye is right below the view's, as far under the water as that is over it: the houses hide at least
+        // as much from there, so whatever the view leaves out can be left out here too
+        for (const c of this.cells.values()) draw(c, !c.hidden, c.near < MIRROR_TRIM);
+        return;
+      }
+      eye.setFromMatrixPosition(camera.matrixWorld);
+      // (from high up little is hidden; from under the water the houses' feet show beneath one another)
+      if (this.hides && eye.y > 0 && eye.y < HIDE_UP) this.skyline.look(eye, this.cells.values(), (c, on) => { c.hidden = !on; });
+      else for (const c of this.cells.values()) c.hidden = false;
+      for (const c of this.cells.values()) draw(c, !c.hidden, true);
+    };
+    scene.onAfterRender = () => all(true);
   }
 
   /** hide cells lost in the fog (cam: camera position, fogFar: m where the fog is solid) */

@@ -12,6 +12,7 @@ npm run smoke     # smoke test in headless Chrome (about a quarter of an hour)
 npm run smoke -- seaplane   # only the checks whose names contain "seaplane"
 npm run check     # lint, unit tests, a production build, then the smoke test
 npm run shots -- minisub tourist   # pictures of boats from set angles, to look over after a model change
+npm run perf      # what a frame costs at six places: triangles, draw calls, milliseconds, memory (perf -- 1: on Medium)
 ```
 
 - **Unit tests** (`tests/unit/*.test.mjs`) import the world modules straight into Node: the same seed makes

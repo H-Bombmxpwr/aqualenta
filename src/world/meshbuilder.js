@@ -55,6 +55,16 @@ export class MeshBuilder {
       (this.floats ||= []).push([a, this.pos.length / 3]);
     }
   }
+  // Run fn, marking what it builds as small trim (sills, flower boxes, leaves): left out of the shadows, and of the
+  // water's mirror further off (cell/pack.js puts it last, world.js stops short of it).
+  trim(fn) {
+    const a = this.pos.length / 3;
+    try {
+      fn();
+    } finally {
+      (this.trims ||= []).push([a, this.pos.length / 3]);
+    }
+  }
   clearPlacement() {
     this.xf = null;
     this.nxf = null;

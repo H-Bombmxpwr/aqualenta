@@ -23,6 +23,12 @@ test('it stays clear for as long as it’s yours on a slow computer too, and aft
   }
 });
 
+test('coming in from far off, it’s clear from the moment the fortress comes in sight', () => {
+  for (let t0 = 0; t0 < FIGHTER_P; t0 += 3) run(flights(), t0, 60, () => true, (S, t) => {
+    for (const { st } of S) assert.ok(!st || !onRunway(st), `from ${t0} s, ${t.toFixed(1)} s in: ${JSON.stringify(st)}`);
+  });
+});
+
 test('coming in to land, the runway is clear before you’re down, whenever that is', () => {
   for (let t0 = 0; t0 < FIGHTER_P; t0 += 7) {
     const F = flights();

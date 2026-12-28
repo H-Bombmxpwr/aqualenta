@@ -69,12 +69,14 @@ export function ivy(plain, rng, A, B, nx, nz, y0, top, quality) {
   }
   if (!quality) return;
   // a few clumps of leaves to a strip (after all the strips, so those come out the same with or without)
-  for (let k = 0; k < strips; k++) {
-    const a = at(k), b = at(k + 1), h = H[k];
-    for (let c = 0; c < 4; c++) {
-      if (rng() < 0.3) continue;
-      const cy = y0 + (h - y0) * (0.2 + rng() * 0.85), cu = a + (b - a) * rng(), r = 0.3 + rng() * 0.35;
-      plain.obox(px(cu, 0.1 + rng() * 0.12), pz(cu, 0.1 + rng() * 0.12), ux, uz, r, 0.08, cy - r * 0.8, cy + r * 0.7, shade(g, 0.75 + rng() * 0.5));
+  plain.trim(() => {
+    for (let k = 0; k < strips; k++) {
+      const a = at(k), b = at(k + 1), h = H[k];
+      for (let c = 0; c < 4; c++) {
+        if (rng() < 0.3) continue;
+        const cy = y0 + (h - y0) * (0.2 + rng() * 0.85), cu = a + (b - a) * rng(), r = 0.3 + rng() * 0.35;
+        plain.obox(px(cu, 0.1 + rng() * 0.12), pz(cu, 0.1 + rng() * 0.12), ux, uz, r, 0.08, cy - r * 0.8, cy + r * 0.7, shade(g, 0.75 + rng() * 0.5));
+      }
     }
-  }
+  });
 }

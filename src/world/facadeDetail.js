@@ -12,8 +12,13 @@ const WIN_W = { 1: 0.34, 2: 0.78, 3: 0.32 }; // window width as a fraction of th
  * @param o      { floorLines:number[], base, top, style, stone, bays, rusticated, pilasters, deepCornice }
  */
 export function facadeRelief(b, A, B, n, o) {
+  if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 1) return;
+  b.trim(() => relief(b, A, B, n, o)); // (all but the cornice, which throws a shadow down the wall)
+  if (o.deepCornice) cornice(b, A, B, n, o);
+}
+
+function relief(b, A, B, n, o) {
   const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
-  if (len < 1) return;
   const ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len;
   const [nx, nz] = n;
   const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
@@ -59,10 +64,11 @@ export function facadeRelief(b, A, B, n, o) {
       b.obox(mx + nx * 0.09, mz + nz * 0.09, ux, uz, len / 2, 0.09, ya, yb, stone);
     }
   }
+}
 
-  // deep cornice
-  if (o.deepCornice) {
-    b.obox(mx + nx * 0.28, mz + nz * 0.28, ux, uz, len / 2 + 0.25, 0.28, o.top - 0.55, o.top - 0.05, stone);
-    b.obox(mx + nx * 0.4, mz + nz * 0.4, ux, uz, len / 2 + 0.35, 0.4, o.top - 0.05, o.top + 0.1, stone);
-  }
+function cornice(b, A, B, [nx, nz], { top, stone }) {
+  const len = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len;
+  const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2;
+  b.obox(mx + nx * 0.28, mz + nz * 0.28, ux, uz, len / 2 + 0.25, 0.28, top - 0.55, top - 0.05, stone);
+  b.obox(mx + nx * 0.4, mz + nz * 0.4, ux, uz, len / 2 + 0.35, 0.4, top - 0.05, top + 0.1, stone);
 }

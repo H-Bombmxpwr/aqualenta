@@ -115,8 +115,9 @@ export class FighterFlights {
   /** each flight now: [{ s: its stand, id, st: where it is, or null once it's parked }]. mine: the runway's yours */
   tick(now, mine) {
     // (how long they've waited is told by the same clock as their turns, not the game's own step: that's cut short on a
-    // slow frame, and one holding for you would creep on and land. After a long stop, a hidden tab say, start clear)
-    const gone = now - (this.last ?? now), dt = gone > 3 ? 0 : Math.max(0, gone);
+    // slow frame, and one holding for you would creep on and land. After a long stop, a hidden tab say, start clear; so
+    // too when the fortress has only now come in sight, you already on your way in)
+    const gone = now - (this.last ?? -Infinity), dt = gone > 3 ? 0 : Math.max(0, gone);
     this.last = now;
     if (gone > 3 && mine) this.clear(now);
     for (const F of this.F) { if (F.held) F.late += dt; F.held = false; } // (before looking where they are: one about to touch down mustn't get a frame further)
