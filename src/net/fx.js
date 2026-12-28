@@ -421,13 +421,13 @@ const SONGS = {
   6: { clip: '/easter/boat-jaws.mp3', startAt: 25, loop: false },
   7: { clip: '/easter/boat-minnow.mp3', startAt: 21, loop: false },
   5: { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false },
-  8: { clip: '/easter/boat-steamboat.mp3' },
+  8: { clip: '/easter/boat-steamboat.mp3', startAt: 26 },
 };
 const SONG_HEAR = 350; // m: past this another player's song isn't heard
 
 /** your own song playing, if any: [its number, its PartyMusic] */
-function ownSong(g) {
-  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic], [5, g.ironMusic], [6, g.jawsMusic], [7, g.minnowMusic], [8, g.steamMusic]]) if (m && m.playing && m.el) return [id, m];
+export function ownSong(g) {
+  for (const [id, m] of [[1, g.partyMusic], [2, g.subMusic], [3, g.pirateMusic], [4, g.crashMusic], [5, g.ironMusic], [6, g.jawsMusic], [7, g.minnowMusic], [8, g.steamMusic]]) if (m && m.playing && m.el && !m.el.error) return [id, m]; // (a clip that isn't there is no song)
   return null;
 }
 

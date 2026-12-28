@@ -101,6 +101,7 @@ import { DeepSubs } from '../boats/deepSubs.js';
 import { BoatPreview } from '../ui/boatPreview.js';
 import { Underwater } from '../environment/underwater.js';
 import { Multiplayer } from '../net/net.js';
+import { ownSong } from '../net/fx.js';
 import { SharedRace } from '../net/race.js';
 import { Chat } from '../net/chat.js';
 import { Lobby } from '../net/lobby.js';
@@ -176,7 +177,7 @@ export class Game {
     this.pirateMusic = new PartyMusic(this.audio, { clip: '/easter/boat-pirate.mp3', startAt: 5 }); // (the black galleon's, from 5 s in)
     // the liner's movie scene: public/easter/boat-crash.mp3, from 3:23 in
     this.crashMusic = new PartyMusic(this.audio, { clip: '/easter/boat-crash.mp3', startAt: 203, loop: false });
-    this.steamMusic = new PartyMusic(this.audio, { clip: '/easter/boat-steamboat.mp3' }); // (the steamboat's)
+    this.steamMusic = new PartyMusic(this.audio, { clip: '/easter/boat-steamboat.mp3', startAt: 26 }); // (the steamboat's, from 26 s in)
     this.ironMusic = new PartyMusic(this.audio, { clip: '/easter/boat-iron.mp3', startAt: 60, loop: false }); // (the Iron Runner's scene)
     this.jawsMusic = new PartyMusic(this.audio, { clip: '/easter/boat-jaws.mp3', startAt: 25, loop: false }); // (the fishing boat's scene, from 25 s in)
     this.minnowMusic = new PartyMusic(this.audio, { clip: '/easter/boat-minnow.mp3', startAt: 21, loop: false }); // (the tour boat's scene, from 21 s in)
@@ -1785,9 +1786,10 @@ export class Game {
     }
     const pl = this.player, F = this.festival;
     // the festa band on the barge: heard within ~450 m, and close in it takes over from the music
-    const band = this.festaBand.update(dt, F.on && !!F.site && this.started, F.site, { x: pl.x, z: pl.z, heading: pl.heading });
-    const own = this.player.type === 'yacht' || !!this.cutscene || band > 0.35;
-    this.music.duck(own ? 0 : 1); // the yacht (and the scenes, and the festa band) bring their own song
+    const song = !!ownSong(this); // (aboard a boat with a song of its own you hear only that: no band, no background music)
+    const band = this.festaBand.update(dt, F.on && !!F.site && this.started, F.site, song ? null : { x: pl.x, z: pl.z, heading: pl.heading });
+    const own = song || !!this.cutscene || band > 0.35;
+    this.music.duck(own ? 0 : 1); // (a hidden boat's own song, a scene and the festa band take its place, for whoever's aboard: someone near a boat with a song keeps their music)
     this.music.tick(dt);
     this.score.duck(own ? 0 : 1);
     const nearFesta = F.on && F.site && Math.hypot(F.site.x - pl.x, F.site.z - pl.z) < 700 && band < 0.05; // (the score's festa colour: out of the band's earshot)

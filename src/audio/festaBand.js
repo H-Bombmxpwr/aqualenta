@@ -111,7 +111,7 @@ export class FestaBand {
     if (s === 4 || s === 12) this._hit(t, 1400, 1.2, 0.16, 0.12, 'bandpass');
   }
 
-  /** each frame. on: the festa's playing; at: the barge {x, z}; me: the listener {x, z, heading} */
+  /** each frame. on: the festa's playing; at: the barge {x, z}; me: the listener {x, z, heading}, or null to hear none of it */
   update(dt, on, at, me) {
     if (!on && !this.on && this.vol <= 0.001) return 0;
     if (!this._init()) return 0;
@@ -126,7 +126,7 @@ export class FestaBand {
       this.src.move(at.x, at.z);
     }
     this.vol += (want - this.vol) * Math.min(1, dt * 1.5);
-    this.out.gain.setTargetAtTime(on && this.vol > 0.005 ? 0.6 : 0, ctx.currentTime, 0.1);
+    this.out.gain.setTargetAtTime(on && me && this.vol > 0.005 ? 0.6 : 0, ctx.currentTime, 0.1);
     // the band plays on whether you hear it or not (so it's mid-tune when you arrive), but only notes worth hearing are scheduled
     if (this.on) {
       if (this.next < ctx.currentTime - 0.5) this.next = ctx.currentTime + 0.05; // (back from a hidden tab)

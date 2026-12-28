@@ -528,6 +528,11 @@ export const CHECKS = [
     await sleep(1000);
     let s = await st();
     ok(s.type === 'steamboat' && s.song && !s.film, `9 should give the steamboat, her song on: ${j(s)}`);
+    const at = await page.ev(`${G}.steamMusic.el.currentTime`);
+    ok(at >= 26 && at < 40, `her song should start 26 s in: ${at}`);
+    // past a festival her song is all you hear; in a boat without one, the band's there
+    const band = (me) => page.ev(`(() => { const g = ${G}, B = g.festaBand, p = g.player, own = B.vol; B.vol = 0; const v = B.update(1, true, { x: p.x, z: p.z }, ${me}); B.vol = own; B.on = false; return v; })()`);
+    ok(await band('null') === 0 && await band('{ x: p.x, z: p.z, heading: 0 }') > 0.5, 'the festival band should be silent for you while your boat has its own song, and heard otherwise');
     ok(await page.ev(`${G}.funnelSmoke.puffs.some((q) => q.visible && q.material.color.r > 1)`), 'steam should come from her funnels');
     await page.ev(`(window.__top = 0, window.__low = 1, window.__iv = setInterval(() => { const p = ${G}.player; window.__top = Math.max(window.__top, p.air || 0); window.__low = Math.min(window.__low, p.tilt.scale.y); }, 15), 1)`);
     await page.ev(`(${G}.action('ability'), 1)`);
@@ -611,6 +616,14 @@ export const CHECKS = [
     await reset(page);
     s = await st();
     ok(!s.song && s.flip === 0, `out of the galleon its song stops: ${j(s)}`);
+    // every boat with a song of its own: the background music (both styles of it) goes quiet for you, and stays quiet
+    const quiet = () => page.ev(`JSON.stringify([${G}.music.level, ${G}.score.level])`);
+    for (const type of ['yellowsub', 'galleon', 'steamboat', 'yacht']) {
+      await page.ev(`(${G}.setBoat('${type}'), 1)`); await sleep(1200);
+      ok(await quiet() === '[0,0]', `aboard the ${type}, with its song on, the background music should be silent: ${await quiet()}`);
+    }
+    await page.ev(`(${G}.setBoat('dinghy'), 1)`); await sleep(600);
+    ok(await quiet() === '[1,1]', `back in your own boat the background music should be back: ${await quiet()}`);
   }],
 
   ['wakes: they start at the boat, leave nothing behind when it’s changed or moved, are its own size, and on Ultra bend the water', async (page) => {
@@ -1335,6 +1348,7 @@ export const CHECKS = [
       const song = () => page.ev(`(() => { const S = ${G}.mp.songs, P = S.players[S.id]; return JSON.stringify({ id: S.id, src: !!S.src, at: P && P.el ? Math.round(P.el.currentTime) : null }); })()`).then(JSON.parse);
       let sg = await song();
       ok(sg.id === 3 && sg.src, `the other player's song isn't heard: ${j(sg)}`);
+      ok(await page.ev(`${G}.music.level === 1 && ${G}.score.level === 1`), 'near another player’s song your own background music should play on');
       const own = (on) => page.ev(`(() => { const m = ${G}.subMusic; if (${on}) { m._keep = [m.playing, m.el]; m.playing = true; m.el = m.el || { currentTime: 0 }; } else { [m.playing, m.el] = m._keep; } return 1; })()`);
       await own(true); await sleep(300);
       sg = await song();
