@@ -6,7 +6,7 @@
 import { S, toGrid, cellOpen, lighthouseCell, nearestEdge, edgeMajor, edgeBetween } from './layout.js';
 import { regionAtPoint } from './regions/index.js';
 import { giantShoreDist, hugeNear, riverEdge, islandsNear, shoreRadius } from './islandLayout.js';
-import { grandPiazzaAt } from './cell.js';
+import { grandPiazzaAt } from './cell/plan.js';
 
 /** { label, name } for world point (x, z) */
 export function whereAmI(x, z) {

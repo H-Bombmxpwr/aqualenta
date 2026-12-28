@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { glowTexture } from '../environment/nightLights.js';
 import { sdfWorld, toGrid, toWorld, nearestEdge, nodeNeighbors, edgeBetween, S } from '../world/layout.js';
-import { bridgeOnEdge } from '../world/cell.js';
+import { bridgeOnEdge } from '../world/cell/plan.js';
 
 const WITNESS = 120; // m: how close a police boat must be to see a collision
 const ESCAPE = 220; // m from the nearest police boat to lose them

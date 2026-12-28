@@ -24,8 +24,9 @@ test('footings: a post in the water reaches the bed, a moored hull and a pontoon
   b.cyl(x, z, -1.2, 2, 0.15, 0.15, 6, [0.5, 0.4, 0.3]); // a mooring post
   b.box(x + 3, -0.3, z, x + 6, 0.4, z + 2, [0.6, 0.5, 0.4]); // a pontoon, floating at -0.3
   b.afloat(() => b.box(x - 10, -2, z, x - 4, 3, z + 20, [0.1, 0.1, 0.1])); // a moored ship's hull
-  const geo = groundFootings(b.build());
-  const a = geo.attributes.position.array, ys = (x0, x1) => { const r = []; for (let i = 0; i < a.length; i += 3) if (a[i] >= x0 && a[i] <= x1) r.push(a[i + 1]); return r; };
+  const a = Float32Array.from(b.pos);
+  groundFootings(a, b.floats);
+  const ys = (x0, x1) => { const r = []; for (let i = 0; i < a.length; i += 3) if (a[i] >= x0 && a[i] <= x1) r.push(a[i + 1]); return r; };
   const bed = bedAt(x, z);
   assert.ok(bed < -10, `open water should be deep: ${bed}`);
   assert.ok(Math.abs(Math.min(...ys(x - 0.2, x + 0.2)) - (bed - 0.6)) < 0.3, 'the post stops short of the bed');

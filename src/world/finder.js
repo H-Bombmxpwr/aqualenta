@@ -1,7 +1,7 @@
 // Search the procedural layout for places to teleport to: the nearest grand
 // (major) canal, or the nearest big lake. Pure functions of the seed.
 import { S, toGrid, toWorld, edgeOn, edgeMajor, cellOpen, edgeHW, sdfWorld, lighthouseCell } from './layout.js';
-import { bridgeOnEdge, grandPiazzaAt, campoSide, squeroSide, coveredBridgeOn } from './cell.js';
+import { bridgeOnEdge, grandPiazzaAt, campoSide, squeroSide, coveredBridgeOn } from './cell/plan.js';
 import { slab } from './layout.js';
 import { hugeIslandAt, shoreRadius, G2 } from './islandLayout.js';
 import { regionSpots, KINDS } from './regions/index.js';

@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { S, slab, toWorld, toGrid, SLAB_TOP } from '../world/layout.js';
-import { fondamenta, bridgeOnEdge, campoSide, squeroSide } from '../world/cell.js';
+import { fondamenta, bridgeOnEdge, campoSide, squeroSide } from '../world/cell/plan.js';
 import { hash } from '../core/rng.js';
 import { figureGeo } from './dockWorkers.js';
 import { TIDE } from '../environment/tide.js';

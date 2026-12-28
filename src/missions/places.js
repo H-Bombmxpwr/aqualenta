@@ -4,7 +4,7 @@
 // gameplay always agree.
 import { S, slab, toWorld, edgeOn, edgeMajor, cellOpen, edgeAdjCells } from '../world/layout.js';
 import { hash } from '../core/rng.js';
-import { fondamenta, bridgeOnEdge } from '../world/cell.js';
+import { fondamenta, bridgeOnEdge } from '../world/cell/plan.js';
 
 const PLACE_A = ['Fondamenta', 'Riva', 'Campo', 'Calle', 'Rio Terà', 'Salizada', 'Corte', 'Ramo'];
 const PLACE_B = [

@@ -2,7 +2,7 @@
 // InstancedMeshes (torso, head, two legs) so dozens of walkers cost 4 draw calls.
 import * as THREE from 'three';
 import { toWorld } from '../world/layout.js';
-import { bridgeProfile, bridgePoint } from '../world/cell.js';
+import { bridgeProfile, bridgePoint } from '../world/cell/plan.js';
 
 const MAXW = 80;
 const SHIRTS = ['#2f4f7a', '#b8312f', '#e8e2d4', '#3e6b4f', '#d9a03a', '#6a4a7a', '#1f1f24', '#c9785a', '#7fa3c4', '#f0e6c8'];

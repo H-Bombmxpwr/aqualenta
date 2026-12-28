@@ -8,7 +8,7 @@
 // when a house in it is painted.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
-import { joinery } from '../world/cell.js';
+import { joinery } from '../world/cell/building.js';
 import { modelGondolier } from '../boats/models.js';
 import { getSeed } from '../core/rng.js';
 import { Attraction, deck, kept, mooring, toWorld, sdfWorld, clamp, free, seaY } from './game.js';
@@ -131,7 +131,7 @@ export class HousePaint extends Attraction {
     if (wall) {
       const P = wall.geometry.attributes.position, C = wall.geometry.attributes.color, c = this.coat[0] ? col(this.coat[0]) : F.color, low = shade(c, 0.78);
       for (let v = F.skin; v < F.skinEnd; v++) C.setXYZ(v, ...(P.getY(v) < F.base + 0.02 ? low : c)); // (darker at its foot, as the builder has it)
-      C.clearUpdateRanges(); C.addUpdateRange(F.skin * 3, (F.skinEnd - F.skin) * 3);
+      C.clearUpdateRanges(); C.addUpdateRange(F.skin * C.itemSize, (F.skinEnd - F.skin) * C.itemSize);
       C.needsUpdate = true;
     }
     this._undress();

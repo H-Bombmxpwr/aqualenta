@@ -85,26 +85,35 @@ export function wobble(th, amp, salt) {
   return 1 + amp * vnoise(Math.cos(th) * 2.2 + 9, Math.sin(th) * 2.2 + 9, salt);
 }
 
-const plans = new Map();
+const plans = new WeakMap(); // (by the region itself: another seed makes regions of its own, so it never gets this one's)
+let planning = null; // the rngs handed out (rngFor) while a plan's being made
 /**
  * Plan a region once: `make` returns a list of things { x, z, build(out, quality, building) }
  * (grid space); they're bucketed by the cell their anchor falls in.
  */
 export function planCells(reg, make) {
-  let p = plans.get(reg.id);
+  let p = plans.get(reg);
   if (p) return p;
-  if (plans.size > 24) plans.clear();
   p = new Map();
+  planning = [];
   for (const t of make()) {
     const k = `${Math.floor(t.x / CELL)},${Math.floor(t.z / CELL)}`;
     if (!p.has(k)) p.set(k, []);
     p.get(k).push(t);
   }
-  plans.set(reg.id, p);
+  p.rngs = planning;
+  planning = null;
+  for (const rng of p.rngs) rng.mark();
+  plans.set(reg, p);
   return p;
 }
 export function buildPlanned(out, reg, make, ci, cj, quality, building) {
-  for (const t of planCells(reg, make).get(`${ci},${cj}`) || []) t.build(out, quality, building);
+  const p = planCells(reg, make), here = p.get(`${ci},${cj}`);
+  if (!here) return;
+  // the plan is made once and kept, but a cell's built many times (nearer, further off, on every player's machine):
+  // whatever its things draw from the plan's rngs starts from the same place each time, or a villa would change size
+  for (const rng of p.rngs) rng.rewind();
+  for (const t of here) t.build(out, quality, building);
 }
 
 /**
@@ -252,7 +261,11 @@ export function ruinWall(b, a, bb, y, lo, hi, th, color, seed) {
 }
 
 /** a small rng for a thing, from its region and index */
-export const rngFor = (reg, k) => rngFrom(hash(reg.I * 31 + k, reg.J, 9870) * 4294967296);
+export function rngFor(reg, k) {
+  const rng = rngFrom(hash(reg.I * 31 + k, reg.J, 9870) * 4294967296);
+  if (planning) planning.push(rng);
+  return rng;
+}
 export { mix, shade, col };
 
 /**

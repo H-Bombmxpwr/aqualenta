@@ -305,9 +305,10 @@ export class World {
     const k = `${ci},${cj}`, old = this.cells.get(k);
     if (old) this._dispose(old);
     const meshes = [];
-    for (const { key, attrs, sphere: [x, y, z, r] } of parts) {
+    for (const { key, attrs, index, sphere: [x, y, z, r] } of parts) {
       const geo = new THREE.BufferGeometry();
-      for (const [name, [array, size]] of Object.entries(attrs)) geo.setAttribute(name, new THREE.BufferAttribute(array, size));
+      for (const [name, [array, size, normalized]] of Object.entries(attrs)) geo.setAttribute(name, new THREE.BufferAttribute(array, size, normalized));
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), r);
       const m = new THREE.Mesh(geo, this.mats[key]);
       m.castShadow = this.shadows && key !== 'glow';

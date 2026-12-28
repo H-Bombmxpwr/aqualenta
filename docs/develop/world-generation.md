@@ -81,8 +81,19 @@ The distance field is the world's single source of truth for "where is the water
 
 ## Cells
 
-`buildCell(ci, cj, quality)` in `cell.js` makes one cell's geometry and gameplay data. It returns an `out`
-object that holds:
+`cellParts(ci, cj, detail, paint)` in `cell.js` is the way in: it builds one cell and hands back its gameplay data and
+its geometry, packed for the graphics card. The work is split by job in `world/cell/`:
+
+| File | Builds |
+| --- | --- |
+| `plan.js` | Nothing: it answers where bridges, campi, quays and boatyards go, for the whole game. |
+| `ground.js`, `quayside.js`, `bridge.js`, `docks.js` | The paving and quay walls, what stands along a quay, the bridges, the loading docks. |
+| `frontage.js`, `building.js` | A side's row of houses, and one house. |
+| `interior.js`, `greenery.js`, `props.js` | Courtyards, towers and piazzas; trees, gardens and ivy; poles, lamps, stalls and washing. |
+| `openWater.js` | The open lagoon: a lighthouse, the channel posts, and the open water where a canal meets a lake. |
+| `palette.js`, `pack.js` | The colours; and the finished triangles as compact arrays ([Rendering](rendering.md)). |
+
+While it's built, a cell is an `out` object that holds:
 - **Merged geometry** (`MeshBuilder`s): `facade` (textured house fronts), `plain` (vertex-coloured
   everything), `glow` (unlit lamps and windows), `terrain`, `cloth` (washing that sways in the wind) and `afloat`
   (the loading docks' pontoons: lifted by the tide in the shader, `World.setTide`; uv.y 1 holds a vertex fast, as a
@@ -116,7 +127,13 @@ A building seeds its own random streams from its corner positions. `rng` decides
 `drng` is used only for details that depend on the level of detail. That's what keeps a cell identical when it
 is rebuilt in more detail as you approach. Before this, 168 of 169 cells changed when they were upgraded, and
 houses visibly re-rolled in front of the boat.
+
+The same holds in a region: `rngFor` streams made while a region is planned go back to the same point for every cell
+built from that plan (`buildPlanned` in `regions/kit.js`). It matters most in a shared world, where players may each
+have their own graphics setting: what you can hit has to be the same for all (`tests/unit/places.test.mjs`).
 :::
+
+Houses in a row know how tall their neighbours are, so the parts of their side walls that touch aren't built.
 
 ## Islands
 

@@ -1,5 +1,5 @@
 # Lint, unit tests and the production build on every push and pull request to main: about a minute,
-# and it catches a broken game before anyone opens it. The smoke test (headless Chrome, ~6 min) stays local.
+# on Linux, Windows and macOS, and it catches a broken game before anyone opens it. The smoke test (headless Chrome, ~6 min) stays local.
 name: CI
 
 on:
@@ -17,7 +17,12 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # (all three: the game and its tools are worked on and played on Windows and macOS, and served from Linux)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

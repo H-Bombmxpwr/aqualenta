@@ -30,7 +30,7 @@ npm run shots -- minisub tourist   # pictures of boats from set angles, to look 
   error or `console.error`, while the game starts or during a check, fails it. A failed check saves a
   screenshot to `tests/smoke/out/`. A check that leaves the menu, the big map, the big-ship card or photo mode
   open fails too, and the runner shuts it so the next check starts clean. Both servers are always shut down, on success, failure or Ctrl-C.
-- **Chrome:** it uses `$CHROME` if set, otherwise Google Chrome or Chromium where they usually live, or a
+- **Chrome:** it uses `$CHROME` if set, otherwise Google Chrome or Chromium (or Edge, on Windows) where they usually live, or a
   Playwright download. It needs Node 22 or later (for its built-in `WebSocket`).
 
 - **Shots** (`npm run shots -- <boat> …`): out on open water by day, each boat from behind, the side, close on
@@ -42,7 +42,7 @@ npm run shots -- minisub tourist   # pictures of boats from set angles, to look 
   instead (any teleport kind): from a boat where the teleport leaves you, from the air, the big map, and for a
   region with its own seabed from a mini-sub on its floor, as `place-<kind>-<view>.png`; add `--thumb` to write
   its teleport card picture to `public/tp/` and `docs/_static/tp/`.
-- **CI** (`.github/workflows/ci.yml`) runs the lint, the unit tests and the build on every push and pull
+- **CI** (`.github/workflows/ci.yml`) runs the lint, the unit tests and the build on Linux, Windows and macOS, on every push and pull
   request to `main`; the smoke test stays local.
 
 `tests/smoke/browser.mjs` also has the helpers the checks and the shots share: `boot(page, base)` loads the

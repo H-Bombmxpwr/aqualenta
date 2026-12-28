@@ -65,6 +65,10 @@ export function keyName(code) {
   return code;
 }
 
+/** how far a wheel event scrolled. A trackpad's pinch comes as a wheel with ctrlKey set, in much smaller steps than a
+ *  mouse wheel's notches (about 100 each), so it's scaled up to zoom as fast as the fingers move */
+export const wheelStep = (e) => e.deltaY * (e.ctrlKey && Math.abs(e.deltaY) < 50 ? 8 : 1);
+
 export class Input {
   constructor(canvas) {
     this.keys = new Set();
@@ -89,7 +93,7 @@ export class Input {
       if (e.repeat) return;
       if (e.target instanceof HTMLInputElement) return;
       // the Controls panel is waiting for a key to bind
-      if (this.capture) {
+      if (this.capture && !e.metaKey) {
         e.preventDefault();
         e.stopPropagation();
         const fn = this.capture;
@@ -97,6 +101,7 @@ export class Input {
         fn(e.code);
         return;
       }
+      if (this._isShortcut(e)) { if (e.metaKey) this.keys.clear(); return; }
       this.keys.add(e.code);
       this.activity();
       const act = this.codeToAction.get(e.code);
@@ -159,6 +164,13 @@ export class Input {
       this.touch.x = 0; this.touch.y = 0; this.touch.active = false;
       zone.classList.remove('active');
     });
+  }
+
+  /** The browser's own shortcut (Cmd+R on a Mac, Ctrl+R on Windows), not a key for the boat. On a Mac a letter let go
+   *  while Cmd is down is never reported, so whatever was held is let go too, or the throttle would stick on. Ctrl
+   *  counts only while no control has been moved onto it. */
+  _isShortcut(e) {
+    return e.metaKey || (e.ctrlKey && !this.codeToAction.has('ControlLeft') && !this.codeToAction.has('ControlRight'));
   }
 
   /** let go of every control: nothing held, the lever back to stop */

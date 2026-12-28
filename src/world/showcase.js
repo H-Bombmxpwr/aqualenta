@@ -21,7 +21,7 @@ import { FORT } from './regions/seaFortress.js';
 import { oreDockPlaces } from './regions/oreDock.js';
 import { FARM_PU, FARM_PV, FARM_CH } from './regions/fishFarms.js';
 import { hash } from '../core/rng.js';
-import { bridgeOnEdge } from './cell.js';
+import { bridgeOnEdge } from './cell/plan.js';
 
 // grid-space eye/target (with heights) -> a world-space shot
 const G = (eye, at, fov = 50) => {

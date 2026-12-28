@@ -4,7 +4,7 @@
 import { S, slab, toGrid, toWorld, cellOpen } from '../world/layout.js';
 import { islandsNear, shoreRadius } from '../world/islandLayout.js';
 import { lighthouseCell } from '../world/layout.js';
-import { bridgeOnEdge, grandPiazzaAt } from '../world/cell.js';
+import { bridgeOnEdge, grandPiazzaAt } from '../world/cell/plan.js';
 import { hash } from '../core/rng.js';
 import { settings } from '../core/settings.js';
 import { regionsNear, regionStyle } from '../world/regions/index.js';

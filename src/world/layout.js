@@ -6,7 +6,7 @@
 // Grid space is mapped to world space by a smooth warp, so canals curve and
 // nothing looks like a grid.
 
-import { hash, vnoise } from '../core/rng.js';
+import { hash, vnoise, getSeed } from '../core/rng.js';
 import { islandSdf, resetIslands, lagoonOpen, giantShoreDist } from './islandLayout.js';
 import { regionOpen, regionSdf, regionEdge, regionNoForce, regionMajor, regionBlocksEdge, inRegionLagoon, resetRegions } from './regions/index.js';
 import { resetChannels } from './channels.js';
@@ -16,12 +16,29 @@ export const SLAB_TOP = 0.8; // land height above water
 const P_EDGE = 0.38;
 
 // ---------- warp ----------
+// Every vertex in the world goes through this, a third of the work of building a cell, and one after another they fall
+// in the same few squares of the noise: so each layer keeps the hashes at the corners of the square it was last in.
+// (the same numbers vnoise gives, for two salts at once)
+function warpLayer(s1, s2) {
+  let X = NaN, Y = NaN, seed = -1, a, b, c, d, e, f, g, h;
+  return (x, y, out) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    if (xi !== X || yi !== Y || seed !== getSeed()) {
+      X = xi; Y = yi; seed = getSeed();
+      a = hash(xi, yi, s1); b = hash(xi + 1, yi, s1); c = hash(xi, yi + 1, s1); d = hash(xi + 1, yi + 1, s1);
+      e = hash(xi, yi, s2); f = hash(xi + 1, yi, s2); g = hash(xi, yi + 1, s2); h = hash(xi + 1, yi + 1, s2);
+    }
+    const xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    out[0] = (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+    out[1] = (e + (f - e) * u + (g - e) * v + (e - f - g + h) * u * v) * 2 - 1;
+  };
+}
 const WA = 19, WF = 1 / 230, WA2 = 5, WF2 = 1 / 85;
+const broad = warpLayer(1, 2), fine = warpLayer(3, 4), _b = [0, 0], _f = [0, 0];
 export function warp(gx, gz) {
-  return [
-    WA * vnoise(gx * WF, gz * WF, 1) + WA2 * vnoise(gx * WF2, gz * WF2, 3),
-    WA * vnoise(gx * WF, gz * WF, 2) + WA2 * vnoise(gx * WF2, gz * WF2, 4),
-  ];
+  broad(gx * WF, gz * WF, _b);
+  fine(gx * WF2, gz * WF2, _f);
+  return [WA * _b[0] + WA2 * _f[0], WA * _b[1] + WA2 * _f[1]];
 }
 export function toWorld(gx, gz) {
   const w = warp(gx, gz);

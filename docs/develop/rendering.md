@@ -31,6 +31,10 @@ A cell builds into a few builders, one per material:
 
 Each becomes one `BufferGeometry` per cell, so a whole block of the city is a handful of draw calls.
 
+`world/cell/pack.js` makes them small first: a flat quad's corners are shared, colours are 16 bits a channel, normals
+8, and uvs are kept only for `facade`. A detailed block takes about 0.8 MB instead of 2. Colours and normals go in fours
+with one spare, because Direct3D (Windows) can't read three odd bytes at a time.
+
 ## Textures
 
 `world/textures.js` paints textures on canvases at start-up. There are no image files except the water normal

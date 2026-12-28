@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { modelGondolier, modelOar, maskGeometry, MASK_MAT } from './models.js';
 import { TRAFFIC_SPECS, TRAFFIC_WEIGHTS, SHIPYARD_TYPES } from './trafficSpecs.js';
-import { squeroSide } from '../world/cell.js';
+import { squeroSide } from '../world/cell/plan.js';
 import { Pilot, yawCommand } from '../navigation/pilot.js';
 import { S, toGrid, toWorld, edgeOn, edgeNodes, edgeMajor, edgeHW, edgeBetween, cellOpen, sdfWorld, edgeAdjCells, slab } from '../world/layout.js';
 import { collideWalls } from '../physics/collide.js';

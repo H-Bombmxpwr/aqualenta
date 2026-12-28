@@ -8,5 +8,5 @@ onmessage = ({ data: { seed, gen, a, b, detail, coat, paint } }) => {
   if (seed !== getSeed()) { setSeed(seed); resetLayoutCache(); }
   const cell = cellParts(a, b, detail, paint);
   // (the arrays are handed over, not copied)
-  postMessage({ gen, a, b, detail, coat, cell }, cell.parts.flatMap((p) => Object.values(p.attrs).map(([array]) => array.buffer)));
+  postMessage({ gen, a, b, detail, coat, cell }, cell.parts.flatMap((p) => [p.index.buffer, ...Object.values(p.attrs).map(([array]) => array.buffer)]));
 };

@@ -6,7 +6,7 @@
 //
 // TIDE.h is the water level (m) everything afloat adds to its height.
 import { toGrid, toWorld, edgeOn, S } from '../world/layout.js';
-import { bridgeOnEdge } from '../world/cell.js';
+import { bridgeOnEdge } from '../world/cell/plan.js';
 
 export const TIDE = { h: 0 };
 export const TIDE_MODES = ['auto', 'low', 'high', 'alta'];

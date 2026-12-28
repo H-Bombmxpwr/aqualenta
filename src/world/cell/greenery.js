@@ -1,0 +1,80 @@
+// What grows in the city: trees, courtyard gardens, and ivy up the walls.
+import { hash } from '../../core/rng.js';
+import { SLAB_TOP } from '../layout.js';
+import { shade, mix } from '../meshbuilder.js';
+import { WOOD_DARK, LEAVES, LAWN, HEDGE, BLOOMS } from './palette.js';
+
+/** a city tree: a broad leafy one, a round plane tree or a slim cypress (the kind from where it stands, so the
+ *  rng draws the same count whichever it is) */
+export function tree(plain, rng, x, z, y0 = SLAB_TOP, k = 1) {
+  const h = (4 + rng() * 3) * k;
+  const g = LEAVES[Math.floor(rng() * LEAVES.length)];
+  const kind = hash(Math.round(x * 4), Math.round(z * 4), 7123);
+  if (kind < 0.18) {
+    // cypress
+    plain.cyl(x, z, y0, y0 + h * 0.2, 0.15 * k, 0.12 * k, 5, WOOD_DARK);
+    plain.cyl(x, z, y0 + h * 0.12, y0 + h * 0.9, 0.75 * k, 0.9 * k, 7, shade(g, 0.8));
+    plain.cyl(x, z, y0 + h * 0.9, y0 + h * 1.45, 0.9 * k, 0.05, 7, shade(g, 0.85));
+    return;
+  }
+  plain.cyl(x, z, y0, y0 + h * 0.5, 0.2 * k, 0.15 * k, 5, WOOD_DARK);
+  if (kind < 0.5) {
+    // a round crown
+    plain.cyl(x, z, y0 + h * 0.4, y0 + h * 0.62, 1.1 * k, 2.1 * k, 8, shade(g, 0.92));
+    plain.cyl(x, z, y0 + h * 0.62, y0 + h * 0.95, 2.1 * k, 1.8 * k, 8, g);
+    plain.cyl(x, z, y0 + h * 0.95, y0 + h * 1.15, 1.8 * k, 0.5 * k, 8, shade(g, 1.12));
+    return;
+  }
+  plain.cyl(x, z, y0 + h * 0.35, y0 + h * 0.8, 1.6 * k, 2.0 * k, 7, g);
+  plain.cyl(x, z, y0 + h * 0.8, y0 + h * 1.15, 2.0 * k, 0.6 * k, 7, shade(g, 1.1));
+}
+
+/** a courtyard garden: lawn, a tree or three, shrubs, and sometimes a clipped hedge round it */
+export function garden(plain, rng, a0, a1, b0, b1) {
+  const ins = 0.9, x0 = a0 + ins, x1 = a1 - ins, z0 = b0 + ins, z1 = b1 - ins, y = SLAB_TOP + 0.03;
+  if (x1 - x0 < 2 || z1 - z0 < 2) return;
+  plain.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], shade(LAWN, 0.9 + rng() * 0.2), [0, 1, 0]);
+  if (rng() < 0.45) {
+    const t = 0.35, hh = 0.9;
+    plain.box(x0, y, z0, x1, y + hh, z0 + t, HEDGE);
+    plain.box(x0, y, z1 - t, x1, y + hh, z1, HEDGE);
+    plain.box(x0, y, z0, x0 + t, y + hh, z1, HEDGE);
+    plain.box(x1 - t, y, z0, x1, y + hh, z1, HEDGE);
+  }
+  const n = 1 + Math.floor(rng() * Math.min(3, ((x1 - x0) * (z1 - z0)) / 30));
+  for (let k = 0; k < n; k++) tree(plain, rng, x0 + 1.5 + rng() * Math.max(0, x1 - x0 - 3), z0 + 1.5 + rng() * Math.max(0, z1 - z0 - 3));
+  for (let k = 0; k < 4; k++) {
+    const sx = x0 + 0.8 + rng() * Math.max(0, x1 - x0 - 1.6), sz = z0 + 0.8 + rng() * Math.max(0, z1 - z0 - 1.6), r = 0.4 + rng() * 0.4;
+    const c = rng() < 0.3 ? mix(BLOOMS[Math.floor(rng() * BLOOMS.length)], HEDGE, 0.3) : shade(HEDGE, 1 + rng() * 0.3);
+    plain.cyl(sx, sz, y, y + r * 1.3, r, r * 0.4, 6, c);
+  }
+}
+
+/** ivy up part of a wall: a ragged fan of narrow green strips, highest where it took root, with leafy clumps standing
+ *  proud of it, a hand's breadth off the plaster. (No clumps on a house far off, quality 0: they were nearly half of
+ *  everything drawn out there, and too small to see) */
+export function ivy(plain, rng, A, B, nx, nz, y0, top, quality) {
+  const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  const w = Math.min(len * 0.7, 1.8 + rng() * 3.5), t0 = rng() * (len - w), strips = Math.max(4, Math.round(w / 0.4));
+  const ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len;
+  const hMax = y0 + Math.min(top - y0, 3.5 + rng() * 5), g = LEAVES[Math.floor(rng() * LEAVES.length)];
+  const root = rng(); // where along the patch it climbs highest
+  const px = (u, o) => A[0] + ux * u + nx * o, pz = (u, o) => A[1] + uz * u + nz * o;
+  const at = (k) => t0 + (k / strips) * w, H = [];
+  for (let k = 0; k < strips; k++) {
+    const a = at(k), b = at(k + 1), near = 1 - Math.abs((k + 0.5) / strips - root) * 1.6;
+    const h = (H[k] = y0 + (hMax - y0) * Math.max(0.12, near) * (0.55 + rng() * 0.45));
+    const off = 0.06 + rng() * 0.03;
+    plain.quad([px(a, off), y0, pz(a, off)], [px(b, off), y0, pz(b, off)], [px(b, off), h, pz(b, off)], [px(a, off), h, pz(a, off)], shade(g, 0.7 + rng() * 0.35), [nx, 0, nz]);
+  }
+  if (!quality) return;
+  // a few clumps of leaves to a strip (after all the strips, so those come out the same with or without)
+  for (let k = 0; k < strips; k++) {
+    const a = at(k), b = at(k + 1), h = H[k];
+    for (let c = 0; c < 4; c++) {
+      if (rng() < 0.3) continue;
+      const cy = y0 + (h - y0) * (0.2 + rng() * 0.85), cu = a + (b - a) * rng(), r = 0.3 + rng() * 0.35;
+      plain.obox(px(cu, 0.1 + rng() * 0.12), pz(cu, 0.1 + rng() * 0.12), ux, uz, r, 0.08, cy - r * 0.8, cy + r * 0.7, shade(g, 0.75 + rng() * 0.5));
+    }
+  }
+}

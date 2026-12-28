@@ -12,6 +12,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { wheelStep } from '../input/input.js';
 
 const FILTERS = ['none', 'warm', 'cool', 'vivid', 'mono', 'sepia', 'noir'];
 
@@ -106,11 +107,11 @@ export class PhotoMode {
     cv.addEventListener('wheel', (e) => {
       if (!this.active) return;
       e.preventDefault();
-      this.camera.fov = Math.max(12, Math.min(100, this.camera.fov * Math.exp(e.deltaY * 0.001)));
+      this.camera.fov = Math.max(12, Math.min(100, this.camera.fov * Math.exp(wheelStep(e) * 0.001)));
       this.camera.updateProjectionMatrix();
       this.ui.fov.value = this.camera.fov;
     }, { passive: false });
-    window.addEventListener('keydown', (e) => { if (this.active) this.keys.add(e.code); });
+    window.addEventListener('keydown', (e) => { if (e.metaKey) this.keys.clear(); else if (this.active && !e.ctrlKey) this.keys.add(e.code); });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
   }

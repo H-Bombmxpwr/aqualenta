@@ -2398,6 +2398,23 @@ export const CHECKS = [
     }
   }],
 
+  ['the browser’s own shortcuts (Cmd on a Mac, Ctrl on Windows) are left alone, and stick no key down', async (page) => {
+    const r = JSON.parse(await page.ev(`(() => {
+      const i = ${G}.input, cam = ${G}.rig.mode, boat = ${G}.player.type, out = {};
+      const press = (code, mod = {}) => { const e = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true, ...mod }); window.dispatchEvent(e); return e.defaultPrevented; };
+      i.keys.clear();
+      for (const [k, mod] of [['cmd', { metaKey: true }], ['ctrl', { ctrlKey: true }]]) out[k] = [press('KeyR', mod), press('KeyC', mod), press('KeyW', mod), i.keys.size];
+      press('KeyW');
+      out.held = i.keys.has('KeyW');
+      press('MetaLeft', { metaKey: true }); // (from here a Mac says nothing of W being let go)
+      out.stuck = i.keys.size;
+      return JSON.stringify({ ...out, same: ${G}.rig.mode === cam && ${G}.player.type === boat });
+    })()`));
+    for (const k of ['cmd', 'ctrl']) ok(j(r[k]) === j([false, false, false, 0]), `${k} shortcuts taken for the boat's keys: ${j(r[k])}`);
+    ok(r.held && r.stuck === 0, `a key held as Cmd goes down should be let go: ${j(r)}`);
+    ok(r.same, 'a shortcut changed the camera or the boat');
+  }],
+
   ['the guided voyage: to the practice world, a step, and home again', async (page) => {
     const home = await page.ev('location.hash');
     await page.ev(`(${G}.tutorial.start(), 1)`);

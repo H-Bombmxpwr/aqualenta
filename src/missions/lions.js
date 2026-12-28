@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { S, slab, toWorld, toGrid, SLAB_TOP, edgeHW } from '../world/layout.js';
-import { fondamenta, bridgeOnEdge, campoSide, grandPiazzaAt, squeroSide } from '../world/cell.js';
+import { fondamenta, bridgeOnEdge, campoSide, grandPiazzaAt, squeroSide } from '../world/cell/plan.js';
 import { hash, getSeed } from '../core/rng.js';
 import { islandAt, islandHeight, G as IG } from '../world/islandLayout.js';
 import { regionSpots, KINDS as REGIONS } from '../world/regions/index.js';

@@ -22,7 +22,7 @@ import { Pedestrians } from '../life/pedestrians.js';
 import { Birds } from '../life/birds.js';
 import { Autopilot } from '../navigation/autopilot.js';
 import { CameraRig } from '../camera/cameraRig.js';
-import { Input, KEYMAP_ACTIONS, keyFor, keyName } from '../input/input.js';
+import { Input, KEYMAP_ACTIONS, keyFor, keyName, wheelStep } from '../input/input.js';
 import { AudioEngine } from '../audio/audio.js';
 import { UI, fmtTime } from '../ui/ui.js';
 import { Minimap } from '../ui/minimap.js';
@@ -288,7 +288,7 @@ export class Game {
     for (const id of ['pin-clear', 'bigmap-pin-clear']) document.getElementById(id).addEventListener('click', (e) => { e.stopPropagation(); if (this.mapPin) this._setPin(null); });
     document.getElementById('bigmap').addEventListener('click', (e) => { if (e.target.id === 'bigmap') this._toggleMap(false); });
     document.getElementById('bigmap-canvas').addEventListener('click', (e) => this._mapClick(e));
-    document.getElementById('bigmap-canvas').addEventListener('wheel', (e) => { e.preventDefault(); this._zoomMap(Math.exp(e.deltaY * 0.0015)); }, { passive: false });
+    document.getElementById('bigmap-canvas').addEventListener('wheel', (e) => { e.preventDefault(); this._zoomMap(Math.exp(wheelStep(e) * 0.0015)); }, { passive: false });
     this.minimap.setVisible(settings.minimap);
     this.ui.setMinimap(settings.minimap);
     document.body.classList.toggle('no-minimap', !settings.minimap);

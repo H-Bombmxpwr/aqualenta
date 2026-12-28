@@ -1,10 +1,16 @@
 // Starts the Vite dev server and a muted, headless Chrome for the smoke tests, and drives a page over the
 // DevTools protocol. Both are always shut down again (see close(), and the signal handlers in run.mjs).
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
+
+const WINDOWS = process.platform === 'win32';
+// each in a process group of its own, to be stopped whole; on Windows that would open a console window instead
+const OWN_GROUP = { stdio: 'ignore', detached: !WINDOWS, windowsHide: true };
+// how Chrome draws: the graphics card through Metal on a Mac and Direct3D on Windows, as players' browsers do
+const GL = { darwin: ['--use-angle=metal'], win32: ['--use-angle=d3d11'] }[process.platform] || ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -21,37 +27,46 @@ function freePort() {
 /** Chrome or Chromium: $CHROME, then the usual install places, then Playwright's download */
 function findChrome() {
   if (process.env.CHROME) return process.env.CHROME;
-  const home = process.env.HOME || '';
+  const home = homedir(), local = process.env.LOCALAPPDATA || join(home, 'AppData/Local');
   const list = [
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Chromium.app/Contents/MacOS/Chromium',
     '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+    // (Windows: for everyone, 32-bit, or for one user; Edge is on every Windows machine and is a Chromium too)
+    ...[process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], local].filter(Boolean).map((d) => join(d, 'Google/Chrome/Application/chrome.exe')),
+    ...[process.env['PROGRAMFILES(X86)'], process.env.PROGRAMFILES].filter(Boolean).map((d) => join(d, 'Microsoft/Edge/Application/msedge.exe')),
   ];
+  const playwright = [join(home, 'Library/Caches/ms-playwright'), join(home, '.cache/ms-playwright'), join(local, 'ms-playwright')].filter((d) => existsSync(d));
   // first choice: Playwright's headless shell, a Chrome built only for this, which never goes near the macOS
   // keychain (the full Chrome for Testing asks for its "Chromium Safe Storage" password, flags or no flags)
-  for (const base of [join(home, 'Library/Caches/ms-playwright'), join(home, '.cache/ms-playwright')]) {
-    if (!existsSync(base)) continue;
+  for (const base of playwright) {
     for (const d of readdirSync(base).filter((n) => n.startsWith('chromium_headless_shell')).sort().reverse()) {
-      for (const sub of ['chrome-headless-shell-mac-arm64', 'chrome-headless-shell-mac-x64', 'chrome-headless-shell-linux64']) {
-        const exe = join(base, d, sub, 'chrome-headless-shell');
+      for (const sub of ['chrome-headless-shell-mac-arm64', 'chrome-headless-shell-mac-x64', 'chrome-headless-shell-linux64', 'chrome-headless-shell-win64']) {
+        const exe = join(base, d, sub, WINDOWS ? 'chrome-headless-shell.exe' : 'chrome-headless-shell');
         if (existsSync(exe)) return exe;
       }
     }
   }
   for (const p of list) if (existsSync(p)) return p;
-  for (const base of [join(home, 'Library/Caches/ms-playwright'), join(home, '.cache/ms-playwright')]) {
-    if (!existsSync(base)) continue;
+  for (const base of playwright) {
     for (const d of readdirSync(base).filter((n) => n.startsWith('chromium')).sort().reverse()) {
-      for (const sub of ['chrome-mac-arm64', 'chrome-mac', 'chrome-linux']) {
+      for (const sub of ['chrome-mac-arm64', 'chrome-mac', 'chrome-linux', 'chrome-linux64', 'chrome-win', 'chrome-win64']) {
         const dir = join(base, d, sub);
         if (!existsSync(dir)) continue;
         const app = readdirSync(dir).find((n) => n.endsWith('.app'));
         if (app) { const mac = join(dir, app, 'Contents/MacOS'); const exe = readdirSync(mac)[0]; if (exe) return join(mac, exe); }
-        if (existsSync(join(dir, 'chrome'))) return join(dir, 'chrome');
+        for (const exe of ['chrome', 'chrome.exe']) if (existsSync(join(dir, exe))) return join(dir, exe);
       }
     }
   }
   return null;
+}
+
+/** stop a program started here, and everything it started. (Windows has no process groups to signal: taskkill
+ *  walks the tree instead) */
+function stopTree(p) {
+  if (WINDOWS) { spawnSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); return; }
+  try { process.kill(-p.pid, 'SIGKILL'); } catch { try { p.kill('SIGKILL'); } catch { /* gone */ } }
 }
 
 async function waitFor(fn, ms, what) {
@@ -67,20 +82,20 @@ export async function startBrowser({ root, args = [] }) {
   const procs = [];
   const profile = mkdtempSync(join(tmpdir(), 'acqua-smoke-'));
   const close = () => {
-    for (const p of procs) { try { process.kill(-p.pid, 'SIGKILL'); } catch { try { p.kill('SIGKILL'); } catch { /* gone */ } } }
+    for (const p of procs) stopTree(p);
     procs.length = 0;
-    try { rmSync(profile, { recursive: true, force: true }); } catch { /* fine */ }
+    // (Windows keeps a file locked for a moment after its program has gone)
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* fine */ }
   };
   try {
     const vitePort = await freePort(), cdpPort = await freePort();
-    const vite = spawn(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), '--port', String(vitePort), '--strictPort'], { cwd: root, stdio: 'ignore', detached: true });
+    const vite = spawn(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), '--port', String(vitePort), '--strictPort'], { cwd: root, ...OWN_GROUP });
     procs.push(vite);
     const chrome = findChrome();
-    if (!chrome) throw new Error('no Chrome found: set CHROME=/path/to/chrome');
-    const gl = process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+    if (!chrome) throw new Error('no Chrome found: set the CHROME environment variable to its path');
     // (--autoplay-policy: the page's sound runs without a click, silently, so the checks can look at it)
     // (--use-mock-keychain / --password-store=basic: never ask macOS for the keychain's "Chromium Safe Storage")
-    const ch = spawn(chrome, ['--headless=new', `--remote-debugging-port=${cdpPort}`, '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--use-mock-keychain', '--password-store=basic', '--no-first-run', '--no-default-browser-check', ...gl, ...args, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore', detached: true });
+    const ch = spawn(chrome, ['--headless=new', `--remote-debugging-port=${cdpPort}`, '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--use-mock-keychain', '--password-store=basic', '--no-first-run', '--no-default-browser-check', ...GL, ...args, `--user-data-dir=${profile}`, 'about:blank'], OWN_GROUP);
     procs.push(ch);
     const base = `http://localhost:${vitePort}`;
     await waitFor(async () => (await fetch(base)).ok, 30000, 'the Vite dev server');

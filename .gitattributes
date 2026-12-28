@@ -1,0 +1,2 @@
+# The same line endings everywhere: git on Windows would otherwise rewrite every file with its own as it checks out
+* text=auto eol=lf

@@ -33,7 +33,7 @@ export function hash(a, b = 0, c = 0, d = 0) {
 
 // Small sequential PRNG (mulberry32), seeded from a hash, for building details.
 export function rngFrom(a, b = 0, c = 0, d = 0) {
-  let t = hashi(a, b, c, d);
+  let t = hashi(a, b, c, d), marked = t;
   const next = () => {
     t = (t + 0x6d2b79f5) >>> 0;
     let r = Math.imul(t ^ (t >>> 15), 1 | t);
@@ -44,6 +44,9 @@ export function rngFrom(a, b = 0, c = 0, d = 0) {
   next.int = (lo, hi) => lo + Math.floor((hi - lo + 1) * next());
   next.pick = (arr) => arr[Math.floor(next() * arr.length)];
   next.chance = (p) => next() < p;
+  // remember this point in the stream, and go back to it
+  next.mark = () => { marked = t; };
+  next.rewind = () => { t = marked; };
   return next;
 }
 

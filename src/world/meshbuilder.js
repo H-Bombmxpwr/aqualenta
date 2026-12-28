@@ -2,43 +2,8 @@
 // every vertex through the grid->world warp. Faces are auto-oriented toward a
 // given outward normal, so callers don't have to worry about winding order.
 import * as THREE from 'three';
+export { col, shades, shade, mix } from './color.js'; // (before layout.js, whose regions need them as they load)
 import { toWorld } from './layout.js';
-
-const _c = new THREE.Color();
-const colCache = new Map();
-export function col(hex) {
-  let v = colCache.get(hex);
-  if (!v) {
-    _c.set(hex); // sRGB -> linear working space
-    v = [_c.r, _c.g, _c.b];
-    colCache.set(hex, v);
-  }
-  return v;
-}
-/**
- * A palette widened into close shades: each colour becomes `n` neighbours (a touch of hue, saturation and
- * lightness either way), so a street isn't the same dozen paints over and over, while a place keeps its
- * own family of colours. Picks from the result as from the original list (same share per base colour).
- */
-export function shades(hexes, n = 15) {
-  const out = [], hsl = {};
-  for (const hex of hexes) {
-    _c.set(hex).getHSL(hsl, THREE.SRGBColorSpace);
-    for (let k = 0; k < n; k++) {
-      const f = (m) => (((k * m) % n) / (n - 1)) - 0.5; // -0.5..0.5, a different order for each axis
-      const h = hsl.h + f(7) * 0.04, s = Math.min(1, Math.max(0, hsl.s * (1 + f(4) * 0.3))), l = Math.min(0.97, Math.max(0.05, hsl.l + f(11) * 0.11));
-      _c.setHSL((h + 1) % 1, s, l, THREE.SRGBColorSpace);
-      out.push([_c.r, _c.g, _c.b]);
-    }
-  }
-  return out;
-}
-export function shade(c, k) {
-  return [c[0] * k, c[1] * k, c[2] * k];
-}
-export function mix(a, b, t) {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-}
 
 export class MeshBuilder {
   constructor(warped = true) {
@@ -50,11 +15,10 @@ export class MeshBuilder {
   get empty() {
     return this.pos.length === 0;
   }
-  _v(p, c, uv) {
-    if (this.warped) {
-      const w = toWorld(p[0], p[2]);
-      this.pos.push(w[0], p[1], w[1]);
-    } else this.pos.push(p[0], p[1], p[2]);
+  // (w: where p comes out in the world, if the caller has it already: a quad's corners each go in twice)
+  _v(p, c, uv, w = this.warped ? toWorld(p[0], p[2]) : null) {
+    if (w) this.pos.push(w[0], p[1], w[1]);
+    else this.pos.push(p[0], p[1], p[2]);
     // the paint shop: a model's own colour swapped for the player's (boats/paint.js)
     if (this.remap) c = this.remap.get(c) || c;
     this.colr.push(c[0], c[1], c[2]);
@@ -101,27 +65,34 @@ export class MeshBuilder {
       a = this.xf(a); b = this.xf(b); c = this.xf(c);
       if (n) n = this.nxf(n);
     }
-    const cs = Array.isArray(color[0]) ? color : [color, color, color];
-    if (n) {
-      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-      if (cx * n[0] + cy * n[1] + cz * n[2] < 0) {
-        this._v(a, cs[0], uvs && uvs[0]);
-        this._v(c, cs[2], uvs && uvs[2]);
-        this._v(b, cs[1], uvs && uvs[1]);
-        return;
-      }
-    }
-    this._v(a, cs[0], uvs && uvs[0]);
-    this._v(b, cs[1], uvs && uvs[1]);
-    this._v(c, cs[2], uvs && uvs[2]);
+    const own = Array.isArray(color[0]);
+    this._face(a, b, c, n, own ? color[0] : color, own ? color[1] : color, own ? color[2] : color, uvs && uvs[0], uvs && uvs[1], uvs && uvs[2]);
   }
   // Quad a-b-c-d in order around the perimeter.
   quad(a, b, c, d, color, n, uvs) {
-    const cs = Array.isArray(color[0]) ? color : [color, color, color, color];
-    this.tri(a, b, c, [cs[0], cs[1], cs[2]], n, uvs && [uvs[0], uvs[1], uvs[2]]);
-    this.tri(a, c, d, [cs[0], cs[2], cs[3]], n, uvs && [uvs[0], uvs[2], uvs[3]]);
+    if (this.xf) {
+      a = this.xf(a); b = this.xf(b); c = this.xf(c); d = this.xf(d);
+      if (n) n = this.nxf(n);
+    }
+    const own = Array.isArray(color[0]), ca = own ? color[0] : color, cc = own ? color[2] : color, ua = uvs && uvs[0], uc = uvs && uvs[2];
+    const wa = this.warped ? toWorld(a[0], a[2]) : undefined, wc = this.warped ? toWorld(c[0], c[2]) : undefined;
+    this._face(a, b, c, n, ca, own ? color[1] : color, cc, ua, uvs && uvs[1], uc, wa, undefined, wc);
+    this._face(a, c, d, n, ca, cc, own ? color[3] : color, ua, uc, uvs && uvs[3], wa, wc);
+  }
+  // one triangle, wound to face along n: its corners, their colours and uvs, and where they are in the world if known
+  _face(a, b, c, n, ca, cb, cc, ua, ub, uc, wa, wb, wc) {
+    this._v(a, ca, ua, wa);
+    if (n) {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      if ((uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0) {
+        this._v(c, cc, uc, wc);
+        this._v(b, cb, ub, wb);
+        return;
+      }
+    }
+    this._v(b, cb, ub, wb);
+    this._v(c, cc, uc, wc);
   }
   // Vertical wall from (x0,z0) to (x1,z1) between y0..y1, outward normal n2=[nx,nz].
   // Subdivided horizontally so it follows the warp.
@@ -222,7 +193,6 @@ export class MeshBuilder {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.computeVertexNormals();
     g.computeBoundingSphere();
-    if (this.floats) g.userData.afloat = this.floats;
     return g;
   }
 }
