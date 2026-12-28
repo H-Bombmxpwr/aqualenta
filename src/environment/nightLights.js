@@ -46,7 +46,7 @@ export function carries(mat) {
   return mat;
 }
 
-const NAV = { red: 0xff2a1a, green: 0x22ff66, white: 0xfff4dc };
+const NAV = { red: 0xff2a1a, green: 0x22ff66, white: 0xfff4dc, amber: 0xff7a1c };
 const bulbMats = {}, haloMats = {};
 function bulb(color) {
   return (bulbMats[color] ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.5), toneMapped: false }));
@@ -72,6 +72,9 @@ function light(color, size) {
   return g;
 }
 
+/** the lion lantern's own light (boats/paint.js): amber glass by day, its glow coming up with the dark like the others' */
+export const lanternLight = (size) => light(NAV.amber, size);
+
 /**
  * Nav lights for a player boat, as a group in the boat's model space (it goes
  * under the scaled tilt group, so world metres are divided by `scale`).
@@ -95,6 +98,7 @@ export function makeNavLights({ length, halfBeam, scale = 1, deckY = 0.6, sternL
   if (sternLight) { stern.position.set(...sternLight); pole.visible = false; }
   // a plane's are out on its wingtips ([x, y, z] of the left one)
   if (sideLights) { port.position.set(...sideLights); stbd.position.set(-sideLights[0], sideLights[1], sideLights[2]); }
+  grp.userData.stern = { at: stern.position.toArray(), deck: sternLight ? 0 : poleH + size, light: [pole, stern] };
   grp.add(port, stbd, pole, stern);
   grp.userData.halos = [];
   grp.traverse((o) => { if (o.isSprite) grp.userData.halos.push(o); });

@@ -44,7 +44,7 @@ const NRM = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const LUCK_EVERY = [360, 840]; // s between them (6-14 min of play)
 const LUCK_FIRST = [240, 480];
 const LUCK_LIFE = 420; // s it stays (7 min)
-export const GOLD_FIGURE = 5; // gold lions for the gold figurehead
+export const GOLD_FIGURE = 10; // gold lions for the gold figurehead
 
 /** where a world's silver lion stands, and how it's reached */
 export const SILVER_HOW = {
@@ -59,7 +59,7 @@ export const SILVER_HOW = {
 export const silverHow = (kind) => SILVER_HOW[kind] || (REGIONS[kind] ? `aboard a little gilded boat moored off a far-off ${REGIONS[kind].label.toLowerCase()}` : SILVER_HOW.raft);
 
 /** silver lions (from as many worlds) for the silver lion figurehead */
-export const SILVER_FIGURE = 25;
+export const SILVER_FIGURE = 5;
 
 export function placeLions(startX, startZ, want = 12) {
   const [gx, gz] = toGrid(startX, startZ);
@@ -247,10 +247,13 @@ export function chartPrice(kind, bought) {
 }
 
 // what each step of the collection brings (boats/paint.js keeps the paint locks)
+/** bronze lions for the lion lantern on the stern (boats/paint.js) */
+export const LANTERN_LIONS = 13;
 export const MILESTONES = {
   3: 'Rose marble hull paint, and lions now glint from twice as far',
   6: 'Blown-glass trim, and the cartographer’s charts are a quarter off',
   9: 'The lion standard flag, and the minimap’s rim points to the nearest lion',
+  [LANTERN_LIONS]: 'A lion lantern on your stern, lit after dark (Boats panel to take it off)',
 };
 const DIRS = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'];
 const dirTo = (dx, dz) => DIRS[Math.round(((Math.atan2(dx, dz) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
@@ -326,6 +329,8 @@ export class Lions {
         d.core = CORE.slice(0, Math.min(N_LIONS, n)).map((c) => c.id);
       } catch { /* none */ }
     }
+    // (the gold figurehead took five gold lions once: noted, the first time this is loaded, for whoever had it)
+    d.goldKept ??= (d.luck || 0) >= 5;
     return d;
   }
 
@@ -592,8 +597,10 @@ export class Lions {
   get goldHere() { return !!this.data.gold[this.seedKey]; }
   /** gold lions found (by luck, in any world) */
   get luckCount() { return this.data.luck || 0; }
+  /** is the gold figurehead yours? (it used to take five gold lions: whoever had it then keeps it) */
+  get goldFigure() { return this.luckCount >= GOLD_FIGURE || !!this.data.goldKept; }
   /** cheats: n gold lions, n more worlds' silver lions */
-  cheatLuck(n) { this.data.luck = Math.max(0, (this.data.luck || 0) + n); this._save(); return this.data.luck; }
+  cheatLuck(n) { if (n < 0) this.data.goldKept = false; this.data.luck = Math.max(0, (this.data.luck || 0) + n); this._save(); return this.data.luck; }
   /** cheat: lose one silver lion (this world's if you have it, else the last one found) */
   dropSilver() {
     const keys = Object.keys(this.data.gold);
@@ -884,7 +891,7 @@ export class Lions {
         this.h.audio.chime(3);
         this.h.audio.fanfare(true);
         const n = this.data.luck;
-        this.h.ui.toast(`🌟 A gold lion! The rarest of all: ${n} gold lion${n > 1 ? 's' : ''} found · +€250${n === GOLD_FIGURE ? ' · the gold lion figurehead is yours (Boats panel)' : n < GOLD_FIGURE ? ` · ${GOLD_FIGURE - n} more for the gold figurehead` : ''}`, 7000);
+        this.h.ui.toast(`🌟 A gold lion! The rarest of all: ${n} gold lion${n > 1 ? 's' : ''} found · +€250${n === GOLD_FIGURE && !this.data.goldKept ? ' · the gold lion figurehead is yours (Boats panel)' : n < GOLD_FIGURE ? ` · ${GOLD_FIGURE - n} more for the gold figurehead` : ''}`, 7000);
         if (this.h.onChange) this.h.onChange();
       }
     }

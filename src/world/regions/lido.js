@@ -52,7 +52,7 @@ function height(r, gx, gz) {
 
 export default {
   kind: 'lido', type: 'lagoon', label: 'Barrier beach', group: 'Shores',
-  names: ['Lido delle Dune', 'Lido dei Pini', 'Isola Lunga', 'Lido di San Nicola', 'Litorale del Faro', 'Lido del Gabbiano'],
+  names: ['Lido delle Dune', 'Lido dei Pini', 'Isola Lunga', 'Lido delle Conchiglie', 'Litorale del Faro', 'Lido del Gabbiano'],
   size: (h) => { const L = 1050 + h(3) * 250; return { ext: L + 380 }; },
   make(r) {
     r.L = r.ext - 380;

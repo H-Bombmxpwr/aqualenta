@@ -6,7 +6,7 @@
 //   sunk  by whom, to everyone: the boat goes down on their screens too, and the gunner has their money
 import { regionSpots } from '../world/regions/index.js';
 import { openWater, toGrid, toWorld } from '../attractions/game.js';
-import { PLANES } from '../boats/jet.js';
+import { LENT } from '../boats/jet.js';
 
 const PRIZE = 200; // €
 const RANGE = 400; // m: no ball goes further
@@ -65,7 +65,7 @@ export class Gunfire {
   /** your boat's been hit (not in a race, a scene, a game or the air, nor twice) */
   _sink(r) {
     const g = this.g, p = g.player;
-    if (!g.started || this.sinking || g.cutscene || g.attractions.on || g.trials.active || g.race.pending || p.submerged || p.lift > 3 || PLANES.includes(p.type)) return;
+    if (!g.started || this.sinking || g.cutscene || g.attractions.on || g.trials.active || g.race.pending || p.submerged || p.lift > 3 || LENT.includes(p.type)) return;
     this.sinking = { t: 0, x: p.x, z: p.z };
     if (g.autopilot.enabled) { g.autopilot.disable(); g.ui.setAutopilot(false); }
     g.mp.gun({ op: 'sunk', by: r.id });

@@ -39,7 +39,7 @@ function height(r, gx, gz) {
 
 export default {
   kind: 'marsh', type: 'lagoon', label: 'Salt marsh', group: 'Lagoon',
-  names: ['Barene di San Felice', 'Palude della Rosa', 'Barena Grande', 'Palude Maggiore', 'Barene del Cavallino', 'Lago dei Teneri'],
+  names: ['Barene degli Aironi', 'Canneto Basso', 'Barena Grande', 'Palude dei Riflessi', 'Barene del Falasco', 'Lago delle Garzette'],
   size: (h) => ({ ext: 900 + h(3) * 280 }),
   make(r) {
     r.salt = 9850 + (Math.abs(r.I * 7 + r.J * 13) % 40);

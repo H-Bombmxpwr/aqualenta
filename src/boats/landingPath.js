@@ -81,16 +81,6 @@ export function planPath(A, B, R, final = 0) {
   };
 }
 
-/** the way in to touch down at T { x, z, h } from pose A: turns no tighter than R, and `final` m straight down the
- *  centreline at the end; a shorter final (never under `least`) when you're too close in for the full one, and it
- *  would mean going right round again */
-export function planLanding(A, T, R, final, least) {
-  const way = (f) => planPath(A, { x: T.x - Math.sin(T.h) * f, z: T.z - Math.cos(T.h) * f, h: T.h }, R, f);
-  let best = way(final);
-  for (let f = final - 250; f >= least; f -= 250) { const w = way(f); if (w.L < best.L - R * 4) best = w; }
-  return best;
-}
-
 /** seconds to fly the last d m from speed v, wanting speed(d) at each point, gaining `up` and shedding `down` m/s² */
 export function timeIn(d, v, speed, up, down) {
   let t = 0;
@@ -101,3 +91,32 @@ export function timeIn(d, v, speed, up, down) {
   }
   return t;
 }
+
+const TOUCH_V = 80; // m/s (155 kn) over the wire, and for the last SETTLE m before it
+const SETTLE = 120, UP_A = 80, DOWN_A = 80; // m/s²: how hard it gathers speed and brakes on the way in
+const TURNS = [0.4, 0.6, 0.8, 1]; // rad/s: how hard it banks round, the gentlest that will do
+const FINALS = [1000, 700, 450]; // m straight down the centreline at the end, the longest that will do
+
+/** The way in flown for you, from pose A at v m/s to one of `ends` (touchdown poses: a runway has two), down within
+ *  `limit` s if it can be: at the speed it has (cruising speed at least), or as much faster, up to `top`, and turning
+ *  as much harder as that takes; failing that, the quickest there is. { way: planPath's, end, speed(d): m/s wanted d m
+ *  from the touchdown, t: s it takes } */
+export function planLanding(A, ends, v, { cruise, top }, limit) {
+  const lo = Math.min(top, Math.max(v, cruise)), stop = Math.max(0, v * v - TOUCH_V * TOUCH_V) / (2 * DOWN_A) + SETTLE;
+  let best = null;
+  for (const turn of TURNS) for (let k = 0; k <= 5; k++) for (const f of [...FINALS, Math.max(FINALS[0], stop)]) for (const end of ends) {
+    const peak = lo + ((top - lo) * k) / 5, R = Math.max(150, peak / turn);
+    const way = planPath(A, { x: end.x - Math.sin(end.h) * f, z: end.z - Math.cos(end.h) * f, h: end.h }, R, f);
+    if (way.L < stop) continue; // (no room to slow down in; the longest straight always has it)
+    // (as fast as it may be and still brake in what's left)
+    const speed = (d) => Math.min(peak, Math.sqrt(TOUCH_V * TOUCH_V + 2 * 0.85 * DOWN_A * Math.max(0, d - SETTLE)));
+    const t = secondsIn(way.L, v, speed);
+    if (!best || t < best.t) best = { way, end, speed, t };
+    if (t <= limit) return best;
+  }
+  return best;
+}
+/** s to touchdown, d m from it at v m/s */
+export const secondsIn = (d, v, speed) => timeIn(d, Math.max(1, v), speed, UP_A, DOWN_A);
+/** its speed dt s on */
+export const paceIn = (v, want, dt) => (want > v ? Math.min(want, v + UP_A * dt) : Math.max(want, v - DOWN_A * dt));

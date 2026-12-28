@@ -79,7 +79,7 @@ function height(r, gx, gz) {
 
 export default {
   kind: 'riverLocks', type: 'lagoon', label: 'River & locks', group: 'Shores',
-  names: ['Riviera del Brenta', 'Riviera di Mira', 'Naviglio di Stra', 'Riviera di Dolo', 'Canale di Oriago', 'Naviglio del Sile'],
+  names: ['Riviera dei Pioppi', 'Riviera delle Ville', 'Naviglio delle Chiuse', 'Riviera dei Mulini', 'Canale del Salice', 'Naviglio Lento'],
   size: (h) => { const R = 760 + h(3) * 200; return { ext: R + 300 }; },
   make(r) {
     r.R = r.ext - 300;

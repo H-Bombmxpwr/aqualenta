@@ -14,6 +14,8 @@
 // The flight line: a marked berth on the quay by the gate (on the maps). Stop in it and E takes out the rocket
 // plane down the runway (boats/jet.js); `flightLine` is where it comes home to, as carrier.js is the fighter's: back
 // in your own boat at the berth after a landing on a fortress's runway, or a crash. The fighter can land there too.
+// Further along the quay is the helicopter's pad with a berth of its own: E there takes the military helicopter
+// straight up (boats/seaHeli.js), and set down on a fortress's pad again, you're back in your boat beside it.
 import * as THREE from 'three';
 import { MeshBuilder } from '../world/meshbuilder.js';
 import { toGrid } from '../world/layout.js';
@@ -24,8 +26,9 @@ import { TestStation } from './testStation.js';
 import { FighterFlights, fighterTrack, heliTrack, HELI_P } from './fortressTraffic.js';
 import { CarrierBase } from '../boats/carrier.js';
 import { CARRIER, DECK_OUTLINE, inPoly } from '../boats/carrierModel.js';
-import { modelJet, modelRocketPlane, PLANES } from '../boats/jet.js';
+import { modelJet, modelRocketPlane, PLANES, LENT } from '../boats/jet.js';
 import { modelMilitarySub } from '../boats/submarine.js';
+import { waterNear } from '../boats/seaplane.js';
 import { navLights, SPOTS } from '../boats/navLights.js';
 import { glowTexture } from '../environment/nightLights.js';
 import { PLAYER_BOATS } from '../boats/playerBoats.js';
@@ -38,7 +41,10 @@ import { hash } from '../core/rng.js';
 const NEAR = 3500, FAR = 4200; // m: a fortress's life is built this near, and dropped this far
 const TOUCH = 180; // m in from the runway's -u end that a landing comes down
 const CLEAR = 2500; // m from the runway that a plane taking off has left it to the fortress's own again
-const BERTH_R = 16; // m from the berth's mark you can be to take out the rocket plane
+const BERTH_R = 16; // m from a berth's mark you can be to take out its aircraft
+const PAD_R = 8.5; // m from the middle of the helicopter's pad that counts as down on it
+/** the two berths: whose each is, for the maps and the prompts */
+const berths = (P) => [{ ...P.berth, craft: 'rocket', name: 'the rocket plane', kind: 'berth' }, { ...P.heliBerth, craft: 'milheli', name: 'the military helicopter', kind: 'helipad' }];
 const BUGLE_R = 1500; // m: near enough to hear the bugle
 const DAWN = 6.5, DUSK = 19.5; // the flag goes up and comes down (hours)
 
@@ -84,7 +90,9 @@ class RunwayBase {
     this.label = `${P.name}'s runway`;
   }
   get deckY() { return this.places.pave - TIDE.h; }
-  touch() { const P = this.places, [x, z] = P.runway.local(-P.RL + TOUCH, P.RV); return { x, z, h: P.runway.h }; }
+  touch(far = 1) { const P = this.places, [x, z] = P.runway.local(far * (TOUCH - P.RL), P.RV); return { x, z, h: P.runway.h + (far < 0 ? Math.PI : 0) }; }
+  /** where a plane may touch down, coming in from either end */
+  ends() { return [this.touch(), this.touch(-1)]; }
 }
 
 export class FortressLife {
@@ -120,31 +128,39 @@ export class FortressLife {
     return Math.abs(u) < P.A && Math.abs(v) < P.B;
   }
 
-  /** for the maps: the flight-line berth of the fortress round you */
+  /** for the maps: the flight-line berths of the fortress round you */
   get markers() {
-    return this.at ? [{ x: this.at.P.berth.x, z: this.at.P.berth.z, kind: 'berth' }] : [];
+    return this.at ? berths(this.at.P) : [];
   }
 
-  /** stopped in the berth, in a boat (not flying, not dived): E takes out the rocket plane */
+  /** the berth you're in, in a boat (not flying, not dived): E takes out its aircraft */
   atBerth(p) {
     const A = this.at;
-    if (!A || PLANES.includes(p.type) || p.submerged || p.lift > 1 || this.g.abilities.special?.flying) return null;
-    const b = A.P.berth;
-    return Math.hypot(p.x - b.x, p.z - b.z) < BERTH_R ? A.P : null;
+    if (!A || LENT.includes(p.type) || p.submerged || p.lift > 1 || this.g.abilities.special?.flying) return null;
+    return berths(A.P).find((b) => Math.hypot(p.x - b.x, p.z - b.z) < BERTH_R) || null;
   }
 
-  /** the prompt pill's words in the berth (abilities.js), or null */
+  /** down on the helicopter's own pad at the fortress round you? */
+  onPad(p) {
+    const H = this.at?.P.helipad;
+    return !!H && Math.hypot(p.x - H.x, p.z - H.z) < PAD_R;
+  }
+
+  /** the prompt pill's words in a berth (abilities.js), or null */
   prompt(p) {
-    if (!this.atBerth(p)) return null;
-    return p.speed > 1.5 ? { text: 'The flight line: stop in the berth to take out the rocket plane', key: false } : { text: 'Fly the rocket plane', key: true };
+    const b = this.atBerth(p);
+    if (!b) return null;
+    return p.speed > 1.5 ? { text: `The flight line: stop in the berth to take out ${b.name}`, key: false } : { text: `Fly ${b.name}`, key: true };
   }
 
-  /** E in the berth: you're in the rocket plane at the runway's end, rolling */
+  /** E in a berth: up in the helicopter from its pad, or in the rocket plane at the runway's end, rolling */
   launch(p) {
-    const g = this.g, P = this.atBerth(p);
-    if (!P || p.speed > 1.5) return false;
-    this.flightLine.flight = { places: P };
+    const g = this.g, b = this.atBerth(p);
+    if (!b || p.speed > 1.5) return false;
+    const P = this.at.P;
+    this.flightLine.flight = { places: P, berth: b };
     this.flightLine.base = null;
+    if (b.craft === 'milheli') { this._lift(p, P.helipad); return true; }
     this.leaving = P.id;
     this.at.flights.clear(Date.now() / 1000);
     const h = P.runway.h, [x, z] = P.runway.local(-P.RL + 12, P.RV);
@@ -159,21 +175,36 @@ export class FortressLife {
     return true;
   }
 
-  /** back in your own boat at the berth (why: 'landed' on a fortress's runway, 'crash' or 'teleport') */
+  /** you, in the helicopter on its pad, and straight up */
+  _lift(p, pad) {
+    const g = this.g;
+    g.setBoat('milheli');
+    const S = g.abilities.special;
+    p.place(pad.x, pad.z, pad.h);
+    S.onLand = true;
+    S.alt = p.lift = pad.y - TIDE.h;
+    S.trigger(p);
+    p.updateVisual(0);
+    g.wake.clear();
+    g.rig.snap(p);
+  }
+
+  /** back in your own boat at the aircraft's berth (why: 'landed' on a fortress's runway or pad, 'crash' or 'teleport') */
   _home(p, why) {
-    const g = this.g, F = this.flightLine;
-    const P = why === 'landed' && F.base ? F.base.places : F.flight?.places || F.base?.places;
+    const g = this.g, F = this.flightLine, heli = p.type === 'milheli';
+    const P = why === 'landed' && (heli ? this.at?.P : F.base?.places) || F.flight?.places || F.base?.places;
     F.base = null; F.flight = null;
     g.setBoat(g.homeBoat);
-    if (why === 'teleport' || !P) return; // (a teleport puts you where you're going)
-    const b = P.berth;
+    if (why === 'teleport') return; // (a teleport puts you where you're going)
+    const near = P ? null : waterNear(p.x, p.z, 6) || [p.x, p.z]; // (it came from no fortress: only in a test)
+    const b = P ? berths(P)[heli ? 1 : 0] : { x: near[0], z: near[1], h: p.heading };
     p.place(b.x, b.z, b.h);
     p.lift = 0;
     p.updateVisual(0);
     g.wake.clear();
     g.world.buildAllNow(b.x, b.z);
     g.rig.snap(p);
-    if (why === 'landed') g.ui.toast(`Back in your boat, at ${P.name}’s flight line: E to take out the rocket plane`, 3200);
+    if (why === 'landed' && P) g.ui.toast(`Back in your boat, at ${P.name}’s flight line: E to take out ${b.name}`, 3200);
   }
 
   _crash(p, msg) {
@@ -227,11 +258,13 @@ export class FortressLife {
     A.stands.forEach((S, s) => { S.lamps.visible = busy.has(s); });
     for (const S of [...A.stands, ...A.pads]) if (S.lamps.visible) S.lights.update(dt, night);
     // the rocket plane by its shed: away while you (or anyone, as far as you can tell: only you) fly it from here
-    A.rocket.visible = !(p.type === 'rocket' && this.flightLine.flight?.places.id === P.id);
+    const out = this.flightLine.flight?.places.id === P.id ? p.type : null;
+    A.rocket.visible = out !== 'rocket';
+    A.heli.visible = out !== 'milheli'; // (and the helicopter on its pad)
     this._flag(dt, p, clock);
     A.guard.update(dt, { player: p, night });
     A.station.update(dt, { player: p, night, up: A.stands.filter((S, s) => busy.has(s) && S.root.position.y > P.pave + 25).map((S) => S.root.position) });
-    this._berthMark(p, now);
+    this._berthMarks(p, now);
     // the searchlights, after dark: slow sweeps out over the water, each its own way
     const on = Math.max(0, Math.min(1, (night - 0.35) / 0.3));
     A.lamps.visible = on > 0.01;
@@ -245,20 +278,23 @@ export class FortressLife {
     }
   }
 
-  /** the flight-line berth's marker while you're in a boat: a gold ring on the water in it and a column of light over
-   *  it, seen from outside the gate; and as you come in through the gate, a word about where it is */
-  _berthMark(p, now) {
-    const A = this.at, b = A.P.berth, d = Math.hypot(p.x - b.x, p.z - b.z);
-    const boat = !PLANES.includes(p.type) && !p.submerged && !(p.lift > 3);
-    A.mark.visible = boat && d < 900 && !this.g.photo.active;
-    if (A.mark.visible) {
-      A.mark.position.y = TIDE.h + 0.12;
-      A.ring.scale.setScalar(1 + 0.06 * Math.sin(now * 2.4));
-      // (the column fades as you get to it: by then the gantry's over you)
-      A.column.material.opacity = 0.55 * Math.max(0, Math.min(1, (d - 25) / 60));
+  /** the berths' markers while you're in a boat: a gold ring on the water in each and a column of light over it, seen
+   *  from outside the gate; and as you come in through the gate, a word about where they are */
+  _berthMarks(p, now) {
+    const A = this.at, boat = !LENT.includes(p.type) && !p.submerged && !(p.lift > 3);
+    let d = Infinity;
+    for (const M of A.marks) {
+      const dm = Math.hypot(p.x - M.group.position.x, p.z - M.group.position.z);
+      d = Math.min(d, dm);
+      M.group.visible = boat && dm < 900 && !this.g.photo.active;
+      if (!M.group.visible) continue;
+      M.group.position.y = TIDE.h + 0.12;
+      M.ring.scale.setScalar(1 + 0.06 * Math.sin(now * 2.4));
+      // (the column fades as you get to it: by then you're under it, or its gantry)
+      M.column.material.opacity = 0.55 * Math.max(0, Math.min(1, (dm - 25) / 60));
     }
     const [u, v] = A.P.uv(p.x, p.z), inside = boat && Math.abs(u) < A.P.A && v > -A.P.B && v < A.P.VQ;
-    if (inside && !A.told) { A.told = true; this.g.ui.toast('The flight line is on your right as you come in: stop under the striped gantry, in the gold ring, to fly the rocket plane', 5200); }
+    if (inside && !A.told) { A.told = true; this.g.ui.toast('The flight line is on your right as you come in. Stop in a gold ring: the first, under the striped gantry, for the rocket plane, the next for the helicopter', 6000); }
     else if (!inside && d > 700) A.told = false;
   }
 
@@ -366,16 +402,27 @@ export class FortressLife {
       S.track = fighterTrack(P, su, sv, Y);
       return S;
     });
-    const pads = P.pads.map((s) => {
-      const [pu, pv] = P.runway.uv(s.x, s.z), H = craft(G.heli, SPOTS.military), rotor = new THREE.Mesh(G.rotor, g.boatMat), tail = new THREE.Mesh(G.tail, g.boatMat);
+    const blades = (H) => {
+      const rotor = new THREE.Mesh(G.rotor, g.boatMat), tail = new THREE.Mesh(G.tail, g.boatMat);
       rotor.position.set(...MILITARY.hub);
       tail.position.set(...MILITARY.tail);
       tail.rotation.set(0, 0, MILITARY.cant, 'ZYX'); // (canted over, and spinning about its own axle)
-      H.root.add(rotor, tail);
-      H.rotor = rotor; H.tail = tail;
+      H.add(rotor, tail);
+      return { rotor, tail };
+    };
+    const pads = P.pads.map((s) => {
+      const [pu, pv] = P.runway.uv(s.x, s.z), H = craft(G.heli, SPOTS.military);
+      Object.assign(H, blades(H.root));
       H.track = heliTrack(P, pu, pv, Y);
       return H;
     });
+    // the one you can take out, on its pad by the water
+    const heli = new THREE.Mesh(G.heli, g.boatMat);
+    blades(heli);
+    heli.castShadow = true;
+    heli.position.set(P.helipad.x, P.helipad.y, P.helipad.z);
+    heli.rotation.y = P.helipad.h;
+    root.add(heli);
     const rocket = new THREE.Mesh(G.rocket, g.boatMat);
     rocket.position.set(P.rocket.x, P.y, P.rocket.z);
     rocket.rotation.y = P.rocket.h;
@@ -407,21 +454,24 @@ export class FortressLife {
       root.add(mesh);
       return { mesh, h: L.h, ph: k * 1.7 };
     });
-    // the berth's marker (_berthMark)
+    // the berths' markers (_berthMarks)
     const gold = (opacity, map = null) => new THREE.MeshBasicMaterial({ map, color: 0xffb52e, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-    const mark = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(BERTH_R - 5.4, BERTH_R - 4, 48).rotateX(-Math.PI / 2), gold(0.8));
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.6, 110, 14, 1, true).rotateX(Math.PI).translate(0, 55, 0), gold(0.55, beamTexture())); // (bright at the water, fading out up in the sky)
-    mark.add(ring, column);
-    mark.position.set(P.berth.x, 0, P.berth.z);
-    mark.visible = false;
-    root.add(mark);
+    const marks = berths(P).map((b) => {
+      const group = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(BERTH_R - 5.4, BERTH_R - 4, 48).rotateX(-Math.PI / 2), gold(0.8));
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.6, 110, 14, 1, true).rotateX(Math.PI).translate(0, 55, 0), gold(0.55, beamTexture())); // (bright at the water, fading out up in the sky)
+      group.add(ring, column);
+      group.position.set(b.x, 0, b.z);
+      group.visible = false;
+      root.add(group);
+      return { group, ring, column };
+    });
     g.scene.add(root);
     // the moored carrier, solid (its hull is in the fortress's sdf) and a deck a helicopter can set down on
     const C = P.carrier, carrier = new CarrierBase(g, C.x, C.z, C.h);
     const deck = (x, z) => { const [lx, lz] = carrier.local(x, z); return inPoly(lx, lz, DECK_OUTLINE) ? TIDE.h + CARRIER.deckY : -Infinity; };
     GROUNDS.push(deck);
     const guard = new FortressGuard(g, P, carrier, root), station = new TestStation(g, P, root, salt);
-    this.at = { P, root, stands, pads, rocket, flag, flagAt: clockUp(g.clock), flagUp: null, lights, lamps, subs, carrier, deck, salt, G, guard, station, mine: null, flights: new FighterFlights(P, stands.map((S) => S.track), salt), mark, ring, column, told: false };
+    this.at = { P, root, stands, pads, rocket, flag, flagAt: clockUp(g.clock), flagUp: null, lights, lamps, subs, carrier, deck, salt, G, guard, station, mine: null, flights: new FighterFlights(P, stands.map((S) => S.track), salt), heli, marks, told: false };
   }
 
   _drop() {
@@ -431,9 +481,10 @@ export class FortressLife {
     for (const S of [...A.stands, ...A.pads]) S.lights.dispose();
     A.guard.dispose();
     A.station.dispose();
-    for (const o of [A.flag, A.ring, A.column, A.lamps]) o.geometry.dispose();
-    A.column.material.map.dispose();
-    for (const o of [A.ring, A.column, A.lamps]) o.material.dispose();
+    const glows = A.marks.flatMap((M) => [M.ring, M.column]);
+    for (const o of [A.flag, A.lamps, ...glows]) o.geometry.dispose();
+    for (const M of A.marks) M.column.material.map.dispose();
+    for (const o of [A.lamps, ...glows]) o.material.dispose();
     A.carrier.dispose();
     const i = GROUNDS.indexOf(A.deck);
     if (i >= 0) GROUNDS.splice(i, 1);

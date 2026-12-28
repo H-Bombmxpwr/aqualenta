@@ -20,10 +20,11 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** build a boat as another player has it: their paint, skipper and figurehead stand in for yours meanwhile */
 export function withLook(look, fn) {
-  const keep = { paint: settings.paint, skipper: settings.skipper, figurehead: settings.figurehead };
+  const keep = { paint: settings.paint, skipper: settings.skipper, figurehead: settings.figurehead, lionLantern: settings.lionLantern };
   settings.paint = { [look.type]: look.paint || {} };
   if (look.skipper) settings.skipper = look.skipper;
   settings.figurehead = look.fig || false;
+  settings.lionLantern = !!look.lantern;
   try { return fn(); } finally { Object.assign(settings, keep); }
 }
 

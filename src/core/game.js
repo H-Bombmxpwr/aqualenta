@@ -26,7 +26,7 @@ import { Input, KEYMAP_ACTIONS, keyFor, keyName, wheelStep } from '../input/inpu
 import { AudioEngine } from '../audio/audio.js';
 import { UI, fmtTime } from '../ui/ui.js';
 import { Minimap } from '../ui/minimap.js';
-import { PLANES } from '../boats/jet.js';
+import { PLANES, LENT } from '../boats/jet.js';
 import { Fires } from '../missions/fires.js';
 import { AirJobs } from '../missions/airJobs.js';
 import { EXTRA_OBSTACLES } from '../physics/extras.js';
@@ -248,6 +248,8 @@ export class Game {
       onFlag: (v) => { setPaint(this.player.type, 'flag', v); this._repaint(); }, // (each boat its own, as its paint)
       silverLions: () => this.lions.goldCount,
       goldLions: () => this.lions.luckCount,
+      onLantern: (on) => { settings.lionLantern = on; saveSettings(); this._repaint(); this.ui.renderPaint(this.player.type, this.lions.count); },
+      goldFigure: () => this.lions.goldFigure,
       onFigurehead: (on) => { settings.figurehead = on; saveSettings(); this._repaint(); this.ui.renderPaint(this.player.type, this.lions.count); },
       onBoatName: (v) => { setPaint(this.player.type, 'name', v); this._repaint(); }, // (each boat its own)
       onBoatNameAll: () => {
@@ -334,7 +336,7 @@ export class Game {
     const resetLions = () => {
       this.lions.reset();
       if (this._lionStart) { this.lions.setup(...this._lionStart); this._lionsKeepClear(); }
-      settings.figurehead = false; saveSettings(); this._repaint();
+      settings.figurehead = false; settings.lionLantern = null; saveSettings(); this._repaint();
       this._lionKey = null; this._updateLionBadge();
     };
     const resetTrophies = () => this.achievements.reset();
@@ -406,6 +408,7 @@ export class Game {
       onChange: () => {
         const now = this._lionTiers(), before = this._tiersHad || now;
         this._tiersHad = now;
+        this._lanternEarned();
         const fresh = ['gold', 'silver', 'bronze'].find((k) => now[k] && !before[k]);
         const rank = { bronze: 1, silver: 2, gold: 3 }, f = settings.figurehead, cur = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
         if (fresh && fresh !== 'bronze' && (!cur || rank[fresh] > rank[cur])) { settings.figurehead = fresh; saveSettings(); this._repaint(); }
@@ -583,7 +586,8 @@ export class Game {
     // each Venice hides its own lions, round where it starts
     if (this.lions && this._lionSeed !== getSeed()) { this._lionSeed = getSeed(); this._lionStart = [s.x, s.z]; this.lions.setup(s.x, s.z); this._lionsKeepClear(); this._tiersHad = this._lionTiers();
       this.deepSubs.clear();
-      // (a figurehead worn without the lions for it comes off: the silver one needs 25 worlds' silver lions again)
+      this._lanternEarned();
+      // (a figurehead worn without the lions for it comes off)
       const lost = this._figureheadEarned();
       if (lost) { this._repaint(); this.ui.toast(`🦁 Off the bow: ${lost}: your lions don’t earn it${/silver/.test(lost) ? ` (it takes ${SILVER_FIGURE} worlds’ silver lions)` : ''}`, 6000); }
     }
@@ -1664,7 +1668,7 @@ export class Game {
     }
 
     const [ox, oy] = this.input.takeOrbit();
-    if ((ox || oy) && !this.photo.active) this.rig.orbit(ox, oy);
+    if (!this.photo.active) this.rig.orbit(ox, oy, this.input.dragging);
     // in the cockpit you are the driver: hide their body so it never blocks the view
     this.player.driver.visible = !this.player.info?.hideDriver && (this.rig.mode !== 'cockpit' || !!this.player.info?.eyeBehind); // (the cruise ship: you stand behind the captain)
     this.player.root.updateMatrixWorld(true);
@@ -1741,9 +1745,9 @@ export class Game {
     const seaT = Math.min(1, 0.12 + openN / 9);
     this.player.sea += ((nearOpen ? seaT : 0.12) - this.player.sea) * Math.min(1, dt * 0.5);
     if (this.started && !paused) { this._prompts(dt); this._watchStuck(dt); }
-    // the flight panel (in the seaplane, the helicopter and the planes), a few times a second
+    // the flight panel (in the seaplane, the helicopters and the planes), a few times a second
     {
-      const sp = this.started && ['seaplane', 'heli', ...PLANES].includes(this.player.type) && this.abilities.special;
+      const sp = this.started && ['seaplane', 'heli', ...LENT].includes(this.player.type) && this.abilities.special;
       const now = performance.now();
       if (sp && sp.instruments) {
         if (!(now - (this._flT || 0) < 120)) { this._flT = now; this.ui.setFlight(sp.instruments(this.player)); }

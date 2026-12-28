@@ -1,10 +1,12 @@
 // What a quay (fondamenta) is for: people walking, lamps, trees, cafés, steps to the water, and boats tied up along it
 // at gondola stations, parking berths, loading docks and vaporetto stops. Then the washing strung over narrow canals.
-import { hash } from '../../core/rng.js';
+import { hash, rngFrom } from '../../core/rng.js';
 import { SLAB_TOP, slab } from '../layout.js';
+import { MeshBuilder } from '../meshbuilder.js';
 import * as CD from '../cityDetail.js';
 import { bridgeOnEdge, fondamenta } from './plan.js';
 import { tree } from './greenery.js';
+import { onGarden } from './frontage.js';
 import { lamp, laterPole, laundry } from './props.js';
 import { loadingDock, parkingSpot } from './docks.js';
 import { STONE, PLANTER, POLE_STRIPES } from './palette.js';
@@ -30,9 +32,10 @@ export function buildQuayside(B, s) {
   // one kind of berth to a quay; the loose boats fill the quays with none
   const parking = parkingBerth(B, Q);
   if (!gondolas && !parking && !dock(B, Q)) mooredBoats(B, Q);
+  if (B.look && B.quality > 0 && !cafeHere) B.look.quay(B, Q, rngFrom(B.ci * 4 + s, B.cj, 9982));
 }
 
-function walkersAndLamps({ out, rng, P, NRM }, { s, dF, len, ua, ub }) {
+function walkersAndLamps({ out, rng, P, NRM, gardens }, { s, dF, len, ua, ub }) {
   out.walkPaths.push({ type: 'line', a: P(s, ua, dF * 0.5), b: P(s, ub, dF * 0.5), y: SLAB_TOP });
   for (let k = 0; k < 3; k++) {
     if (rng() < 0.45) {
@@ -43,8 +46,9 @@ function walkersAndLamps({ out, rng, P, NRM }, { s, dF, len, ua, ub }) {
   // lamps on the facade, every ~16m
   for (let u = ua + 5; u < ub - 3; u += 14 + rng() * 6) {
     const p = P(s, u, dF - 0.05);
-    lamp(out.plain, out.glow, p, NRM[s], 3.6);
-    out.lamps.push({ g: [p[0] + NRM[s][0] * 0.5, p[1] + NRM[s][1] * 0.5], n: NRM[s], y: 3.8, ground: dF });
+    const y = onGarden(gardens[s], u) ? 1.7 : 3.6;
+    lamp(out.plain, out.glow, p, NRM[s], y);
+    out.lamps.push({ g: [p[0] + NRM[s][0] * 0.5, p[1] + NRM[s][1] * 0.5], n: NRM[s], y: y + 0.2, ground: dF });
   }
 }
 
@@ -128,7 +132,7 @@ function mooredBoats({ out, rng, P, town }, { s, side, ua, ub }) {
 }
 
 /** laundry lines across the narrow canals on the block's left and bottom edges (each canal hung once, by one block) */
-export function hangLaundry({ out, rng, town, sides, f, ci, cj, x0, x1, z0, z1 }) {
+export function hangLaundry({ out, rng, town, gardenBy, sides, f, ci, cj, x0, x1, z0, z1 }) {
   for (const s of [0, 2]) {
     const side = sides[s];
     if (!side.canal || side.major || side.openBeyond) continue;
@@ -146,7 +150,9 @@ export function hangLaundry({ out, rng, town, sides, f, ci, cj, x0, x1, z0, z1 }
       const y = 6.5 + rng() * 3;
       const a = s === 0 ? [x0, along] : [along, z0];
       const b = s === 0 ? [nsl.x1, along] : [along, nsl.z1];
-      laundry(out.plain, rng, a, b, y, out.cloth);
+      // (no line to a garden's wall: hung on nothing, so what's drawn from rng after it stays put)
+      const to = gardenBy[s] ? new MeshBuilder() : null;
+      laundry(to || out.plain, rng, a, b, y, to || out.cloth);
     }
   }
 }

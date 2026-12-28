@@ -81,12 +81,13 @@ export const actionsMethods = {
         if (this.ui.shipPickOpen) { this.ui.closeShipPick(); break; }
         const p = this.player, up = p.lift > 2, under = p.submerged, home = PLAYER_BOATS[this.homeBoat];
         const big = (t) => (up ? 'land first' : under ? 'surface first' : this.roomFor(t) ? '' : 'no room here');
+        const sub = (t) => !!SUBS[t]; // (under water, only a submarine)
         const small = (t) => ['yellowsub', 'sharkboat', 'tourboat', 'lifeboat', 'steamboat'].includes(t); // (go anywhere they fit)
         const ships = ['yacht', 'liner', 'yellowsub', 'galleon', 'iron', 'sharkboat', 'tourboat', 'lifeboat', 'steamboat'].map((t) => {
-          const why = t === p.type ? '' : small(t) ? (up ? 'land first' : this.boatFits(t) ? '' : 'no room here') : big(t);
+          const why = t === p.type ? '' : small(t) ? (up ? 'land first' : under && !sub(t) ? 'surface first' : this.boatFits(t) ? '' : 'no room here') : big(t);
           return { type: t, name: PLAYER_BOATS[t].name, cur: t === p.type, ok: !why, why };
         });
-        if (PLAYER_BOATS[p.type].hidden) ships.push({ type: this.homeBoat, name: `Back to the ${home.name.toLowerCase()}`, ok: true });
+        if (PLAYER_BOATS[p.type].hidden) ships.push({ type: this.homeBoat, name: `Back to the ${home.name.toLowerCase()}`, ok: !up && (!under || sub(this.homeBoat)), why: up ? 'land first' : under ? 'surface first' : '' });
         this.ui.openShipPick(ships, (t) => {
           if (t === this.homeBoat) { this.setBoat(t); return; }
           if (small(t)) { this.setBoat(t); this.ui.toast(`${PLAYER_BOATS[t].name} · ${QUIRKS[t].name} (E)`); if (t === 'sharkboat') this.jawsMusic.preload(); if (t === 'tourboat') this.minnowMusic.preload(); return; }
@@ -109,6 +110,12 @@ export const actionsMethods = {
           if (v > top) { p.vx *= top / v; p.vz *= top / v; }
           this.setBoat(next);
           this.ui.toast(`${PLAYER_BOATS[next].name} · ${gone}there's no going back to ${from}`, 3200);
+          break;
+        }
+        // and from the military helicopter, the sea helicopter, as it is: flying, or set down where it stands
+        if (this.player.type === 'milheli') {
+          this.setBoat('heli');
+          this.ui.toast(`${PLAYER_BOATS.heli.name} · there's no going back to the military one`, 3200);
           break;
         }
         // in the air, V swaps between the two fliers, still flying

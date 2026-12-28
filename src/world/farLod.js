@@ -10,7 +10,8 @@ import { S, slab } from './layout.js';
 import { MeshBuilder, col, shade, shades } from './meshbuilder.js';
 import { islandsNear, islandHeight, forestAt } from './islandLayout.js';
 import { groundColour } from './islands.js';
-import { regionLand, regionsNear } from './regions/index.js';
+import { districtAt } from './districts/index.js';
+import { regionLand, regionsNear, regionStyle } from './regions/index.js';
 
 const CH = 8; // cells per chunk side
 const WALLS = shades(['#e2c9a0', '#d9a77f', '#e8d5b5', '#cf8f66', '#e6c08c', '#d4b28c']);
@@ -112,17 +113,18 @@ export class FarLod {
           // a block of houses, 2 x 2 or 3 x 3 of them with lanes between, each its own height, wall and roof
           // shade (a little lower than the real thing): from the air, at a plane's speed, it reads as the
           // city rather than a slab. Now and then a bell tower with a pointed roof
+          const { walls, roof } = regionStyle(ci, cj) ? { walls: WALLS, roof: ROOF } : districtAt(ci, cj).K.far;
           const n = hash(ci, cj, 8803) < 0.5 ? 2 : 3, lane = 2.5, wx = (s.x1 - s.x0 - lane * (n - 1)) / n, wz = (s.z1 - s.z0 - lane * (n - 1)) / n;
           for (let u = 0; u < n; u++)
             for (let v = 0; v < n; v++) {
               const k = 8810 + u * 7 + v * 3, h = 8 + hash(ci, cj, k) * 13;
               const x0 = s.x0 + u * (wx + lane), z0 = s.z0 + v * (wz + lane);
-              const wall = WALLS[Math.floor(hash(ci, cj, k + 1) * WALLS.length)];
-              b.box(x0 + 0.6, 0, z0 + 0.6, x0 + wx - 0.6, h, z0 + wz - 0.6, wall, { top: shade(ROOF, 0.85 + hash(ci, cj, k + 2) * 0.3) });
+              const wall = walls[Math.floor(hash(ci, cj, k + 1) * walls.length)];
+              b.box(x0 + 0.6, 0, z0 + 0.6, x0 + wx - 0.6, h, z0 + wz - 0.6, wall, { top: shade(roof, 0.85 + hash(ci, cj, k + 2) * 0.3) });
             }
           if (hash(ci, cj, 8802) < 0.1) {
             const tx = s.x0 + wx * 0.5, tz = s.z0 + wz * 0.5, H = 34 + hash(ci, cj, 8804) * 18, w = 2.6, T = col('#a8553f');
-            b.box(tx - w, 0, tz - w, tx + w, H, tz + w, WALLS[Math.floor(hash(ci, cj, 8805) * WALLS.length)]);
+            b.box(tx - w, 0, tz - w, tx + w, H, tz + w, walls[Math.floor(hash(ci, cj, 8805) * walls.length)]);
             for (const [ax, az, bx, bz] of [[-w, -w, w, -w], [w, -w, w, w], [w, w, -w, w], [-w, w, -w, -w]])
               b.tri([tx + ax, H, tz + az], [tx + bx, H, tz + bz], [tx, H + 9, tz], T, [(ax + bx) / 2, 2, (az + bz) / 2]);
           }

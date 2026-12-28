@@ -3,7 +3,7 @@
 import { sdfWorld, toGrid } from '../../world/layout.js';
 import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal, nearestRegion } from '../../world/finder.js';
 import { KINDS as REGION_KINDS, regionAtPoint } from '../../world/regions/index.js';
-import { PLANES } from '../../boats/jet.js';
+import { LENT } from '../../boats/jet.js';
 
 // what a teleport you choose costs (the Teleport menu, the jump towards what you're following); the tutorial's
 // jumps and the game's own moves (a big ship sent to open water) are free
@@ -25,7 +25,7 @@ export const travelMethods = {
   teleport(kind, fee = 0) {
     if (!this.started || !this._canPay(fee)) return;
     this.attractions.stop('teleport');
-    if (PLANES.includes(this.player.type)) this.abilities.special.home.home(this.player, 'teleport'); // (out of the plane: you go with its carrier, or back in your boat)
+    if (LENT.includes(this.player.type)) this.abilities.special.home.home(this.player, 'teleport'); // (out of the plane: you go with its carrier, or back in your boat)
     this._fpsGrace = 5;
     this.dailyRun = null;
     this.input.resetLever();
@@ -134,7 +134,7 @@ export const travelMethods = {
   /** set the boat down at (x, z), facing `heading`: out of whatever it was doing (a chase, a trial, flying) */
   _jumpTo(x, z, heading) {
     this.attractions.stop('teleport');
-    if (PLANES.includes(this.player.type)) this.abilities.special.home.home(this.player, 'teleport');
+    if (LENT.includes(this.player.type)) this.abilities.special.home.home(this.player, 'teleport');
     const p = this.player;
     this._fpsGrace = 5;
     this.input.resetLever();

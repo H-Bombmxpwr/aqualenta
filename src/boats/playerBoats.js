@@ -14,6 +14,7 @@ import { modelFireboat } from './fireboat.js';
 import { modelDuckboat } from './duckboat.js';
 import { modelSeaplane, SEAPLANE_HULL } from './seaplane.js';
 import { modelSeaHeli, SEAHELI_HULL } from './seaHeli.js';
+import { modelMilitaryHeli } from './militaryHeli.js';
 import { modelMiniSub, modelTouristSub, modelMilitarySub, modelYellowSub } from './submarine.js';
 import { modelGarbageBarge } from './garbageBarge.js';
 import { modelCruiseShip, CRUISE, cruiseGlow } from './cruiseShip.js';
@@ -550,6 +551,27 @@ PLAYER_BOATS.rocket = {
   turn: 0.42, response: 2.4,
   hull: [[0, 7.5], [1, 4], [-1, 4], [3.4, -2.6], [-3.4, -2.6], [2.9, -7.4], [-2.9, -7.4]], halfBeam: 3.4,
   engineSound: { rocket: true }, // (a rocket's roar, rumble and crackle: audio/engineVoice.js)
+};
+
+// the sea fortresses' military helicopter (E in the berth by its pad: life/fortressLife.js): never chosen; it flies as
+// the sea helicopter does, faster and tighter, and lands only on land (seaHeli.js: MilitaryHeli)
+PLAYER_BOATS.milheli = {
+  noFigurehead: true,
+  name: 'Military helicopter',
+  blurb: '',
+  model: (b) => {
+    modelMilitaryHeli(b, { open: false });
+    return {
+      sternZ: -9.6, gunwale: 1.4, deckY: 1.4, noOutboard: true, noNavLights: true, searchlight: [0.4, 0.36, 4.9], // (its camera ball)
+      driver: [0.5, 1.2, 3.6], hideDriver: true, eye: [0, 2.72, 4.1], // (you: just over the windscreen's top)
+    };
+  },
+  // up to 230 kn; it hardly loses its turn with speed (the sea helicopter: 189 kn, and a third off its turn)
+  thrust: 1.125, linDrag: 0.12, quadDrag: dragFor(3.6, 1.125, 0.12), spool: 1, latDrag: 2.2, turn: 1.1, response: 3.2, speedDamp: 0.1,
+  hull: boxPts(8, 1.4), halfBeam: 1.4, length: 16, camDist: 23, camHeight: 7.5, build: 0.9,
+  hidden: true,
+  pitchHz: 0.8, rollHz: 0.8, damp: 0.45, trim: 0.15, bank: 0.1,
+  engineSound: { pitch: 0.55, tone: 0.8, gain: 1.6, prop: 1, rumble: 0.4 },
 };
 
 // the attractions' own boats (the jet ski, the trawler, the punt): never chosen, only lent while you play

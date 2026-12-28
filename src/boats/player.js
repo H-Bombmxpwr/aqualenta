@@ -14,8 +14,9 @@ import { PLAYER_BOATS } from './playerBoats.js';
 import { sdfWorld, sdfNormal } from '../world/layout.js';
 import { makeNavLights } from '../environment/nightLights.js';
 import { modelFanProp, modelFanRudder, FAN } from './fanboat.js';
-import { applyPaint, buildDecor, buildFigurehead } from './paint.js';
+import { applyPaint, buildDecor, buildFigurehead, buildLantern, paintable } from './paint.js';
 import { modelLion } from '../missions/lions.js';
+import { SUBS } from './submarine.js';
 import { settings } from '../core/settings.js';
 import { SEAS, seaLift } from '../physics/extras.js';
 
@@ -238,6 +239,12 @@ export class PlayerBoat {
     this.nav = makeNavLights({ length: this.spec.length, halfBeam: this.spec.halfBeam, scale: sc, deckY: info.deckY ?? info.gunwale ?? 0.6, sternLight: info.sternLight, sideLights: info.sideLights });
     this.setNight(!!this.navOn);
     this.tilt.add(this.nav);
+    // the lion lantern in place of the white stern light, if you've earned it (not on the fliers, the subs or a hidden boat)
+    if (settings.lionLantern && paintable(this.type) && !this.spec.hidden && !this.spec.noFigurehead && !info.noNavLights && !SUBS[this.type]) {
+      const { at, deck, light } = this.nav.userData.stern;
+      for (const l of light) l.visible = false;
+      this.tilt.add(buildLantern(at, deck, Math.max(1, Math.min(4, this.spec.length / 9)) / sc, this.material, modelLion));
+    }
     // people stay life-size on slightly scaled small boats (not on the 8x barge)
     const people = sc > 0.6 && sc < 1.6 ? 1 / sc : 1;
     this.driver.scale.setScalar(people);

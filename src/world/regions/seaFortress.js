@@ -32,6 +32,7 @@ const PADS = [[-50, 96], [0, 102], [50, 96]]; // helicopter pads (u, v)
 const STANDS = HANGARS.map((u) => [u, 92]); // the fighters' stands on the apron, before each hangar's doors
 const BERTH = [-285, VQ - 9]; // the flight-line berth (water, just off the quay)
 const ROCKET = [-285, VQ + 30]; // where the rocket plane stands, by its shed
+const HELIPAD = [-207, VQ + 11], HELIBERTH = [-207, VQ - 9]; // the helicopter you can take out, on the quay's edge, and its own berth
 /** the layout's figures other files frame or place things by (world/showcase.js) */
 export const FORT = { A, B, T, VQ, VG, GATE, CU, CV };
 
@@ -199,6 +200,7 @@ export function fortressPlaces(r) {
     pads: PADS.map(([u, v]) => at(u, v, 0, 1)),
     rocket: at(ROCKET[0], ROCKET[1], 0, 1),
     berth: at(BERTH[0], BERTH[1], -1, 0), // (along the quay, bow to the gate: you drive straight out)
+    helipad: { ...at(HELIPAD[0], HELIPAD[1], -1, 0), y: y0 + 0.1 }, heliBerth: at(HELIBERTH[0], HELIBERTH[1], -1, 0),
     tower: { ...at(0, 40, 0, 1), top: y0 + 33, pole: y0 + 44 },
     lights: POINTS.map(([u, v, du, dv]) => ({ ...at(u, v, du, dv), y: WY + 3 })),
     // the corner watch towers' lamps, and the hangars they look over (life/fortressGuard.js)
@@ -281,15 +283,17 @@ function plan(r) {
     b.rod([x, QY + 0.6, z], [hx, 3.2, hz], 0.08, col('#3a3226'));
   });
   // the helicopter pads: a white ring and an H; the stands' yellow lines
-  for (const [pu, pv] of PADS) push(pu, pv, (out) => {
-    const b = out.plain, [x, z] = f.grid(pu, pv), y = QY + PAVE_Y + 0.1;
+  // (each a ring and an H; the one by the water, for the helicopter you can take out, in yellow on black)
+  for (const [pu, pv, y, c] of [...PADS.map((p) => [...p, QY + PAVE_Y + 0.1, WHITE]), [...HELIPAD, QY + 0.1, YELLOW]]) push(pu, pv, (out) => {
+    const b = out.plain, [x, z] = f.grid(pu, pv);
     for (let k = 0; k < 24; k++) {
       const a0 = (k / 24) * Math.PI * 2, a1 = ((k + 1) / 24) * Math.PI * 2;
-      const P = (a, rr) => { const [gx, gz] = f.grid(pu + Math.cos(a) * rr, pv + Math.sin(a) * rr); return [gx, y, gz]; };
-      b.quad(P(a0, 8.4), P(a1, 8.4), P(a1, 9.4), P(a0, 9.4), WHITE, [0, 1, 0]);
+      const P = (a, rr, h = y) => { const [gx, gz] = f.grid(pu + Math.cos(a) * rr, pv + Math.sin(a) * rr); return [gx, h, gz]; };
+      if (c === YELLOW) b.tri(P(a0, 0, y - 0.04), P(a0, 8.5, y - 0.04), P(a1, 8.5, y - 0.04), TARMAC, [0, 1, 0]);
+      b.quad(P(a0, 8.4), P(a1, 8.4), P(a1, 9.4), P(a0, 9.4), c === YELLOW && k % 2 ? DARK : c, [0, 1, 0]);
     }
     b.withPlacement(x, y, z, yawU, () => {
-      b.box(-2.4, 0, -3, -1.4, 0.01, 3, WHITE); b.box(1.4, 0, -3, 2.4, 0.01, 3, WHITE); b.box(-1.4, 0, -0.5, 1.4, 0.01, 0.5, WHITE);
+      b.box(-2.4, 0, -3, -1.4, 0.01, 3, c); b.box(1.4, 0, -3, 2.4, 0.01, 3, c); b.box(-1.4, 0, -0.5, 1.4, 0.01, 0.5, c);
     });
   });
   for (const [su, sv] of STANDS) lay(su - 0.4, su + 0.4, sv - 12, sv + 26, YELLOW, QY + PAVE_Y + 0.1);

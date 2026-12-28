@@ -8,6 +8,10 @@
 // A searchlight under the nose (Q) points down ahead in flight, and it carries
 // aircraft lights: red to port, green to starboard, white at the tail, a red
 // beacon on top and a strobe under the belly.
+//
+// The military helicopter flies by the same rules (MilitaryHeli, below; its model is militaryHeli.js): faster, tighter
+// in a turn, and down on land only. It's taken from its pad at a sea fortress (life/fortressLife.js), and set down
+// there again you're back in your own boat.
 import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { sdfWorld } from '../world/layout.js';
@@ -17,11 +21,64 @@ import { modelRotor } from './cruiseHeli.js';
 import { LANDING_PADS, groundLift } from '../physics/extras.js';
 import { navLights, SPOTS } from './navLights.js';
 import { hitAhead, waterNear, terrainAt } from './seaplane.js';
+import { MILITARY, modelBlades, modelTailRotor } from './militaryHeli.js';
 
 const CRUISE = 85; // m: cruising height
-const FLY = 97; // m/s: top speed in the air (189 kn: still well short of the seaplane's 211)
 const ROTOR = [0, 3.85, 0.15], TAIL = [-0.24, 2.95, -6.85];
-const R_MAIN = 5.6;
+
+/** what sets the two apart: top speed (m/s), how it gathers and sheds it (m/s²), its climb (m/s), how far it banks, its
+ *  lights (navLights.js), and its rotors: where they turn, how long, and how the tail's stands [turn about z, order].
+ *  (Made when first asked for: militaryHeli.js may not have loaded yet when this file does) */
+const CRAFT = {
+  heli: () => ({
+    fly: 97, gather: 6, ease: 6, brake: 13.5, climb: 8, bank: 0.4, lights: 'seaHeli', // (189 kn: well short of the seaplane's 211)
+    hub: ROTOR, tail: TAIL, R: 5.6, cant: [Math.PI / 2, 'XYZ'], main: (b) => modelRotor(b, 5.6, 0.2), small: (b) => modelRotor(b, 1.1, 0.08),
+  }),
+  milheli: () => ({
+    fly: 118.3, gather: 10, ease: 9, brake: 20, climb: 12, bank: 0.75, lights: 'military', // (230 kn)
+    hub: MILITARY.hub, tail: MILITARY.tail, R: MILITARY.blade, cant: [MILITARY.cant, 'ZYX'], main: (b) => modelBlades(b), small: (b) => modelTailRotor(b),
+  }),
+};
+const made = {};
+function craftOf(type) {
+  if (!made[type]) {
+    const C = (made[type] = CRAFT[type]()), part = (fn) => { const b = new MeshBuilder(false); fn(b); return b.build(); };
+    C.geo = { main: part(C.main), tail: part(C.small) };
+  }
+  return made[type];
+}
+
+/** a helicopter's two rotors on its model, and the blur of the big one at full spin (another player's has them too:
+ *  net/fx.js) */
+export class Rotors {
+  constructor(type, tilt, material) {
+    const C = craftOf(type);
+    this.tilt = tilt;
+    this.main = new THREE.Mesh(C.geo.main, material);
+    this.main.position.set(...C.hub);
+    this.tail = new THREE.Mesh(C.geo.tail, material);
+    this.tail.position.set(...C.tail);
+    this.tail.rotation.set(0, 0, ...C.cant);
+    for (const m of [this.main, this.tail]) { m.userData.shared = true; m.castShadow = true; }
+    this.disc = new THREE.Mesh(new THREE.CircleGeometry(C.R, 32), new THREE.MeshBasicMaterial({ color: 0x2a2c30, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    this.disc.rotation.x = -Math.PI / 2;
+    this.disc.position.set(C.hub[0], C.hub[1] + 0.02, C.hub[2]);
+    tilt.add(this.main, this.tail, this.disc);
+  }
+
+  /** spin: 0 stopped .. 1 flying */
+  update(dt, spin) {
+    this.main.rotation.y += dt * 30 * spin;
+    this.tail.rotation.x += dt * 70 * spin;
+    this.disc.material.opacity = Math.max(0, (spin - 0.5) * 0.35);
+  }
+
+  dispose() {
+    this.tilt.remove(this.main, this.tail, this.disc);
+    this.disc.geometry.dispose();
+    this.disc.material.dispose();
+  }
+}
 
 /** the sea helicopter: a slim light helicopter on two long pontoon floats, nose +z, float bottoms at y = 0.
  * pal: { body, trim } paints it otherwise */
@@ -105,40 +162,21 @@ export function surfaceAt(world, x, z) {
   return { h: Math.max(0, h), water: false };
 }
 
-let GEO = null;
-function geos() {
-  if (GEO) return GEO;
-  const mb = new MeshBuilder(false); modelRotor(mb, R_MAIN, 0.2);
-  const tb = new MeshBuilder(false); modelRotor(tb, 1.1, 0.08);
-  GEO = { main: mb.build(), tail: tb.build() };
-  return GEO;
-}
-
 export class SeaHeli {
+  static type = 'heli';
+
   constructor(g, p, prev = null) {
     this.g = g;
+    this.C = craftOf(this.constructor.type);
     // (from the seaplane in mid-air, V: it carries on flying)
     this.flying = prev ? !!prev.flying : false;
     this.landing = prev ? !!prev.landing : false;
     this.alt = prev ? prev.alt || 0 : 0;
     this.onLand = prev instanceof SeaHeli ? prev.onLand : false;
     this.climb = 0;
-    const G = geos();
-    this.main = new THREE.Mesh(G.main, g.boatMat);
-    this.main.position.set(...ROTOR);
-    this.tail = new THREE.Mesh(G.tail, g.boatMat);
-    this.tail.position.set(...TAIL);
-    this.tail.rotation.z = Math.PI / 2;
-    for (const m of [this.main, this.tail]) { m.userData.shared = true; m.castShadow = true; }
-    p.tilt.add(this.main, this.tail);
-    // a translucent disc for the blur at full spin
-    this.disc = new THREE.Mesh(new THREE.CircleGeometry(R_MAIN, 32), new THREE.MeshBasicMaterial({ color: 0x2a2c30, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-    this.disc.rotation.x = -Math.PI / 2;
-    this.disc.position.set(ROTOR[0], ROTOR[1] + 0.02, ROTOR[2]);
-    p.tilt.add(this.disc);
-    this.lights = navLights(p.tilt, SPOTS.seaHeli);
+    this.rotors = new Rotors(this.constructor.type, p.tilt, g.boatMat);
+    this.lights = navLights(p.tilt, SPOTS[this.C.lights]);
     this.spin = this.flying ? 1 : 0;
-    this.rot = 0;
   }
 
   static flier = true;
@@ -147,8 +185,7 @@ export class SeaHeli {
     const g = this.g;
     if (this.flying) {
       if (this.landing) { this.landing = false; g.ui.toast('Climbing back up'); return; }
-      this.landing = true;
-      g.ui.toast('Coming down: it sets down on whatever is below, water, a quay, a square or a roof', 2600);
+      this._comeDown(p);
       return;
     }
     // straight up, from wherever it is
@@ -157,8 +194,36 @@ export class SeaHeli {
     this.onLand = false;
     this.climbBoost = 6;
     g.audio.whoosh();
-    g.ui.toast('🚁 Lifting off! E to come down again, onto water or land', 2600);
+    this._sayUp();
   }
+
+  _sayUp() { this.g.ui.toast('Lifting off. E to come down again, onto water or land', 2600); }
+
+  /** E in the air: start down */
+  _comeDown() {
+    this.landing = true;
+    this.g.ui.toast('Coming down: it sets down on whatever is below, water, a quay, a square or a roof', 2600);
+  }
+
+  /** low over a canal or a quay's edge: drift over to water with room for the floats (the walls come back at
+   *  touchdown, and a float in a quay wedges it fast) */
+  _drift(dt, p) {
+    if (!surfaceAt(this.g.world, p.x, p.z).water || sdfWorld(p.x, p.z) > ROOM) return;
+    const w = roomyWater(p.x, p.z);
+    if (!w) return;
+    this._toward(p, w[0], w[1], 6 * dt);
+    this.alt = Math.max(this.alt, (this.surf || 0) + 2); // (don't touch down until it's there)
+  }
+
+  /** a step toward (x, z); how far off it was */
+  _toward(p, x, z, step) {
+    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), k = d > 0.01 ? Math.min(1, step / d) : 0;
+    p.x += dx * k; p.z += dz * k;
+    return d;
+  }
+
+  /** what it's coming down on, from (x, z) */
+  _below(p) { return surfaceAt(this.g.world, p.x, p.z); }
 
   pre(dt, p, m, ctrl) {
     if (this.onLand) {
@@ -177,14 +242,14 @@ export class SeaHeli {
     // in the air: it turns on the spot as well as at speed, and nothing slips sideways
     m.latDrag *= 3;
     m.turn *= 0.9;
-    // airspeed: the throttle sets it, from a hover up to 189 kn; reverse brakes to a hover. Landing, it slows
+    // airspeed: the throttle sets it, from a hover up to its best; reverse brakes to a hover. Landing, it slows
     // right down near the ground so you can pick your spot
-    const thr = Math.max(0, p.throttle) * (p.boosting ? 1 : 0.9) + (p.boosting ? 0.1 : 0);
-    let want = FLY * thr;
+    const thr = Math.max(0, p.throttle) * (p.boosting ? 1 : 0.9) + (p.boosting ? 0.1 : 0), C = this.C;
+    let want = C.fly * thr;
     if (this.landing) want = Math.min(want, this.alt - (this.surf || 0) < 30 ? 9 : 30);
     const v = Math.max(0, p.forwardSpeed);
-    // (it gathers speed at 6 m/s² and sheds it as quickly; reverse brakes harder)
-    const nv = want > v ? Math.min(want, v + 6 * dt) : Math.max(want, v - (p.throttle < -0.1 ? 13.5 : 6) * dt);
+    // (it sheds speed about as quickly as it gathers it; reverse brakes harder)
+    const nv = want > v ? Math.min(want, v + C.gather * dt) : Math.max(want, v - (p.throttle < -0.1 ? C.brake : C.ease) * dt);
     p.vx = Math.sin(p.heading) * nv;
     p.vz = Math.cos(p.heading) * nv;
     m.drag = 0;
@@ -196,9 +261,7 @@ export class SeaHeli {
     // the rotors: idling on land, turning over to push it along on the water, flat out in the air
     const want = this.flying ? 1 : this.onLand ? 0.2 : 0.35 + 0.5 * Math.min(1, Math.abs(p.throttle));
     this.spin += (want - this.spin) * Math.min(1, dt * 1.2);
-    this.main.rotation.y += dt * 30 * this.spin;
-    this.tail.rotation.x += dt * 70 * this.spin;
-    this.disc.material.opacity = Math.max(0, (this.spin - 0.5) * 0.35);
+    this.rotors.update(dt, this.spin);
     this.lights.update(dt, g.atmosphere ? g.atmosphere.night || 0 : 0);
     this.msg = null;
     if (!this.flying) {
@@ -223,45 +286,34 @@ export class SeaHeli {
     const la = Math.max(1, p.forwardSpeed / 25);
     for (const d of [0, 50, 120, 220]) ground = Math.max(ground, terrainAt(p.x + fx * d * la, p.z + fz * d * la));
     let target = Math.max(CRUISE, ground + 40);
-    if (this.landing && this.alt - (this.surf || 0) < 30) {
-      // coming down to a canal or a quay's edge: drift over to water with room for the floats (the walls
-      // come back at touchdown, and a float in a quay wedges it fast)
-      const s0 = surfaceAt(g.world, p.x, p.z);
-      if (s0.water && sdfWorld(p.x, p.z) <= ROOM) {
-        const w = roomyWater(p.x, p.z);
-        if (w) {
-          const dx = w[0] - p.x, dz = w[1] - p.z, d = Math.hypot(dx, dz), step = Math.min(d, 6 * dt);
-          if (d > 0.01) { p.x += (dx / d) * step; p.z += (dz / d) * step; }
-          this.alt = Math.max(this.alt, (this.surf || 0) + 2); // (don't touch down until it's there)
-        }
-      }
-    }
+    if (this.landing && this.alt - (this.surf || 0) < 30) this._drift(dt, p);
     if (this.landing) {
-      const s = surfaceAt(g.world, p.x, p.z);
+      const s = this._below(p);
       this.surf = s.h;
       this.surfWater = s.water;
       target = s.h;
-      this.msg = s.water ? '🚁 Coming down onto the water' : '🚁 Coming down to land here';
+      this.msg = s.msg || (s.water ? 'Coming down onto the water' : 'Coming down to land here');
     }
     // into a tower or a mountainside at speed
     const near = this.landing && this.alt - (this.surf || 0) < 8;
     if (!near && (p.forwardSpeed > 4 || (this.climb || 0) < -2)) { // (moving, or coming down: onto a ship's deck)
       const v = Math.max(1, p.forwardSpeed), len = v * dt * 1.5 + 7;
-      const hit = hitAhead(g.world, p.x, p.lift + 1.5, p.z, fx * v, this.climb || 0, fz * v, len, g.traffic);
+      const hit = hitAhead(g.world, p.x, TIDE.h + p.lift + 1.5, p.z, fx * v, this.climb || 0, fz * v, len, g.traffic);
       if (hit) return this._crash(p);
     }
     const was = this.alt;
     this.climbBoost = Math.max(0, (this.climbBoost || 0) - dt * 3);
     const gap = this.alt - target;
-    const rate = target > this.alt ? 8 + this.climbBoost : this.landing ? (gap > 25 ? 10 : Math.max(1.2, gap * 0.4)) : 6;
+    const rate = target > this.alt ? this.C.climb + this.climbBoost : this.landing ? (gap > 25 ? 10 : Math.max(1.2, gap * 0.4)) : 6;
     this.alt += Math.max(-rate * dt, Math.min(rate * dt, target - this.alt));
     this.climb = (this.alt - was) / Math.max(1e-4, dt);
     p.lift = this.alt;
     p.camExtra = Math.min(12, this.alt * 0.2);
     // nose down with speed, banked into turns, eased
     const k = Math.min(1, dt * 2.5);
-    this.bank = (this.bank || 0) + (Math.max(-0.4, Math.min(0.4, -p.yawRate * 0.6)) - (this.bank || 0)) * k;
-    this.nose = (this.nose || 0) + (0.14 * (p.forwardSpeed / FLY) - (this.nose || 0)) * k;
+    const lean = this.C.bank;
+    this.bank = (this.bank || 0) + (Math.max(-lean, Math.min(lean, -p.yawRate * 0.6)) - (this.bank || 0)) * k;
+    this.nose = (this.nose || 0) + (0.14 * (p.forwardSpeed / this.C.fly) - (this.nose || 0)) * k;
     p.pitch = this.nose;
     p.roll = this.bank;
     p.pitchVel = p.rollVel = 0;
@@ -290,10 +342,13 @@ export class SeaHeli {
         this.alt = target;
         p.vx = p.vz = 0;
         g.audio.bump(0.8);
-        g.ui.toast('Landed. It can’t drive on land: E to take off again', 2600);
+        this._landed(p);
       }
     }
   }
+
+  /** down on land */
+  _landed() { this.g.ui.toast('Landed. It can’t drive on land: E to take off again', 2600); }
 
   /** flew into something: fished out and set down on the nearest open water, stopped dead */
   _crash(p) {
@@ -311,7 +366,7 @@ export class SeaHeli {
     p.pitch = p.roll = 0;
     p.place(at[0], at[1], p.heading);
     g.spray.burst(at[0], at[1], 0, 0, 3);
-    g.ui.toast('💥 Crash! The helicopter’s been fished out, patched up and set down on the nearest water', 4500);
+    g.ui.toast('Crash! The helicopter’s been fished out, patched up and set down on the nearest water', 4500);
     this.msg = null;
   }
 
@@ -331,9 +386,91 @@ export class SeaHeli {
 
   dispose(p) {
     p.fixedAttitude = false;
-    p.tilt.remove(this.main, this.tail, this.disc);
+    this.rotors.dispose();
     this.lights.dispose();
     p.noWalls = false;
     p.camExtra = 0;
   }
+}
+
+const REACH = 60; // m: how far off land may be when it comes down over water, and it still slides over to it
+const HOVER = 22; // m over the water that it waits at till it's over land: above the quays and most of the roofs by them
+
+/** land to set down on within r m of (x, z): the nearest that isn't a tall roof, else the nearest. { x, z, h } or null */
+function landNear(world, x, z, r) {
+  const near = [];
+  for (let d = 0; d <= r && near.length < 10; d += 4) for (let k = 0, n = d ? 12 : 1; k < n; k++) {
+    const a = (k / n) * Math.PI * 2, lx = x + Math.cos(a) * d, lz = z + Math.sin(a) * d;
+    if (sdfWorld(lx, lz) < -2.5 || groundLift(lx, lz) - TIDE.h > 0.35) near.push([lx, lz]);
+  }
+  let best = null;
+  for (const [lx, lz] of near) {
+    const s = surfaceAt(world, lx, lz);
+    if (s.water) continue;
+    best ||= { x: lx, z: lz, h: s.h };
+    if (s.h <= HOVER - 4) return { x: lx, z: lz, h: s.h };
+  }
+  return best;
+}
+
+/** the military helicopter: no floats, so land only. Over water E looks for land close by and it slides over to that;
+ *  with none in reach it stays up */
+export class MilitaryHeli extends SeaHeli {
+  static type = 'milheli';
+
+  constructor(g, p, prev = null) {
+    super(g, p, prev);
+    this.spot = null; // (the land it's sliding over to)
+    this.back = 0; // s till it's handed back, down on its pad
+  }
+
+  _sayUp() { this.back = 0; this.g.ui.toast('Lifting off. E to come down again, on land only', 2600); }
+
+  _comeDown(p) {
+    const s = surfaceAt(this.g.world, p.x, p.z);
+    this.spot = s.water ? landNear(this.g.world, p.x, p.z, REACH) : null;
+    if (s.water && !this.spot) { this._noLand(); return; }
+    this.landing = true;
+    this.g.ui.toast(this.spot ? 'Coming down on the nearest land' : 'Coming down: a quay, a square, a roof or a deck will do', 2600);
+  }
+
+  _noLand() {
+    this.landing = false;
+    this.spot = null;
+    this.g.ui.toast('It can’t land on water. Fly over a quay, a square, a roof or a deck, then E', 3200);
+  }
+
+  /** low over water: across to the land by it, and well onto it */
+  _drift(dt, p) {
+    if (!this.spot) {
+      if (!surfaceAt(this.g.world, p.x, p.z).water) return;
+      this.spot = landNear(this.g.world, p.x, p.z, REACH);
+      if (!this.spot) { this._noLand(); return; }
+    }
+    if (this._toward(p, this.spot.x, this.spot.z, 9 * dt) < 0.5) this.spot = null;
+  }
+
+  _below(p) {
+    if (this.spot) return { h: Math.max(HOVER, this.spot.h + 4), water: false, msg: 'Sliding over to land' };
+    return super._below(p);
+  }
+
+  pre(dt, p, m, ctrl) {
+    // (sliding over to land, it's not yours to steer off it)
+    return super.pre(dt, p, m, this.spot && this.landing && this.alt - (this.surf || 0) < 30 ? { ...ctrl, throttle: 0 } : ctrl);
+  }
+
+  _landed(p) {
+    if (this.g.fortress.onPad(p)) { this.back = 1.4; this.g.ui.toast('Down on its pad', 1400); } else super._landed(p);
+  }
+
+  update(dt, p) {
+    super.update(dt, p);
+    if (this.back > 0 && this.onLand && (this.back -= dt) <= 0) this.g.fortress.flightLine.home(p, 'landed');
+  }
+
+  /** where a crash or a teleport leaves you: back in your own boat (life/fortressLife.js) */
+  get home() { return this.g.fortress.flightLine; }
+
+  _crash(p) { this.home.crash(p, 'Crash! That’s the end of the helicopter'); }
 }

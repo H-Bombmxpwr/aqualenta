@@ -8,20 +8,13 @@ import { bridgeOnEdge, grandPiazzaAt } from '../world/cell/plan.js';
 import { hash } from '../core/rng.js';
 import { settings } from '../core/settings.js';
 import { regionsNear, regionStyle } from '../world/regions/index.js';
+import { districtSite, landmarkCell, PITCH } from '../world/districts/index.js';
 import { MAP_MARKS } from '../physics/extras.js';
 
 // invented island names (two or three syllables; nothing real)
 const SY1 = ['Ca', 'Sa', 'Mo', 'Ve', 'Ri', 'Lo', 'To', 'Ba', 'Fe', 'Ne', 'Pa', 'Di', 'Ro', 'Ga', 'Se', 'Ar'];
 const SY2 = ['re', 'no', 'le', 'vi', 'sco', 'ri', 'na', 'tel', 'lan', 'go', 'ber', 'mi', 'den', 'sar'];
 const SY3 = ['', '', 'na', 'lo', 'ra', 'ta', 'sia', 'ne'];
-// the city's districts: invented names, one per DISTRICT x DISTRICT cells
-const DISTRICT = 10;
-const D1 = ['Contrada', 'Borgo', 'Rione', 'Quartiere', 'Corte'];
-export function districtName(di, dj) {
-  const h = (k) => hash(di, dj * 13 + k, 9971);
-  const w = SY1[Math.floor(h(1) * SY1.length)] + SY2[Math.floor(h(2) * SY2.length)] + SY3[Math.floor(h(3) * SY3.length)];
-  return `${D1[Math.floor(h(4) * D1.length)]} ${w}`;
-}
 export function islandName(isl) {
   const h = (k) => hash(Math.round(isl.cx), Math.round(isl.cz) * 7 + k, 9970); // (by where it is: ids aren't numbers)
   const w = SY1[Math.floor(h(1) * SY1.length)] + SY2[Math.floor(h(2) * SY2.length)] + SY3[Math.floor(h(3) * SY3.length)];
@@ -220,15 +213,16 @@ export class Minimap {
       // (and any names of its own parts: the grand bridge's two quarters)
       if (r.K.labels) for (const l of r.K.labels(r)) { const [lx, lz] = toWorld(l.g[0], l.g[1]); L(l.text, lx, lz, 12, '#efe4c8', 3000, null, false); }
     }
-    // districts of the city (where the middle of one is city, not water or a region)
-    const d0i = Math.floor((ci - rc) / DISTRICT), d1i = Math.floor((ci + rc) / DISTRICT);
-    const d0j = Math.floor((cj - rc) / DISTRICT), d1j = Math.floor((cj + rc) / DISTRICT);
-    for (let di = d0i; di <= d1i; di++)
-      for (let dj = d0j; dj <= d1j; dj++) {
-        const mi = di * DISTRICT + DISTRICT / 2, mj = dj * DISTRICT + DISTRICT / 2;
-        if (cellOpen(mi, mj) || regionStyle(mi, mj) || !slab(mi, mj)) continue;
-        const [x, z] = toWorld((mi + 0.5) * S, (mj + 0.5) * S);
-        out.push({ text: districtName(di, dj).toUpperCase(), x, z, size: 12, color: 'rgba(255,246,228,0.92)', maxRange: 9999, minRange: 280, font: 'bold 12px Georgia, serif', spaced: true });
+    // the city's districts, each at its middle (where that's city, not water or a town), and its landmark
+    const di = Math.ceil(rc / PITCH) + 1, I0 = Math.floor(ci / PITCH), J0 = Math.floor(cj / PITCH);
+    for (let I = I0 - di; I <= I0 + di; I++)
+      for (let J = J0 - di; J <= J0 + di; J++) {
+        const d = districtSite(I, J), at = landmarkCell(d);
+        if (!cellOpen(d.ci, d.cj) && !regionStyle(d.ci, d.cj) && slab(d.ci, d.cj)) {
+          const [x, z] = toWorld((d.ci + 0.5) * S, (d.cj + 0.5) * S);
+          out.push({ text: d.name.toUpperCase(), x, z, size: 12, color: 'rgba(255,246,228,0.92)', maxRange: 9999, minRange: 280, font: 'bold 12px Georgia, serif', spaced: true, sub: d.K.label });
+        }
+        if (at) { const [x, z] = toWorld((at[0] + 0.5) * S, (at[1] + 0.5) * S); L(d.K.sight, x, z, 11, '#ffe2a8', 700, null, false); }
       }
     for (const isl of islandsNear(gx, gz, Math.ceil(span / 144) + 1)) {
       const [x, z] = toWorld(isl.cx, isl.cz);
@@ -674,10 +668,12 @@ export class Minimap {
         g.fillStyle = '#56636c'; g.strokeStyle = '#f4f1ea'; g.lineWidth = 1.4;
         g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill(); g.stroke();
         g.fillStyle = '#f4f1ea'; g.fillRect(x - 1.3, y - 4, 2.6, 8);
-      } else if (m.kind === 'berth') {
-        // a sea fortress's flight-line berth: a yellow-and-black square with a little white delta (the rocket plane)
+      } else if (m.kind === 'berth' || m.kind === 'helipad') {
+        // a sea fortress's flight-line berths: a yellow-and-black square with a little white delta (the rocket plane) or
+        // an H (the helicopter)
         g.fillStyle = '#d8b23a'; g.strokeStyle = '#2a2420'; g.lineWidth = 1.4;
         g.fillRect(x - 5, y - 5, 10, 10); g.strokeRect(x - 5, y - 5, 10, 10);
+        if (m.kind === 'helipad') { g.fillStyle = '#2a2420'; g.fillRect(x - 3, y - 3.2, 1.6, 6.4); g.fillRect(x + 1.4, y - 3.2, 1.6, 6.4); g.fillRect(x - 2, y - 0.8, 4, 1.6); continue; }
         g.fillStyle = '#f4f1ea'; g.beginPath(); g.moveTo(x, y - 3.6); g.lineTo(x + 3, y + 3); g.lineTo(x - 3, y + 3); g.closePath(); g.fill(); g.stroke();
       } else if (m.kind === 'play') {
         // something to do at a place: a gold ring, as it is on the water, with a star in it

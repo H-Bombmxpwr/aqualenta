@@ -287,7 +287,7 @@ export class Multiplayer {
     this.lookT -= dt;
     if (this.lookT <= 0) {
       this.lookT = LOOK_EVERY;
-      const look = { type: p.type, paint: paintFor(p.type), fig: settings.figurehead || false, skipper: settings.skipper || null };
+      const look = { type: p.type, paint: paintFor(p.type), fig: settings.figurehead || false, lantern: !!settings.lionLantern, skipper: settings.skipper || null };
       const key = JSON.stringify(look);
       if (key !== this.lookKey) { this.lookKey = key; this._send({ t: 'look', look }); }
     }

@@ -48,6 +48,7 @@ function cleanLook(l) {
   return {
     type: l.type, paint,
     fig: ['bronze', 'silver', 'gold'].includes(l.fig) ? l.fig : l.fig === true ? 'bronze' : false,
+    lantern: l.lantern === true,
     skipper: l.skipper && typeof l.skipper === 'object' ? Object.fromEntries(Object.entries(l.skipper).filter(([k, v]) => /^[a-z]{1,12}$/i.test(k) && (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length < 16))).slice(0, 8)) : null,
   };
 }

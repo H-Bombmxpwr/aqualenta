@@ -48,7 +48,7 @@ The sailboat goes with the wind. Change the wind with {kbd}`[` {kbd}`]` (directi
 | Change camera (chase, cockpit, cinematic) | {kbd}`C` | Y |
 | Map | {kbd}`M` | |
 | Minimap on / off | {kbd}`N` | |
-| Look round (chase view) | drag | | It stays where you leave it while you're stopped, and swings back behind once you drive. |
+| Look round (chase view) | drag | | It stays where you leave it while you're stopped, and once you drive it holds for about two seconds after you let go, then swings back behind. |
 | Hide the HUD | {kbd}`H` | Hides everything on screen: the speedometer, the top bar, the map, the panels and the messages. |
 | Mute | {kbd}`K` | |
 | Fullscreen | {kbd}`F` | |

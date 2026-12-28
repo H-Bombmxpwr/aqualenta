@@ -10,6 +10,7 @@ import { sdfWorld, toGrid } from '../world/layout.js';
 import { islandsNear, islandHeight, hugeNear } from '../world/islandLayout.js';
 import { whereAmI } from '../world/whereAmI.js';
 import { regionAtPoint } from '../world/regions/index.js';
+import { TIDE } from '../environment/tide.js';
 
 // how high the roofs (or the ground) are where there's no water: below this
 // over land, a plane coming down has hit something
@@ -226,7 +227,7 @@ export class Seaplane {
     // into a tower, a palazzo or a mountainside? (not touching down on the water)
     if (!(this.landing && this.alt < 3)) {
       const v = Math.max(1, p.forwardSpeed), len = v * dt * 1.5 + 6;
-      const hit = hitAhead(g.world, p.x, this.alt + 1.2, p.z, fx * v, this.climb || 0, fz * v, len, g.traffic);
+      const hit = hitAhead(g.world, p.x, TIDE.h + this.alt + 1.2, p.z, fx * v, this.climb || 0, fz * v, len, g.traffic);
       if (hit) return this._crash(p, hit);
     }
     const was = this.alt;

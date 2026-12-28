@@ -9,6 +9,7 @@ import { taxiStands, fruitStands } from '../missions/places.js';
 import { buildIslands } from './islands.js';
 import { buildGiants } from './giantIslands.js';
 import { buildRegions, regionStyle } from './regions/index.js';
+import { districtAt, isLandmark } from './districts/index.js';
 import { fondamenta, bridgeOnEdge, grandPiazzaAt, campoSide } from './cell/plan.js';
 import { building } from './cell/building.js';
 import { pack } from './cell/pack.js';
@@ -65,7 +66,7 @@ function buildCell(ci, cj, quality, paint) {
   for (const axis of [0, 1]) {
     const bridge = bridgeOnEdge(axis, ci, cj);
     if (!bridge) continue;
-    buildBridge(out.plain, bridge);
+    buildBridge(out, bridge, regionStyle(ci, cj) ? null : districtAt(ci, cj).K, quality);
     out.bridges.push(bridge);
     out.walkPaths.push({ type: 'bridge', bridge });
   }
@@ -84,12 +85,17 @@ const NRM = [[-1, 0], [1, 0], [0, -1], [0, 1]]; // each side's outward normal
 
 function buildBlock(out, ci, cj, sl, rng, quality) {
   const { x0, x1, z0, z1, sides } = sl;
-  const piazza = grandPiazzaAt(ci, cj);
+  const piazza = grandPiazzaAt(ci, cj), town = regionStyle(ci, cj), district = town ? null : districtAt(ci, cj);
   // the block, as the builders in cell/ take it
   const B = {
     out, ci, cj, sl, rng, quality, x0, x1, z0, z1, sides, NRM,
     grng: rngFrom(ci, cj, 9777), // greenery: its own stream, so adding a tree never moves anything else
-    town: regionStyle(ci, cj), // a block of one of the towns (regions/): its own colours, heights and set pieces
+    town, // a block of one of the towns (regions/): its own colours, heights and set pieces
+    look: district?.K || null, // or of one of the city's districts (districts/): how its houses, quays and canals are dressed
+    landmark: !!district && isLandmark(district, ci, cj), // the district's landmark stands in it
+    // is there a district of walled gardens on either bank of side s? (then nothing is strung across from house to house)
+    gardenBy: [[ci - 1, cj], [ci + 1, cj], [ci, cj - 1], [ci, cj + 1]].map(([a, b]) => !!district && (district.K.walled || (!regionStyle(a, b) && districtAt(a, b).K.walled))),
+    gardens: [[], [], [], []], // along each side, the stretches [from, to] with a walled garden and no house
     f: [0, 1, 2, 3].map((s) => fondamenta(ci, cj, s)), // the width of the quay on each side
     D: 10 + rng() * 4, // how deep its houses are
     piazza, pAlong: x1 - x0 >= z1 - z0 ? 0 : 1, // a grand piazza, and its long axis
@@ -102,6 +108,7 @@ function buildBlock(out, ci, cj, sl, rng, quality) {
   for (const st of taxiStands(ci, cj)) taxiSign(out.plain, st);
   for (const st of fruitStands(ci, cj)) fruitStand(out.plain, st, ci, cj);
   hangLaundry(B);
+  if (B.look && quality > 0) B.look.over(B, rngFrom(ci, cj, 9983));
   buildInterior(B);
   if (B.town) B.town.reg.K.buildBlock(out, B.town.reg, ci, cj, sl, rng, quality, building, B.f);
   if (sides.some((s) => s.major)) out.grand = true;

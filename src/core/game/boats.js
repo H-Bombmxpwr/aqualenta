@@ -103,6 +103,11 @@ export const boatsMethods = {
   switchBoat(type) {
     if (type === this.player.type) return true;
     if (this.boatLocked()) { this.ui.setSeg('m-boat', this.player.type); return false; }
+    if (this.player.type === 'milheli' && this.abilities.special.onLand) {
+      this.ui.toast('Set it down on its pad at a sea fortress for your own boat. V: the sea helicopter');
+      this.ui.setSeg('m-boat', this.player.type);
+      return false;
+    }
     const pair = this.landPair();
     if (pair) {
       const ok = type === pair && this.landFits(type);

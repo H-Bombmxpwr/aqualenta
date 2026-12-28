@@ -6,6 +6,7 @@ import { TIDE } from '../environment/tide.js';
 import { seabedDepth } from '../world/below/seabed.js';
 
 const SHOTS = ['side', 'drone', 'fixed', 'front', 'low'];
+const CHASE_HOLD = 2; // s a look round is held in the chase view, driving, before it swings back behind the boat
 const UP = new THREE.Vector3(0, 1, 0), _axis = new THREE.Vector3(), _pivot = new THREE.Vector3(), _look = new THREE.Vector3();
 
 // Camera framing scale for a boat: 1 for the dinghy, growing with hull length
@@ -39,8 +40,9 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  // drag input (radians)
-  orbit(dx, dy) {
+  // drag input (radians); held: the pointer's still down, moving or not
+  orbit(dx, dy, held = false) {
+    if (!dx && !dy && !held) return;
     this.orbitYaw -= dx;
     this.orbitPitch = Math.max(-0.5, Math.min(0.9, this.orbitPitch + dy));
     this.orbitIdle = 0;
@@ -57,10 +59,10 @@ export class CameraRig {
   update(dt, boat, path, snap = false) {
     this.orbitIdle += dt;
     // holdOrbit (set by the game while fishing): leave the view where it was put
-    // chase view: a look round while you're stopped stays put; it swings back behind only once you're driving
-    // again (then straight away). Other views drift back after a few idle seconds
+    // chase view: a look round while you're stopped stays put; driving, it holds for a moment after you let go, then
+    // swings back behind. Other views drift back after a few idle seconds
     const driving = Math.abs(boat.throttle || 0) > 0.05 || boat.speed > 1.2;
-    const back = this.mode === 'chase' ? driving && this.orbitIdle > 0.25 : this.orbitIdle > 2.5;
+    const back = this.mode === 'chase' ? driving && this.orbitIdle > CHASE_HOLD : this.orbitIdle > 2.5;
     if (back && this.mode !== 'cockpit' && !this.holdOrbit) {
       const k = Math.min(1, dt * 1.5);
       this.orbitYaw -= this.orbitYaw * k;

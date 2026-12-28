@@ -6,6 +6,7 @@ import { windNow, wind } from '../../environment/wind.js';
 import { sdfWorld } from '../../world/layout.js';
 import { whereAmI } from '../../world/whereAmI.js';
 import { PLANES } from '../../boats/jet.js';
+import { getSeed } from '../rng.js';
 
 // what the map's markers are, for the legend and a tap on one
 const MARKER_NAMES = {
@@ -13,7 +14,7 @@ const MARKER_NAMES = {
   taxi: 'Fares waiting', dest: 'Where to', dock: 'Cargo to collect', fire: 'Fires', debris: 'Floating junk', bottle: 'Message bottles',
   view: 'Viewpoints', sonar: 'Sonar contacts', lion: 'Lions', fruit: 'Fruit stands', ferry: 'People stranded', raft: 'Rafts',
   'air-rescue': 'Sea rescue (helicopter)', 'air-taxi': 'Air taxi', 'air-race': 'Ring race', 'air-photo': 'Aerial photos', 'air-hospital': 'Hospital pad',
-  'town-board': 'Town jobs', 'town-stop': 'Town job stops', berth: 'Flight line: the rocket plane',
+  'town-board': 'Town jobs', 'town-stop': 'Town job stops', berth: 'Flight line: the rocket plane', helipad: 'Flight line: the military helicopter',
 };
 
 export const mapMethods = {
@@ -59,6 +60,17 @@ export const mapMethods = {
     const html = esc(w.label) + (w.name ? `<small>${esc(w.name)}</small>` : '');
     document.getElementById('where').innerHTML = html;
     document.getElementById('bigmap-where').innerHTML = html;
+    this._districtCard(w.district);
+  },
+
+  /** a district's card, the first time you come into it in this world (the one you start in goes without) */
+  _districtCard(d) {
+    if (this._districtSeed !== getSeed()) { this._districtSeed = getSeed(); this._districtsMet = null; }
+    // (not over a trial, a scene or a flight: from the air they go by too quickly to matter, and it's still to come)
+    if (!d || this._districtsMet?.has(d.name) || this.trials.active || this.cutscene || this.player.noWalls) return;
+    const first = !this._districtsMet;
+    (this._districtsMet ||= new Set()).add(d.name);
+    if (!first) this.ui.placeCard(d.name, d.K.label, d.K.blurb);
   },
 
   _updateXY() {

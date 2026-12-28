@@ -24,6 +24,7 @@ import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { NOZZLE, AFT } from '../boats/fireboat.js';
 import { geos as heliGeos, ROTOR, TAIL } from '../boats/cruiseHeli.js';
 import { navLights, SPOTS } from '../boats/navLights.js';
+import { Rotors } from '../boats/seaHeli.js';
 import { rocketTrim, fighterTrim, PLANES } from '../boats/jet.js';
 import { CarrierBase } from '../boats/carrier.js';
 import { CARRIER, carrierMovers } from '../boats/carrierModel.js';
@@ -135,8 +136,11 @@ export class RemoteFx {
     this._keep('berg', BergView, f.b, dt);
     this._flare(dt, B, near && f.r);
     if (B.type === 'carrier') (this.deckMoves ||= carrierMovers(B.tilt, B.material)).update(dt);
-    // the sea helicopter's own lights (every other boat's are part of the boat: player.js)
-    if (B.type === 'heli') (this.airLights ||= navLights(B.tilt, SPOTS.seaHeli)).update(dt, this.g.atmosphere.night || 0);
+    // a helicopter's own lights (every other boat's are part of the boat: player.js), and its rotors
+    if (B.type === 'heli' || B.type === 'milheli') {
+      (this.airLights ||= navLights(B.tilt, B.type === 'heli' ? SPOTS.seaHeli : SPOTS.military)).update(dt, this.g.atmosphere.night || 0);
+      (this.rotors ||= new Rotors(B.type, B.tilt, B.material)).update(dt, r.lift > 3 ? 1 : 0.5);
+    }
     // (the canopy, and the rocket plane's markings, that the flight adds: jet.js)
     if ((B.type === 'jet' || B.type === 'rocket') && !B.canopy2) B.tilt.add((B.canopy2 = B.type === 'rocket' ? rocketTrim() : fighterTrim()));
   }
@@ -392,6 +396,7 @@ export class RemoteFx {
   _clearBoat() {
     this._lightsOff();
     if (this.airLights) { this.airLights.dispose(); this.airLights = null; }
+    this.rotors?.dispose(); this.rotors = null;
     this.deckMoves?.dispose(); this.deckMoves = null;
     if (this.heli && this.heli.root.parent) this.heli.root.parent.remove(this.heli.root);
   }

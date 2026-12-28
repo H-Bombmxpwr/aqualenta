@@ -77,7 +77,7 @@ function sdf(r, gx, gz) {
 
 export default {
   kind: 'port', type: 'lagoon', label: 'Mainland port', group: 'Shores',
-  names: ['Porto Marghera', 'Porto di Fusina', 'Darsena Industriale', 'Porto di San Leonardo', 'Terminal Nord', 'Porto di Malcontenta'],
+  names: ['Porto delle Gru', 'Porto Carbonaro', 'Darsena Industriale', 'Porto dei Silos', 'Terminal Nord', 'Porto dei Vagoni'],
   size: () => ({ ext: 1350 }),
   make(r) {
     r.f = frame(r.cx, r.cz, r.yaw);

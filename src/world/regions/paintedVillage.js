@@ -11,7 +11,7 @@ const BRIGHT = shades(['#e8445a', '#3b7fd1', '#3fa86a', '#f2c230', '#e07a2e', '#
 
 export default {
   kind: 'paintedVillage', type: 'town', label: 'Painted village', group: 'Towns',
-  names: ['Colorina Piccola', 'Mazzoretto', 'San Mauro', 'Isola dei Colori', 'Torricella', 'Borgo Merletto'],
+  names: ['Colorina Piccola', 'Tintarella', 'Borgo Pastello', 'Isola dei Colori', 'Casette Vive', 'Borgo Merletto'],
   size: (h) => { const town = 190 + h(3) * 70; return { town, ext: town + 270 }; },
   make(r) {
     r.heart = [Math.floor(r.cx / CELL), Math.floor(r.cz / CELL)];

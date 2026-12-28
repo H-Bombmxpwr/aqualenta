@@ -1,16 +1,18 @@
 // The city's bridges: white stone over the grand canals (some lined with shops), brick, iron railings or timber over
 // the small ones. Where they stand and how high they arch is plan.js's say.
-import { hash } from '../../core/rng.js';
+import { hash, rngFrom } from '../../core/rng.js';
 import { col, shade } from '../meshbuilder.js';
 import * as CD from '../cityDetail.js';
 import { bridgeProfile, bridgePoint, coveredBridgeOn } from './plan.js';
 
-export function buildBridge(b, br) {
+/** look: its district's (districts/), which says what it's made of and hangs things on it; null in a region's town */
+export function buildBridge(out, br, look, quality) {
+  const b = out.plain;
   const N = br.major ? 22 : 16;
   const half = br.bw / 2;
   const h = hash(br.i, br.j, br.axis + 3006);
   // grand canals get white stone; smaller canals brick, iron railings or timber
-  const kind = br.major ? 'stone' : h < 0.6 ? 'brick' : h < 0.86 ? 'iron' : 'wood';
+  const kind = br.major ? 'stone' : look ? look.bridge : h < 0.6 ? 'brick' : h < 0.86 ? 'iron' : 'wood';
   const brick = col(kind === 'stone' ? '#e6e0d2' : kind === 'wood' ? '#6b4a30' : kind === 'iron' ? '#c9b8a0' : '#b06048');
   const under = shade(brick, 0.6);
   const top = col(kind === 'wood' ? '#8b6a44' : '#d8d0c0');
@@ -55,5 +57,7 @@ export function buildBridge(b, br) {
     if (Math.abs(a0) < br.hw || Math.abs(a1) < br.hw)
       b.quad(P(a0, p0.bot, -half), P(a1, p1.bot, -half), P(a1, p1.bot, half), P(a0, p0.bot, half), under, [0, -1, 0]);
   }
+  // (at(a, y, sgn): a m along it from its middle, y over the deck, on its left or right edge)
+  if (look?.onBridge && quality > 0 && !br.major) look.onBridge(out, (a, y, sgn) => P(a, bridgeProfile(br, a).top + y, sgn * (half - 0.08)), br, rngFrom(br.i, br.j, br.axis, 9985));
   if (coveredBridgeOn(br)) CD.coveredBridge(b, br, bridgeProfile, bridgePoint);
 }

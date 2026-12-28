@@ -20,6 +20,17 @@ and cut by narrow calli.
 - **Colours:** each place has its own family of plaster colours, and every colour comes in about fifteen close
   shades, so no two streets look alike while each town still reads as itself.
 
+**Districts.** The city is made of districts, about 700 m across, of five kinds. Each has an invented name, which comes up
+the first time you go in and stands on both maps, and one landmark in its middle.
+
+| District | What you see | Landmark |
+|---|---|---|
+| Merchants' district | Tall pale palaces, arcades on the water, banners | The Exchange, with its clock tower |
+| Dyers' district | Strong colours, and fresh-dyed cloth hung out over the canals | The drying tower |
+| Old quarter | Dark leaning brick, ivy, arches between the houses | The ruined keep |
+| Garden district | Low pale houses, walled gardens, flowers along the bridges | The glass palm house |
+| Lantern district | Deep blues and reds under strings of paper lanterns: come after dark | The lantern tower |
+
 **People.** Pedestrians walk the fondamenta and pigeons gather in the squares. Washing lines sway in the wind.
 Fishermen cast from the quay and go home after dark or when it rains. Cats sit on moored boats and watch you
 pass, and on warm dry afternoons kids jump off the quay and swim.
@@ -195,9 +206,16 @@ Sea fortress
     then it runs down it and takes off. It flies at about 540 kn, and {kbd}`Shift` for full burn takes it to
     about 1111. {kbd}`E` asks where to land: within 6 km of any sea fortress, on its runway, and once down and
     stopped you're back in your boat, at that fortress's own berth, whichever one you took off from; or on a carrier that comes to you, and then you drive the
-    carrier. The flight panel counts down to the touchdown. A crash puts you back in your boat at the berth, and
+    carrier. An automatic landing takes about 15 seconds (up to 20 on to a runway from 4 to 6 km out), and a big count on
+    the screen says how long is left. It comes in from whichever end of the runway is quicker. A crash puts you back in your boat at the berth, and
     {kbd}`V` trades the plane for the seaplane, still flying, on the spot. The carrier's fighter can land on the
     runway too.
+  - **The military helicopter:** a little further along the quay an olive helicopter stands on a yellow-ringed pad, with
+    a berth of its own beside it (a gold ring, and on the maps). Stop there and {kbd}`E` lifts it straight up. It flies
+    like the sea helicopter, only faster (up to 230 kn) and much quicker to turn, and it has no floats: {kbd}`E` brings
+    it down on land only, a quay, a square, a roof or a ship's deck. Close to land it slides across by itself; over open
+    water it stays up. Set it down on its pad, at any sea fortress, and you're back in your boat; crash it and you are
+    too. {kbd}`V` trades it for the sea helicopter, on the spot.
   - **The runway:** dead straight, and lit after dark: white lamps down its edges and centreline, green at the
     near end, red at the far one.
   - **Submarines:** two dark grey navy submarines lie moored in the inner harbour, along the outer wall.

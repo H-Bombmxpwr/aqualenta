@@ -181,13 +181,13 @@ collection (3/17, say); click it to open the trophy cabinet and the cartographer
   has tabs for bronze, silver and gold lions; the medals are below them. The rafts hug the wall, so the canal stays passable, and no moored
   boat is ever tied up over a lion's boat or raft. Only the hillside lion stands on a stone pedestal.
   Silver lions from different worlds add up: there are trophies for one and for five, and the silver lion
-  figurehead at 25 (anyone who had it from fewer loses it). The cabinet shows your tally with a bar to the figurehead, and folds the other worlds you've
+  figurehead at five. The cabinet shows your tally with a bar to the figurehead, and folds the other worlds you've
   found one in into a list you can open: tap a world's code there to sail to it.
 - **Gold lions:** the rarest, and found only by luck. No chart shows them. Now and then, every 6 to 14
   minutes of play, one washes up adrift on a bit of wreckage near a shore a few hundred metres from you.
   It glints in the sun and glows at night. Get within reach before it drifts off again, about seven
   minutes later. Each pays €250 and counts in every world. There are trophies for one and for ten, and
-  five earn the gold lion figurehead.
+  ten earn the gold lion figurehead (if you had it when it took five, you keep it).
 - **Seeing them:** lions glint in daylight as you pass. After dark each one glows (bronze lions warm, the silver
   lion a cool white, a gold lion bright gold), and the glow stays visible from far off, so you can spot them
   from the air. Collected lions go dark; the silver one keeps shining.
@@ -226,7 +226,10 @@ Your collection pays off as it grows:
 | 3 | Rose marble hull paint. Lions glint from twice as far (180 m). |
 | 6 | Blown-glass trim. The cartographer's charts are a quarter off. |
 | 9 | The lion standard flag. A gold arrow on the minimap's rim points to the nearest lion left. |
-| 13 | Fireworks over your boat and the city's bells. Gold leaf, the winged lion flag, and a bronze lion figurehead on your bow (on every boat; switch it off in the Boats panel). 25 worlds' silver lions earn a silver figurehead, and 5 gold lions a gold one. |
+| 13 | The lion lantern: a bronze lantern with a lion on top, on your stern, lit after dark. Take it off, or put it back, in the Boats panel. |
+| 17 | Fireworks over your boat and the city's bells. Gold leaf, the winged lion flag, and a bronze lion figurehead on your bow (switch it off in the Boats panel). |
+
+Five worlds' silver lions earn a silver figurehead, and ten gold lions a gold one.
 
 ```{note}
 Chart prices follow your earnings. A taxi fare pays roughly €10–30 and takes two or three minutes,

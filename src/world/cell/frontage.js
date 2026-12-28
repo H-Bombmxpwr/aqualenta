@@ -1,11 +1,12 @@
 // The houses along one side of a block: the side cut into plots between its bridges, and what stands on each.
-import { hash } from '../../core/rng.js';
+import { hash, rngFrom } from '../../core/rng.js';
 import { SLAB_TOP } from '../layout.js';
 import { col, nook } from '../meshbuilder.js';
 import * as CD from '../cityDetail.js';
 import { bridgeOnEdge, squeroSide } from './plan.js';
 import { building } from './building.js';
 import { lamp, laterPole } from './props.js';
+import { walledGarden } from './greenery.js';
 import { WALL_COLORS, GOTHIC_COLORS, RENAISSANCE_COLORS, POLE_STRIPES, PAVE } from './palette.js';
 
 /** side s of a block (B: see cell.js): its houses, or a piazza's arcades, and the lamps on them where there's no quay */
@@ -67,7 +68,7 @@ function piazzaRange({ out, rng, f, P, NRM, D, x0, x1, z0, z1, quality }, s) {
 }
 
 /** a row of houses from ra to rb, side by side */
-function terrace({ out, rng, town, sides, f, P, NRM, D, ci, cj, quality }, s, ra, rb, squero) {
+function terrace({ out, rng, town, look, gardens, sides, f, P, NRM, D, ci, cj, quality }, s, ra, rb, squero) {
   const side = sides[s], dF = f[s], onWater = side.canal && dF === 0;
   // a house waits until the next one's height is known: where the two touch, no wall is built between them
   let waiting = null, before = 0; // (before: the floors of the house last along, 0 if it's not one)
@@ -84,10 +85,15 @@ function terrace({ out, rng, town, sides, f, P, NRM, D, ci, cj, quality }, s, ra
     // water-front facades sit 6 cm proud of the quay wall to avoid z-fighting
     const dFace = onWater ? -0.06 : dF;
     const corners = [P(s, u, dFace), P(s, u + w, dFace), P(s, u + w, dF + D), P(s, u, dF + D)];
-    const opts = town ? townFrontage(rng, side, town) : frontageType(rng, side, w);
+    let opts = town ? townFrontage(rng, side, town) : frontageType(rng, side, w);
+    // the district's own way with an ordinary house (from a stream of its own, so nothing else on the block moves);
+    // churches, palaces and tower houses stand as they are in all of them
+    const hrng = rngFrom(ci * 4 + s, cj, Math.round(u * 8), 9980);
+    if (look && !opts.church && !opts.roof) opts = look.house(opts, { w, canal: side.canal, grand: side.major || side.openBeyond }, hrng);
     const base = onWater ? -0.4 : SLAB_TOP;
     if (squero && w >= 7) { house(null); CD.boatshed(out.plain, rng, corners, NRM[s], base); }
     else if (opts.church) { house(null); CD.churchFront(out.plain, out.glow, rng, corners, NRM[s], base); }
+    else if (opts.garden) { house(null); walledGarden(out.plain, hrng, corners, NRM[s], base, look.walls); gardens[s].push([u, u + w]); }
     else house({ corners, opts: { base, frontDetails: side.canal || side.openBeyond, paintable: town?.paintable && side.canal, quality, ...opts } });
     // mooring poles in front of water doors
     if (side.canal && !side.openBeyond && !squero && rng() < 0.38) {
@@ -113,10 +119,13 @@ function footShade({ out: { plain }, f, P }, s, ua, ub) {
   plain.trim(() => { for (let k = 0; k < n; k++) plain.quad(at(k, d), at(k + 1, d), at(k + 1, d - w), at(k, d - w), [dim, dim, PAVE, PAVE], [0, 1, 0]); });
 }
 
+/** is u, along a side, in front of one of its gardens (a wall too low for a lamp at the usual height)? */
+export const onGarden = (list, u) => list.some(([a, b]) => u > a - 0.3 && u < b + 0.3);
+
 /** lanterns where there is no fondamenta to light: down the calli, and on
  *  houses rising straight from the water (hash-placed so the rng, and with
  *  it the rest of the city, stays as it was) */
-function wallLamps({ out, sides, cSide, f, P, NRM, ci, cj }, s, runs) {
+function wallLamps({ out, sides, cSide, f, P, NRM, ci, cj, gardens }, s, runs) {
   const side = sides[s], dF = f[s];
   if ((side.canal && dF >= 2) || s === cSide || hash(ci * 5 + s, cj, 7100) >= (side.canal ? 0.55 : 0.85)) return;
   const step = side.canal ? 22 : 15;
@@ -124,7 +133,7 @@ function wallLamps({ out, sides, cSide, f, P, NRM, ci, cj }, s, runs) {
   for (const [ra, rb] of runs) {
     for (let u = ra + 2.5 + hash(ci, cj * 5 + s, 7101) * step * 0.6; u < rb - 2.5; u += step) {
       const p = P(s, u, face);
-      const y = side.canal ? (dF === 0 ? 3.1 : 3.6) : 3.3;
+      const y = onGarden(gardens[s], u) ? 1.7 : side.canal ? (dF === 0 ? 3.1 : 3.6) : 3.3;
       lamp(out.plain, out.glow, p, NRM[s], y);
       out.lamps.push({ g: [p[0] + NRM[s][0] * 0.5, p[1] + NRM[s][1] * 0.5], n: NRM[s], y: y + 0.2, ground: side.canal ? (dF > 0 ? dF : 0) : 1.3, alley: !side.canal });
     }
@@ -146,10 +155,10 @@ function frontageType(rng, side, w) {
   const r = rng();
   if (side.canal && w >= 10.5 && rng() < 0.035) return { church: true };
   if (grand && w >= 8.5 && r < 0.13) {
-    return { floors: 6 + Math.floor(rng() * 3), style: 2, roof: 'crenel', color: GOTHIC_COLORS[Math.floor(rng() * 4)], pilasters: true, arcade: rng() < 0.45, loggia: rng() < 0.75 };
+    return { floors: 6 + Math.floor(rng() * 3), style: 2, roof: 'crenel', color: GOTHIC_COLORS[Math.floor(rng() * GOTHIC_COLORS.length)], pilasters: true, arcade: rng() < 0.45, loggia: rng() < 0.75 };
   }
   if (grand && w >= 8.5 && r < 0.27) {
-    return { floors: 6 + Math.floor(rng() * 4), style: 1, roof: 'balustrade', color: RENAISSANCE_COLORS[Math.floor(rng() * 4)], rusticated: true, deepCornice: true, arcade: rng() < 0.55, loggia: rng() < 0.6 };
+    return { floors: 6 + Math.floor(rng() * 4), style: 1, roof: 'balustrade', color: RENAISSANCE_COLORS[Math.floor(rng() * RENAISSANCE_COLORS.length)], rusticated: true, deepCornice: true, arcade: rng() < 0.55, loggia: rng() < 0.6 };
   }
   if (w <= 9.5 && r < (grand ? 0.31 : 0.08)) {
     return { floors: 8 + Math.floor(rng() * 4), style: 3, roof: 'pyramid', color: WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)] };

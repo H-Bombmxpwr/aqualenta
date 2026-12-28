@@ -2,7 +2,7 @@
 import { hash } from '../../core/rng.js';
 import { SLAB_TOP } from '../layout.js';
 import { shade, mix, nook } from '../meshbuilder.js';
-import { WOOD_DARK, LEAVES, LAWN, HEDGE, BLOOMS } from './palette.js';
+import { WOOD_DARK, LEAVES, LAWN, HEDGE, BLOOMS, BRICK, CORNICE, IRON } from './palette.js';
 
 /** a leafy crown from y0 to y1, r at its widest: rings of facets, each a little in or out, light on top and dim below */
 function crown(plain, x, z, y0, y1, r, g, squat = 0.5) {
@@ -96,4 +96,21 @@ export function ivy(plain, rng, A, B, nx, nz, y0, top, quality) {
       }
     }
   });
+}
+
+/** a garden behind a wall, where a house might have stood: c its corners, the front first, n the way that faces, base
+ *  the foot of its front wall, walls the plaster colours round about */
+export function walledGarden(b, r, c, n, base, walls) {
+  const of = (list) => list[Math.floor(r() * list.length)], Y0 = SLAB_TOP;
+  const top = Y0 + 2.1 + r() * 0.5, wall = mix(BRICK, of(walls), 0.35), mid = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  const in_ = (u, d) => mid(mid(c[0], c[1], u), mid(c[3], c[2], u), d), y = Y0 + 0.03, L = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]);
+  b.quad(...c.map(([x, z]) => [x, y, z]), shade(LAWN, 0.9 + r() * 0.2), [0, 1, 0]);
+  const run = (p, q, foot) => { const m = mid(p, q, 0.5), l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l; b.obox(m[0], m[1], ux, uz, l / 2, 0.17, foot, top, wall); b.obox(m[0], m[1], ux, uz, l / 2 + 0.06, 0.26, top, top + 0.16, CORNICE); };
+  const g0 = mid(c[0], c[1], 0.5 - 0.7 / L), g1 = mid(c[0], c[1], 0.5 + 0.7 / L);
+  run(c[0], g0, base); run(g1, c[1], base); run(c[1], c[2], Y0); run(c[3], c[0], Y0);
+  for (let k = 0; k <= 5; k++) { const p = mid(g0, g1, k / 5); b.rod([p[0], Y0 + 0.1, p[1]], [p[0], top - 0.1 + Math.sin((k / 5) * Math.PI) * 0.5, p[1]], 0.03, IRON); } // the gate
+  if (base < 0) b.quad([g0[0], base, g0[1]], [g1[0], base, g1[1]], [g1[0], Y0, g1[1]], [g0[0], Y0, g0[1]], nook(BRICK, 0.6), [n[0], 0, n[1]]);
+  // trees by the wall, leaning over it, and shrubs further in
+  for (let u = 0.2 + r() * 0.1; u < 0.95; u += 2.9 / L + r() * 0.2) if (Math.abs(u - 0.5) > 0.12) { const p = in_(u, 0.12); tree(b, r, p[0], p[1], Y0, 1 + r() * 0.25); }
+  for (let k = 0; k < 6; k++) { const p = in_(0.12 + r() * 0.76, 0.35 + r() * 0.55), q = 0.45 + r() * 0.5; b.cyl(p[0], p[1], y, y + q * 1.3, q, q * 0.4, 7, r() < 0.5 ? mix(of(BLOOMS), HEDGE, 0.3) : shade(HEDGE, 1 + r() * 0.3)); }
 }

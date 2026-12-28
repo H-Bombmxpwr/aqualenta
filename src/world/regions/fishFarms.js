@@ -38,7 +38,7 @@ function sdf(r, gx, gz) {
 
 export default {
   kind: 'fishFarms', type: 'lagoon', label: 'Fish farms', group: 'Lagoon',
-  names: ['Valle Zappa', 'Valle Morosina', 'Valle Averto', 'Valle Dogà', 'Valle Grassabò', 'Valle Serraglia'],
+  names: ['Valle Argentata', 'Valle delle Reti', 'Valle Orata', 'Valle del Casone', 'Valle Anguilla', 'Valle Specchio'],
   size: (h) => ({ ext: 900 + h(3) * 150 }),
   make(r) {
     r.f = frame(r.cx, r.cz, r.yaw);

@@ -120,6 +120,7 @@ export class Input {
 
     // pointer drag to orbit the camera
     let drag = null;
+    Object.defineProperty(this, 'dragging', { get: () => !!drag });
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' && e.target.closest && e.target.closest('#touch-joystick')) return; // (the stick's side)
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY };

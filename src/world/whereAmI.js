@@ -1,14 +1,15 @@
 // What kind of place a world point is in, for the label under the minimap and
 // on the big map: a region (painted village, fish farms, abandoned islands...),
 // a lighthouse, a giant island's coast or river, an islet, the open lagoon, or
-// the city's canals. A pure function of the seed, cheap enough to call a few
+// one of the city's districts. A pure function of the seed, cheap enough to call a few
 // times a second.
 import { S, toGrid, cellOpen, lighthouseCell, nearestEdge, edgeMajor, edgeBetween } from './layout.js';
 import { regionAtPoint } from './regions/index.js';
 import { giantShoreDist, hugeNear, riverEdge, islandsNear, shoreRadius } from './islandLayout.js';
+import { districtAt } from './districts/index.js';
 import { grandPiazzaAt } from './cell/plan.js';
 
-/** { label, name } for world point (x, z) */
+/** { label, name, district (in the city: districts/index.js) } for world point (x, z) */
 export function whereAmI(x, z) {
   const [gx, gz] = toGrid(x, z);
   const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
@@ -39,7 +40,7 @@ export function whereAmI(x, z) {
   // the city
   for (let a = -1; a <= 1; a++)
     for (let b = -1; b <= 1; b++) if (grandPiazzaAt(ci + a, cj + b)) return { label: 'Cathedral piazza', name: null };
-  const e = nearestEdge(gx, gz);
-  if (e && edgeMajor(...edgeBetween(e.a, e.b))) return { label: 'Grand canal', name: null };
-  return { label: 'City canals', name: null };
+  const d = districtAt(ci, cj), e = nearestEdge(gx, gz);
+  if (e && edgeMajor(...edgeBetween(e.a, e.b))) return { label: 'Grand canal', name: d.name, district: d };
+  return { label: d.K.label, name: d.name, district: d };
 }

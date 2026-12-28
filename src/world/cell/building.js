@@ -23,6 +23,7 @@ const eaved = (o) => !['crenel', 'balustrade', 'pyramid'].includes(o.roof);
  * @param c corners c0..c3 in grid space: c0->c1 is the front
  * @param nf the front's outward normal
  * @param o { floors, style, base, color, quality, frontDetails, paintable, roof, trim, arcade, loggia, rusticated, pilasters, deepCornice,
+ *   ivy: how likely it is up each wall, dress: (out, { A, B, n, c, top }, rng) => what its district hangs on it,
  *   against: per side of c, how many floors stand up against a neighbour }
  */
 export function building(out, _rng, c, nf, o) {
@@ -54,7 +55,7 @@ export function building(out, _rng, c, nf, o) {
     const nl = Math.hypot(mx, mz) || 1;
     if (!shut && len > 3) {
       const vrng = rngFrom(k0 + 5 + e, k1, k2, k3 ^ 0x1e1e); // (each wall's own, whatever its neighbours)
-      if (vrng() < 0.14) ivy(plain, vrng, A, B, mx / nl, mz / nl, o.base, top, o.quality);
+      if (vrng() < (o.ivy ?? 0.14)) ivy(plain, vrng, A, B, mx / nl, mz / nl, o.base, top, o.quality);
     }
     if (isFront && o.frontDetails) stonework(plain, drng, A, B, nf, bays, top, tint, o);
     if (shut < o.floors) {
@@ -62,6 +63,7 @@ export function building(out, _rng, c, nf, o) {
       const ox = (mx / nl) * 0.18, oz = (mz / nl) * 0.18;
       plain.quad([A[0] + ox, top - 0.35, A[1] + oz], [B[0] + ox, top - 0.35, B[1] + oz], [B[0] + ox, top, B[1] + oz], [A[0] + ox, top, A[1] + oz], CORNICE, [mx, 0, mz]);
     }
+    if (isFront && o.dress && o.quality > 0) o.dress(out, { A, B, n: nf, c, top }, rngFrom(k0 + 11, k1, k2, k3 ^ 0x1e1e));
     if (isFront && o.frontDetails && o.quality > 0) plain.trim(() => windowBoxes(plain, drng, A, B, nf, len, bays, o));
   }
   if (front) front.skinEnd = facade.pos.length / 3;

@@ -274,6 +274,11 @@ export const CHECKS = [
     await sleep(12000);
     s = await st();
     ok(s.type === 'yellowsub' && s.level === 2 && s.lift < -8 && s.sub, `the yellow sub should dive deep on a lake: ${j(s)}`);
+    // down there the card offers submarines only: no surface boat, not even your own
+    await page.ev(`(${G}.action('party'), 1)`);
+    const down = await page.ev(`JSON.stringify([...document.querySelectorAll('#ship-pick .sp-row button')].filter((b) => !b.disabled).map((b) => b.dataset.v))`).then(JSON.parse);
+    ok(down.every((t) => t === 'yellowsub'), `under water only the submarine should be on offer: ${j(down)}`);
+    await page.ev(`(${G}.action('party'), 1)`);
     await page.ev(`(${G}.action('cycleBoat'), 1)`);
     await sleep(800);
     s = await st();
@@ -771,7 +776,7 @@ export const CHECKS = [
       d = await gear();
       ok(d.run === 0 && d.shield === 0, `the catapult should be ready again, its shuttle back and its shield down: ${j(d)}`);
       const jetState = () => page.ev(`(() => { const S = ${G}.abilities.special; return JSON.stringify(S && { toGo: Math.round(S.toGo), msg: S.msg2, alt: Math.round(S.alt) }); })()`);
-      ok(/touchdown in \d+:\d\d/.test((await page.ev(`document.getElementById('fl-status').textContent`))), `the flight panel should count down to the touchdown: ${await jetState()}`);
+      ok(/^\d+$/.test(await page.ev(`document.querySelector('#fl-count:not(.hidden) b')?.textContent || ''`)), `the flight panel should count down to the touchdown: ${await jetState()}`);
       let wire = 0; // (m the wire it caught ran out)
       try { await page.waitFor(async () => { if ((await st()).phase === 'wire') wire = Math.max(wire, (await gear()).out); return (await st()).type === 'carrier'; }, 180000, 'landing'); } catch { ok(false, `the automatic landing never put it down on the carrier: ${j(await st())} ${await jetState()}`); }
       s = await st();
@@ -1558,7 +1563,7 @@ export const CHECKS = [
     ok(!F.water && Math.abs(F.deck - 21) < 1.5, `a helicopter should set down on the moored carrier's deck, 21 m up: ${j(F)}`);
     ok(F.up > 150 && F.heliUp > 50 && F.turn < 380, `a fighter's turn should climb out round the circuit (and fit its 380 s), a helicopter's lift it: ${j(F)}`);
     ok(F.lion && F.lion[1] < F.VQ && F.lion[1] > -F.B, `the fortress lion should be moored in the inner harbour: ${j(F)}`);
-    ok(F.berth === 1, `the flight-line berth should be on the maps: ${j(F)}`);
+    ok(F.berth === 2, `the flight line's two berths should be on the maps: ${j(F)}`);
     const st = () => page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special || {}, b = g.fortress.at && g.fortress.at.P.berth, pr = g.abilities.prompt;
       return JSON.stringify({ type: p.type, phase: S.phase, mode: S.mode, runway: !!(S.dest && S.dest.runway), pick: g.ui.shipPickOpen ? [...document.querySelectorAll('#ship-pick button')].map((q) => q.dataset.v) : null, lift: +(p.lift || 0).toFixed(1), kn: Math.round(p.forwardSpeed * 1.944),
         berth: b ? Math.round(Math.hypot(p.x - b.x, p.z - b.z)) : null, prompt: pr && pr.text }); })()`);
@@ -1611,8 +1616,8 @@ export const CHECKS = [
     await shift('keyup');
     await throttle(page, 0);
     ok(s === '1111 1111', `on full burn the rocket plane should go 1111 kn, and both readouts say so: ${s}`);
-    // back near the fortress, E: a choice of its runway or a carrier. Its runway: flown in, on the centreline all the
-    // way down the last kilometre, no slide and no angle
+    // back near the fortress, E: a choice of its runway or a carrier. Its runway: flown in, within 15 s, on the
+    // centreline from the last turn down (whichever end it comes in by), no slide and no angle
     const landAt = async (type) => {
       await page.ev(`(() => { const g = ${G}, p = g.player, [x, z] = window.__fort; p.x = x + 1500; p.z = z + 1500; p.vx = p.vz = 0; g.world.buildAllNow(p.x, p.z); g.rig.snap(p); return 1; })()`);
       await sleep(1200);
@@ -1620,9 +1625,9 @@ export const CHECKS = [
       await sleep(300);
       s = JSON.parse(await st());
       ok(s.pick && s.pick[0] === 'fort' && s.pick.includes('auto'), `E near the fortress should offer its runway or a carrier: ${j(s)}`);
-      await page.ev(`(() => { document.querySelector('#ship-pick button[data-v="fort"]').click(); const g = ${G}, p = g.player, S = g.abilities.special, T = S.dest.touch(); window.__in = [];
+      await page.ev(`(() => { document.querySelector('#ship-pick button[data-v="fort"]').click(); const g = ${G}, p = g.player, S = g.abilities.special, T = S.dest.touch(); window.__in = []; window.__took = 0;
         window.__roll = [0, 0]; // (s from the touchdown to being back in the boat; s of it stood still)
-        const u = S.update.bind(S); S.update = (dt, q) => { if (S.phase === 'wire') { window.__roll[0] += dt; if (p.speed < 0.5) window.__roll[1] += dt; window.__end = S.dest.places.uv(p.x, p.z)[0] / S.dest.places.RL; } if (S.phase === 'land' && S.toGo < 1000) window.__in.push([(p.x - T.x) * Math.cos(T.h) - (p.z - T.z) * Math.sin(T.h), Math.atan2(Math.sin(p.heading - T.h), Math.cos(p.heading - T.h))]); return u(dt, q); }; return 1; })()`);
+        const u = S.update.bind(S); S.update = (dt, q) => { if (S.phase === 'wire') { window.__roll[0] += dt; if (p.speed < 0.5) window.__roll[1] += dt; window.__end = S.dest.places.uv(p.x, p.z)[0] / S.dest.places.RL; } if (S.phase === 'land') window.__took += dt; if (S.phase === 'land' && S.toGo < 440) window.__in.push([(p.x - T.x) * Math.cos(T.h) - (p.z - T.z) * Math.sin(T.h), Math.asin(Math.sin(p.heading - T.h))]); return u(dt, q); }; return 1; })()`);
       await sleep(300);
       s = JSON.parse(await st());
       ok(s.phase === 'land' && s.mode === 'auto' && s.runway, `choosing the runway should fly you in to it: ${j(s)}`);
@@ -1632,7 +1637,9 @@ export const CHECKS = [
       ok(met === 0, `you’re landing: its own fighters should keep off the runway till you’re down and out of the way: ${who}`);
       ok(back && back.type === 'dinghy' && back.berth < 3, `down on the runway and stopped, you should be back in your boat at the berth: ${j(back || JSON.parse(await st()))}`);
       const way = JSON.parse(await page.ev(`JSON.stringify([window.__in.length, Math.max(...window.__in.map((q) => Math.abs(q[0]))), Math.max(...window.__in.map((q) => Math.abs(q[1])))])`));
-      ok(way[0] > 50 && way[1] < 0.5 && way[2] < 0.01, `the last kilometre should be flown straight down the centreline: [samples, m off it, rad] ${j(way)}`);
+      ok(way[0] > 30 && way[1] < 0.5 && way[2] < 0.01, `the last 440 m should be flown straight down the centreline: [samples, m off it, rad] ${j(way)}`);
+      const took = await page.ev('window.__took');
+      ok(took > 3 && took < 15.5, `from E to the wheels touching should be 15 s at the most: ${took}`);
       const roll = JSON.parse(await page.ev(`JSON.stringify([...window.__roll, window.__end])`));
       ok(roll[0] > 9 && roll[1] > 2.5 && Math.abs(roll[2]) < 0.97, `the landing should be watched to a stand, on the runway: [s, s stood, how far down it] ${j(roll)}`);
     };
@@ -1664,7 +1671,7 @@ export const CHECKS = [
     // the garrison is about, the berth marked; and a charted lion can be followed again from the cabinet
     const y = JSON.parse(await page.ev(`(() => { const g = ${G}, A = g.fortress.at, L = g.lions, was = [L.charts, L.lead]; L.charts = { seaFortress: 'exact' }; L.lead = null;
       g._renderCabinet(); const b = document.querySelector('[data-k="follow"]'); if (b) b.click();
-      const r = { men: A.guard.men.length, seen: A.guard.body.visible, mark: A.mark.visible, follow: L.lead && L.lead.id }; [L.charts, L.lead] = was; return JSON.stringify(r); })()`));
+      const r = { men: A.guard.men.length, seen: A.guard.body.visible, mark: A.marks.every((M) => M.group.visible), follow: L.lead && L.lead.id }; [L.charts, L.lead] = was; return JSON.stringify(r); })()`));
     ok(y.men > 20 && y.seen && y.mark, `the garrison should be about, and the berth marked: ${j(y)}`);
     ok(y.follow === 'seaFortress', `the cabinet should put you back on the trail of a lion you have a chart to: ${j(y)}`);
     // after dark, inside in a small boat: the watch towers' lights swing on to you, with one call on the radio
@@ -1677,6 +1684,77 @@ export const CHECKS = [
     const n = JSON.parse(await page.ev(`(() => { const A = ${G}.fortress.at; return JSON.stringify({ lights: A.lights.filter((L) => L.mesh.visible).length, flagUp: A.flagUp, night: +(${G}.atmosphere.night || 0).toFixed(2) }); })()`));
     ok(n.lights > 3 && n.flagUp === 0, `at night the searchlights should be on and the flag coming down: ${j(n)}`);
     await page.ev(`(${G}.clock = 11, 1)`);
+    await reset(page);
+  }],
+
+  ['the military helicopter: off its pad at the fortress, faster and tighter than the sea helicopter, never down on water, across to a quay by it, V the sea helicopter, and home on its pad', async (page) => {
+    await reset(page);
+    await home(page);
+    await teleport(page, 'seaFortress');
+    await sleep(1500);
+    const at = (what) => page.ev(`(() => { const g = ${G}, b = g.fortress.at.P.${what}; g.player.place(b.x, b.z, b.h); g.world.buildAllNow(b.x, b.z); g.rig.snap(g.player); return 1; })()`);
+    const st = async () => JSON.parse(await page.ev(`(() => { const g = ${G}, p = g.player, S = g.abilities.special || {}, A = g.fortress.at, b = A && A.P.heliBerth, pr = g.abilities.prompt;
+      return JSON.stringify({ type: p.type, flying: !!S.flying, landing: !!S.landing, onLand: !!S.onLand, lift: +(p.lift || 0).toFixed(1), kn: Math.round(p.forwardSpeed * 1.944), parked: !!(A && A.heli.visible),
+        berth: b ? Math.round(Math.hypot(p.x - b.x, p.z - b.z)) : null, prompt: pr && pr.text, says: document.getElementById('toast').textContent }); })()`));
+    const E = () => page.ev(`(${G}.action('ability'), 1)`);
+    const until = async (what, fn, ms = 30000) => { let s; try { await page.waitFor(async () => fn(s = await st()), ms, what); } catch { ok(false, `${what}: ${j(s)}`); } return s; };
+    await at('heliBerth');
+    await sleep(1200);
+    let s = await st();
+    ok(s.prompt === 'Fly the military helicopter' && s.parked, `stopped in its berth, the prompt should offer the helicopter on its pad: ${j(s)}`);
+    await E();
+    s = await until('it to lift off', (q) => q.lift > 60);
+    ok(s.type === 'milheli' && s.flying && !s.parked, `E in the berth should have you up in it, the pad empty: ${j(s)}`);
+    // full throttle with boost, and then the helm hard over, against the sea helicopter's: [kn, rad/s round]
+    const best = async (type) => {
+      await page.ev(`(() => { const g = ${G}, p = g.player, [x, z] = g.fortress.at.P.local(-900, 0); if (p.type !== '${type}') g.setBoat('${type}'); const S = g.abilities.special; S.flying = true; S.landing = S.onLand = false; S.alt = p.lift = 85; p.x = x; p.z = z; p.vx = p.vz = 0; g.input.keys.add('ShiftLeft'); return 1; })()`);
+      await throttle(page, 1);
+      await sleep(18000);
+      const { kn } = await st();
+      await page.ev(`(${G}.input.keys.add('KeyD'), 1)`);
+      await sleep(2500);
+      const yaw = await page.ev(`Math.abs(${G}.player.yawRate)`);
+      await page.ev(`(${G}.input.keys.clear(), 1)`);
+      await throttle(page, 0);
+      return [kn, +yaw.toFixed(2)];
+    };
+    const mil = await best('milheli'), sea = await best('heli');
+    ok(mil[0] > sea[0] * 1.15 && mil[0] < 240 && mil[1] > sea[1] * 1.3, `it should be faster than the sea helicopter, and quicker round: [kn, rad/s] ${j({ mil, sea })}`);
+    await page.ev(`(() => { const g = ${G}; g.setBoat('milheli'); g.fortress.flightLine.flight = { places: g.fortress.at.P }; return 1; })()`);
+    // over open water E says no, and it stays up
+    await page.ev(`(() => { const g = ${G}, p = g.player, [x, z] = g.fortress.at.P.local(-900, 0); p.x = x; p.z = z; p.vx = p.vz = 0; g.world.buildAllNow(x, z); g.rig.snap(p); return 1; })()`);
+    await sleep(500);
+    await E();
+    await sleep(400);
+    s = await st();
+    ok(s.flying && !s.landing && /can’t land on water/.test(s.says), `over open water E should be refused: ${j(s)}`);
+    // just off the quay: across to it, and down on the stone
+    await page.ev(`(() => { const g = ${G}, p = g.player, P = g.fortress.at.P, [x, z] = P.local(-240, P.VQ - 30); p.x = x; p.z = z; p.vx = p.vz = 0; g.world.buildAllNow(x, z); g.rig.snap(p); return 1; })()`);
+    await sleep(500);
+    await E();
+    s = await until('it to come down on the quay', (q) => q.onLand, 40000);
+    const dry = await page.ev(`import('/src/world/layout.js').then(({ sdfWorld }) => sdfWorld(${G}.player.x, ${G}.player.z))`);
+    ok(s.type === 'milheli' && dry < -1 && s.lift > 0.3 && s.lift < 6, `off the quay it should slide over and land on the stone: ${j(s)}, ${dry} m from the water`);
+    // V there: the sea helicopter, stood where it was; and back the other way through the pad
+    await page.ev(`(${G}.action('cycleBoat'), 1)`);
+    await sleep(300);
+    s = await st();
+    ok(s.type === 'heli' && s.onLand, `V should make it the sea helicopter, stood where it was: ${j(s)}`);
+    await page.ev(`(${G}.setBoat('dinghy'), 1)`);
+    await at('heliBerth');
+    await sleep(1000);
+    await E();
+    await until('it to lift off again', (q) => q.type === 'milheli' && q.lift > 50);
+    await E();
+    s = await until('to be back in the boat, down on its pad', (q) => q.type === 'dinghy', 40000);
+    ok(s.berth < 3 && s.lift === 0 && s.parked, `down on its pad you should be back in your boat in the berth beside it: ${j(s)}`);
+    // into a tower: back in the boat too
+    await E();
+    await until('it to lift off a third time', (q) => q.type === 'milheli' && q.lift > 40);
+    await page.ev(`(${G}.abilities.special._crash(${G}.player), 1)`);
+    await sleep(300);
+    s = await st();
+    ok(s.type === 'dinghy' && s.berth < 3, `a crash should put you back in your boat: ${j(s)}`);
     await reset(page);
   }],
 
@@ -2442,6 +2520,78 @@ export const CHECKS = [
       await page.ev(`(${G}.ui.hideResult(), ${G}.race.end(), ${G}.mp.want && ${G}.mp.leave(), 1)`);
       await reset(page);
     }
+  }],
+
+  ['the chase camera: a look round holds while the button’s down and about two seconds after, then swings back', async (page) => {
+    await page.ev(`(${G}._tpHistory = {}, ${G}.teleport('lake'), ${G}.rig.mode = 'chase', 1)`);
+    await sleep(2500);
+    const yaw = () => page.ev(`Math.abs(${G}.rig.orbitYaw)`);
+    const mouse = (type, x) => page.send('Input.dispatchMouseEvent', { type, x, y: 300, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    await page.ev(`(${G}.input.keys.add('KeyW'), 1)`);
+    try {
+      await page.waitFor(() => page.ev(`${G}.player.speed > 2`), 10000, 'under way');
+      await mouse('mousePressed', 500);
+      await mouse('mouseMoved', 620);
+      await sleep(200);
+      const turned = await yaw();
+      ok(turned > 0.1, `the drag turned the view only ${turned}`);
+      await sleep(3000);
+      ok(Math.abs((await yaw()) - turned) < 0.02, 'swung back with the button still down');
+      await mouse('mouseReleased', 620);
+      await sleep(1200);
+      ok(Math.abs((await yaw()) - turned) < 0.02, 'swung back within 1.2 s of letting go');
+      await page.waitFor(async () => (await yaw()) < turned * 0.3, 8000, 'the camera to come back behind the boat');
+    } finally {
+      await page.ev(`(${G}.input.keys.delete('KeyW'), 1)`);
+      await reset(page);
+    }
+  }],
+
+  ['the lion lantern: at 13 bronze lions, in place of the white stern light, off and on again, on no hidden boat; figureheads at 5 silver and 10 gold', async (page) => {
+    const s = await page.ev(`(async () => {
+      const g = ${G}, { settings } = await import('/src/core/settings.js'), { CORE, SILVER_FIGURE, GOLD_FIGURE } = await import('/src/missions/lions.js');
+      const { PLAYER_BOATS } = await import('/src/boats/playerBoats.js');
+      const L = g.lions, was = JSON.stringify(L.data), type = g.player.type, fig = settings.figurehead, lan = settings.lionLantern, out = {};
+      const lit = () => { let n = 0; g.player.tilt.traverse((o) => { if (o.userData.lantern) n++; }); return n; };
+      const have = (n) => { L.data.core = CORE.slice(0, n).map((c) => c.id); g._lanternEarned(); };
+      g.setBoat('dinghy');
+      have(12); out.at12 = lit();
+      have(13); out.at13 = lit(); out.white = g.player.nav.userData.stern.light.some((o) => o.visible);
+      settings.lionLantern = false; g._lanternEarned(); g._repaint(); out.off = lit(); // (taken off, it stays off)
+      settings.lionLantern = true; g._repaint(); out.on = lit();
+      out.hidden = Object.keys(PLAYER_BOATS).filter((t) => PLAYER_BOATS[t].hidden).filter((t) => { g.player.setType(t); return lit() > 0; });
+      g.player.setType('dinghy');
+      have(12); out.lost = lit();
+      L.data.goldKept = false; L.data.luck = GOLD_FIGURE - 1; out.gold9 = L.goldFigure;
+      L.data.luck = GOLD_FIGURE; out.gold10 = L.goldFigure;
+      L.data.luck = 5; L.data.goldKept = true; out.kept = L.goldFigure; // (had it when it took five)
+      out.need = [SILVER_FIGURE, GOLD_FIGURE];
+      L.data = JSON.parse(was); L._save();
+      settings.figurehead = fig; settings.lionLantern = lan ?? null;
+      g._lanternEarned(); g.setBoat(type); g._repaint();
+      return JSON.stringify(out);
+    })()`);
+    const want = { at12: 0, at13: 1, white: false, off: 0, on: 1, hidden: [], lost: 0, gold9: false, gold10: true, kept: true, need: [5, 10] };
+    ok(s === j(want), `the lantern or the figureheads: ${s}`);
+  }],
+
+  ['a district’s name comes up the first time you go into it, and only then', async (page) => {
+    const s = JSON.parse(await page.ev(`(async () => {
+      const g = ${G}, p = g.player, was = [p.x, p.z], met = g._districtsMet;
+      const { S, toWorld, sdfWorld } = await import('/src/world/layout.js'), { whereAmI } = await import('/src/world/whereAmI.js');
+      const el = document.getElementById('place-card'), at = [];
+      for (let i = -30; i < 30 && at.length < 2; i++) for (let k = -30; k < 30 && at.length < 2; k++) {
+        const [x, z] = toWorld(i * S, k * S), d = whereAmI(x, z).district;
+        if (d && sdfWorld(x, z) > 2 && !at.some((q) => q.name === d.name)) at.push({ x, z, name: d.name, label: d.K.label });
+      }
+      g._updateWhere(); g._districtsMet = null;
+      const go = (q) => { el.classList.remove('show'); p.x = q.x; p.z = q.z; g._whereKey = null; g._updateWhere(); return el.classList.contains('show') ? el.children[0].textContent : ''; };
+      const out = { first: go(at[0]), next: go(at[1]), label: el.children[1].textContent, again: go(at[0]) + go(at[1]), want: at[1] };
+      p.x = was[0]; p.z = was[1]; g._districtsMet = met; g._whereKey = null; el.classList.remove('show');
+      return JSON.stringify(out);
+    })()`));
+    ok(s.first === '' && s.again === '', `a card for the first district, or twice: ${j(s)}`);
+    ok(s.next === s.want.name && s.label === s.want.label, `the wrong card: ${j(s)}`);
   }],
 
   ['the browser’s own shortcuts (Cmd on a Mac, Ctrl on Windows) are left alone, and stick no key down', async (page) => {

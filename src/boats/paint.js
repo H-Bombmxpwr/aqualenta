@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { settings, saveSettings } from '../core/settings.js';
-import { N_LIONS } from '../missions/lions.js';
+import { N_LIONS, LANTERN_LIONS } from '../missions/lions.js';
+import { lanternLight } from '../environment/nightLights.js';
 
 // each boat's own colours that the paint shop may change
 const KEYS = {
@@ -57,13 +58,18 @@ const GILT = '#e6c35c';
 // lions) or gold (5 gold lions); Boats panel ----
 const figGeos = {};
 /** a lion at the bow, sized to the boat; hullGeo finds the stem (model units); kind 'bronze' | 'silver' | 'gold' */
-export function buildFigurehead(hullGeo, halfBeam, material, modelLion, kind = 'bronze') {
-  let figGeo = figGeos[kind];
-  if (!figGeo) {
+/** the lion itself, one geometry for every boat */
+function figureGeo(kind, modelLion) {
+  if (!figGeos[kind]) {
     const b = new MeshBuilder(false);
     modelLion(b, kind === 'silver' ? 'silver' : kind === 'gold', false);
-    figGeo = figGeos[kind] = b.build();
+    figGeos[kind] = b.build();
+    figGeos[kind].computeBoundingBox();
   }
+  return figGeos[kind];
+}
+export function buildFigurehead(hullGeo, halfBeam, material, modelLion, kind = 'bronze') {
+  const figGeo = figureGeo(kind, modelLion);
   // the stem: the farthest-forward point of the hull, and the highest point near it
   const a = hullGeo.attributes.position;
   let zMax = -Infinity;
@@ -76,15 +82,37 @@ export function buildFigurehead(hullGeo, halfBeam, material, modelLion, kind = '
   m.userData.shared = true; // (one geometry for every boat)
   m.scale.setScalar(s);
   m.position.set(0, yTop - 0.1 * s, zMax - 0.55 * s);
-  if (!figGeo.boundingBox) figGeo.computeBoundingBox();
   m.userData.figurehead = true;
   m.userData.zBack = m.position.z + figGeo.boundingBox.min.z * s; // (the searchlight mounts behind this)
   m.userData.yTop = m.position.y + figGeo.boundingBox.max.y * s;
   return m;
 }
 
+/** the lion lantern: a bronze lion over a lit glass, on a post at the stern where the white stern light was (at: the
+ *  light's place, in the boat's own space; deck: how far under it the post goes down; k: a metre in that space) */
+export function buildLantern(at, deck, k, material, modelLion) {
+  const g = new THREE.Group(), b = new MeshBuilder(false), bronze = col('#8a6a34'), dark = col('#5e4722');
+  if (deck > 0.05) b.cyl(0, 0, -deck, 0.02 * k, 0.035 * k, 0.03 * k, 6, dark);
+  b.cyl(0, 0, 0, 0.05 * k, 0.18 * k, 0.18 * k, 6, bronze);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, x = Math.cos(a) * 0.15 * k, z = Math.sin(a) * 0.15 * k; b.rod([x, 0.05 * k, z], [x, 0.4 * k, z], 0.013 * k, dark); }
+  b.cyl(0, 0, 0.4 * k, 0.52 * k, 0.2 * k, 0.11 * k, 6, bronze);
+  const cage = new THREE.Mesh(b.build(), material);
+  cage.castShadow = true;
+  const lion = new THREE.Mesh(figureGeo('bronze', modelLion), material);
+  lion.userData.shared = true;
+  const s = 0.27 * k;
+  lion.scale.setScalar(s);
+  lion.position.set(0, 0.52 * k - lion.geometry.boundingBox.min.y * s, 0);
+  const flame = lanternLight(0.115 * k);
+  flame.position.y = 0.22 * k;
+  g.add(cage, lion, flame);
+  g.position.set(...at);
+  g.userData.lantern = true;
+  return g;
+}
+
 /** how many core lions unlock a paint or flag tagged `lock` (untagged: none) */
-export const LION_LOCKS = { lions3: 3, lions6: 6, lions9: 9, lions: N_LIONS }; // (every core lion, missions/lions.js)
+export const LION_LOCKS = { lions3: 3, lions6: 6, lions9: 9, lantern: LANTERN_LIONS, lions: N_LIONS }; // (every core lion, missions/lions.js)
 export const lionsNeeded = (lock) => LION_LOCKS[lock] || 0;
 
 export const FLAGS = [

@@ -38,7 +38,9 @@ export const lionsMethods = {
       const what = part === 'flag' ? `the ${sw[1].toLowerCase()} flag` : sw[1].toLowerCase();
       if (!lost.includes(what)) lost.push(what);
     }
+    if (settings.lionLantern && n < lionsNeeded('lantern')) lost.push('the lion lantern');
     saveSettings();
+    this._lanternEarned();
     const tro = this.achievements.revokeLions();
     if (tro) lost.push(tro > 1 ? `${tro} trophies` : '1 trophy');
     if (this._lionStart) { L.setup(...this._lionStart); this._lionsKeepClear(); }
@@ -49,7 +51,7 @@ export const lionsMethods = {
   },
 
   /** take the figurehead off the bow if your lions no longer earn it (lions taken, or a tier now needing more
-   *  than when it was given: silver went from 10 worlds back to 25), down to the best one you still have.
+   *  than when it was given), down to the best one you still have.
    *  Returns what was lost, for a message, or '' */
   _figureheadEarned() {
     const f = settings.figurehead, tier = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
@@ -63,7 +65,16 @@ export const lionsMethods = {
   /** which figurehead tiers your lions earn now */
   _lionTiers() {
     const L = this.lions;
-    return { bronze: L.count >= lionsNeeded('lions'), silver: L.goldCount >= SILVER_FIGURE, gold: L.luckCount >= 5 };
+    return { bronze: L.count >= lionsNeeded('lions'), silver: L.goldCount >= SILVER_FIGURE, gold: L.goldFigure };
+  },
+
+  /** the lion lantern: lit on your stern as soon as it's earned (null: never yet), and gone if the lions are */
+  _lanternEarned() {
+    const got = this.lions.count >= lionsNeeded('lantern');
+    if (got === (settings.lionLantern != null)) return;
+    settings.lionLantern = got || null;
+    saveSettings();
+    this._repaint();
   },
 
   /** the trophy cabinet, with the lions and the cartographer's charts */

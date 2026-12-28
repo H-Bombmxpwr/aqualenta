@@ -2,7 +2,7 @@
 // engines on the roof either side of the rotor's mast, four drooping blades, and a tail rotor canted over on top of a
 // swept fin. Olive at the sea fortress (its pads and its flights: life/fortressLife.js), grey on the carriers' decks,
 // where the parked ones have their blades swept back and their tail folded round alongside, as a navy's do
-// (boats/carrierModel.js). Nobody flies one: it's scenery. No markings: an invented navy's and army's.
+// (boats/carrierModel.js). One at the fortress can be taken out (MilitaryHeli in seaHeli.js). No markings: an invented navy's and army's.
 import { col, shade } from '../world/meshbuilder.js';
 import { loft, slab } from './jet.js';
 

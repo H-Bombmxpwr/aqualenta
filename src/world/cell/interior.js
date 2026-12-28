@@ -1,6 +1,6 @@
 // The middle of a block, behind its houses: courtyards and gardens, now and then a bell tower, a church or old tower
 // houses; or, where the block opens up, a campo or the grand piazza with its cathedral.
-import { hash } from '../../core/rng.js';
+import { hash, rngFrom } from '../../core/rng.js';
 import { SLAB_TOP } from '../layout.js';
 import * as LM from '../landmarks.js';
 import * as CD from '../cityDetail.js';
@@ -13,8 +13,10 @@ export function buildInterior(B) {
   if (B.piazza) return grandPiazza(B);
   const { f, D, x0, x1, z0, z1 } = B;
   const I = { x0: x0 + f[0] + D, x1: x1 - f[1] - D, z0: z0 + f[2] + D, z1: z1 - f[3] - D };
-  if (B.cSide >= 0) campo(B, I);
-  else if (I.x1 - I.x0 > 6 && I.z1 - I.z0 > 6) landmarkOrCourts(B, I);
+  const w = I.x1 - I.x0, h = I.z1 - I.z0;
+  if (B.landmark) B.look.landmark(B, (I.x0 + I.x1) / 2, (I.z0 + I.z1) / 2, rngFrom(B.ci, B.cj, 9984));
+  else if (B.cSide >= 0) campo(B, I);
+  else if (w > 6 && h > 6) landmarkOrCourts(B, I);
 }
 
 function landmarkOrCourts(B, { x0, x1, z0, z1 }) {
@@ -30,7 +32,8 @@ function landmarkOrCourts(B, { x0, x1, z0, z1 }) {
 }
 
 /** a few lower inner buildings, leaving courtyards and gardens between them */
-function courts({ out, rng, grng, town, quality }, x0, x1, z0, z1) {
+function courts({ out, rng, grng, town, look, quality }, x0, x1, z0, z1) {
+  const walls = look?.walls || WALL_COLORS;
   const mx = x0 + (x1 - x0) * (0.35 + rng() * 0.3);
   const mz = z0 + (z1 - z0) * (0.35 + rng() * 0.3);
   for (const [a0, a1, b0, b1] of [[x0, mx, z0, mz], [mx, x1, z0, mz], [x0, mx, mz, z1], [mx, x1, mz, z1]]) {
@@ -38,7 +41,7 @@ function courts({ out, rng, grng, town, quality }, x0, x1, z0, z1) {
       const ins = 0.8;
       building(out, rng, [[a0 + ins, b0 + ins], [a1 - ins, b0 + ins], [a1 - ins, b1 - ins], [a0 + ins, b1 - ins]], [0, -1], {
         floors: town ? town.floors(rng, false) : 2 + Math.floor(rng() * 4), style: 3, base: SLAB_TOP,
-        color: town ? town.color(rng) : WALL_COLORS[Math.floor(rng() * WALL_COLORS.length)],
+        color: town ? town.color(rng) : walls[Math.floor(rng() * walls.length)],
         frontDetails: false, quality,
       });
     } else if (rng() < 0.4 || grng() < 0.8) {

@@ -123,18 +123,21 @@ export class CarrierDeck {
 
   /** the carrier ahead of a jet, its landing deck lined up with the way it flies (a guided landing: dead ahead on
    *  your heading, so you fly straight on to it; an automatic one, which flies its own circuit, anywhere near and any way
-   *  at all if nowhere ahead will do): where it went ({ D: m to the wire, left: m to the left of your way,
+   *  at all if nowhere ahead will do. timeTo(touchdown pose): s to be down there; the first place that takes `quick` s at
+   *  most, or the quickest found): where it went ({ D: m to the wire, left: m to the left of your way,
    *  turn: rad its deck is turned from your heading }), or null with no open water for it */
-  callAhead(p, anyWay = false) {
+  callAhead(p, timeTo = null, quick = 0) {
+    const anyWay = !!timeTo;
     // (automatic: wider and further out too, if need be, since it flies itself there)
     const sides = anyWay ? [0, 300, -300, 600, -600, 1000, -1000, 1500, -1500, 2500, -2500, 3500, -3500] : [0];
-    const dists = anyWay ? [3200, 2700, 3800, 4500, 2200, 5200, 6000, 7000, 8500, 10000] : [3200, 2700, 3800, 4500, 2200, 5200, 6000];
+    const dists = anyWay ? [1800, 2000, 3200, 2700, 3800, 4500, 2200, 5200, 6000, 7000, 8500, 10000] : [3200, 2700, 3800, 4500, 2200, 5200, 6000];
     const ways = [0];
     if (anyWay) for (let k = 1; k < 12; k++) ways.push((k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6));
     // every place it might come up, the least flying first (automatic: a near one across your way beats one far
     // ahead; a turn costs about what flying round it does). Guided: in the order given, dead ahead
     const tries = ways.flatMap((turn) => dists.flatMap((D) => sides.map((o) => ({ turn, D, o, far: Math.hypot(D, o * 1.5) + 900 * Math.abs(turn) }))));
     if (anyWay) tries.sort((a, b) => a.far - b.far);
+    let best = null, tried = 0;
     for (const { turn, D, o } of tries) {
       const h = p.heading + turn, hs = h - CARRIER.ang, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
       const [tx, tz] = CARRIER.touch, c = Math.cos(hs), s = Math.sin(hs);
@@ -142,11 +145,13 @@ export class CarrierDeck {
       const wx = p.x + fx * D + rx * o, wz = p.z + fz * D + rz * o;
       const cx = wx - (tx * c + tz * s), cz = wz - (-tx * s + tz * c);
       if (!fits(cx, cz, hs) || !clearApproach(wx, wz, h)) continue;
-      this._put(cx, cz, hs);
       const dx = wx - p.x, dz = wz - p.z, f0 = Math.sin(p.heading), g0 = Math.cos(p.heading);
-      return { D: dx * f0 + dz * g0, left: dx * g0 - dz * f0, turn }; // (local +x is to port)
+      const at = { D: dx * f0 + dz * g0, left: dx * g0 - dz * f0, turn, put: [cx, cz, hs], t: anyWay ? timeTo({ x: wx, z: wz, h }) : 0 }; // (local +x is to port)
+      if (!best || at.t < best.t) best = at;
+      if (best.t <= quick || ++tried > 80) break;
     }
-    return null;
+    if (best) this._put(...best.put);
+    return best;
   }
 
   /** open water for the carrier somewhere near (x, z), facing as near `h` as it can */

@@ -130,6 +130,7 @@ export class UI {
     // the paint shop
     $('paint-flag').innerHTML = FLAGS.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('');
     $('paint-flag').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) this.h.onFlag(b.dataset.v); });
+    for (const b of document.querySelectorAll('#paint-lantern-seg button')) b.addEventListener('click', () => { if (!b.disabled) this.h.onLantern(b.dataset.v === 'on'); });
     for (const b of document.querySelectorAll('#paint-figure-seg button')) b.addEventListener('click', (e) => { if (!e.currentTarget.disabled) this.h.onFigurehead(b.dataset.v === 'bronze' ? true : b.dataset.v === 'off' ? false : b.dataset.v); });
     document.querySelectorAll('#paint-shop .swatches').forEach((el) => el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -237,9 +238,9 @@ export class UI {
 
   }
 
-  /** a themed tally plate: how many, and a bar to the figurehead they earn */
-  _tally(kind, n, need, noun, extra = '') {
-    const done = n >= need, f = Math.min(1, n / need);
+  /** a themed tally plate: how many, and a bar to the figurehead they earn (done: it's yours already) */
+  _tally(kind, n, need, noun, extra = '', done = n >= need) {
+    const f = done ? 1 : n / need;
     return `<div class="tally ${kind}${done ? ' done' : ''}"><div class="tl-n"><b>${n}</b><span>${noun}${n === 1 ? '' : 's'}${extra ? ` <i>${extra}</i>` : ''}</span></div>`
       + `<div class="tl-bar"><div style="width:${(f * 100).toFixed(1)}%"></div></div>`
       + `<div class="tl-t">${done ? `The ${kind} lion figurehead is yours: set it in the Boats panel` : `${need - n} more for the ${kind} lion figurehead <em>${Math.min(n, need)} / ${need}</em>`}</div></div>`;
@@ -381,6 +382,8 @@ export class UI {
     $('fl-altbar').style.width = `${Math.round(Math.min(1, f.alt / 120) * 100)}%`;
     set('fl-below', `Below: ${f.below}`);
     set('fl-status', f.status);
+    $('fl-count').classList.toggle('hidden', f.downIn == null);
+    if (f.downIn != null) set('fl-count-n', String(f.downIn));
     el.classList.toggle('warn', f.warn);
   }
 
@@ -604,6 +607,15 @@ export class UI {
     this._toastT = setTimeout(() => t.classList.remove('show'), ms);
   }
 
+  /** a district's name, shown at the side for a few seconds as you come into it */
+  placeCard(name, kind, blurb) {
+    const el = $('place-card');
+    [name, kind, blurb].forEach((t, i) => { el.children[i].textContent = t; });
+    el.classList.add('show');
+    clearTimeout(this._placeT);
+    this._placeT = setTimeout(() => el.classList.remove('show'), 5500);
+  }
+
   toggleHud() {
     this.hudHidden = !this.hudHidden;
     $('hud').classList.toggle('hidden', this.hudHidden);
@@ -729,12 +741,12 @@ export class UI {
       b.classList.toggle('on', (p.flag || '') === b.dataset.v);
     });
     $('paint-name').value = paintFor(type).name || '';
-    // the figurehead: bronze (all seventeen bronze lions; `true` in older saves), silver (25 worlds' silver
-    // lions) or gold (5 gold lions)
+    // the figurehead: bronze (all seventeen bronze lions; `true` in older saves), silver (five worlds' silver
+    // lions) or gold (ten gold lions)
     const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, goldN = this.h.goldLions ? this.h.goldLions() : 0;
-    const figOk = { off: true, bronze: all, silver: silverN >= SILVER_FIGURE, gold: goldN >= 5 };
+    const figOk = { off: true, bronze: all, silver: silverN >= SILVER_FIGURE, gold: this.h.goldFigure() };
     const f = settings.figurehead, want = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : 'off', figNow = figOk[want] ? want : 'off';
-    const need = { bronze: `Collect all ${lionsNeeded('lions')} bronze lions`, silver: `Find ${SILVER_FIGURE} worlds' silver lions (${silverN} so far)`, gold: `Find 5 gold lions (${goldN} so far)` };
+    const need = { bronze: `Collect all ${lionsNeeded('lions')} bronze lions`, silver: `Find ${SILVER_FIGURE} worlds' silver lions (${silverN} so far)`, gold: `Find ${GOLD_FIGURE} gold lions (${goldN} so far)` };
     for (const b of document.querySelectorAll('#paint-figure-seg button')) {
       const v = b.dataset.v;
       b.disabled = !figOk[v];
@@ -743,8 +755,15 @@ export class UI {
     }
     const N = lionsNeeded('lions');
     $('paint-figure-note').textContent = figNow !== 'off' ? `a ${figNow} lion on the bow`
-      : `bronze: all ${N} lions${all ? ' ✓' : ''} · silver: ${Math.min(silverN, SILVER_FIGURE)}/${SILVER_FIGURE} · gold: ${Math.min(goldN, 5)}/5`;
-    const next = [[3, 'rose marble hull'], [6, 'blown-glass trim'], [9, 'the lion standard flag'], [N, 'gold leaf, the winged lion flag and the bronze figurehead']].find(([n]) => lions < n);
+      : `bronze: all ${N} lions${all ? ' ✓' : ''} · silver: ${Math.min(silverN, SILVER_FIGURE)}/${SILVER_FIGURE} · gold: ${Math.min(goldN, GOLD_FIGURE)}/${GOLD_FIGURE}`;
+    const lit = lions >= lionsNeeded('lantern');
+    for (const b of document.querySelectorAll('#paint-lantern-seg button')) {
+      b.disabled = !lit && b.dataset.v === 'on';
+      b.title = b.disabled ? `Collect ${lionsNeeded('lantern')} lions` : '';
+      b.classList.toggle('on', (b.dataset.v === 'on') === !!(lit && settings.lionLantern));
+    }
+    $('paint-lantern-note').textContent = lit ? 'on the stern, lit after dark' : `at ${lionsNeeded('lantern')} bronze lions`;
+    const next = [[3, 'rose marble hull'], [6, 'blown-glass trim'], [9, 'the lion standard flag'], [lionsNeeded('lantern'), 'the lion lantern'], [N, 'gold leaf, the winged lion flag and the bronze figurehead']].find(([n]) => lions < n);
     $('paint-unlocks').textContent = next ? `Lions: ${lions} of ${N}. At ${next[0]}: ${next[1]}.` : `All ${N} lions: everything unlocked.`;
   }
 
@@ -858,7 +877,7 @@ export class UI {
     $('cab-n-gold').textContent = `${lions.luck || 0}`;
     const ln = lions.luck || 0;
     $('cab-gold').innerHTML = `<div class="lt luck${ln ? ' got' : ''}"><span class="lion luck${ln ? ' got' : ''}">${icon}</span><b>Gold lions</b><em>The rarest, and on no chart. Now and then one drifts by on a bit of wreckage near a shore, glinting in the sun or glowing at night. Reach it before it drifts off: +€250.</em></div>`
-      + this._tally('gold', ln, GOLD_FIGURE, 'gold lion');
+      + this._tally('gold', ln, GOLD_FIGURE, 'gold lion', '', this.h.goldFigure());
     $('cab-n-silver').textContent = `${lions.goldCount}`;
     if (!this._cabTabs) {
       this._cabTabs = true;

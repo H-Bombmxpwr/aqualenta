@@ -52,7 +52,7 @@ export class FortressGuard {
     this.g = g; this.P = P; this.carrier = carrier;
     const G = geos();
     // who walks where: the squad (three abreast) round the quay, and pairs of sentries on their beats
-    const quay = loop([[-225, P.VQ + 10], [230, P.VQ + 10], [230, P.VQ + 22], [-225, P.VQ + 22]]);
+    const quay = loop([[-186, P.VQ + 10], [230, P.VQ + 10], [230, P.VQ + 22], [-186, P.VQ + 22]]); // (short of the helicopter's pad)
     const apron = loop([[-262, 71], [262, 71], [262, 74], [-262, 74]]), far = loop([[-265, 190], [265, 190], [265, 194], [-265, 194]]);
     this.men = [];
     for (let k = 0; k < 15; k++) this.men.push({ at: quay, s: -Math.floor(k / 3) * 1.7, side: ((k % 3) - 1) * 1.1, step: 0 });

@@ -14,7 +14,7 @@ import { Hydrofoil } from './hydrofoil.js';
 import { Fireboat } from './fireboat.js';
 import { Duck } from './duckboat.js';
 import { Seaplane } from './seaplane.js';
-import { SeaHeli } from './seaHeli.js';
+import { SeaHeli, MilitaryHeli } from './seaHeli.js';
 import { CruiseHeli } from './cruiseHeli.js';
 import { Submarine } from './submarine.js';
 import { GalleonFlip } from '../easter/galleon.js';
@@ -30,7 +30,7 @@ import { Garbage, RubbishCrane } from './garbageBarge.js';
 
 // boats whose quirk lives in its own module: each a class with any of
 // pre(dt, p, mods, ctrl), update(dt, p), trigger(p), dispose(p) and a .msg prompt
-const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet, rocket: Jet, iron: OreDump, barge: BargeHold, sharkboat: SharkBait, tourboat: FlareFire, lifeboat: Tiger, steamboat: Whistles };
+const SPECIAL = { hydrofoil: Hydrofoil, fireboat: Fireboat, duck: Duck, seaplane: Seaplane, heli: SeaHeli, garbage: Garbage, rubbish: RubbishCrane, cruise: CruiseHeli, minisub: Submarine, tourist: Submarine, military: Submarine, yellowsub: Submarine, galleon: GalleonFlip, carrier: CarrierLaunch, jet: Jet, rocket: Jet, milheli: MilitaryHeli, iron: OreDump, barge: BargeHold, sharkboat: SharkBait, tourboat: FlareFire, lifeboat: Tiger, steamboat: Whistles };
 // the hidden boats with no cinematic scene: using their E wins their trophy
 const E_TROPHY = { yellowsub: 'hidSub', galleon: 'hidGalleon', steamboat: 'hidSteam' };
 
@@ -75,6 +75,7 @@ export const QUIRKS = {
   carrier: { name: 'Launch the fighter', key: 'launch', text: 'E: the fighter on the bow catapult is flung off the deck and you fly it: W/S for speed, Shift for the afterburner. E over open water brings the carrier to you, lined up to land: 1 guided (it comes up dead ahead: hold your heading, it holds the glide slope) or 2 automatic. Crash, and you are back aboard. B: the next big ship; V: back to your boat.' },
   jet: { name: 'Carrier landing', key: 'land', text: 'Faster than the seaplane, and it turns tight: about 400 kn, 600 with Shift on the afterburner. It holds its height by itself. E: where to land. Within 6 km, your own carrier or a sea fortress’s runway (then you are back in your last small boat, at its berth); or call the carrier to you, for a guided landing (dead ahead, hold your heading) or an automatic one. Fly into anything and you are back on the carrier. V: the seaplane, still flying (one way: the carrier goes).' },
   rocket: { name: 'Fortress landing', key: 'land', text: 'The fastest thing in the sky: about 540 kn, 1111 with Shift on full burn. It holds its height by itself. E: where to land. Within 6 km of a sea fortress, its runway; or a carrier comes to you to land on (then you drive the carrier). Fly into anything and you are back in your boat at the flight line. V: the seaplane, still flying.' },
+  milheli: { name: 'Lift off and land', key: 'fly', text: 'Like the sea helicopter, only faster (up to 230 kn) and quicker to turn. E: straight up, and E again to come down: on land only, a quay, a square, a roof or a deck. Over water it slides across to land close by, or stays up. Set it down on its pad at a sea fortress and you are back in your boat. V: the sea helicopter (one way).' },
   yellowsub: { name: 'Dive', key: 'dive', text: 'E: down a level, surface → periscope depth → deep, and E again back up, as the other subs do; its song plays while you are aboard. L: the hidden boats, or back to your boat.' },
 };
 
