@@ -70,7 +70,8 @@ function cleanFx(f) {
   return out;
 }
 const EVENTS = new Set(['horn', 'fog', 'splash', 'toot', 'cat-roar', 'cat-fish', 'cat-shoal', 'cat-swim']);
-const cleanWhere = (w) => String(w ?? '').replace(/[^\p{L}\p{N} ,'·-]/gu, '').slice(0, 32);
+const LION = /^[\w:,-]{1,48}$/; // a lion's id: 'marsh', 'gold:12,-4,2'
+const cleanWhere =(w) => String(w ?? '').replace(/[^\p{L}\p{N} ,'·-]/gu, '').slice(0, 32);
 
 // a shared race (src/net/race.js): the starter invites the players near them, those who join are sent the course
 // and their places on the start line, and each racer tells the others their gates and their time. The server runs
@@ -139,6 +140,9 @@ function onMessage(room, p, raw) {
     }
     case 'ev':
       if (EVENTS.has(m.e)) broadcast(room, { t: 'ev', id: p.id, e: m.e }, p);
+      break;
+    case 'lion': // they've found this world's lion of that id: whoever's beside them gets it too (missions/lions)
+      if (typeof m.l === 'string' && LION.test(m.l)) broadcast(room, { t: 'lion', id: p.id, l: m.l }, p);
       break;
     case 'nick':
       if (now - p.nickT < NICK_GAP) return; // (a finished name now and then, not a stream of them)

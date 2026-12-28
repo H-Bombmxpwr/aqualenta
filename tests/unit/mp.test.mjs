@@ -115,6 +115,10 @@ test('what a boat’s E shows (and a horn) reaches the others; unknown keys and 
   }
   a.send({ t: 'ev', e: 'boom' });
   assert.ok(await b.none('ev'), 'an unknown event went through');
+  a.send({ t: 'lion', l: 'gold:12,-4,2' });
+  assert.equal((await b.next('lion')).l, 'gold:12,-4,2');
+  a.send({ t: 'lion', l: '<b>' });
+  assert.ok(await b.none('lion'), 'a made-up lion id went through');
   await Promise.all([a.close(), b.close()]);
 });
 

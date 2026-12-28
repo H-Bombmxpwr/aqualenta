@@ -31,10 +31,10 @@ that in the Daily panel.
 Under the minimap is the kind of place you're in: the city canals, a grand canal, the open lagoon, a lighthouse,
 an island's coast, or a region by name (a painted village, the fish farms, the abandoned islands and so on). The big
 map ({kbd}`M`) shows it too, in its bottom-left corner, and your coordinate in its bottom-right: *X, Y*,
-in metres from 0, 0. Whatever you're steering for (a fare, a delivery, a fire, a lion's chart or rumour,
-a café to sell fruit to) shows its own coordinate under the arrow up top. For a rough chart or a rumour
+in metres from 0, 0. Whatever you're steering for (a fare, a delivery, a fire, a lion,
+a café to sell fruit to) shows its own coordinate under the arrow up top. For a lion you only have a clue to
 that's the centre of its circle, not the lion. Above the minimap are your lion collection (left;
-click it for the trophy cabinet) and your purse (right): the money you've earned in this world.
+click it for the logbook) and your purse (right): the money you've earned in this world.
 
 Messages at the top of the screen and trophy pop-ups don't stay up long. The bell in the *Log* group of
 the top bar (with an orange dot when there's something new) opens *Recent*: the last 80 messages, radio

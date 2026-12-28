@@ -7,7 +7,7 @@ import { QUIRKS } from '../boats/abilities.js';
 import { boatStats } from '../boats/boatStats.js';
 import { fmtClock } from '../environment/timeOfDay.js';
 import { PAINTS, FLAGS, paintFor, paintable, lionsNeeded } from '../boats/paint.js';
-import { SILVER_FIGURE, GOLD_FIGURE } from '../missions/lions.js';
+import { SILVER_FIGURE, GOLD_FIGURE } from '../missions/lions/index.js';
 import { BINDINGS, keyFor, keyName } from '../input/input.js';
 import { forTouch } from './touchText.js';
 
@@ -855,8 +855,9 @@ export class UI {
     this._trophyT = setTimeout(() => el.classList.remove('show'), 5200);
   }
 
-  /** the trophy cabinet: medals won and to win, and the lions */
-  renderCabinet(list, lions, onChart) {
+  /** the logbook: the lion you're after, the collection, and medals won and to win. onLion(id): go after that one;
+   *  with no id, buy a chart to the current one */
+  renderCabinet(list, lions, onLion) {
     const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const hex = (k) => (parseInt(k, 16) >>> 0).toString(16).padStart(8, '0');
     const won = list.filter((a) => a.won).length;
@@ -866,10 +867,21 @@ export class UI {
       return `<div class="medal-card${a.won ? ' won' : ''}">${medalSVG(a, a.won)}<b>${name}</b><span>${text}</span>${a.won ? `<em>${new Date(a.at).toLocaleDateString()}</em>` : ''}</div>`;
     }).join('');
     const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
-    // the bronze ones, each named, with where it's found
-    $('cab-lions').innerHTML = lions.collection.map((c) =>
-      `<div class="lt${c.got ? ' got' : ''}" title="${esc(c.how)}"><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'In your collection' : c.here === false ? 'Not in this world' : c.need ? `Needs ${c.need === 'seaplane' ? 'the seaplane' : c.need === 'gondola' ? 'the gondola' : c.need === 'minisub' ? 'a submarine' : 'the duck boat'}` : 'Still to find'}</em></div>`).join('');
-    // this world: its own silver lion, and the silver lions of every world you've found
+    // the lion you're after, what's known of it, and its chart
+    const L = lions.looking;
+    $('cab-looking').innerHTML = !L ? '<div class="looking"><b>Every lion in this world is home</b><span>Other worlds have a silver one each.</span></div>'
+      : `<div class="looking"><small>Looking for</small><b>${esc(L.name)}</b><span>About ${L.far} to the ${L.dir}, ${esc(L.how)}.</span>`
+        + `<em>${{ pin: 'It’s pinned on your maps: follow the gold line.', circle: 'It’s somewhere in the circle on your maps.' }[L.known] || 'No clue yet. Passengers, dock hands, bottles and the radio have them.'}</em></div>`
+        + (L.known && lions.away ? `<button class="chart-buy" data-pick="${esc(L.id)}"><b>Bring back the arrow</b><span>It points to ${L.known === 'pin' ? 'the lion' : 'the circle'}</span></button>` : '')
+        + (L.known === 'pin' ? '' : `<button class="chart-buy" data-pick=""><b>Buy its chart · €${lions.price}</b><span>A pin on your maps, right on the lion. You have €${Math.floor(lions.money).toLocaleString()}</span></button>`);
+    // the bronze ones, each named, with where it's found: click one to go after it instead
+    const NEEDS = { seaplane: 'the seaplane', gondola: 'the gondola', minisub: 'a submarine', duck: 'the duck boat' };
+    $('cab-lions').innerHTML = lions.collection.map((c) => {
+      const open = !c.got && c.here, on = open && L && c.at === L.id, tag = open ? 'button' : 'div';
+      return `<${tag} class="lt${c.got ? ' got' : ''}${on ? ' on' : ''}" title="${esc(c.how)}"${open ? ` data-pick="${esc(c.at)}"` : ''}><span class="lion${c.got ? ' got' : ''}">${icon}</span><b>${esc(c.name)}</b><em>${c.got ? 'Home' : !c.here ? 'Not in this world' : on ? 'Looking for it' : c.need ? `Needs ${NEEDS[c.need]}` : 'Still to find'}</em></${tag}>`;
+    }).join('');
+    // this world: its own silver lion, and the silver lions of every world you've found (once they're next, or you have one)
+    document.querySelector('.cab-tabs [data-tab="silver"]').classList.toggle('hidden', !lions.silverKnown);
     $('cab-world-h').textContent = `This world · seed ${hex(lions.seed)}`;
     const others = lions.goldSeeds.filter((k) => k !== lions.seed);
     const where = lions.silverHow || 'on a raft by a quay';
@@ -886,21 +898,15 @@ export class UI {
         for (const t of document.querySelectorAll('.cab-tab')) t.classList.toggle('hidden', t.dataset.tab !== b.dataset.tab);
       });
     }
+    const tag = lions.goldHere || !lions.silverAt ? 'div' : 'button';
     $('cab-world').innerHTML =
-      `<div class="lt gold${lions.goldHere ? ' got' : ''}"><span class="lion gold${lions.goldHere ? ' got' : ''}">${icon}</span><b>Silver lion</b><em>${lions.goldHere ? 'Found (+€100)' : `Still hidden: ${where}, somewhere in this world (it could be kilometres off), in the same spot every visit`}</em></div>` +
+      `<${tag} class="lt gold${lions.goldHere ? ' got' : ''}"${tag === 'button' ? ` data-pick="${esc(lions.silverAt)}"` : ''}><span class="lion gold${lions.goldHere ? ' got' : ''}">${icon}</span><b>Silver lion</b><em>${lions.goldHere ? 'Found (+€100)' : `Still hidden: ${where}, somewhere in this world (it could be kilometres off). Click to go after it`}</em></${tag}>` +
       this._tally('silver', lions.goldCount, SILVER_FIGURE, 'silver lion', 'in all, one per world') +
       (others.length ? `<details class="cab-worlds"><summary><span>The other worlds you've found one in</span><b>${others.length}</b></summary><div class="cw-list">${others.map((k) => `<a class="cw" href="${location.pathname}?autostart#${hex(k)}" title="Sail to world #${hex(k)}">#${hex(k)}</a>`).join('')}</div><small>Tap one to sail there: it opens that world.</small></details>` : '');
-    $('cab-lion-hint').innerHTML = (lions.count >= lions.total
-      ? `All ${lions.total} bronze lions are in your collection: gold leaf, the winged lion flag and the bronze figurehead are yours.`
-      : `${lions.count} of ${lions.total} in your collection. The same ${lions.total} stand in every world, and once you've found one it's yours for good. Hover a lion above to see where it is.`) +
-      ''+
-      (lions.hint ? ` The nearest one you haven’t found is about ${lions.hint.d >= 1500 ? `${(lions.hint.d / 1000).toFixed(1)} km` : `${Math.round(lions.hint.d / 50) * 50} m`} to the ${lions.hint.dir}.` : '');
-    $('cab-money').innerHTML = `<div class="pl"><small>Your purse</small><span>Earned from fares, deliveries, salvage and lions</span></div><b>€${Math.floor(lions.money).toLocaleString()}</b>`;
-    $('cab-charts').innerHTML = (lions.follow
-      ? `<button class="chart-buy" data-k="follow"><b>Follow your chart · free</b><span>Back on the trail of ${lions.follow.label}, which you already have a chart to</span></button>` : '')
-      + lions.charts.map((c) =>
-      `<button class="chart-buy" data-k="${c.kind}"${c.any ? '' : ' disabled'}><b>${c.kind === 'rough' ? 'Rough chart' : 'Exact chart'} · €${c.price}</b><span>${c.kind === 'rough' ? 'A circle on your maps that the nearest uncharted lion is somewhere inside' : 'A pin on your maps, right on the nearest lion'}</span></button>`).join('');
-    for (const b of $('cab-charts').querySelectorAll('button')) b.onclick = () => onChart && onChart(b.dataset.k);
+    $('cab-lion-hint').textContent = lions.count >= lions.total
+      ? `All ${lions.total} bronze lions are home: gold leaf, the winged lion flag and the bronze figurehead are yours.`
+      : `The same ${lions.total} stand in every world, and one you’ve found is yours for good. Click one to go after it.`;
+    for (const b of $('cabinet-menu').querySelectorAll('[data-pick]')) b.onclick = () => onLion(b.dataset.pick);
   }
 
   /** Trials panel: best per trial in this Venice ({ sprint: s, …, timeattack: gates }) */

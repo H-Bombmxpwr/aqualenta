@@ -1036,7 +1036,7 @@ body:not(.touch) #radio { top: calc(max(0.8rem, env(safe-area-inset-top)) + 4.9r
 .trials-list .trial-btn em.has { color: var(--accent); font-weight: 600; opacity: 1; }
 
 
-/* ---- medals (trophy cabinet, trophy pop-up) ---- */
+/* ---- medals (logbook, trophy pop-up) ---- */
 svg.medal { width: 52px; height: 62px; flex: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
 svg.medal .rib.r1 { fill: #a3161f; }
 svg.medal .rib.r2 { fill: #c9a24a; }
@@ -1057,12 +1057,16 @@ svg.medal.locked { filter: grayscale(1) brightness(0.55); opacity: 0.55; }
 .medal-card em { font-size: 0.68rem; font-style: normal; color: var(--brass); opacity: 0.85; }
 .medal-card:not(.won) b { opacity: 0.6; }
 
-.lions-row { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0 0.2rem; }
-.lions-row .lion { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255, 245, 230, 0.06); color: rgba(255, 245, 230, 0.25); }
-.lions-row .lion svg.ic { width: 24px; height: 24px; }
-.lions-row .lion.gold { margin-left: 0.6rem; outline: 1px dashed rgba(220, 228, 240, 0.45); }
-.lions-row .lion.gold.got { background: radial-gradient(circle at 35% 30%, #ffffff, #9aa3ad 70%, #2a2630); outline: none; box-shadow: 0 0 12px rgba(220, 232, 255, 0.8); }
-.charts { display: flex; gap: 0.5rem; margin: 0.4rem 0 0.8rem; }
+/* the logbook's first card: the lion you're after, what's known of it, and its chart */
+#cab-looking { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.4rem 0 1rem; padding: 0.75rem 0.95rem; border-radius: 10px; background: linear-gradient(180deg, rgba(214, 178, 106, 0.14), rgba(214, 178, 106, 0.06)); border: 1px solid rgba(214, 178, 106, 0.45); }
+.looking { flex: 2 1 260px; display: flex; flex-direction: column; gap: 0.2rem; }
+.looking small { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: #d6b26a; }
+.looking b { font: 600 1.25rem Georgia, serif; color: #ffd76a; }
+.looking span { font-size: 0.86rem; line-height: 1.35; }
+.looking em { font-size: 0.8rem; font-style: normal; opacity: 0.75; }
+button.lt { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.lt:hover { border-color: rgba(214, 178, 106, 0.6); }
+.lt.on { border-color: #ffd76a; box-shadow: 0 0 0 1px #ffd76a; }
 .chart-buy { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; text-align: left; padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid rgba(214, 178, 106, 0.5); background: rgba(255, 245, 230, 0.06); color: inherit; cursor: pointer; font: inherit; }
 .chart-buy span { font-size: 0.8rem; opacity: 0.75; }
 .chart-buy:hover:not(:disabled) { background: rgba(214, 178, 106, 0.18); }
@@ -1075,12 +1079,6 @@ svg.medal.locked { filter: grayscale(1) brightness(0.55); opacity: 0.55; }
 .purse:empty { display: none; }
 body:not(.playing) #purse, body.no-minimap #purse { display: none !important; }
 body.touch #purse { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) + 40px); right: calc(max(1rem, env(safe-area-inset-right)) + 70px); }
-.purse-big { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0.7rem 0 0.9rem; padding: 0.65rem 1rem; border-radius: 10px; background: linear-gradient(180deg, rgba(214, 178, 106, 0.14), rgba(214, 178, 106, 0.06)); border: 1px solid rgba(214, 178, 106, 0.45); }
-.purse-big .pl { display: flex; flex-direction: column; gap: 0.15rem; }
-.purse-big .pl small { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: #d6b26a; }
-.purse-big .pl span { font-size: 0.78rem; opacity: 0.65; }
-.purse-big b { font: 600 1.6rem Georgia, serif; color: #ffd76a; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
-.lions-row .lion.got { background: radial-gradient(circle at 35% 30%, #fbe7a0, #b0802a); color: #4a2e0c; box-shadow: 0 0 8px rgba(230, 190, 90, 0.5); }
 
 #trophy-pop {
   position: fixed; left: 50%; top: 22%; z-index: 40; transform: translate(-50%, -12px);

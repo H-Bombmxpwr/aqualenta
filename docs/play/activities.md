@@ -148,13 +148,13 @@ The *Pescatore* trophy asks for five different kinds.
 ## Lions
 
 Collecting the lions is the game's long quest. The badge at the top-left corner of the minimap shows your
-collection (3/17, say); click it to open the trophy cabinet and the cartographer.
+collection (3/17, say); click it to open the logbook.
 
 <figure class="shot narrow"><img src="../_static/shots/panel-lead.webp" alt="The guidance panel: the lion, an arrow, the distance and its coordinate" loading="lazy" /><figcaption>Following a chart: arrow, distance and the coordinate it leads to</figcaption></figure>
 
 - **The seventeen bronze lions** (bronze, on grey stone) stand in every world (every seed), each with a name. Find one and it goes
   into your collection for good: find the salt-marsh lion in one world and it's yours in all of them.
-  Each pays €25. Hover a lion in the cabinet to see where it stands.
+  Each pays €25. Hover a lion in the logbook to see where it stands.
   - **Thirteen region lions,** one for each kind of region with a shore: the salt marsh, the glassworks, the
     fishing town, the painted village, the barrier beach, the walled shipyard, the abandoned islands, the fish
     farms, the mainland port, the river and locks, the grand bridge, the sea fortress and the ore dock. Each rides aboard a little crimson-and-gilt boat of
@@ -177,11 +177,11 @@ collection (3/17, say); click it to open the trophy cabinet and the cartographer
   moored off one of the kinds of region (often a far-off one, 6–10 km out, since regions of a kind are few), on
   the floor of a far-off deep trench (dive to it in a submarine), up an island's slope (drive ashore in the duck boat), atop a tall column (fly past it in the seaplane) or up a
   narrow canal (only a gondolier sees it). If its kind can't be placed, it rides a small raft against a quay.
-  It's in the same spot every visit; the trophy cabinet and the rumours say which kind this world's is. The trophy cabinet
-  has tabs for bronze, silver and gold lions; the medals are below them. The rafts hug the wall, so the canal stays passable, and no moored
+  It's in the same spot every visit. The logbook has a tab for silver lions once you've found all seventeen bronze
+  ones, or any silver one; it says which kind this world's is. The rafts hug the wall, so the canal stays passable, and no moored
   boat is ever tied up over a lion's boat or raft. Only the hillside lion stands on a stone pedestal.
   Silver lions from different worlds add up: there are trophies for one and for five, and the silver lion
-  figurehead at five. The cabinet shows your tally with a bar to the figurehead, and folds the other worlds you've
+  figurehead at five. The logbook shows your tally with a bar to the figurehead, and folds the other worlds you've
   found one in into a list you can open: tap a world's code there to sail to it.
 - **Gold lions:** the rarest, and found only by luck. No chart shows them. Now and then, every 6 to 14
   minutes of play, one washes up adrift on a bit of wreckage near a shore a few hundred metres from you.
@@ -191,33 +191,21 @@ collection (3/17, say); click it to open the trophy cabinet and the cartographer
 - **Seeing them:** lions glint in daylight as you pass. After dark each one glows (bronze lions warm, the silver
   lion a cool white, a gold lion bright gold), and the glow stays visible from far off, so you can spot them
   from the air. Collected lions go dark; the silver one keeps shining.
-- **The cartographer** (in the trophy cabinet, with your purse shown large) sells charts with the
-  money you earn from fares, deliveries and other work:
-  - A *rough chart* (from €40) draws a dashed circle on the minimap and big map. The nearest
-    uncharted lion is somewhere inside it.
-  - Once you're within 350 m of a charted lion, a column of golden light rises over it.
-  - An *exact chart* (from €120) puts a gold pin right on the nearest lion.
-  - Either way you're guided straight there: a panel at the top of the screen shows an arrow and the
-    distance (more than 10 km off, it offers **Teleport within 1.5 km** for €150: open water about 1.5 km short
-    of it, facing it), and an exact chart also draws the gold route line on the minimap (by the canals, across
-    the open water, round headlands, out to the farthest lions; a far one takes a second or two to work out). The ✕ on the panel
-    stops it.
-  - Charts, clues and hints lead to bronze lions first. Only once you have every bronze lion do they lead to
-    this world's silver one.
-  - A chart keeps. If you dropped the trail, or came back another day, *Follow your chart* in the cabinet puts
-    you back on it, free.
-  - Each chart you buy in a world raises the next one's price (+€10 rough, +€25 exact).
-- **Free clues:**
-  - About one message bottle in ten holds a torn piece of a chart: a free rough chart.
-  - About one passenger in seven tells you a rumour as they leave ("maybe 400 m to the north-east…").
-  - Now and then (about one radio item in fifteen) a listener phones in a lion sighting.
-  - Each clue comes with a **Follow** button. Click the message (or the radio line) to follow it:
-    the arrow up top points the way, and a rumour's area (a wide circle, about 1 km in radius) is circled on your
-    maps. Missed it? The **Recent** list (the bell) keeps the button.
-  - **One trail at a time.** While you're following a lion, no new rumours or bottle charts turn up, and an
-    old clue's Follow won't pull you off your trail; drop it first with the ✕ by the arrow. A chart you buy
-    does take over. After you find a lion, or drop a trail, clues stay quiet for two minutes.
-  - The cabinet always tells you how far, and which way, the nearest lion is.
+- **One lion at a time.** There's always one lion you're looking for. The logbook shows it at the top, with how it's
+  reached and roughly how far off it is. Click any other lion there to look for that one instead. Find it, and the
+  next is one you already have a clue to, or else the nearest. Bronze lions come first, then this world's silver one.
+- **A clue draws a circle.** About one passenger in three, one delivery in three and one bottle in three has a clue to
+  the lion you're looking for, and now and then so does the radio. It's then somewhere inside a dashed circle on the
+  minimap and the big map, and the arrow at the top of the screen points there. Within 350 m of it a column of golden
+  light rises over it. You get one clue to a lion, and none for two minutes after you find one.
+- **A chart sets a pin.** *Buy its chart* in the logbook (from €120, and €25 more with each one you buy in a world)
+  pins the lion on both maps, with a gold line along the canals and over open water right to it. A far one takes a
+  second or two to work out.
+- **The arrow** shows the distance too, and more than 10 km off it offers **Teleport within 1.5 km** for €150: open
+  water about 1.5 km short of it, facing it. Its ✕ puts it away; *Bring back the arrow* in the logbook brings it back.
+  What you know of a lion stays on your maps for good.
+- **With friends:** in a shared world, a bronze or silver lion that anyone finds counts for everyone within 60 m of
+  them who still needs it, whatever boat they're in. A gold lion is its finder's alone.
 
 Your collection pays off as it grows:
 
@@ -233,7 +221,7 @@ Five worlds' silver lions earn a silver figurehead, and ten gold lions a gold on
 
 ```{note}
 Chart prices follow your earnings. A taxi fare pays roughly €10–30 and takes two or three minutes,
-so a rough chart costs about two fares and an exact one five or six. Finding a lion yourself is worth
+so a chart costs five or six fares, and a clue may well come first. Finding a lion yourself is worth
 €25 and is meant to stay the better deal; charts are for when you'd rather spend time earning than
 searching. Prices rise with each purchase so that charts can't replace exploring.
 ```
@@ -278,9 +266,9 @@ raised walkways for a fare. The *Tide planner* shows when the next acqua alta is
 
 ## Trophies
 
-<figure class="shot narrow"><img src="../_static/shots/panel-cabinet.webp" alt="The trophy cabinet, with the lions at the top" loading="lazy" /><figcaption>The trophy cabinet, with the lions at the top</figcaption></figure>
+<figure class="shot narrow"><img src="../_static/shots/panel-cabinet.webp" alt="The logbook, with the lions at the top" loading="lazy" /><figcaption>The logbook, with the lions at the top</figcaption></figure>
 
-The trophy cabinet (*Log → cup*) holds nearly fifty medals in bronze, silver and gold. They cover:
+The logbook (*Log → cup*) holds nearly fifty medals in bronze, silver and gold. They cover:
 - **Work and play:** fares, deliveries, three-star parking, a trial gold, a regatta win.
 - **The police:** escaping a chase, and escaping at three stars.
 - **Exploring:** daily streaks, lions, distance, taking out every boat.

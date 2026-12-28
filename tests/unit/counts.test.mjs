@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, extname } from 'node:path';
-import '../../src/world/layout.js'; // (first: what lions.js imports needs it loaded)
-import { CORE } from '../../src/missions/lions.js';
+import '../../src/world/layout.js'; // (first: what the lions import needs it loaded)
+import { CORE } from '../../src/missions/lions/index.js';
 import { KINDS } from '../../src/world/regions/index.js';
 
 const ROOT = join(import.meta.dirname, '../..');

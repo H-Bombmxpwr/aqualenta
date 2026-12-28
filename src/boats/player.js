@@ -15,7 +15,7 @@ import { sdfWorld, sdfNormal } from '../world/layout.js';
 import { makeNavLights } from '../environment/nightLights.js';
 import { modelFanProp, modelFanRudder, FAN } from './fanboat.js';
 import { applyPaint, buildDecor, buildFigurehead, buildLantern, paintable } from './paint.js';
-import { modelLion } from '../missions/lions.js';
+import { modelLion } from '../missions/lions/models.js';
 import { SUBS } from './submarine.js';
 import { settings } from '../core/settings.js';
 import { SEAS, seaLift } from '../physics/extras.js';

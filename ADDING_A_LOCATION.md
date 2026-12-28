@@ -66,7 +66,7 @@ The deeper reference for the kind interface and the kit lives in `docs/develop/r
 Every region kind has a bronze lion (one of the core lions) aboard a little gilded boat moored off the
 nearest place of that kind.
 
-- [ ] **Add a CORE entry** in `src/missions/lions.js`: `{ id: '<kind>', name: '<Short> lion', region: '<kind>' }`.
+- [ ] **Add a CORE entry** in `src/missions/lions/places.js`: `{ id: '<kind>', name: '<Short> lion', region: '<kind>' }`.
       **Append it at the end** of `CORE`, never in the middle: older saves that stored only a count of lions
       map to the first n entries.
 - [ ] **Update the count wherever it is written out** (the lions and the kinds of region): `npm test` lists

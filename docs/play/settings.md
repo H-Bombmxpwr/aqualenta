@@ -16,7 +16,7 @@
 : Autopilot · your boat's quirk · camera view
 
 **Log** (right)
-: Postcard album · Trophy cabinet · Controls · Settings
+: Postcard album · Logbook · Controls · Settings
 
 The middle of the screen stays clear for the trial and job panels. On phones the same menus are one tap away: the menu button at the top left opens them all as a sheet of labelled tiles, and each panel opens full screen with a close button that stays in reach.
 
@@ -81,7 +81,7 @@ Cheats
   | `FORTUNA` | a gold lion washes up just ahead of you |
   | `MENOORO` / `MENOARGENTO` / `MENOLEONE` | take away one gold lion / one silver lion / one bronze lion at random |
   | `NOLEONI` | empties your lion collection |
-  | `MAPPA` | exact charts for every lion left in this world |
+  | `MAPPA` | charts to every lion left in this world |
   | `SOLDI` / `RICCO` | +€1,000 / +€10,000 |
   | `POVERO` | empties your purse |
   | `MEDAGLIE` / `NOMEDAGLIE` | every trophy / none |

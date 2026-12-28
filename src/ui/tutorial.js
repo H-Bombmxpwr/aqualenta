@@ -116,11 +116,11 @@ const STEPS = [
     begin: (g, s) => {
       s.n = g.lions.practiceFinds || 0;
       const l = easyLion(g);
-      if (l) g.lions.lead = { id: l.id, x: l.x + 25, z: l.z - 20, r: 90, kind: 'area', label: 'A lion (the voyage’s clue)' };
+      if (l) g.lions.know(l, 'rough');
     },
     target: (g) => (g.lions.lead ? { x: g.lions.lead.x, z: g.lions.lead.z } : null),
     none: 'No lion close by: try the button.',
-    go: { label: '✦ Take me near one', run: (g) => { const l = easyLion(g); if (l) { g.teleportNear(l.x + 60, l.z); g.lions.lead = { id: l.id, x: l.x + 25, z: l.z - 20, r: 90, kind: 'area', label: 'A lion (the voyage’s clue)' }; } } },
+    go: { label: '✦ Take me near one', run: (g) => { const l = easyLion(g); if (l) { g.teleportNear(l.x + 60, l.z); g.lions.know(l, 'rough'); } } },
     done: (g, s) => (g.lions.practiceFinds || 0) > s.n,
   },
   {

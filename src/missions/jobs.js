@@ -319,7 +319,7 @@ export class Jobs {
     this.got.add(b.id);
     this._save();
     this.audio.chime(3);
-    // now and then the message is a torn piece of a chart (lions.js)
+    // now and then the message is a clue to a lion
     if (this.onBottle && this.onBottle(b)) return;
     const msg = MESSAGES[Math.floor(Math.abs(Math.sin(b.x * 12.9 + b.z * 78.2)) * MESSAGES.length)];
     this.ui.toast(`🍾 Message in a bottle: “${msg}”`, 4200);

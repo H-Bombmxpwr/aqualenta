@@ -106,6 +106,9 @@ export class Multiplayer {
   /** a one-off sound from your boat for the others nearby to hear: 'horn' or 'fog' (fx.js) */
   event(e) { if (this.on) this._send({ t: 'ev', e }); }
 
+  /** you've found lion `id`: friends beside you get it too */
+  lion(id) { if (this.on) this._send({ t: 'lion', l: id }); }
+
   /** the shipyard gun's messages (src/net/gunfire.js) */
   gun(m) { if (this.on) this._send({ t: 'gun', ...m }); }
 
@@ -192,6 +195,7 @@ export class Multiplayer {
       case 'look': { const r = this.others.get(m.id); if (r) r.setLook(m.look); break; }
       case 'fx': { const r = this.others.get(m.id); if (r) r.fx.set(m.fx); return; }
       case 'ev': { const r = this.others.get(m.id); if (r) r.fx.event(m.e, this.g.camera.position); return; }
+      case 'lion': { const r = this.others.get(m.id); if (r) this.g.lions.sharedFind(m.l, r); return; }
       case 'nick': { const r = this.others.get(m.id); if (r) r.setNick(m.nick); break; }
       case 'host':
         this.host = m.id;

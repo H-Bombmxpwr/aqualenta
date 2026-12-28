@@ -795,13 +795,13 @@ export const CHECKS = [
       await sleep(500);
       // the carrier you left is on the map only (a pointer on the minimap's rim): the arrow up top stays with the
       // lion you follow, and with nothing followed there's no arrow
-      const home = JSON.parse(await page.ev(`(async () => { const g = ${G}, $ = (id) => document.getElementById(id), B = g.carrierDeck.base, L = g.lions, was = L.lead;
+      const home = JSON.parse(await page.ev(`(async () => { const g = ${G}, $ = (id) => document.getElementById(id), B = g.carrierDeck.base, L = g.lions, was = JSON.stringify(L.data), away = L.away;
         const wait = () => new Promise((r) => setTimeout(r, 700)), arrow = () => ($('lead').classList.contains('hidden') ? null : $('lead-title').textContent);
-        L.lead = null; await wait();
+        L.away = true; await wait();
         const none = arrow(), l = L.list.find((q) => !q.gold);
-        L.follow(L.chartLead(l, 'exact'), true); await wait();
+        L.know(l, 'exact'); await wait();
         const lion = arrow(), kept = !!L.lead && L.lead.id === l.id, label = L.lead && L.lead.label;
-        L.lead = was;
+        L.data = JSON.parse(was); L._setupClues(); L.away = away; L._save();
         return JSON.stringify({ mark: g._markers().some((m) => m.kind === 'carrier' && m.x === B.x && m.z === B.z), none, lion, label, kept }); })()`));
       ok(home.mark && home.none === null && home.kept && home.lion === home.label, `flying the jet, the carrier should be on the map only, the arrow staying with the lion you follow: ${j(home)}`);
       let called = false;
@@ -1668,12 +1668,9 @@ export const CHECKS = [
     ok(to.type === 'seaplane' && to.flying && to.lift > 20 && to.moved < 160, `V in the rocket plane should make it the seaplane, still flying, where it was: ${j(to)}`);
     await page.ev(`(() => { const g = ${G}, b = g.fortress.at.P.berth; g.setBoat('dinghy'); g.player.place(b.x, b.z, b.h); g.world.buildAllNow(b.x, b.z); g.rig.snap(g.player); return 1; })()`);
     await sleep(1200);
-    // the garrison is about, the berth marked; and a charted lion can be followed again from the cabinet
-    const y = JSON.parse(await page.ev(`(() => { const g = ${G}, A = g.fortress.at, L = g.lions, was = [L.charts, L.lead]; L.charts = { seaFortress: 'exact' }; L.lead = null;
-      g._renderCabinet(); const b = document.querySelector('[data-k="follow"]'); if (b) b.click();
-      const r = { men: A.guard.men.length, seen: A.guard.body.visible, mark: A.marks.every((M) => M.group.visible), follow: L.lead && L.lead.id }; [L.charts, L.lead] = was; return JSON.stringify(r); })()`));
-    ok(y.men > 20 && y.seen && y.mark, `the garrison should be about, and the berth marked: ${j(y)}`);
-    ok(y.follow === 'seaFortress', `the cabinet should put you back on the trail of a lion you have a chart to: ${j(y)}`);
+    // the garrison is about, the berths marked
+    const y = JSON.parse(await page.ev(`(() => { const A = ${G}.fortress.at; return JSON.stringify({ men: A.guard.men.length, seen: A.guard.body.visible, mark: A.marks.every((M) => M.group.visible) }); })()`));
+    ok(y.men > 20 && y.seen && y.mark, `the garrison should be about, and the berths marked: ${j(y)}`);
     // after dark, inside in a small boat: the watch towers' lights swing on to you, with one call on the radio
     await page.ev(`(() => { const g = ${G}, P = g.fortress.at.P, [x, z] = P.local(-150, P.VQ - 130); g.player.place(x, z, 0); g.clock = 23; g.fortress.at.guard.away = Infinity; window.__said = []; // (a new visit: if it was dark earlier on they've called already)
       const t = g.ui.toast; g.ui.toast = function (m, ...a) { window.__said.push(m); return t.call(this, m, ...a); }; window.__unsay = () => { g.ui.toast = t; }; return 1; })()`);
@@ -2547,9 +2544,43 @@ export const CHECKS = [
     }
   }],
 
+  ['the lion you’re after: a passenger’s clue circles it, its chart pins it, the logbook picks another, the arrow put away comes back, found it’s the next one’s turn', async (page) => {
+    await reset(page);
+    await home(page);
+    const s = JSON.parse(await page.ev(`(async () => {
+      const g = ${G}, L = g.lions, $ = (q) => document.querySelector(q), was = JSON.stringify(L.data), purse = g.jobs.earned, rnd = Math.random, out = {};
+      const wait = () => new Promise((r) => setTimeout(r, 300)).then(() => g._updateLead()); // (the game waits while a panel's open)
+      const arrow = () => ($('#lead').classList.contains('hidden') ? null : $('#lead-title').textContent), kinds = () => L.markers.map((m) => m.kind).join();
+      const cur = () => $('.looking b').textContent;
+      try {
+        L.data = { core: [], gold: {}, charts: {}, bought: {} }; L._setupClues(); L.quietUntil = 0;
+        g.ui.openMenu('cabinet-menu'); await wait();
+        out.first = [cur() === L.nameOf(L.current), arrow(), kinds(), $('.cab-tabs [data-tab="silver"]').classList.contains('hidden')];
+        Math.random = () => 0.1; g.jobs.onFare(g.player); Math.random = rnd; await wait();
+        out.said = document.getElementById('toast').textContent;
+        out.clue = [arrow() === L.nameOf(L.current), kinds()];
+        g.jobs.earned = 500; g._renderCabinet(); $('#cab-looking [data-pick=""]').click(); await wait();
+        out.chart = [kinds(), g.jobs.earned, !!$('#cab-looking [data-pick=""]')];
+        const other = [...document.querySelectorAll('#cab-lions button')].find((b) => !b.classList.contains('on')), id = other.dataset.pick; other.click(); await wait();
+        out.pick = [L.current.id === id, $('#cab-lions .on').dataset.pick === id, arrow(), kinds()];
+        L.know(L.current, 'rough'); await wait(); $('#lead-x').click(); await wait();
+        out.away = arrow(); g._renderCabinet(); $('#cab-looking [data-pick="' + id + '"]').click(); await wait(); out.back = arrow() === L.nameOf(L.current);
+        const c = L.current; L._found(c); await wait();
+        out.next = [L.count, L.current.id !== c.id, kinds(), arrow() === L.nameOf(L.current)];
+      } finally { Math.random = rnd; g.ui.closeMenu(); L.data = JSON.parse(was); L._setupClues(); L._save(); g.jobs.earned = purse; }
+      return JSON.stringify(out); })()`));
+    ok(j(s.first) === j([true, null, '', true]), `to begin with: a lion to look for, no arrow, no marks, no silver tab: ${j(s)}`);
+    ok(/^Your passenger, leaving: “.*winged lion.* It’s circled on your map$/.test(s.said) && j(s.clue) === j([true, 'lionArea']), `a clue should circle it and bring the arrow: ${j(s)}`);
+    ok(j(s.chart) === j(['lion', 380, false]), `its chart should pin it, for €120: ${j(s)}`);
+    ok(j(s.pick) === j([true, true, null, 'lion']), `another picked in the logbook should be the one looked for: ${j(s)}`);
+    ok(s.away === null && s.back, `the arrow should go with its cross, and come back from the logbook: ${j(s)}`);
+    ok(j(s.next) === j([1, true, 'lion', true]), `found, the one with a chart should be next: ${j(s)}`);
+    await reset(page);
+  }],
+
   ['the lion lantern: at 13 bronze lions, in place of the white stern light, off and on again, on no hidden boat; figureheads at 5 silver and 10 gold', async (page) => {
     const s = await page.ev(`(async () => {
-      const g = ${G}, { settings } = await import('/src/core/settings.js'), { CORE, SILVER_FIGURE, GOLD_FIGURE } = await import('/src/missions/lions.js');
+      const g = ${G}, { settings } = await import('/src/core/settings.js'), { CORE, SILVER_FIGURE, GOLD_FIGURE } = await import('/src/missions/lions/index.js');
       const { PLAYER_BOATS } = await import('/src/boats/playerBoats.js');
       const L = g.lions, was = JSON.stringify(L.data), type = g.player.type, fig = settings.figurehead, lan = settings.lionLantern, out = {};
       const lit = () => { let n = 0; g.player.tilt.traverse((o) => { if (o.userData.lantern) n++; }); return n; };

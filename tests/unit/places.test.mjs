@@ -15,7 +15,7 @@ import { nearestGrandCanal, nearestLake, nearestLighthouse, nearestBigIsland, ne
 import { regionAt, KINDS } from '../../src/world/regions/index.js';
 import { hugeIslandAt, islandAt } from '../../src/world/islandLayout.js';
 import { taxiStands, fruitStands, bottles, viewpoints } from '../../src/missions/places.js';
-import { Lions, CORE } from '../../src/missions/lions.js';
+import { Lions, CORE } from '../../src/missions/lions/index.js';
 import { TROPHIES } from '../../src/missions/achievements.js';
 import { PLAYER_BOATS } from '../../src/boats/playerBoats.js';
 
@@ -45,7 +45,7 @@ const print = (v) => createHash('sha1').update(JSON.stringify(v, round)).digest(
 /** the lions as the game places them, without a scene to stand in */
 function lionsOf(start) {
   const L = Object.create(Lions.prototype), mat = new THREE.SpriteMaterial();
-  Object.assign(L, { list: [], luckList: [], group: new THREE.Group(), data: { core: [], gold: {}, charts: {}, bought: {} }, glintMat: mat, haloMat: mat, goldHaloMat: mat, warned: new Set(), leads: new Map() });
+  Object.assign(L, { list: [], geos: {}, group: new THREE.Group(), data: { core: [], gold: {}, charts: {}, bought: {} }, glintMat: mat, haloMat: mat, silverHaloMat: mat, warned: new Set() });
   L.setup(start.x, start.z);
   return L.list.map((l) => [l.id, l.x, l.z, l.y ?? 0]);
 }

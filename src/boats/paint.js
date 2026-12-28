@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { settings, saveSettings } from '../core/settings.js';
-import { N_LIONS, LANTERN_LIONS } from '../missions/lions.js';
+import { N_LIONS, LANTERN_LIONS } from '../missions/lions/index.js';
 import { lanternLight } from '../environment/nightLights.js';
 
 // each boat's own colours that the paint shop may change
@@ -112,7 +112,7 @@ export function buildLantern(at, deck, k, material, modelLion) {
 }
 
 /** how many core lions unlock a paint or flag tagged `lock` (untagged: none) */
-export const LION_LOCKS = { lions3: 3, lions6: 6, lions9: 9, lantern: LANTERN_LIONS, lions: N_LIONS }; // (every core lion, missions/lions.js)
+export const LION_LOCKS = { lions3: 3, lions6: 6, lions9: 9, lantern: LANTERN_LIONS, lions: N_LIONS }; // (every core lion, missions/lions/index.js)
 export const lionsNeeded = (lock) => LION_LOCKS[lock] || 0;
 
 export const FLAGS = [

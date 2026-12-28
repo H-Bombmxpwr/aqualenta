@@ -1,5 +1,5 @@
 /* Menus, each dressed as the thing it is (to the same care as the radio set and the log cabinet):
- *   trophy cabinet: a glass-fronted mahogany case, velvet shelves, brass nameplates, spotlights
+ *   logbook: a glass-fronted mahogany case, velvet shelves, brass nameplates, spotlights
  *   settings: a ship's bridge console, painted steel, rivets, toggle switches with lamps, rocker banks
  *   trials: the race committee's board, navy enamel, a chequered flag, split-flap times
  *   tide planner: a chart table at night, a compass rose, the chart in a brass bezel
@@ -16,7 +16,7 @@
 .menu-panel .panel, #trial-result .panel { position: relative; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .mn-plate { margin: -0.4rem auto 0.9rem; width: fit-content; max-width: 100%; text-align: center; }
 
-/* ---------------------------------------------------------------- trophy cabinet */
+/* ---------------------------------------------------------------- logbook */
 #cabinet-menu .panel {
   color: #fbf1dc;
   border: 10px solid #4a2412; border-radius: 10px 10px 6px 6px;
@@ -45,7 +45,7 @@
 }
 #cabinet-menu h3 { font-style: normal; text-transform: uppercase; letter-spacing: 0.16em; font-size: 0.85rem; color: #e6c98e; border-bottom: none; text-align: center; margin-top: 1.4rem; }
 #cabinet-menu h3::before, #cabinet-menu h3::after { content: '◆'; font-size: 0.55rem; margin: 0 0.6rem; vertical-align: 2px; color: #c9a45a; }
-#cabinet-menu .lion-grid, #cabinet-menu .lion-world, #cabinet-menu .medals, #cabinet-menu .charts {
+#cabinet-menu .lion-grid, #cabinet-menu .lion-world, #cabinet-menu .medals {
   /* velvet shelves with a brass lip */
   padding: 0.7rem; border-radius: 4px 4px 0 0;
   background: radial-gradient(ellipse at 50% 0, rgba(255, 220, 160, 0.16), transparent 70%), repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px), linear-gradient(180deg, #2f4a34, #1f3324);
@@ -60,7 +60,8 @@
 #cabinet-menu .cab-tabs { gap: 0.3rem; border-bottom: 2px solid #c9a45a; }
 #cabinet-menu .cab-tabs button { border-radius: 6px 6px 0 0; border: 1px solid rgba(214, 178, 106, 0.5); border-bottom: none; background: rgba(0, 0, 0, 0.25); color: #e6c98e; }
 #cabinet-menu .cab-tabs button.on { background: linear-gradient(180deg, #f6dfa6, #c9a45a); color: #3a2408; }
-#cabinet-menu .purse-big { background: linear-gradient(180deg, #2a1a0e, #1a0f08); border: 1px solid #c9a45a; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7); }
+#cabinet-menu .lion-grid > .on { box-shadow: 0 0 0 2px #ffd76a; }
+#cabinet-menu #cab-looking { background: linear-gradient(180deg, #2a1a0e, #1a0f08); border: 1px solid #c9a45a; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7); }
 
 /* ---------------------------------------------------------------- settings: the bridge console */
 #menu .panel {

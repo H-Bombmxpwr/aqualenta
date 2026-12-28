@@ -363,7 +363,7 @@
         <div class="tb-group" data-label="Log">
           <button data-panel="news-menu" data-tip="Recent messages &amp; trophies" id="tb-news"><svg class="ic"><use href="#i-bell"/></svg><i class="news-dot hidden"></i></button>
           <button data-panel="album-menu" data-tip="Postcard album"><svg class="ic"><use href="#i-postcard"/></svg></button>
-          <button data-panel="cabinet-menu" data-tip="Trophy cabinet"><svg class="ic"><use href="#i-trophy"/></svg></button>
+          <button data-panel="cabinet-menu" data-tip="Logbook"><svg class="ic"><use href="#i-trophy"/></svg></button>
           <button data-panel="controls-menu" data-tip="Controls"><svg class="ic"><use href="#i-key"/></svg></button>
           <button data-panel="menu" data-tip="Settings · Esc"><svg class="ic"><use href="#i-gear"/></svg></button>
         </div>
@@ -414,15 +414,14 @@
 
     <div id="cabinet-menu" class="overlay menu-panel hidden">
       <div class="panel wide">
-        <h2>Trophy cabinet</h2>
-        <div class="row hint center" id="cab-sum"></div>
+        <h2>Logbook</h2>
+        <div id="cab-looking"></div>
         <div class="cab-tabs" role="tablist">
           <button data-tab="bronze" class="on" role="tab"><span class="tab-dot bronze"></span>Bronze lions <em id="cab-n-bronze"></em></button>
           <button data-tab="silver" role="tab"><span class="tab-dot silver"></span>Silver lions <em id="cab-n-silver"></em></button>
           <button data-tab="gold" role="tab"><span class="tab-dot gold"></span>Gold lions <em id="cab-n-gold"></em></button>
         </div>
         <div class="cab-tab" data-tab="bronze">
-          <div class="row hint">The same ones stand in every world, and yours for good once found. They show you the kinds of place a silver lion can be.</div>
           <div class="lion-grid" id="cab-lions"></div>
           <div class="row hint" id="cab-lion-hint"></div>
         </div>
@@ -433,11 +432,8 @@
         <div class="cab-tab hidden" data-tab="gold">
           <div class="lion-world" id="cab-gold"></div>
         </div>
-        <h3>The cartographer</h3>
-        <div class="purse-big" id="cab-money"></div>
-        <div class="row hint">Old charts marked with lions. Prices rise as you buy more in a world.</div>
-        <div class="charts" id="cab-charts"></div>
-        <h3>Medals</h3>
+        <h3>Trophies</h3>
+        <div class="row hint center" id="cab-sum"></div>
         <div class="medals" id="cab-medals"></div>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>

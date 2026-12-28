@@ -37,7 +37,7 @@ JSON over one socket, `ws(s)://<host>/mp?seed=<hex>&nick=<name>`.
 | `race` `{ op, to: [ids], rid, … }` | a shared race (below): `invite` (type, boat), `join`, `go` (course, slots, racers), `gate` (i), `res` (time, or null: out) | each `op`'s fields checked (`cleanRace`), passed only to the ids in `to` |
 
 The server sends `welcome` (your id, the opener, the room's sky, who's there), `join`, `leave`, `host` (the
-opener left: the next to have joined takes over), the relayed `s` / `look` / `fx` / `ev` / `sky` / `chat` / `nick`, and
+opener left: the next to have joined takes over), the relayed `s` / `look` / `fx` / `ev` / `lion` (a lion found: whoever is within 60 m gets it too) / `sky` / `chat` / `nick`, and
 `no` (`full`, `removed`, `busy`, `bad world`), `slow`, `kicked`.
 
 ## On the game's side

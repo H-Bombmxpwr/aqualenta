@@ -78,9 +78,9 @@ export class Radio {
       this.chatter = CHATTER[0] + Math.random() * (CHATTER[1] - CHATTER[0]);
       const pool = this._pool(ctx.clock);
       const place = this.h.placeName(p.x, p.z) || 'the market bridge';
-      // a third of the time: a listener's tip about a lion of St Mark
-      const tip = Math.random() < 1 / 15 && this.h.lionRumour ? this.h.lionRumour(p.x, p.z) : null;
-      if (tip) this.say(`Lion watch on Radio Laguna: a listener near ${place} writes, “${tip.text}”`, false, this.h.follow && this.h.follow(tip.lead));
+      // now and then: a listener's clue to the lion you're after
+      const tip = Math.random() < 1 / 12 && this.h.lionClue ? this.h.lionClue(p.x, p.z) : null;
+      if (tip) this.say(`Lion watch on Radio Laguna: a listener near ${place} writes, “${tip.text}” It’s circled on your map.`);
       else this.say(this._draw(pool).replace(/\{place\}/g, place).replace(/\{time\}/g, fmtClock(ctx.clock)));
     }
     // the line on screen

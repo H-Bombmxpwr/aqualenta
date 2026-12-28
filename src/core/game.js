@@ -78,7 +78,7 @@ import { HullSounds } from '../audio/hullSounds.js';
 import { NavLights } from '../environment/navLights.js';
 import { Searchlight } from '../boats/searchlight.js';
 import { cityPhase } from '../life/schedule.js';
-import { Lions, SILVER_FIGURE } from '../missions/lions.js';
+import { Lions, SILVER_FIGURE } from '../missions/lions/index.js';
 import { Guide } from '../navigation/guide.js';
 import { AirTraffic } from '../life/airTraffic.js';
 import { HeliEscorts } from '../life/heliEscorts.js';
@@ -107,6 +107,7 @@ import { Chat } from '../net/chat.js';
 import { Lobby } from '../net/lobby.js';
 
 const STEP = 1 / 60;
+const CLUE_ODDS = 1 / 3; // how often a fare, a delivery or a bottle has a clue to the lion you're after
 const NIGHT_NEAR = 900; // m: as near another player's night-time cinematic scene as gives you its night too
 
 export class Game {
@@ -328,7 +329,7 @@ export class Game {
     this.parking = new Parking(this.scene, { ui: this.ui, audio: this.audio });
     this.parking.onPark = (stars) => this.achievements.note('park', { stars });
     this.wakeWaves = new WakeWaves();
-    // the lions of St Mark hidden about the city, and the trophy cabinet
+    // the life on the quays
     this.quayLife = new QuayLife(this.scene, { spray: this.spray, audio: this.audio });
     // the river regions' lock gates and swing bridges (world/regions/riverWorks.js)
     this.riverWorks = new RiverWorks(this.scene, { ui: this.ui, audio: this.audio, spray: this.spray });
@@ -371,12 +372,12 @@ export class Game {
         case 'ORO5': { const t0 = this._lionTiers(); L.cheatLuck(5); return done(`+5 gold lions (${L.luckCount} in all)${this._lionsAdded(t0)}`); }
         case 'ORO10': { const t0 = this._lionTiers(); L.cheatLuck(10); return done(`+10 gold lions (${L.luckCount} in all)${this._lionsAdded(t0)}`); }
         case 'FORTUNA': L.spawnLuckNear(this.player); return done('a gold lion has washed up just ahead of you');
-        case 'MAPPA': return done(`exact charts for ${L.cheatCharts()} lions in this world, pinned on your map`);
+        case 'MAPPA': return done(`charts to ${L.cheatCharts()} lions in this world, pinned on your map`);
         case 'SOLDI': J.earn(1000); return done('+€1,000 in your purse');
         case 'RICCO': J.earn(10000); return done('+€10,000 in your purse');
         case 'POVERO': J.spend(J.earned); return done('your purse is empty');
         case 'MEDAGLIE': this.achievements.unlockAll(); return done('every trophy is in your cabinet');
-        case 'NOMEDAGLIE': this.achievements.reset(); return done('your trophy cabinet is empty');
+        case 'NOMEDAGLIE': this.achievements.reset(); return done('your logbook is empty');
         default:
           plate('bad');
           document.getElementById('m-cheat-note').textContent = code ? `“${raw.trim()}” isn’t a code.` : 'Type a code first.';
@@ -391,11 +392,12 @@ export class Game {
       const t = this.marketLead || this.lions.lead;
       if (t) this.teleportNear(t.x, t.z, TELEPORT_FEE);
     });
-    document.getElementById('lead-x').addEventListener('click', () => { if (this.marketLead) this.marketLead = null; else this.lions.stopFollowing(); this.ui.toast('Stopped following'); });
+    document.getElementById('lead-x').addEventListener('click', () => { if (this.marketLead) this.marketLead = null; else this.lions.stopFollowing(); this.ui.toast('Arrow put away. The logbook brings it back'); });
     this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)
     this.lions = new Lions(this.scene, this.boatMat, {
       ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) },
       practice: () => !!(this.tutorial && this.tutorial.inTourWorld),
+      onTaken: (id) => this.mp.lion(id), // (friends beside you get it too)
       // the finale: fireworks over you, every bell in the city, and the figurehead goes on
       onAll: () => {
         this.festival.salute(this.player.x, this.player.z);
@@ -477,36 +479,26 @@ export class Game {
     this.pursuit = new Pursuit(this.scene, this.traffic, { ui: this.ui, audio: this.audio, jobs: this.jobs, onEscape: (stars) => this.achievements.note('escape', { stars }) });
     this.traffic.pursuit = this.pursuit;
     this.deliveries = new Deliveries(this.jobs, { ui: this.ui, audio: this.audio });
-    this.deliveries.onDelivered = (j) => { if (j.daily && this.dailyRun) this._dailyDone('delivery', j.t + KNOCK_S * (j.knocks || 0)); };
+    this.deliveries.onDelivered = (j) => {
+      if (j.daily && this.dailyRun) this._dailyDone('delivery', j.t + KNOCK_S * (j.knocks || 0));
+      else setTimeout(() => this._lionClue('The dock hand, signing for it', CLUE_ODDS), 4800); // (after the pay)
+    };
     this.radio = new Radio({
       audio: this.audio,
       setLine: (t, urgent, action) => this.ui.setRadio(t, urgent, action),
       placeName: (x, z) => { const st = this.jobs.nearStand(x, z, 160); return st ? st.name : null; },
-      lionRumour: (x, z) => this.lions.rumour(x, z),
-      follow: (lead) => this._followAction(lead),
+      lionClue: (x, z) => this.lions.clue(x, z),
     });
-    // a rare rumour on the radio when a gold lion washes up (lions.js _luckRumour)
+    // a rare rumour on the radio when a gold lion washes up (lions/gold.js)
     this.lions.h.radio = this.radio;
-    this.lions.h.player = () => this.player;
     // each town's own work, at its own hours (the market, the glass, the nets)
     this.townJobs = new TownJobs(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs, radio: this.radio, world: this.world,
       busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || this.deliveries?.job || this.airJobs.job || (this.fires.fire && !this.fires.fire.out)),
     });
-    // the lions' clues: a passenger's rumour after some fares, a torn chart in some bottles
-    this.jobs.onFare = (p) => {
-      if (Math.random() > 1 / 7) return; // (one fare in seven)
-      const r = this.lions.rumour(p.x, p.z);
-      if (r) this.ui.toast(`💬 Your passenger, leaving: “${r.text}”`, 8000, this._followAction(r.lead));
-    };
-    this.jobs.onBottle = (b) => {
-      if (hash(b.x | 0, b.z | 0, 9130) > 0.1) return false; // one bottle in ten
-      if (!this.lions.clueOk) return false; // (not while you're on a trail, or just after one)
-      const l = this.lions.chart('rough', this.player.x, this.player.z, false);
-      if (!l) return false;
-      this.ui.toast(`🍾 Inside the bottle: a torn piece of an old chart! ${l.gold ? 'A silver lion' : 'A lion'} is somewhere in the circle it marks on your map`, 8000, this._followAction(this.lions.chartLead(l, 'rough')));
-      return true;
-    };
+    // clues to the lion you're after: from passengers, dock hands and bottles (and the radio, above)
+    this.jobs.onFare = () => this._lionClue('Your passenger, leaving', CLUE_ODDS);
+    this.jobs.onBottle = (b) => hash(b.x | 0, b.z | 0, 9130) < CLUE_ODDS && this._lionClue('A note in the bottle', 1);
     this.radio.setOn(settings.radio !== false);
     this.festival.h.onTonight = () => this.radio.festaTonight();
     this.festival.h.onJoined = () => this.achievements.unlock('festa');
@@ -1004,19 +996,15 @@ export class Game {
     return this.camera;
   }
 
-  /** a "Follow" button for a lion lead (on a message, a radio line, or in Recent) */
-  _followAction(lead) {
-    if (!lead) return null;
-    return {
-      label: 'Follow',
-      fn: () => {
-        if (!this.lions.follow(lead)) return;
-        this.ui.toast(`🧭 Following: ${lead.label}. The arrow up top points the way${lead.kind === 'area' ? ', and it’s circled on your map' : ''}`, 3500);
-      },
-    };
+  /** a clue to the lion you're after, said by `who`, this often (0..1): it's circled on the maps. True if there was one */
+  _lionClue(who, odds) {
+    const c = Math.random() < odds && this.lions.clue(this.player.x, this.player.z);
+    if (!c) return false;
+    this.ui.toast(`${who}: “${c.text}” It’s circled on your map`, 9000);
+    return true;
   }
 
-  /** the arrow up top to the lion lead you're following (and its route, for an exact chart) */
+  /** the arrow up top to the lion you're after, once you have a clue or a chart to it (and its route, for a chart) */
   _updateLead() {
     const M = this.marketLead, p = this.player;
     if (M && p.type !== 'market') this.marketLead = null;
@@ -1030,7 +1018,7 @@ export class Game {
     this.ui.leadUpdate(n && {
       title: n.label, at: [n.x, n.z], // (an area: its circle's centre, not the lion)
       dist: n.dist, bearing: n.bearing,
-      sub: n.kind === 'exact' ? 'Exact chart: follow the gold line' : n.inside ? 'You’re in the circle: look for the glint (and the light)' : 'Head for the circle on your map',
+      sub: n.pin ? 'Follow the gold line' : n.inside ? 'You’re in the circle: look for the column of light' : 'Head for the circle on your map',
     });
   }
 
@@ -1589,7 +1577,7 @@ export class Game {
         {
           // the minimap's route: to the fare's stand or the delivery, else the next trial gate
           const dest = this.jobs.markers.find((m) => m.kind === 'dest'), gate = this.trials.upcoming[0];
-          const lead = this.marketLead || (this.lions.lead && this.lions.lead.kind === 'exact' ? this.lions.lead : null);
+          const lion = this.lions.lead, lead = this.marketLead || (lion && lion.pin ? lion : null);
           const goal = this.mapPin || this.airJobs.goal || this.townJobs.goal || dest || this.abilities.lineMarker || (gate ? { x: gate.x, z: gate.z } : null) || lead;
           // (a pin you dropped is always routed to, even with the route line turned off)
           let path;

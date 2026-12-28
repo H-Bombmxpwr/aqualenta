@@ -43,7 +43,7 @@ screen readers through `aria-label`).
   <figure><img src="../_static/shots/panel-boats.webp" alt="" loading="lazy" /><figcaption>Boats</figcaption></figure>
   <figure><img src="../_static/shots/panel-teleport.webp" alt="" loading="lazy" /><figcaption>Teleport</figcaption></figure>
   <figure><img src="../_static/shots/panel-tides.webp" alt="" loading="lazy" /><figcaption>Tide planner</figcaption></figure>
-  <figure><img src="../_static/shots/panel-cabinet.webp" alt="" loading="lazy" /><figcaption>Trophy cabinet</figcaption></figure>
+  <figure><img src="../_static/shots/panel-cabinet.webp" alt="" loading="lazy" /><figcaption>Logbook</figcaption></figure>
 </div>
 
 Two small HUD cards show only for one boat: the sailboat's wind dial (`#wind`, `ui.setWind`) and the

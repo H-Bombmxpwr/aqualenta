@@ -39,7 +39,7 @@ src/
   physics/           capsule collisions and momentum, masses
   missions/          trials, regatta, jobs (taxi, bottles, viewpoints), deliveries, parking, police,
                      fires (the fireboat's call-outs), salvage (junk for the garbage barge), fishing, ghosts, lions (the quest, the
-                     cartographer's charts, rumours for the radio and passengers), trophies, daily challenge, leaderboard client
+                     cartographer's charts, clues; one folder: places, clues, models, gold), trophies, daily challenge, leaderboard client
   attractions/       something to do at every place with a bronze lion: attractions.js finds the ones round you and
                      runs the one you're playing, game.js is the base they share, and each game is a file of its own
   environment/       sky and atmosphere, time of day, weather, wind, tides, water, night lights, underwater view
@@ -141,8 +141,8 @@ Everything the player keeps lives in `localStorage`, under keys starting `acqua-
 - best times and ghosts
 - the postcard album and catch log
 - trophies and the daily streak
-- the lion collection (`acqua-lenta-lions-v3`): the core lions by id, for good; golden lions and
-  charts per seed. Older saves (v2 by index, v1 twelve per seed) become as many core lions as they had
+- the lion collection (`acqua-lenta-lions-v3`): the core lions by id, for good; silver lions,
+  what's known of each and the one you're after, per seed. Older saves (v2 by index, v1 twelve per seed) become as many core lions as they had
 - paint jobs
 
 The only server state is the daily leaderboard (see {doc}`../operate/leaderboard-api`).

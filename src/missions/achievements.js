@@ -1,5 +1,5 @@
 // Trophies: brass, silver and gold medals for things done around Venice, kept
-// in the trophy cabinet (Log → the cup). Most are counted from the game's own
+// in the logbook (Log → the cup). Most are counted from the game's own
 // tallies (checked once a second); the rest are noted as they happen (a medal
 // in a trial, an escape from the police, a long drift). Saved in this browser.
 const STORE = 'acqua-lenta-trophies-v1';

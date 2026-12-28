@@ -1,7 +1,7 @@
 // The lion collection: tiers, figureheads, the cabinet, and lions added or taken by the cheats.
 // Methods of Game (core/game.js), mixed into its prototype.
 import { settings, saveSettings } from '../settings.js';
-import { SILVER_FIGURE } from '../../missions/lions.js';
+import { SILVER_FIGURE } from '../../missions/lions/index.js';
 import { FLAGS, PAINTS, lionsNeeded } from '../../boats/paint.js';
 
 export const lionsMethods = {
@@ -77,27 +77,25 @@ export const lionsMethods = {
     this._repaint();
   },
 
-  /** the trophy cabinet, with the lions and the cartographer's charts */
+  /** the logbook, with the lions and the cartographer's charts */
   _renderCabinet() {
-    const L = this.lions, p = this.player;
+    const L = this.lions;
     this.ui.renderCabinet(this.achievements.list(), {
       count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, silverKind: L.silverKind, silverHow: L.silverHow, luck: L.luckCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
-      hint: L.hint(p.x, p.z), money: this.jobs.earned,
-      charts: ['rough', 'exact'].map((k) => ({ kind: k, price: L.price(k), any: !!L.chartTarget(k, p.x, p.z) })),
-      follow: L.chartedLead(p.x, p.z), // (one you have a chart to already: back on its trail, free)
-    }, (kind) => {
-      if (kind === 'follow') {
-        const lead = L.chartedLead(p.x, p.z);
-        if (lead && L.follow(lead, true)) this.ui.toast(`Following: ${lead.label}. The arrow up top points the way`, 3500);
+      silverKnown: L.silverKnown, silverAt: L.list.find((l) => l.gold)?.id, looking: L.looking, away: L.away, price: L.price, money: this.jobs.earned,
+    }, (id) => {
+      // another lion picked to go after (or the same one, its arrow brought back)
+      if (id) {
+        const l = L.pick(id);
+        if (l) this.ui.toast(`Looking for: ${L.nameOf(l)}${L.lead ? '. The arrow up top points the way' : '. Ask around for a clue, or buy its chart'}`, 3500);
         return this._renderCabinet();
       }
-      const price = L.price(kind);
-      if (!L.chartTarget(kind, p.x, p.z)) return this.ui.toast('Nothing left to chart in this world');
+      const { price } = L;
       if (!this.jobs.spend(price)) return this.ui.toast(`Not enough money: a chart costs €${price} (you have €${Math.floor(this.jobs.earned)})`);
-      const l = L.chart(kind, p.x, p.z);
+      const l = L.chart();
       this.audio.chime(2);
       const need = l.island ? 'the duck boat' : l.column ? 'the seaplane' : l.rio ? 'a gondola' : null; // (the column lion: fly past the top)
-      this.ui.toast(`🗺 ${kind === 'rough' ? 'A rough chart: the lion is in the circle on your map, and the arrow up top points to it' : 'An exact chart: the lion is pinned on your map, with the arrow up top and a gold route line to it'}${need ? `. You’ll need ${need}` : ''} (−€${price})`, 5000);
+      this.ui.toast(`${L.nameOf(l)} is pinned on your map, with a gold line to it${need ? `. You’ll need ${need}` : ''} (−€${price})`, 5000);
       this._renderCabinet();
       this._updateLionBadge();
     });
