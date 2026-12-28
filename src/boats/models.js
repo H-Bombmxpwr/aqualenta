@@ -163,6 +163,15 @@ export function modelOar(b) {
 
 /** your skipper: look is { shirt (a colour), woman, hat, top, face } (what there is: cosmetics.js) */
 export function modelSeatedDriver(b, look = null) {
+  modelDriver(b, look, false);
+}
+
+/** The same skipper, standing on the quay with feet at y = 0. */
+export function modelStandingDriver(b, look = null) {
+  b.withPlacement(0, 0.8, 0, 0, () => modelDriver(b, look, true));
+}
+
+function modelDriver(b, look, standing) {
   const skin = SKIN[1];
   const { top = '' } = look || {};
   const shirt = col(top === 'jacket' ? '#1b2238' : look && look.shirt ? look.shirt : '#2f4f7a');
@@ -171,10 +180,17 @@ export function modelSeatedDriver(b, look = null) {
   const hair = col(woman ? '#4a2c1c' : '#2a201a');
   // hips & legs bent forward
   b.box(-0.18, 0, -0.15, 0.18, 0.16, 0.15, pants);
-  b.box(-0.17, 0.02, 0.1, -0.03, 0.16, 0.55, pants);
-  b.box(0.03, 0.02, 0.1, 0.17, 0.16, 0.55, pants);
-  b.box(-0.17, -0.38, 0.45, -0.03, 0.06, 0.58, pants);
-  b.box(0.03, -0.38, 0.45, 0.17, 0.06, 0.58, pants);
+  if (standing) {
+    for (const x of [-0.1, 0.1]) {
+      b.box(x - 0.07, -0.72, -0.12, x + 0.07, 0.08, 0.12, pants);
+      b.box(x - 0.075, -0.8, -0.14, x + 0.075, -0.7, 0.24, col('#252321'));
+    }
+  } else {
+    b.box(-0.17, 0.02, 0.1, -0.03, 0.16, 0.55, pants);
+    b.box(0.03, 0.02, 0.1, 0.17, 0.16, 0.55, pants);
+    b.box(-0.17, -0.38, 0.45, -0.03, 0.06, 0.58, pants);
+    b.box(0.03, -0.38, 0.45, 0.17, 0.06, 0.58, pants);
+  }
   // torso, leaning slightly (a little narrower at the shoulders for a woman)
   const sh = woman ? 0.18 : 0.2;
   b.box(-sh, 0.16, -0.14, sh, 0.72, 0.12, shirt);
@@ -190,8 +206,13 @@ export function modelSeatedDriver(b, look = null) {
   for (const sg of [-1, 1]) {
     const x0 = sg > 0 ? sh - 0.01 : -sh - 0.07, x1 = x0 + 0.08;
     b.box(x0, 0.42, -0.06, x1, 0.7, 0.06, shirt);
-    b.box(x0, 0.38, -0.02, x1, 0.48, 0.32, shirt);
-    b.box(x0 + 0.005, 0.39, 0.32, x1 - 0.005, 0.47, 0.4, skin);
+    if (standing) {
+      b.box(x0, 0.18, -0.06, x1, 0.45, 0.06, shirt);
+      b.box(x0 + 0.005, 0.08, -0.055, x1 - 0.005, 0.2, 0.055, skin);
+    } else {
+      b.box(x0, 0.38, -0.02, x1, 0.48, 0.32, shirt);
+      b.box(x0 + 0.005, 0.39, 0.32, x1 - 0.005, 0.47, 0.4, skin);
+    }
   }
   b.box(-0.06, 0.72, -0.06, 0.06, 0.8, 0.06, skin);
   b.cyl(0, 0, 0.8, 1.02, 0.12, 0.11, 7, skin);

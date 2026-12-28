@@ -5,7 +5,10 @@
 import * as THREE from 'three';
 import { settings } from '../core/settings.js';
 import { PlayerBoat } from '../boats/player.js';
-import { tryingOn } from '../boats/cosmetics.js';
+import { tryingOn, price } from '../boats/cosmetics.js';
+import { modelStandingDriver } from '../boats/models.js';
+import { PLAYER_BOATS } from '../boats/playerBoats.js';
+import { MeshBuilder } from '../world/meshbuilder.js';
 
 // three-quarter on: the bow toward you and to the left (the slider's starting place, in degrees)
 const START = 315;
@@ -48,6 +51,10 @@ export class BoatPreview {
     r.outputColorSpace = THREE.SRGBColorSpace;
     this.wrap.appendChild(r.domElement);
     this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#dce8e4');
+    this.stage = new THREE.Group();
+    this.scene.add(this.stage);
+    this.stageMaterials = Object.fromEntries(Object.entries({ water: '#568e91', stone: '#d2c3a6', edge: '#e8ddc5', iron: '#414b48', ripple: '#83b1ad' }).map(([k, color]) => [k, new THREE.MeshLambertMaterial({ color })]));
     this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6b5a48, 1.6));
     const sun = new THREE.DirectionalLight(0xfff0dc, 1.9);
     sun.position.set(-4, 7, 6);
@@ -57,7 +64,7 @@ export class BoatPreview {
 
   /** what the model depends on: when this changes, it's built again */
   _look(type) {
-    return JSON.stringify([type, settings.paint && settings.paint[type], settings.skipper, settings.figurehead, settings.lionLantern]);
+    return JSON.stringify([type, this.skipper, settings.paint && settings.paint[type], settings.skipper, settings.figurehead, settings.lionLantern]);
   }
 
   show(type) {
@@ -76,17 +83,29 @@ export class BoatPreview {
   /** beside the panel when there's room for both; on a touch screen or a narrow window, at the top of the panel
    *  (under its title), where it stays in view as you scroll the paint options */
   _place() {
-    const inline = document.body.classList.contains('touch') || window.innerWidth < 900;
+    const inline = this._inline();
     this.el.classList.toggle('inline', inline);
     if (inline && this.el.parentElement !== this.panel) this.panel.insertBefore(this.el, this.panel.querySelector('h2').nextSibling);
     else if (!inline && this.el.parentElement !== this.overlay) this.overlay.appendChild(this.el);
   }
 
+  _inline() {
+    return (document.body.classList.contains('touch') || window.innerWidth < 900) && !(window.innerWidth >= 700 && window.innerHeight < 550);
+  }
+
   /** each frame while the menu is open: rebuild if the boat or its look changed, and keep the size right */
-  update(type, trying = null) {
+  update(type, trying = null, skipper = false) {
     if (!this.open) return;
-    if (trying) return tryingOn(trying, () => this.update(type)); // (something in the shop not paid for yet)
-    if ((window.innerWidth < 900) !== this.el.classList.contains('inline') && !document.body.classList.contains('touch')) this._place(); // (the window resized)
+    this.skipper = skipper;
+    const cost = (trying || []).reduce((n, it) => n + price(it.part, it.v), 0);
+    this.el.querySelector('#bp-name').textContent = skipper ? 'Your skipper' : settings.paint?.[type]?.name || PLAYER_BOATS[type].name;
+    this.el.querySelector('#bp-price').textContent = cost ? `Trying on · €${cost.toLocaleString()}` : skipper ? 'Your outfit' : 'Boat · Free';
+    if (trying?.length) return tryingOn(trying, () => this._update(type));
+    this._update(type);
+  }
+
+  _update(type) {
+    if (this._inline() !== this.el.classList.contains('inline')) this._place();
     const key = this._look(type);
     if (key !== this.key) { this.key = key; this._build(type); }
     const w = this.wrap.clientWidth, h = this.wrap.clientHeight;
@@ -95,11 +114,40 @@ export class BoatPreview {
 
   _build(type) {
     if (this.boat) this._drop();
-    const b = (this.boat = new PlayerBoat(this.scene, this.material, type));
-    b.isPlayer = false;
-    b.updateVisual(0);
+    let b;
+    if (this.skipper) {
+      const builder = new MeshBuilder(false);
+      modelStandingDriver(builder, settings.skipper);
+      const root = new THREE.Mesh(builder.build(), this.material);
+      this.scene.add(root);
+      b = this.boat = { root, type: 'skipper' };
+    } else {
+      b = this.boat = new PlayerBoat(this.scene, this.material, type);
+      b.isPlayer = false;
+      b.updateVisual(0);
+    }
     b.root.position.set(0, 0, 0);
+    this._scenery();
     this._frame();
+  }
+
+  _scenery() {
+    for (const o of [...this.stage.children]) { o.geometry.dispose(); this.stage.remove(o); }
+    const box = new THREE.Box3().setFromObject(this.boat.root), size = box.getSize(new THREE.Vector3());
+    const r = this.skipper ? 1.2 : Math.max(size.x, size.z) * 0.6;
+    const slab = (mat, x, y, z, w, h, d) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.stageMaterials[mat]);
+      m.position.set(x, y, z); this.stage.add(m);
+    };
+    slab('water', 0, -0.04 - r * 0.025, 0, r * 30, r * 0.05, r * 30);
+    const quay = this.skipper ? -r * 0.9 : r * 2.7;
+    slab('stone', quay, -r * 0.15, -r, r * 3, r * 0.3, r * 7);
+    for (let i = -7; i <= 7; i++) slab('edge', quay - r * 1.45, r * 0.015, i * r * 0.5, r * 0.15, r * 0.03, r * 0.47);
+    for (const z of [-r * 2, r * 1.6]) {
+      slab('iron', quay - r * 1.2, r * 0.12, z, r * 0.09, r * 0.24, r * 0.09);
+      slab('iron', quay - r * 1.2, r * 0.24, z, r * 0.18, r * 0.045, r * 0.08);
+    }
+    for (let i = 0; i < 18; i++) slab('ripple', -r * (0.7 + (i % 4) * 0.6), -0.035, (i - 9) * r * 0.5, r * (0.2 + (i % 3) * 0.12), 0.001, r * 0.016);
   }
 
   _drop() {
@@ -113,6 +161,7 @@ export class BoatPreview {
   _frame() {
     if (!this.boat || !this._w) return;
     this.boat.root.rotation.y = 0;
+    this.boat.root.position.set(0, 0, 0);
     const box = new THREE.Box3().setFromObject(this.boat.root), sph = box.getBoundingSphere(new THREE.Sphere());
     this.centre = sph.center;
     const cam = this.camera;

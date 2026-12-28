@@ -1095,6 +1095,25 @@ body.touch #purse { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) 
 /* the boats menu's model (its look: menus.css): beside the panel, which moves left to make room; drag it to turn
    it (a swipe on a touch screen: pan-y leaves the panel's scrolling to vertical swipes) */
 #boats-menu { gap: 1.6rem; }
+#boats-menu .panel { width: min(600px, 52vw); max-width: none; height: min(760px, 90vh); display: flex; flex-direction: column; overflow: hidden; }
+#boats-menu h2 { margin: 0 0 0.7rem; }
+.boat-tabs { display: flex; gap: 0.3rem; margin-bottom: 0.7rem; flex: none; }
+.boat-tabs button { flex: 1; padding: 0.65rem 0.3rem; border-radius: 7px; }
+.boat-tabs [aria-selected="true"] { background: #efe2c5; color: #332a20; box-shadow: inset 0 -3px #bb9854; }
+.boat-tab-body { overflow-y: auto; min-height: 0; flex: 1; scrollbar-width: thin; }
+#boats-menu [hidden] { display: none !important; }
+#boat-groups { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.6rem; }
+#boat-groups button { padding: 0.35rem 0.6rem; font-size: 0.78rem; }
+#m-boat .bg-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }
+#boats-menu #m-boat { width: 100%; max-width: none; }
+#m-boat .bg-row button { min-width: 0; padding: 0; overflow: hidden; border: 1px solid #a88b5c; border-radius: 7px; }
+#m-boat .bg-row button.on { border-color: #ffe2a1; box-shadow: 0 0 0 1px #ffe2a1; }
+#m-boat .bg-row img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; }
+#m-boat .bg-row span { display: block; padding: 0.35rem 0.15rem; font-size: 0.78rem; }
+#m-boat .bg-row .no-room img { opacity: 0.5; }
+.bp-caption { display: flex; flex-direction: column; gap: 0.3rem; text-align: center; color: #fff1d2; }
+.bp-caption strong { font: italic 1.4rem var(--serif); }
+.bp-caption span { font-size: 0.85rem; }
 #boat-preview { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; width: min(460px, 40vw); }
 #boat-preview .bp-view { width: 100%; height: min(460px, 62vh); box-sizing: border-box; overflow: hidden; cursor: grab; touch-action: pan-y; }
 #boat-preview .bp-view.turning { cursor: grabbing; }
@@ -1102,10 +1121,31 @@ body.touch #purse { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) 
 #boat-preview #bp-turn { display: none; } /* (dragging does it: the slider is for a phone or a narrow window) */
 /* a phone or a narrow window: at the top of the panel (solid, so the list scrolls out of sight under it) */
 #boat-preview.inline {
-  position: sticky; top: -1.6rem; z-index: 3; width: auto; gap: 0.2rem; margin: -0.4rem -0.4rem 0.6rem; padding: 0.4rem 0.4rem 0.3rem;
+  flex: none; width: 100%; gap: 0.2rem; margin: 0 0 0.5rem; padding: 0.3rem;
   border-radius: 0 0 10px 10px; box-shadow: 0 8px 14px rgba(20, 10, 4, 0.55);
 }
-#boat-preview.inline .bp-view { height: min(26vh, 200px); }
+#boat-preview.inline .bp-view { height: min(17vh, 140px); }
+#boat-preview.inline .bp-caption { flex-direction: row; align-items: baseline; gap: 0.6rem; }
+#boat-preview.inline .bp-caption strong { font-size: 1rem; }
+#boat-preview.inline .bp-caption span { font-size: 0.75rem; }
+@media (max-width: 899px) {
+  #boats-menu .panel { width: min(620px, 96vw); height: 94dvh; padding: 0.8rem; }
+  #boats-menu .row { margin: 0.35rem 0; }
+  #m-boat .bg-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #boats-menu #shop-bar { flex-wrap: wrap; font-size: 0.8rem; margin: 0.3rem 0; }
+  body.touch #boats-menu > .panel { height: 100dvh; max-height: 100dvh; }
+  body.touch #boats-menu .close-panel { margin-top: 0; }
+}
+@media (min-width: 700px) and (max-height: 549px) {
+  #boats-menu { gap: 1rem; }
+  #boats-menu .panel { width: 54vw; height: 92dvh; padding: 0.7rem; }
+  #boat-preview { width: 39vw; }
+  #boat-preview .bp-view { height: 64vh; }
+  #boat-preview #bp-turn { display: block; width: 80%; }
+  body.touch #boats-menu { align-items: center; justify-content: center; }
+  body.touch #boats-menu > .panel { width: 54vw !important; height: 92dvh; padding: 0.7rem; }
+  body.touch #boats-menu .close-panel { margin-top: 0; min-height: 38px; }
+}
 #boat-preview.inline #bp-turn { display: block; flex: none; width: 80%; min-height: 36px; }
 body.touch #boat-preview.inline { top: calc(-1 * (var(--t-t) + 0.3rem)); }
 #paint-shop .paint-row, #skipper .paint-row { display: flex; align-items: center; gap: 0.6rem; margin: 0.35rem 0; flex-wrap: wrap; }
@@ -1128,7 +1168,7 @@ body.touch #boat-preview.inline { top: calc(-1 * (var(--t-t) + 0.3rem)); }
 #shop-buy:disabled { opacity: 0.4; cursor: not-allowed; }
 #boats-menu [data-part].seg button:disabled { opacity: 0.35; cursor: not-allowed; }
 #paint-shop input { flex: 1; min-width: 10rem; font: italic 1rem var(--serif); padding: 0.35rem 0.6rem; border-radius: 8px; border: 1px solid rgba(255, 245, 230, 0.3); background: rgba(0, 0, 0, 0.25); color: #e6c35c; }
-#paint-shop.off .paint-row { opacity: 0.4; pointer-events: none; }
+#paint-shop.off [data-part], #paint-shop.off .paint-row:has(#paint-name) { opacity: 0.4; pointer-events: none; }
 
 /* ---- accessibility ---- */
 #captions { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }

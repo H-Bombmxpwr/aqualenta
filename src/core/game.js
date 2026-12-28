@@ -251,7 +251,7 @@ export class Game {
       onTutorial: () => this.tutorial.start(),
       // the paint shop
       onWear: (part, v) => this._wear(part, v),
-      onBuy: (part, v) => this._buy(part, v),
+      onBuy: (items) => this._buy(items),
       purse: () => this.jobs.earned,
       silverLions: () => this.lions.goldCount,
       goldLions: () => this.lions.luckCount,
@@ -581,13 +581,20 @@ export class Game {
   }
 
   /** paid for with your purse, it's yours, and on it goes */
-  _buy(part, v) {
-    const cost = price(part, v);
+  _buy(items) {
+    const cost = items.reduce((n, it) => n + price(it.part, it.v), 0);
     if (!this.jobs.spend(cost)) return this.ui.toast(`Not enough money: it costs €${cost.toLocaleString()}`, 2600);
-    own(part, v);
+    this.ui.trying = null;
+    for (const { part, v } of items) { own(part, v); wear(this.player.type, part, v); }
+    saveSettings();
     this.audio.chime(1);
-    this.ui.toast(`${shopName(part, v)}: yours, on every boat · −€${cost.toLocaleString()}`, 2600);
-    this._wear(part, v);
+    this.ui.toast(`${items.map(({ part, v }) => shopName(part, v)).join(' + ')}: yours, on every boat · −€${cost.toLocaleString()}`, 2600);
+    if (items.every(({ part }) => SKIPPER.includes(part))) {
+      this.player.restyleDriver();
+      this.ui.renderShop(this.player.type, this.lions.count);
+      return;
+    }
+    this._repaint();
   }
 
   /** rebuild the boat in its new look */
@@ -1209,7 +1216,7 @@ export class Game {
     // the Boats menu's model of your boat: shown while that menu is open, rebuilt as its look changes
     const bp = this.ui.openPanel === 'boats-menu';
     if (bp !== this.boatPreview.open) { if (bp) this.boatPreview.show(this.player.type); else this.boatPreview.hide(); }
-    this.boatPreview.update(this.player.type, this.ui.trying);
+    this.boatPreview.update(this.player.type, this.ui.trying, this.ui.boatTab === 'skipper');
 
     this.input.update(dt);
     this._autoQuality(rawDt, paused);

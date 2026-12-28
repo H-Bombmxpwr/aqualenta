@@ -12,6 +12,8 @@ npm run smoke     # smoke test in headless Chrome (about a quarter of an hour)
 npm run smoke -- seaplane   # only the checks whose names contain "seaplane"
 npm run check     # lint, unit tests, a production build, then the smoke test
 npm run shots -- minisub tourist   # pictures of boats from set angles, to look over after a model change
+npm run shots -- cards             # the menu's real-model WebP cards, also copied to docs/_static/boats
+npm run shots -- --menu            # all four Boats tabs, desktop, phone and landscape
 npm run perf      # what a frame costs at six places: triangles, draw calls, milliseconds, memory (perf -- 1: on Medium)
 ```
 

@@ -17,11 +17,27 @@ export const boatsPanel = {
   _buildBoats() {
     // grouped (there are a lot of them), the fliers on their own
     // (each group's little V switch takes the whole group in or out of the V rotation)
-    const group = (cls, label, head, ks) => `<div class="boat-group${cls}"><div class="bg-head"><span class="bg-label">${label}</span>${head}</div><div class="bg-row">${ks.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('')}</div></div>`;
+    const group = (cls, label, head, ks) => `<div class="boat-group${cls}"><div class="bg-head"><span class="bg-label">${label}</span>${head}</div><div class="bg-row">${ks.map((k) => `<button data-v="${k}"><img src="/boats/${k}.webp" alt="" width="240" height="150" /><span>${PLAYER_BOATS[k].name}</span></button>`).join('')}</div></div>`;
     $('m-boat').innerHTML = BOAT_GROUPS.map(([label, ks], gi) => group('', label, `<button class="bg-rot" data-g="${gi}" title="Whether V stops at the boats in this group"></button>`, ks)).join('')
       // and the big ships (B on a keyboard; here for a touch screen too): out on open water only, never in V's round
       + group(' big', 'Big ships', '<span class="bg-note">open water</span>', BIG_SHIPS);
     this._seg('m-boat', settings.boat, (v) => this.h.onBoat(v));
+    const groups = [...BOAT_GROUPS, ['Big ships', BIG_SHIPS]];
+    $('boat-groups').innerHTML = groups.map(([name], i) => `<button data-group="${i}">${name}</button>`).join('');
+    $('boat-groups').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-group]');
+      if (b) this._boatGroup(Number(b.dataset.group));
+    });
+    const tabs = [...document.querySelectorAll('[data-boat-tab]')];
+    for (const b of tabs) {
+      b.addEventListener('click', () => this._boatTab(b.dataset.boatTab));
+      b.addEventListener('keydown', (e) => {
+        const i = tabs.indexOf(b), next = { ArrowRight: (i + 1) % 4, ArrowLeft: (i + 3) % 4, Home: 0, End: 3 }[e.key];
+        if (next == null) return;
+        e.preventDefault(); e.stopPropagation(); tabs[next].click(); tabs[next].focus();
+      });
+    }
+    this._boatTab('boats');
     $('m-boat').addEventListener('click', (e) => {
       const g = e.target.closest('button.bg-rot');
       if (!g) return;
@@ -43,7 +59,7 @@ export const boatsPanel = {
       const b = e.target.closest('[data-part] button[data-v]');
       if (b && !b.disabled) this._pick(b.closest('[data-part]').dataset.part, b.dataset.v);
     });
-    $('shop-buy').addEventListener('click', () => { const t = this.trying; this.trying = null; if (t) this.h.onBuy(t.part, t.v); });
+    $('shop-buy').addEventListener('click', () => { if (this.trying?.length) this.h.onBuy(this.trying); });
     $('shop-no').addEventListener('click', () => { this.trying = null; this.renderShop(this._shopType, this._shopLions); });
     for (const b of document.querySelectorAll('#paint-lantern-seg button')) b.addEventListener('click', () => { if (!b.disabled) this.h.onLantern(b.dataset.v === 'on'); });
     for (const b of document.querySelectorAll('#paint-figure-seg button')) b.addEventListener('click', () => { if (!b.disabled) this.h.onFigurehead({ bronze: true, off: false }[b.dataset.v] ?? b.dataset.v); });
@@ -55,9 +71,24 @@ export const boatsPanel = {
 
   /** something chosen in the shop: on it goes; or, not paid for, it's tried on */
   _pick(part, v) {
-    this.trying = price(part, v) ? { type: this._shopType, part, v } : null;
-    if (this.trying) this.renderShop(this._shopType, this._shopLions);
+    this.trying = (this.trying || []).filter((it) => it.part !== part);
+    if (price(part, v)) this.trying.push({ type: this._shopType, part, v });
     else this.h.onWear(part, v);
+    this.renderShop(this._shopType, this._shopLions);
+  },
+
+  _boatTab(tab) {
+    this.boatTab = tab;
+    for (const b of document.querySelectorAll('[data-boat-tab]')) {
+      const selected = b.dataset.boatTab === tab;
+      b.setAttribute('aria-selected', String(selected)); b.tabIndex = selected ? 0 : -1;
+      $(`boat-tab-${b.dataset.boatTab}`).hidden = !selected;
+    }
+  },
+
+  _boatGroup(index) {
+    document.querySelectorAll('#m-boat .boat-group').forEach((el, i) => { el.hidden = i !== index; });
+    document.querySelectorAll('#boat-groups button').forEach((b, i) => { b.classList.toggle('on', i === index); b.setAttribute('aria-pressed', String(i === index)); });
   },
 
   /** boats V skips get a struck-through look in the boat list */
@@ -82,6 +113,8 @@ export const boatsPanel = {
   },
 
   setBoatBlurb(type) {
+    const group = [...BOAT_GROUPS, ['Big ships', BIG_SHIPS]].findIndex(([, ks]) => ks.includes(type));
+    if (this._blurbType !== type) this._boatGroup(Math.max(0, group));
     this._blurbType = type;
     const b = PLAYER_BOATS[type];
     $('m-boat-blurb').textContent = b ? forTouch(`${b.name}: ${b.blurb}`) : '';
@@ -116,13 +149,13 @@ export const boatsPanel = {
 
   /** the skipper and the shop, for this boat and this many bronze lions */
   renderShop(type, lions) {
-    if (this.trying && this.trying.type !== type) this.trying = null;
+    if (this.trying?.some((it) => it.type !== type)) this.trying = null;
     this._shopType = type;
     this._shopLions = lions;
-    const t = this.trying, ok = paintable(type);
+    const t = this.trying || [], ok = paintable(type);
     for (const el of document.querySelectorAll('#boats-menu [data-part]')) {
       const { part } = el.dataset, colours = el.classList.contains('swatches');
-      const now = t && t.part === part ? t.v : wearing(type, part), mine = !el.closest('#paint-shop') || ok;
+      const now = t.find((it) => it.part === part)?.v ?? wearing(type, part), mine = !el.closest('#paint-shop') || ok;
       el.innerHTML = SHOP[part].map(([v, name]) => {
         const need = lionsFor(part, v), locked = lions < need, cost = price(part, v);
         const how = locked ? ` (collect ${need} lions)` : cost ? ` · ${euros(cost)}` : '';
@@ -132,10 +165,10 @@ export const boatsPanel = {
     }
     $('shop-awning').classList.toggle('hidden', !takesAwning(type));
     $('shop-lamp').classList.toggle('hidden', !takesLamp(type));
-    $('shop-bar').classList.toggle('hidden', !t);
-    if (t) {
-      const cost = price(t.part, t.v), purse = this.h.purse();
-      $('shop-what').textContent = `${nameOf(t.part, t.v)} · ${euros(cost)}${purse < cost ? ` · you have ${euros(purse)}` : ''}`;
+    $('shop-bar').classList.toggle('hidden', !t.length);
+    if (t.length) {
+      const cost = t.reduce((n, it) => n + price(it.part, it.v), 0), purse = this.h.purse();
+      $('shop-what').textContent = `${t.map((it) => nameOf(it.part, it.v)).join(' + ')} · ${euros(cost)}${purse < cost ? ` · you have ${euros(purse)}` : ''}`;
       $('shop-buy').disabled = purse < cost;
     }
     $('paint-shop').classList.toggle('off', !ok);

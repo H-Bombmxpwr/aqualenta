@@ -6,31 +6,32 @@ Change boat in the *Boats* panel (top bar, left), or cycle with {kbd}`V`. {kbd}`
 favourite. Your boat's own move is described in the panel. Where a move needs a key, it's on {kbd}`E`.
 
 <div class="shots">
-  <figure><img src="../_static/shots/boat-skiff.webp" alt="Skiff" loading="lazy" /><figcaption>Skiff</figcaption></figure>
-  <figure><img src="../_static/shots/boat-dinghy.webp" alt="Dinghy" loading="lazy" /><figcaption>Dinghy</figcaption></figure>
-  <figure><img src="../_static/shots/boat-runabout.webp" alt="Runabout" loading="lazy" /><figcaption>Runabout</figcaption></figure>
-  <figure><img src="../_static/shots/boat-speedboat.webp" alt="Speedboat" loading="lazy" /><figcaption>Speedboat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-hydrofoil.webp" alt="Hydrofoil" loading="lazy" /><figcaption>Hydrofoil</figcaption></figure>
-  <figure><img src="../_static/shots/boat-fanboat.webp" alt="Fan boat" loading="lazy" /><figcaption>Fan boat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-gondola.webp" alt="Gondola" loading="lazy" /><figcaption>Gondola</figcaption></figure>
-  <figure><img src="../_static/shots/boat-sailboat.webp" alt="Sailboat" loading="lazy" /><figcaption>Sailboat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-duck.webp" alt="Duck boat" loading="lazy" /><figcaption>Duck boat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-taxi.webp" alt="Water taxi" loading="lazy" /><figcaption>Water taxi</figcaption></figure>
-  <figure><img src="../_static/shots/boat-vaporetto.webp" alt="Vaporetto" loading="lazy" /><figcaption>Vaporetto</figcaption></figure>
-  <figure><img src="../_static/shots/boat-topo.webp" alt="Topo" loading="lazy" /><figcaption>Topo</figcaption></figure>
-  <figure><img src="../_static/shots/boat-market.webp" alt="Fruit boat" loading="lazy" /><figcaption>Fruit boat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-rubbish.webp" alt="Rubbish boat" loading="lazy" /><figcaption>Rubbish boat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-police.webp" alt="Polizia" loading="lazy" /><figcaption>Polizia</figcaption></figure>
-  <figure><img src="../_static/shots/boat-ambulance.webp" alt="Ambulanza" loading="lazy" /><figcaption>Ambulanza</figcaption></figure>
-  <figure><img src="../_static/shots/boat-fireboat.webp" alt="Fireboat" loading="lazy" /><figcaption>Fireboat</figcaption></figure>
-  <figure><img src="../_static/shots/boat-seaplane.webp" alt="Seaplane" loading="lazy" /><figcaption>Seaplane</figcaption></figure>
-  <figure><img src="../_static/shots/boat-heli.webp" alt="Sea helicopter" loading="lazy" /><figcaption>Sea helicopter</figcaption></figure>
-  <figure><img src="../_static/shots/boat-minisub.webp" alt="Mini-sub" loading="lazy" /><figcaption>Mini-sub</figcaption></figure>
-  <figure><img src="../_static/shots/boat-tourist.webp" alt="Tourist sub" loading="lazy" /><figcaption>Tourist sub</figcaption></figure>
-  <figure><img src="../_static/shots/boat-barge.webp" alt="Barge" loading="lazy" /><figcaption>Barge</figcaption></figure>
-  <figure><img src="../_static/shots/boat-garbage.webp" alt="Garbage barge" loading="lazy" /><figcaption>Garbage barge</figcaption></figure>
-  <figure><img src="../_static/shots/boat-cruise.webp" alt="Cruise ship" loading="lazy" /><figcaption>Cruise ship</figcaption></figure>
-  <figure><img src="../_static/shots/boat-military.webp" alt="Military submarine" loading="lazy" /><figcaption>Military submarine</figcaption></figure>
+  <figure><img src="../_static/boats/skiff.webp" alt="Skiff" loading="lazy" /><figcaption>Skiff</figcaption></figure>
+  <figure><img src="../_static/boats/dinghy.webp" alt="Dinghy" loading="lazy" /><figcaption>Dinghy</figcaption></figure>
+  <figure><img src="../_static/boats/runabout.webp" alt="Runabout" loading="lazy" /><figcaption>Runabout</figcaption></figure>
+  <figure><img src="../_static/boats/speedboat.webp" alt="Speedboat" loading="lazy" /><figcaption>Speedboat</figcaption></figure>
+  <figure><img src="../_static/boats/hydrofoil.webp" alt="Hydrofoil" loading="lazy" /><figcaption>Hydrofoil</figcaption></figure>
+  <figure><img src="../_static/boats/fanboat.webp" alt="Fan boat" loading="lazy" /><figcaption>Fan boat</figcaption></figure>
+  <figure><img src="../_static/boats/gondola.webp" alt="Gondola" loading="lazy" /><figcaption>Gondola</figcaption></figure>
+  <figure><img src="../_static/boats/sailboat.webp" alt="Sailboat" loading="lazy" /><figcaption>Sailboat</figcaption></figure>
+  <figure><img src="../_static/boats/duck.webp" alt="Duck boat" loading="lazy" /><figcaption>Duck boat</figcaption></figure>
+  <figure><img src="../_static/boats/taxi.webp" alt="Water taxi" loading="lazy" /><figcaption>Water taxi</figcaption></figure>
+  <figure><img src="../_static/boats/vaporetto.webp" alt="Vaporetto" loading="lazy" /><figcaption>Vaporetto</figcaption></figure>
+  <figure><img src="../_static/boats/topo.webp" alt="Topo" loading="lazy" /><figcaption>Topo</figcaption></figure>
+  <figure><img src="../_static/boats/market.webp" alt="Fruit boat" loading="lazy" /><figcaption>Fruit boat</figcaption></figure>
+  <figure><img src="../_static/boats/rubbish.webp" alt="Rubbish boat" loading="lazy" /><figcaption>Rubbish boat</figcaption></figure>
+  <figure><img src="../_static/boats/police.webp" alt="Polizia" loading="lazy" /><figcaption>Polizia</figcaption></figure>
+  <figure><img src="../_static/boats/ambulance.webp" alt="Ambulanza" loading="lazy" /><figcaption>Ambulanza</figcaption></figure>
+  <figure><img src="../_static/boats/fireboat.webp" alt="Fireboat" loading="lazy" /><figcaption>Fireboat</figcaption></figure>
+  <figure><img src="../_static/boats/seaplane.webp" alt="Seaplane" loading="lazy" /><figcaption>Seaplane</figcaption></figure>
+  <figure><img src="../_static/boats/heli.webp" alt="Sea helicopter" loading="lazy" /><figcaption>Sea helicopter</figcaption></figure>
+  <figure><img src="../_static/boats/minisub.webp" alt="Mini-sub" loading="lazy" /><figcaption>Mini-sub</figcaption></figure>
+  <figure><img src="../_static/boats/tourist.webp" alt="Tourist sub" loading="lazy" /><figcaption>Tourist sub</figcaption></figure>
+  <figure><img src="../_static/boats/barge.webp" alt="Barge" loading="lazy" /><figcaption>Barge</figcaption></figure>
+  <figure><img src="../_static/boats/garbage.webp" alt="Garbage barge" loading="lazy" /><figcaption>Garbage barge</figcaption></figure>
+  <figure><img src="../_static/boats/cruise.webp" alt="Cruise ship" loading="lazy" /><figcaption>Cruise ship</figcaption></figure>
+  <figure><img src="../_static/boats/military.webp" alt="Military submarine" loading="lazy" /><figcaption>Military submarine</figcaption></figure>
+  <figure><img src="../_static/boats/carrier.webp" alt="Aircraft carrier" loading="lazy" /><figcaption>Aircraft carrier</figcaption></figure>
 </div>
 
 <div class="shots">
@@ -172,10 +173,13 @@ The gondola keeps its gondolier.
 
 <figure class="shot narrow"><img src="../_static/shots/panel-boats.webp" alt="The Boats panel: pick a boat, read its move, paint it" loading="lazy" /><figcaption>The Boats panel: pick a boat, read its move, paint it</figcaption></figure>
 
-While the *Boats* panel is open, a model of your boat (or flier) stands beside it, in its paint, flag, name, skipper and
+The panel has four tabs: **Boats**, **Paint**, **Extras**, and **Skipper**. Pick a group on the Boats tab to see its
+picture cards; the pictures here use the same models. Every boat is still free.
+
+While the *Boats* panel is open, a model of your boat (or flier) sits afloat beside a quay, in its paint, flag, name, skipper and
 figurehead, and changes the moment you do. It starts three-quarter on, bow toward you; drag it to turn it round. On a
 phone or a narrow window it sits at the top of the panel and stays in view as you scroll; swipe it sideways or use the
-slider under it.
+slider under it. On the Skipper tab, your skipper stands on the quay so you can see the whole outfit.
 
 In the *Boats* panel each boat can be dressed up, and keeps its own look:
 - **Colours:** hull, trim and seats.
@@ -189,8 +193,10 @@ In the *Boats* panel each boat can be dressed up, and keeps its own look:
   carry it (the gondola and the submarines).
 
 Much of it is free. Whatever carries a price (€300 to €5,000) is bought once, with the money in your purse, and is then
-yours on every boat. Click it first to try it on: the model wears it, and a bar asks whether to **Buy** it or **Take it
-off**. It's all for looks: nothing here makes a boat faster. In a shared world the others see it too.
+yours on every boat. Click things to try them on together: a hat, clothes and an extra, along with paint or boat extras.
+Choosing another of the same part replaces only that part. **Buy all** pays the displayed total; **Take it off** clears
+the unpaid choices. Closing the menu or switching boats also clears them. Free and owned choices are worn immediately.
+It's all for looks: nothing here makes a boat faster. In a shared world the others see your bought and worn look too.
 
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
 lion standard flag at 9, the lion lantern at 13 (on the stern, lit after dark; not on the fliers or the submarines), and gold leaf, the winged

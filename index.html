@@ -429,13 +429,23 @@
     <div id="boats-menu" class="overlay menu-panel hidden">
       <div class="panel">
         <h2>Boats</h2>
+        <div class="boat-tabs" role="tablist" aria-label="Boat customisation">
+          <button id="tab-boats" role="tab" data-boat-tab="boats" aria-controls="boat-tab-boats" aria-selected="true">Boats</button>
+          <button id="tab-paint" role="tab" data-boat-tab="paint" aria-controls="boat-tab-paint" aria-selected="false" tabindex="-1">Paint</button>
+          <button id="tab-extras" role="tab" data-boat-tab="extras" aria-controls="boat-tab-extras" aria-selected="false" tabindex="-1">Extras</button>
+          <button id="tab-skipper" role="tab" data-boat-tab="skipper" aria-controls="boat-tab-skipper" aria-selected="false" tabindex="-1">Skipper</button>
+        </div>
+        <div class="boat-tab-body">
+        <section id="boat-tab-boats" role="tabpanel" aria-labelledby="tab-boats">
+        <div id="boat-groups" aria-label="Boat groups"></div>
         <div class="row">
           
           <div class="seg boats" id="m-boat"></div>
         </div>
         <div class="row hint" id="m-boat-blurb"></div>
         <div class="boat-card" id="m-boat-card"></div>
-        <h3>Skipper</h3>
+        </section>
+        <section id="boat-tab-skipper" role="tabpanel" aria-labelledby="tab-skipper" hidden>
         <div id="skipper">
           <div class="paint-row"><label>Skipper</label><div class="seg" data-part="who"></div></div>
           <div class="paint-row"><label>Colour</label><div class="swatches" data-part="shirt"></div></div>
@@ -444,28 +454,34 @@
           <div class="paint-row"><label>Extra</label><div class="seg" data-part="face"></div></div>
           <div class="row hint">Whoever drives your boats (the gondola keeps its gondolier).</div>
         </div>
-        <h3><svg class="ic"><use href="#i-brush"/></svg> Boat shop</h3>
+        </section>
         <div id="paint-shop">
+        <section id="boat-tab-paint" role="tabpanel" aria-labelledby="tab-paint" hidden>
           <div class="paint-row"><label>Hull</label><div class="swatches" data-part="hull"></div></div>
           <div class="paint-row"><label>Trim</label><div class="swatches" data-part="trim"></div></div>
           <div class="paint-row"><label>Seats</label><div class="swatches" data-part="uph"></div></div>
           <div class="paint-row"><label>Finish</label><div class="seg" data-part="finish"></div></div>
-          <div class="paint-row" id="shop-awning"><label>Awning</label><div class="seg" data-part="awning"></div></div>
-          <div class="paint-row" id="shop-lamp"><label>Lantern</label><div class="seg" data-part="lamp"></div></div>
-          <div class="paint-row"><label>Flag</label><div class="seg" data-part="flag"></div></div>
           <div class="paint-row"><label for="paint-name">Name</label><input id="paint-name" type="text" maxlength="18" spellcheck="false" autocomplete="off" placeholder="painted on the stern or the sides" /><button id="paint-name-all" class="small" data-tip="Paint this name on every boat">Apply to all</button></div>
           <div class="paint-row"><label>Lettering</label><div class="swatches" data-part="letters"></div><div class="seg" data-part="font"></div></div>
           <div class="row hint" id="paint-note"></div>
-        </div>
+        </section>
+        <section id="boat-tab-extras" role="tabpanel" aria-labelledby="tab-extras" hidden>
+          <div class="paint-row" id="shop-awning"><label>Awning</label><div class="seg" data-part="awning"></div></div>
+          <div class="paint-row" id="shop-lamp"><label>Lantern</label><div class="seg" data-part="lamp"></div></div>
+          <div class="paint-row"><label>Flag</label><div class="seg" data-part="flag"></div></div>
         <div class="paint-row"><label>Figurehead</label><div class="seg" id="paint-figure-seg"><button data-v="off">Off</button><button data-v="bronze">Bronze</button><button data-v="silver">Silver</button><button data-v="gold">Gold</button></div><span class="hint" id="paint-figure-note"></span></div>
         <div class="paint-row"><label>Lion lantern</label><div class="seg" id="paint-lantern-seg"><button data-v="off">Off</button><button data-v="on">On</button></div><span class="hint" id="paint-lantern-note"></span></div>
         <div class="row hint" id="paint-unlocks"></div>
-        <div id="shop-bar" class="hidden"><span id="shop-what"></span><button id="shop-buy" class="primary">Buy</button><button id="shop-no">Take it off</button></div>
+        </section>
+        </div>
+        </div>
+        <div id="shop-bar" class="hidden"><span id="shop-what" aria-live="polite"></span><button id="shop-buy" class="primary">Buy all</button><button id="shop-no">Take it off</button></div>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>
       <!-- your boat as it looks now, beside the panel (on a phone or a narrow window: at the top of it) -->
       <div id="boat-preview" class="hidden">
         <div class="bp-view"></div>
+        <div class="bp-caption"><strong id="bp-name"></strong><span id="bp-price"></span></div>
         <input id="bp-turn" type="range" min="0" max="360" step="1" aria-label="Turn the boat round" data-tip="Turn the boat round" />
       </div>
     </div>

@@ -42,6 +42,40 @@ const won = (page, id) => page.ev(`!!${G}.achievements.got['${id}']`);
 const keys = (page, k) => page.ev(`(() => { const o = ${G}.attractions.on; window.__keys = ${j({ up: 0, side: 0, shift: false, ...k })}; if (o && !o.__held) { o.__held = 1; const u = o.update.bind(o); o.update = (dt) => u(dt, window.__keys); } return 1; })()`);
 
 export const CHECKS = [
+  ['automatic touchdown completes without a crash on carriers and fortress runways', async (page) => {
+    await reset(page);
+    await home(page);
+    await teleport(page, 'seaFortress');
+    const results = await page.ev(`(() => {
+      const g = ${G}, results = [];
+      const runway = g.fortress.runwayNear(g.player.x, g.player.z, 6000);
+      for (const hz of [30, 60, 120, 144]) for (const kind of ['carrier', 'runway']) for (const type of ['jet', 'rocket']) {
+        const dt = 1 / hz;
+        g.setBoat(type);
+        if (kind === 'carrier') g.carrierDeck._put(...g.carrierDeck._spotNear(runway.x, runway.z, 0));
+        const B = kind === 'carrier' ? g.carrierDeck.base : runway, T = B.touch(), p = g.player, S = g.abilities.special;
+        p.place(T.x - Math.sin(T.h) * 1500, T.z - Math.cos(T.h) * 1500, T.h);
+        S.alt = p.lift = 160; p.vx = Math.sin(T.h) * 140; p.vz = Math.cos(T.h) * 140;
+        g.world.buildAllNow(B.x, B.z);
+        const C = S.home, crash = C.crash;
+        let failure = null;
+        C.crash = (p, msg) => { failure = { msg, left: S.toGo, alt: S.alt, deck: B.deckY, phase: S.phase }; };
+        try {
+          S.landHome(B);
+          let acc = 0;
+          for (let n = 0; n < hz * 120 && !failure && S.phase !== 'wire'; n++) {
+            acc += dt;
+            while (acc >= 1 / 60) { acc -= 1 / 60; p.step(1 / 60, g.abilities.preStep(1 / 60, p, { throttle: 0, steer: 0, boost: false })); }
+            S.update(dt, p);
+          }
+          results.push({ hz, kind, type, phase: S.phase, failure });
+        } finally { C.crash = crash; }
+      }
+      g.setBoat('dinghy');
+      return results;
+    })()`);
+    ok(results.every((r) => !r.failure && r.phase === 'wire'), `touchdown failed: ${j(results)}`);
+  }],
   ['the game starts', async (page) => {
     ok(await page.ev(`!!(${G} && ${G}.started)`), 'not started');
     const cells = await page.ev(`${G}.world.cells.size`);
@@ -99,6 +133,51 @@ export const CHECKS = [
       ok(s.type === t, `asked for ${t}, got ${s.type}`);
     }
     await reset(page);
+  }],
+
+  ['the boat shop tabs: a whole outfit tried on, bought together, or taken off; cards and a standing skipper', async (page) => {
+    await reset(page);
+    const out = await page.ev(`(async () => {
+      const g = ${G}, { settings, saveSettings } = await import('/src/core/settings.js'), { BOAT_ORDER, BIG_SHIPS } = await import('/src/boats/playerBoats.js');
+      const keep = { paint: settings.paint, skipper: settings.skipper, bought: settings.bought, skipBoats: settings.skipBoats }, purse = g.jobs.earned, out = {};
+      const wait = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const pick = async (part, value) => { document.querySelector('[data-part="' + part + '"] [data-v="' + value + '"]').click(); await wait(); };
+      const tab = async (name) => { document.querySelector('[data-boat-tab="' + name + '"]').click(); await wait(); };
+      try {
+        Object.assign(settings, { paint: {}, skipper: null, bought: {} }); g._repaint(); g.jobs.earned = 2000;
+        g.ui.openMenu('boats-menu'); await tab('boats');
+        out.cards = [...document.querySelectorAll('#m-boat button[data-v]')].map((b) => ({ type: b.dataset.v, loaded: b.querySelector('img').naturalWidth > 0 }));
+        out.types = [...BOAT_ORDER, ...BIG_SHIPS];
+        document.querySelector('[data-group="2"]').click(); document.querySelector('#m-boat .bg-rot[data-g="2"]').click();
+        out.groupKept = document.querySelector('[data-group="2"]').getAttribute('aria-pressed') === 'true';
+        await tab('skipper');
+        out.standing = g.boatPreview.boat.type === 'skipper';
+        const before = JSON.stringify(settings.skipper);
+        await pick('hat', 'captain'); await pick('top', 'jacket'); await pick('face', 'shades');
+        out.tried = { count: g.ui.trying.length, unchanged: JSON.stringify(settings.skipper) === before, look: JSON.parse(g.boatPreview.key)[3], price: document.getElementById('shop-what').textContent, disabled: document.getElementById('shop-buy').disabled };
+        document.getElementById('shop-buy').click(); out.noPartial = g.jobs.earned === 2000 && Object.keys(settings.bought).length === 0;
+        await pick('hat', 'straw'); out.replaced = g.ui.trying.length === 3 && g.ui.trying.find((it) => it.part === 'hat').v === 'straw';
+        await pick('shirt', '#8e1f24'); out.freeKept = g.ui.trying.length === 3;
+        await tab('extras'); await pick('awning', 'red'); await tab('skipper');
+        g.jobs.earned = 4000; g.ui.renderShop('dinghy', g.lions.count); document.getElementById('shop-buy').click(); await wait();
+        out.bought = { money: g.jobs.earned, skipper: settings.skipper, awning: settings.paint.dinghy.awning, clear: !g.ui.trying, owned: Object.keys(settings.bought).length };
+        await pick('hat', 'tricorn'); await pick('face', 'scarf'); document.getElementById('shop-no').click(); await wait();
+        out.removed = !g.ui.trying && settings.skipper.hat === 'straw' && JSON.parse(g.boatPreview.key)[3].hat === 'straw';
+        await pick('hat', 'tricorn'); g.setBoat('skiff'); out.switched = !g.ui.trying && settings.skipper.hat === 'straw';
+        await tab('paint'); out.oneTab = document.querySelectorAll('#boats-menu [role=tabpanel]:not([hidden])').length === 1;
+        g.setBoat('minisub'); await tab('skipper'); g.jobs.earned = 2000; await pick('hat', 'tricorn');
+        const ability = g.abilities.special; document.getElementById('shop-buy').click();
+        out.keptAbility = ability === g.abilities.special;
+        g.setBoat('barge'); await tab('extras');
+        out.earnedClickable = getComputedStyle(document.querySelector('#paint-figure-seg button')).pointerEvents !== 'none' && getComputedStyle(document.querySelector('#paint-lantern-seg button')).pointerEvents !== 'none';
+      } finally { Object.assign(settings, keep); g.jobs.earned = purse; g.ui.closeMenu(); g.ui._boatTab('boats'); g.setBoat('dinghy'); g._repaint(); saveSettings(); }
+      return out;
+    })()`);
+    ok(j(out.cards.map((b) => b.type)) === j(out.types) && out.cards.every((b) => b.loaded), `the public fleet's cards should all load: ${j(out.cards)}`);
+    ok(out.standing && out.oneTab && out.groupKept && out.earnedClickable, `tabs, group, earned extras or standing skipper missing: ${j(out)}`);
+    ok(out.tried.count === 3 && out.tried.unchanged && out.tried.look.hat === 'captain' && out.tried.look.top === 'jacket' && out.tried.look.face === 'shades' && /€2,600/.test(out.tried.price) && out.tried.disabled && out.noPartial, `outfit preview or affordability failed: ${j(out)}`);
+    ok(out.replaced && out.freeKept && out.bought.money === 900 && out.bought.awning === 'red' && out.bought.skipper.hat === 'straw' && out.bought.skipper.top === 'jacket' && out.bought.skipper.face === 'shades' && out.bought.owned === 4 && out.bought.clear, `Buy all should apply the whole look once: ${j(out)}`);
+    ok(out.removed && out.switched && out.keptAbility, `unpaid choices should be cleared; buying clothes should keep the boat's ability: ${j(out)}`);
   }],
 
   ['the boat shop: tried on before it’s paid for, dear things stay out of reach, bought once for every boat, worn and kept', async (page) => {

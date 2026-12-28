@@ -82,12 +82,14 @@ export function wear(type, part, v) {
   else if (SKIPPER.includes(part)) settings.skipper = { ...settings.skipper, [part]: v };
   else settings.paint = { ...settings.paint, [type]: { ...settings.paint?.[type], [part]: v } };
 }
-/** do fn with a thing tried on, and take it off again ({ type, part, v }, or null: nothing) */
-export function tryingOn(it, fn) {
-  if (!it) return fn();
+/** Preview a list of { type, part, v } together without saving or changing the boat being driven. */
+export function tryingOn(items, fn) {
+  if (!items?.length) return fn();
   const { paint, skipper } = settings;
-  wear(it.type, it.part, it.v);
-  try { return fn(); } finally { Object.assign(settings, { paint, skipper }); }
+  try {
+    for (const it of items) wear(it.type, it.part, it.v);
+    return fn();
+  } finally { Object.assign(settings, { paint, skipper }); }
 }
 
 // ---- the hull's finish ----

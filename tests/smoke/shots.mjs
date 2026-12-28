@@ -16,10 +16,11 @@ import { startBrowser, sleep, boot, toOpenWater, aim } from './browser.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = join(ROOT, 'tests/smoke/out/shots');
-const FLAGS = ['--gallery', '--place', '--thumb'];
+const FLAGS = ['--gallery', '--place', '--thumb', '--cards', 'cards', '--menu'];
+const cards = process.argv.includes('--cards') || process.argv.includes('cards'), menu = process.argv.includes('--menu');
 const gallery = process.argv.includes('--gallery'), places = process.argv.includes('--place'), thumb = process.argv.includes('--thumb');
 const boats = process.argv.slice(2).filter((a) => !FLAGS.includes(a));
-if (!boats.length) { console.log('usage: npm run shots -- [--gallery] <boat> [more boats]   (e.g. minisub tourist military)\n       npm run shots -- --place [--thumb] <kind> [more kinds]   (e.g. deepTrench ruins)'); process.exit(2); }
+if (!boats.length && !cards && !menu) { console.log('usage: npm run shots -- [--gallery] <boat> [more boats]   (e.g. minisub tourist military)\n       npm run shots -- --place [--thumb] <kind> [more kinds]   (e.g. deepTrench ruins)\n       npm run shots -- cards | --menu'); process.exit(2); }
 const DOCS = join(ROOT, 'docs/_static/shots');
 
 mkdirSync(OUT, { recursive: true });
@@ -28,6 +29,42 @@ let code = 0;
 try {
   const { page, base } = s, G = 'window.__game';
   await boot(page, base, undefined, thumb ? 'thumbs&' : '');
+  if (cards) {
+    const types = await page.ev(`import('/src/boats/playerBoats.js').then((m) => [...m.BOAT_ORDER, ...m.BIG_SHIPS])`);
+    for (const dir of ['public/boats', 'docs/_static/boats']) mkdirSync(join(ROOT, dir), { recursive: true });
+    await page.ev(`${G}.ui.openMenu('boats-menu')`);
+    await sleep(300);
+    for (const type of types) {
+      const url = await page.ev(`(async () => {
+        const { settings } = await import('/src/core/settings.js'), was = { paint: settings.paint, skipper: settings.skipper, figurehead: settings.figurehead, lionLantern: settings.lionLantern };
+        try {
+          Object.assign(settings, { paint: {}, skipper: null, figurehead: false, lionLantern: false });
+          const P = ${G}.boatPreview;
+          P.slider.value = 315; P.update('${type}');
+          P._w = 480; P._h = 300; P.renderer.setPixelRatio(1); P.renderer.setSize(480, 300, false); P._frame();
+          return P.renderer.domElement.toDataURL('image/webp', 0.86);
+        } finally { Object.assign(settings, was); }
+      })()`);
+      for (const dir of ['public/boats', 'docs/_static/boats']) writeFileSync(join(ROOT, dir, `${type}.webp`), Buffer.from(url.split(',')[1], 'base64'));
+      console.log(`  boat card: ${type}`);
+    }
+    await page.ev(`${G}.ui.closeMenu()`);
+  }
+  if (menu) {
+    if (cards) { await page.reload(); await boot(page, base); }
+    await page.ev(`${G}.ui.openMenu('boats-menu')`);
+    for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
+      await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 900 });
+      await page.ev(`document.body.classList.toggle('touch', ${width < 900})`);
+      for (const tab of ['boats', 'paint', 'extras', 'skipper']) {
+        await page.ev(`${G}.ui._boatTab('${tab}')`);
+        await sleep(400);
+        const f = join(OUT, `menu-${width}-${tab}.png`);
+        writeFileSync(f, await page.screenshot()); console.log(`  ${f}`);
+      }
+    }
+    await page.ev(`${G}.ui.closeMenu()`);
+  }
   if (places) {
     for (const kind of boats) code = (await shootPlace(page, G, kind)) || code;
     if (page.errors.length) { console.log(`  ✖ errors in the page:\n    ${page.errors.join('\n    ')}`); code = 1; }

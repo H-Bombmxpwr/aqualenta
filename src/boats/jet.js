@@ -453,7 +453,6 @@ export class Jet {
     this.way = this.in.way;
     this.flown = 0;
     this.toGo = this.way.L;
-    this.aim = null;
     this.top = this.alt; // (it stays as high as it was until it's time to come down)
   }
   // (its helm with the throttle closed: open, it turns a little harder yet)
@@ -552,7 +551,7 @@ export class Jet {
     const ground = landing ? Math.max(...[0, 30, 60, 100, 140, 200, 260].map((d) => under(d * la))) : this.hold.look(dt, under, v);
     let target = Math.max(CRUISE, ground + 60);
     this.msg2 = null;
-    if (this.phase === 'land') target = (this.way ? this._flyIn(p) : this._guide(p, ground)) ?? target;
+    if (this.phase === 'land') target = (this.way ? this._flyIn(p, dt) : this._guide(p, ground)) ?? target;
     if (this.phase === 'wire') return; // (down)
     // into a tower, a palazzo, a mountainside, a ship or a carrier? (not while it climbs away off a runway, its
     // wheels still in the ray's way)
@@ -566,8 +565,9 @@ export class Jet {
     const was = this.alt;
     if (this.phase === 'land' && this.way) {
       // down the planned way: at the rate it falls away, and back on to it if off it; eased from one rate to the next
-      const falls = Math.max(-25, Math.min(10, (target - (this.aim ?? target)) / Math.max(1e-4, dt)));
-      this.aim = target;
+      // The horizontal pose advances at 60 Hz, not once per display frame. Differencing its target height
+      // made a 120 Hz screen alternate between zero and double descent, sinking below the deck.
+      const falls = this.glideRate;
       const want = Math.max(-25, Math.min(30, falls + (target - this.alt) * 1.2));
       this.climb += Math.max(-PUSH * dt, Math.min(PUSH * dt, want - this.climb));
       this.alt += this.climb * dt;
@@ -684,8 +684,9 @@ export class Jet {
   }
 
   /** an automatic landing, along its planned way in (pre moves it): the countdown on the panel, and the height to hold */
-  _flyIn(p) {
+  _flyIn(p, dt) {
     const B = this.dest, W = this.way, left = this.toGo;
+    this.glideRate = 0;
     if (left <= 0) {
       if (this.alt < B.deckY + 6) return this._down(p, this.in.end.h);
       this.g.ui.toast('Too high: going round', 2600); // (something under the way in held it up)
@@ -700,7 +701,10 @@ export class Jet {
     for (let d = 0; d <= Math.min(left, p.forwardSpeed * 8); d += 80) { const q = W.at(this.flown + d); ground = Math.max(ground, terrainAt(q.x, q.z)); }
     // down from cruising height once there's just the time for it, and gently on to the deck
     const glide = Math.min(Math.max(CRUISE, this.top), B.deckY + heightAt(t));
-    return Math.max(glide, ground > 0.5 ? ground + 40 : 0, this._overRoofs(left));
+    const target = Math.max(glide, ground > 0.5 ? ground + 40 : 0, this._overRoofs(left));
+    const next = Math.min(Math.max(CRUISE, this.top), B.deckY + heightAt(Math.max(0, t - dt)));
+    this.glideRate = target > glide ? 0 : Math.max(-25, Math.min(10, (next - glide) / Math.max(1e-4, dt)));
+    return target;
   }
 
   /** the height that clears the city's roofs where it's low enough to meet one (not on a runway's own straight): a carrier can be left close off a quay with a
