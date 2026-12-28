@@ -12,7 +12,8 @@ Open the **Worlds** panel (the two little sails in the top bar).
 - **Who's here** lists the others in your world. **Teleport · €150** jumps you to them (just astern, on water
   with room for your boat), for the same fee as any teleport; it's greyed out if you can't afford it, and not
   allowed mid-race. **Mute** hides their chat; the world's opener can also **Remove** someone.
-- **Copy invite link** copies a link to your world. Whoever opens it lands straight in it with you.
+- **Copy invite link** copies a link to your world. Whoever opens it starts right beside you (their first voyage waits until
+  they next sail alone).
 - **Open worlds** lists the worlds people have opened: who opened it, how many are there, where they are, and
   the weather and time there. **Join** takes you there (the page reloads into that world).
 - **Your name** is what floats over your boat and shows by your chat lines (the same name as on the daily

@@ -1,5 +1,5 @@
-// First-run hints: one untried shortcut at a time in the prompt pill, until the
-// player has used each of them. Progress is remembered between visits.
+// First-run hints in the prompt pill: what a new thing is for, the first time you come near it, and one untried shortcut
+// at a time until the player has used each of them. Progress is remembered between visits.
 import { IS_TOUCH } from '../core/settings.js';
 
 const KEY = 'acqua-lenta-hints-v1';
@@ -28,6 +28,17 @@ const HINTS = IS_TOUCH
     { id: 'menu', text: `${k('Esc')}menu: teleports, seeds, settings`, action: 'menu' },
   ];
 
+// and what a thing on the maps is for, said once, the first time you come near one (by its marker's kind)
+const MET = {
+  bottle: 'A bottle adrift: sail over it to read the note inside',
+  view: 'The ring on the water is a view: stop in it for a postcard',
+  dock: 'Crates waiting: stop at the dock to deliver them for money',
+  play: 'The gold ring: stop in it to play what this place is known for',
+  'town-board': 'A job board: stop beside it for the town’s own work',
+  fire: 'A house on fire: the fireboat’s water cannon puts it out',
+};
+const MET_R = 90; // m
+
 const SHOW = 7; // seconds a hint stays up
 const GAP = 9; // quiet seconds between hints
 
@@ -40,19 +51,27 @@ export class Hints {
   }
 
   done(id) {
-    if (this.seen.has(id) || !HINTS.some((h) => h.id === id)) return;
+    if (this.seen.has(id) || !(id in MET || HINTS.some((h) => h.id === id))) return;
     this.seen.add(id);
     try { localStorage.setItem(KEY, JSON.stringify([...this.seen])); } catch { /* private mode */ }
     if (this.cur && this.cur.id === id) { this.cur = null; this.t = 0; }
   }
 
-  /** the hint to show now, or null */
-  update(dt) {
+  /** the hint to show now, or null. markers(): what's on the maps; at: the boat */
+  update(dt, markers, at) {
     this.t += dt;
     if (this.cur) {
       if (this.t < SHOW) return this.cur;
+      if (this.cur.id in MET) this.done(this.cur.id);
       this.cur = null;
       this.t = 0;
+    }
+    if (this.t < 2) return null;
+    // (looked for once a second: the list of markers is made up afresh each time)
+    if ((this.metT = (this.metT || 0) - dt) <= 0 && this.seen.size < HINTS.length + Object.keys(MET).length) {
+      this.metT = 1;
+      const m = markers().find((q) => MET[q.kind] && !this.seen.has(q.kind) && Math.hypot(q.x - at.x, q.z - at.z) < MET_R);
+      if (m) { this.t = 0; return (this.cur = { id: m.kind, text: MET[m.kind] }); }
     }
     if (this.t < GAP) return null;
     const left = HINTS.filter((h) => !this.seen.has(h.id));

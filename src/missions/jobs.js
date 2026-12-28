@@ -342,6 +342,7 @@ export class Jobs {
    * while the player is out of sight of it (nobody vanishes or appears in view).
    */
   _occupied(id, d) {
+    if (this.everyStand) return true; // (the first voyage's looking for one: ui/tutorial.js)
     let o = this.occ.get(id);
     if (!o) {
       if (this.occ.size > 600) this.occ.clear();

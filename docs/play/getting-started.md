@@ -5,20 +5,16 @@
 ## Playing in the browser
 
 Acqua Lenta runs in any recent desktop or mobile browser with WebGL 2: Chrome, Edge, Firefox or Safari. There's
-nothing to install. On the title screen press **Start** (or any key). Your boat is waiting in a canal near the
-middle of the city, close to the world's **0, 0**: every voyage starts there.
+nothing to install. On the title screen press **Cast off** (or any key). Every voyage starts at the **Lion Quay**, a
+horseshoe of white stone standing in open water just off the city, close to the world's **0, 0**. It has a plinth for
+each of the seventeen [bronze lions](activities.md): find them, and bring them back here.
 
-On the first visit you're offered a **guided first voyage** in a practice world (always the same one, with
-the city, open water, a grand canal and a town close by). It has fourteen short steps: driving, a taxi fare, a
-postcard, fishing, switching boats ({kbd}`V`) and a boat's trick ({kbd}`E`), the big map with a pin and
-the autopilot, a lion clue, flying, an air job, a town's job board and the Worlds panel for
-[sailing with friends](multiplayer.md). An arrow points to each target, and some
-steps have a *take me there* button. Any step can be skipped.
-
-Money and trophies you earn on the voyage come with you; lions found there don't count, as your collection
-starts in your own world. When the voyage ends, or you end it, you sail on in your own first world. *Skip to
-my world* on the welcome card goes straight there. Closing the game mid-voyage picks it up at the same step
-next time. *Settings → Replay the tour* runs it again.
+The **Next line** at the top of the screen always says what to do next, with an arrow and the distance once there's
+somewhere to go. On your first visit it takes you on a **first voyage** of five steps, in your own world: drive out to
+the city, pick up a passenger, take them where they're going, find the lion they tell you about, and bring it home to
+the quay. Closing the game picks it up at the same step next time. The line's ✕ puts it away, voyage and all;
+*Settings → “Next” line* brings it back, and *Settings → First voyage* plays the voyage again. Everything else is
+explained in a line at the bottom of the screen the first time you come near it.
 
 :::{tip}
 The game saves your settings, best times, trophies, postcards and catch log in the browser

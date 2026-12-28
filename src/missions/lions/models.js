@@ -115,7 +115,7 @@ export function lionGeos() {
   const beam = new THREE.CylinderGeometry(1.4, 2.2, 90, 12, 1, true);
   beam.translate(0, 45, 0);
   return {
-    bronze: made(modelLion), silver: made(modelLion, 'silver'), gold: made(modelLion, true),
+    bronze: made(modelLion), silver: made(modelLion, 'silver'), gold: made(modelLion, true), statue: made(modelLion, false, false), // (home, on its plinth: quay.js)
     column: made(modelColumn, COLUMN_H), boat: made(modelLionBoat), raft: made(modelLionRaft), pedestal: made(modelPedestal), beam,
   };
 }

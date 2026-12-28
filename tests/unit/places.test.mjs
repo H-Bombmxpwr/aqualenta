@@ -46,6 +46,7 @@ const print = (v) => createHash('sha1').update(JSON.stringify(v, round)).digest(
 function lionsOf(start) {
   const L = Object.create(Lions.prototype), mat = new THREE.SpriteMaterial();
   Object.assign(L, { list: [], geos: {}, group: new THREE.Group(), data: { core: [], gold: {}, charts: {}, bought: {} }, glintMat: mat, haloMat: mat, silverHaloMat: mat, warned: new Set() });
+  L.quay = { setup() {} }; // (the Lion Quay is a scene's; its place: nextLine.test.mjs)
   L.setup(start.x, start.z);
   return L.list.map((l) => [l.id, l.x, l.z, l.y ?? 0]);
 }

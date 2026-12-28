@@ -26,8 +26,8 @@ npm run perf      # what a frame costs at six places: triangles, draw calls, mil
   not a cruise ship, the underwater view and the military sub, its chase camera following it down and its sonar ping), crashing into a ship, the big-ship picker, the aircraft carrier (the fighter off the catapult, its roar, about 400 kn, the afterburner, an automatic landing on the wire, a crash back aboard, its cameras), the sea fortress and its rocket plane, the ore dock, the thing to do at each famous place (played by a bot, its trophy won), the 5 km map, a map pin with
   the autopilot following it (in the city and on open water), an air job (a ring race), a town job (the
   market, shut and then open), multiplayer (a scripted second player on a WebSocket: joining, its sky, its
-  boat drawn alongside, a bump, chat both ways, what its E shows and the police after it, your siren and horn, the paid jump to it, leaving) and the guided voyage (last, as it reloads the page into the practice world and
-  back). Any uncaught
+  boat drawn alongside, a bump, chat both ways, what its E shows and the police after it, your siren and horn, the paid jump to it, leaving) and the first voyage, from the Lion Quay and
+  back with a lion. Any uncaught
   error or `console.error`, while the game starts or during a check, fails it. A failed check saves a
   screenshot to `tests/smoke/out/`. A check that leaves the menu, the big map, the big-ship card or photo mode
   open fails too, and the runner shuts it so the next check starts clean. Both servers are always shut down, on success, failure or Ctrl-C.

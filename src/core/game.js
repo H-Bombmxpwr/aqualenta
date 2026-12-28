@@ -389,14 +389,12 @@ export class Game {
     box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
     box.addEventListener('keyup', (e) => e.stopPropagation());
     document.getElementById('lead-tp').addEventListener('click', () => {
-      const t = this.marketLead || this.lions.lead;
-      if (t) this.teleportNear(t.x, t.z, TELEPORT_FEE);
+      if (this.next?.at) this.teleportNear(this.next.at.x, this.next.at.z, TELEPORT_FEE);
     });
-    document.getElementById('lead-x').addEventListener('click', () => { if (this.marketLead) this.marketLead = null; else this.lions.stopFollowing(); this.ui.toast('Arrow put away. The logbook brings it back'); });
+    document.getElementById('lead-x').addEventListener('click', () => this._hideNext());
     this.guide = new Guide(); // the way along the canals to a fare, a delivery or the next gate (minimap)
     this.lions = new Lions(this.scene, this.boatMat, {
       ui: this.ui, audio: this.audio, jobs: { earn: (e) => this.jobs.earn(e) },
-      practice: () => !!(this.tutorial && this.tutorial.inTourWorld),
       onTaken: (id) => this.mp.lion(id), // (friends beside you get it too)
       // the finale: fireworks over you, every bell in the city, and the figurehead goes on
       onAll: () => {
@@ -497,7 +495,7 @@ export class Game {
       busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || this.deliveries?.job || this.airJobs.job || (this.fires.fire && !this.fires.fire.out)),
     });
     // clues to the lion you're after: from passengers, dock hands and bottles (and the radio, above)
-    this.jobs.onFare = () => this._lionClue('Your passenger, leaving', CLUE_ODDS);
+    this.jobs.onFare = () => this._lionClue('Your passenger, leaving', this.tutorial.active ? 1 : CLUE_ODDS); // (the first voyage's always knows)
     this.jobs.onBottle = (b) => hash(b.x | 0, b.z | 0, 9130) < CLUE_ODDS && this._lionClue('A note in the bottle', 1);
     this.radio.setOn(settings.radio !== false);
     this.festival.h.onTonight = () => this.radio.festaTonight();
@@ -583,15 +581,20 @@ export class Game {
       const lost = this._figureheadEarned();
       if (lost) { this._repaint(); this.ui.toast(`🦁 Off the bow: ${lost}: your lions don’t earn it${/silver/.test(lost) ? ` (it takes ${SILVER_FIGURE} worlds’ silver lions)` : ''}`, 6000); }
     }
-    this.player.place(s.x, s.z, s.heading);
+    // (behind the title the boat cruises the canals; you start at the Lion Quay)
+    this._setDown((this.started && this.lions.quay.berth(this.player.spec.length)) || s);
+    this.autopilot.enable(this.player);
+    this.distance = 0;
+  }
+
+  _setDown({ x, z, heading }) {
+    this.player.place(x, z, heading);
     this.player.updateVisual(0);
     this.player.root.updateMatrixWorld(true);
     this.wake.clear();
     this.spray.clear();
-    this.world.buildAllNow(s.x, s.z);
-    this.autopilot.enable(this.player);
+    this.world.buildAllNow(x, z);
     this.rig.snap(this.player);
-    this.distance = 0;
   }
 
   regenerate(seed) {
@@ -723,7 +726,7 @@ export class Game {
   start() {
     if (this.started) return;
     this.started = true;
-    if (new URLSearchParams(location.search).has('mp')) this.mp.open(); // (an invite link, or a world joined from the lobby)
+    if (new URLSearchParams(location.search).has('mp')) { this.mp.arriving = true; this.mp.open(); } // (an invite link, or a world joined from the lobby)
     this.audio.titleQuiet = false;
     this.audio.start();
     this._musicStyle();
@@ -735,7 +738,8 @@ export class Game {
     this.autopilot.disable();
     this.ui.setAutopilot(false);
     this.input.activity();
-    this.autopilot.disable();
+    const berth = this.lions.quay.berth(this.player.spec.length);
+    if (berth) { this._setDown(berth); this.distance = 0; }
     // opened from a challenge link: the same course, the same boat, their ghost
     this._fpsGrace = 8;
     // opened from a daily result link: that day's challenge, with their times to beat
@@ -745,7 +749,7 @@ export class Game {
       this.daily.friend = { key: dq, ...decodeBeat(qs.get('beat')) };
       this._dailyKey = dq;
       setTimeout(() => this.ui.openMenu('daily-menu'), 300);
-    } else if (!qs.has('ghost')) setTimeout(() => this.tutorial.boot(), 1500);
+    }
     const code = new URLSearchParams(location.search).get('ghost');
     const run = code && decodeChallenge(code);
     if (run) {
@@ -1002,24 +1006,6 @@ export class Game {
     if (!c) return false;
     this.ui.toast(`${who}: “${c.text}” It’s circled on your map`, 9000);
     return true;
-  }
-
-  /** the arrow up top to the lion you're after, once you have a clue or a chart to it (and its route, for a chart) */
-  _updateLead() {
-    const M = this.marketLead, p = this.player;
-    if (M && p.type !== 'market') this.marketLead = null;
-    else if (M) {
-      const dx = M.x - p.x, dz = M.z - p.z, d = Math.hypot(dx, dz);
-      // there: the route ends (the prompt over the helm takes over: the E to sell)
-      if (d < 16) this.marketLead = null;
-      else return this.ui.leadUpdate({ at: [M.x, M.z], title: M.label, dist: d, bearing: Math.atan2(dx, dz) - p.heading, sub: 'Follow the gold line, then E to sell' });
-    }
-    const n = this.lions.nav(this.player.x, this.player.z, this.player.heading);
-    this.ui.leadUpdate(n && {
-      title: n.label, at: [n.x, n.z], // (an area: its circle's centre, not the lion)
-      dist: n.dist, bearing: n.bearing,
-      sub: n.pin ? 'Follow the gold line' : n.inside ? 'You’re in the circle: look for the column of light' : 'Head for the circle on your map',
-    });
   }
 
   /** the lion badge by the minimap (your collection, and this world's silver lion), and your purse */
@@ -1573,11 +1559,11 @@ export class Game {
         this.salvage.update(dt, this.player);
       }
       if (this.started) {
-        this.lions.update(dt, this.player);
+        this.lions.update(dt, this.player, this.mp.hostLions);
         {
           // the minimap's route: to the fare's stand or the delivery, else the next trial gate
           const dest = this.jobs.markers.find((m) => m.kind === 'dest'), gate = this.trials.upcoming[0];
-          const lion = this.lions.lead, lead = this.marketLead || (lion && lion.pin ? lion : null);
+          const lead = this.next?.route ? this.next.at : null;
           const goal = this.mapPin || this.airJobs.goal || this.townJobs.goal || dest || this.abilities.lineMarker || (gate ? { x: gate.x, z: gate.z } : null) || lead;
           // (a pin you dropped is always routed to, even with the route line turned off)
           let path;
@@ -1589,7 +1575,7 @@ export class Game {
           this._pinUpdate(path);
         }
         this._updateLionBadge();
-        this._updateLead();
+        this._updateNext();
         this.quayLife.update(dt, { world: this.world, player: this.player, hour: this.clock, lv: this.weather.lv, night: this.atmosphere.night || 0 });
         this.riverWorks.update(dt, this.player);
         this._regionToast(dt);

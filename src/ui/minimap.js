@@ -712,6 +712,12 @@ export class Minimap {
         g.setLineDash([5, 4]); g.strokeStyle = m.gold ? '#e6edf7' : '#e0b45a'; g.lineWidth = 2;
         g.fillStyle = 'rgba(230, 180, 80, 0.12)';
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke(); g.setLineDash([]);
+      } else if (m.kind === 'lionQuay') {
+        // the Lion Quay: a white horseshoe on a crimson disc
+        g.fillStyle = '#8e1c22'; g.strokeStyle = '#e0b45a'; g.lineWidth = 1.4;
+        g.beginPath(); g.arc(x, y, 6.4, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.strokeStyle = '#fff6e4'; g.lineWidth = 2;
+        g.beginPath(); g.arc(x, y, 3, Math.PI * 0.8, Math.PI * 2.2); g.stroke();
       } else if (m.kind === 'lion') {
         // a chart: a gold pin with the lion's face
         g.fillStyle = m.gold ? '#e6edf7' : '#d8a23c'; g.strokeStyle = '#3a2408'; g.lineWidth = 1.5;

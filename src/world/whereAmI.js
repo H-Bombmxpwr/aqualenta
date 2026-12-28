@@ -8,12 +8,15 @@ import { regionAtPoint } from './regions/index.js';
 import { giantShoreDist, hugeNear, riverEdge, islandsNear, shoreRadius } from './islandLayout.js';
 import { districtAt } from './districts/index.js';
 import { grandPiazzaAt } from './cell/plan.js';
+import { quaySite } from '../missions/lions/quay.js';
 
 /** { label, name, district (in the city: districts/index.js) } for world point (x, z) */
 export function whereAmI(x, z) {
   const [gx, gz] = toGrid(x, z);
   const ci = Math.floor(gx / S), cj = Math.floor(gz / S);
 
+  const quay = quaySite();
+  if (quay && Math.hypot(quay.x - x, quay.z - z) < 40) return { label: 'Lion Quay', name: null };
   const reg = regionAtPoint(gx, gz);
   if (reg) return { label: reg.K.label, name: reg.name };
 

@@ -149,7 +149,7 @@ export async function boot(page, base, seed = '715b8c74', query = '') {
   await page.goto(`${base}/?autostart&${query}time=day#${seed}`);
   await page.waitFor(() => page.ev('!!(window.__game && window.__game.started)'), 60000, 'the game to start');
   await sleep(3000);
-  await page.ev(`(document.querySelectorAll('button').forEach((b) => { if (['No thanks', 'Skip to my world'].includes(b.textContent.trim())) b.click(); }), window.__game.tutorial && window.__game.tutorial.stop && window.__game.tutorial.stop(), 1)`);
+  await page.ev(`(document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'No thanks') b.click(); }), window.__game.tutorial && window.__game.tutorial.stop && window.__game.tutorial.stop(), 1)`);
 }
 
 /** move the player out to water at least minSdf m from any land (open water reads at most 60), within 2.5 km */

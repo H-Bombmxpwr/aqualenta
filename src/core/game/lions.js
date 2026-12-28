@@ -82,9 +82,9 @@ export const lionsMethods = {
     const L = this.lions;
     this.ui.renderCabinet(this.achievements.list(), {
       count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, silverKind: L.silverKind, silverHow: L.silverHow, luck: L.luckCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
-      silverKnown: L.silverKnown, silverAt: L.list.find((l) => l.gold)?.id, looking: L.looking, away: L.away, price: L.price, money: this.jobs.earned,
+      silverKnown: L.silverKnown, silverAt: L.list.find((l) => l.gold)?.id, looking: L.looking, price: L.price, money: this.jobs.earned,
     }, (id) => {
-      // another lion picked to go after (or the same one, its arrow brought back)
+      // another lion picked to go after
       if (id) {
         const l = L.pick(id);
         if (l) this.ui.toast(`Looking for: ${L.nameOf(l)}${L.lead ? '. The arrow up top points the way' : '. Ask around for a clue, or buy its chart'}`, 3500);

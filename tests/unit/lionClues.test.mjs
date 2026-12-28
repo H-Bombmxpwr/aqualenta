@@ -12,6 +12,7 @@ function lions(found, saved = {}) {
   l.seedKey = 'test';
   l.data = { core: CORE.filter((c) => found.includes(c.id)).map((c) => c.id), gold: {}, charts: { test: saved }, bought: {} };
   l._save = () => {};
+  l.quay = { markers: [] };
   l.quietUntil = 0;
   // the silver one right beside you, the bronze further and further off
   l.list = [{ id: 'silver', gold: true, x: 10, z: 0 }, ...CORE.map((c, i) => ({ id: c.id, core: i, x: 1000 + i * 100, z: 0 }))];
@@ -48,16 +49,6 @@ test('the current lion stays the same as you move, until it’s found or you pic
   assert.equal(l.told, CORE[9].id, 'friends are told');
   assert.equal(l.current.id, CORE[5].id, 'then the nearest to where you are');
   assert.equal(l.clueOk, false, 'and no clue at once');
-});
-
-test('the arrow put away comes back with a pick, and the clue is still on the maps', () => {
-  const l = lions([]);
-  l.clue(0, 0);
-  l.stopFollowing();
-  assert.equal(l.lead, null);
-  assert.equal(l.markers.length, 1);
-  l.pick(l.current.id);
-  assert.ok(l.lead);
 });
 
 test('an older save: its charts carry over, a rough one as a circle, an exact one as a pin, and come first', () => {

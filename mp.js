@@ -49,6 +49,7 @@ function cleanLook(l) {
     type: l.type, paint,
     fig: ['bronze', 'silver', 'gold'].includes(l.fig) ? l.fig : l.fig === true ? 'bronze' : false,
     lantern: l.lantern === true,
+    home: Number.isInteger(l.home) && l.home > 0 && l.home < 2 ** 20 ? l.home : 0, // (the lions on their Lion Quay, a bit each)
     skipper: l.skipper && typeof l.skipper === 'object' ? Object.fromEntries(Object.entries(l.skipper).filter(([k, v]) => /^[a-z]{1,12}$/i.test(k) && (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length < 16))).slice(0, 8)) : null,
   };
 }

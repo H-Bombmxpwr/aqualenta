@@ -1256,7 +1256,6 @@ export const CHECKS = [
     await page.ev(`(${G}.clock = 13, 1)`);
     await reset(page);
   }],
-  // (last: it reloads the page twice, into the practice world and back)
   ['multiplayer: join a world, follow its sky, see and bump another boat, chat, leave', async (page) => {
     // the other player is a script on a plain WebSocket: it opens the world first (so it sets the sky)
     await reset(page);
@@ -1271,7 +1270,7 @@ export const CHECKS = [
     try {
       await sleep(300);
       say({ t: 'sky', sky: { clock: 4.5, cycle: false, dm: 30, wx: 'fog', tide: 'auto' } });
-      say({ t: 'look', look: { type: 'gondola', paint: {}, fig: false } });
+      say({ t: 'look', look: { type: 'gondola', paint: {}, fig: false, home: 0b101 } }); // (two lions home at its Lion Quay)
       // the game joins: not without a name (the Worlds panel asks for one), then with one
       await page.ev(`(${G}.mp.setNick(''), ${G}.mp.open(), 1)`);
       await sleep(300);
@@ -1279,6 +1278,7 @@ export const CHECKS = [
       await page.ev(`(${G}.ui.closeMenu(), localStorage.removeItem('acqua-lenta-chat-hinted'), ${G}.mp.setNick('Tester'), ${G}.mp.open(), 1)`);
       await page.waitFor(() => page.ev(`${G}.mp.on`), 15000, 'the game to join the world');
       ok(!(await page.ev(`${G}.mp.isHost`)), 'the game opened the world, though the bot was there first');
+      await page.waitFor(() => page.ev(`${G}.lions.quay.statues.count === 2`), 5000, 'the opener’s lions on the Lion Quay');
       // someone to talk to: the first time, a hint says how to chat, until the chat is opened
       const hint = await page.ev(`(() => { const h = document.querySelector('#chat .ch-hint'); return h.classList.contains('hidden') ? '' : h.textContent; })()`);
       ok(/Enter to chat/.test(hint), `no "Enter to chat" hint the first time there's someone to chat with: ${j(hint)}`);
@@ -1414,6 +1414,12 @@ export const CHECKS = [
       await sleep(300);
       const tp = JSON.parse(await page.ev(`(() => { const g = ${G}, r = [...g.mp.others.values()][0]; return JSON.stringify({ d: Math.hypot(r.x - g.player.x, r.z - g.player.z), eur: g.jobs.earned }); })()`));
       ok(tp.d < 80 && tp.eur === 250, `the paid jump to the other player didn't land by them for €150: ${j(tp)}`);
+      // come by an invite link: the same jump by itself, free
+      await teleport(page, 'lake');
+      await page.ev(`(${G}.mp.arriving = true, 1)`);
+      await sleep(500);
+      const inv = JSON.parse(await page.ev(`(() => { const g = ${G}, r = g.mp.others.get(g.mp.host); return JSON.stringify({ d: Math.hypot(r.x - g.player.x, r.z - g.player.z), eur: g.jobs.earned, on: g.mp.arriving }); })()`));
+      ok(inv.d < 80 && inv.eur === 250 && !inv.on, `invited in, you should start beside the opener, free: ${j(inv)}`);
       // leave: the other boat goes, the sky is yours again
       await page.ev(`(${G}.mp.leave(), 1)`);
       await sleep(800);
@@ -2544,36 +2550,38 @@ export const CHECKS = [
     }
   }],
 
-  ['the lion you’re after: a passenger’s clue circles it, its chart pins it, the logbook picks another, the arrow put away comes back, found it’s the next one’s turn', async (page) => {
+  ['the lion you’re after: a passenger’s clue circles it, its chart pins it, the logbook picks another, the Next line goes and comes back, found it’s the next one’s turn', async (page) => {
     await reset(page);
     await home(page);
     const s = JSON.parse(await page.ev(`(async () => {
       const g = ${G}, L = g.lions, $ = (q) => document.querySelector(q), was = JSON.stringify(L.data), purse = g.jobs.earned, rnd = Math.random, out = {};
-      const wait = () => new Promise((r) => setTimeout(r, 300)).then(() => g._updateLead()); // (the game waits while a panel's open)
-      const arrow = () => ($('#lead').classList.contains('hidden') ? null : $('#lead-title').textContent), kinds = () => L.markers.map((m) => m.kind).join();
+      const wait = () => new Promise((r) => setTimeout(r, 300)).then(() => g._updateNext()); // (the game waits while a panel's open)
+      const { named } = await import('/src/ui/nextLine.js'), next = () => 'Next: find ' + named(L.nameOf(L.current));
+      const line = () => ($('#lead').classList.contains('hidden') ? null : $('#lead-title').textContent), arrow = () => line() === next() && !$('#lead-go').classList.contains('hidden');
+      const kinds = () => L.markers.map((m) => m.kind).filter((k) => k !== 'lionQuay').join();
       const cur = () => $('.looking b').textContent;
       try {
         L.data = { core: [], gold: {}, charts: {}, bought: {} }; L._setupClues(); L.quietUntil = 0;
         g.ui.openMenu('cabinet-menu'); await wait();
-        out.first = [cur() === L.nameOf(L.current), arrow(), kinds(), $('.cab-tabs [data-tab="silver"]').classList.contains('hidden')];
+        out.first = [cur() === L.nameOf(L.current) && line() === next(), arrow(), kinds(), $('.cab-tabs [data-tab="silver"]').classList.contains('hidden')];
         Math.random = () => 0.1; g.jobs.onFare(g.player); Math.random = rnd; await wait();
         out.said = document.getElementById('toast').textContent;
-        out.clue = [arrow() === L.nameOf(L.current), kinds()];
+        out.clue = [arrow(), kinds()];
         g.jobs.earned = 500; g._renderCabinet(); $('#cab-looking [data-pick=""]').click(); await wait();
         out.chart = [kinds(), g.jobs.earned, !!$('#cab-looking [data-pick=""]')];
         const other = [...document.querySelectorAll('#cab-lions button')].find((b) => !b.classList.contains('on')), id = other.dataset.pick; other.click(); await wait();
         out.pick = [L.current.id === id, $('#cab-lions .on').dataset.pick === id, arrow(), kinds()];
         L.know(L.current, 'rough'); await wait(); $('#lead-x').click(); await wait();
-        out.away = arrow(); g._renderCabinet(); $('#cab-looking [data-pick="' + id + '"]').click(); await wait(); out.back = arrow() === L.nameOf(L.current);
+        out.away = line(); $('#m-next').click(); await wait(); out.back = arrow();
         const c = L.current; L._found(c); await wait();
-        out.next = [L.count, L.current.id !== c.id, kinds(), arrow() === L.nameOf(L.current)];
+        out.next = [L.count, L.current.id !== c.id, kinds(), arrow()];
       } finally { Math.random = rnd; g.ui.closeMenu(); L.data = JSON.parse(was); L._setupClues(); L._save(); g.jobs.earned = purse; }
       return JSON.stringify(out); })()`));
-    ok(j(s.first) === j([true, null, '', true]), `to begin with: a lion to look for, no arrow, no marks, no silver tab: ${j(s)}`);
+    ok(j(s.first) === j([true, false, '', true]), `to begin with: a lion to look for, no arrow, no marks, no silver tab: ${j(s)}`);
     ok(/^Your passenger, leaving: “.*winged lion.* It’s circled on your map$/.test(s.said) && j(s.clue) === j([true, 'lionArea']), `a clue should circle it and bring the arrow: ${j(s)}`);
     ok(j(s.chart) === j(['lion', 380, false]), `its chart should pin it, for €120: ${j(s)}`);
-    ok(j(s.pick) === j([true, true, null, 'lion']), `another picked in the logbook should be the one looked for: ${j(s)}`);
-    ok(s.away === null && s.back, `the arrow should go with its cross, and come back from the logbook: ${j(s)}`);
+    ok(j(s.pick) === j([true, true, false, 'lion']), `another picked in the logbook should be the one looked for: ${j(s)}`);
+    ok(s.away === null && s.back, `the line should go with its cross, and come back from Settings: ${j(s)}`);
     ok(j(s.next) === j([1, true, 'lion', true]), `found, the one with a chart should be next: ${j(s)}`);
     await reset(page);
   }],
@@ -2642,19 +2650,43 @@ export const CHECKS = [
     ok(r.same, 'a shortcut changed the camera or the boat');
   }],
 
-  ['the guided voyage: to the practice world, a step, and home again', async (page) => {
-    const home = await page.ev('location.hash');
-    await page.ev(`(${G}.tutorial.start(), 1)`);
-    await sleep(1500);
-    await page.waitFor(() => page.ev(`!!(window.__game && window.__game.started && location.hash === '#e6d5c492')`), 60000, 'the practice world');
-    await page.waitFor(() => page.ev(`${G}.tutorial.active && ${G}.tutorial.i === 0`), 10000, 'the first step');
-    ok(await page.ev(`${G}.tutorial.inTourWorld`), 'not flagged as the practice world');
-    await page.ev(`(document.querySelector('#tutorial [data-t=skip]').click(), 1)`);
-    await sleep(400);
-    ok((await page.ev(`${G}.tutorial.i`)) === 1, 'skipping a step did not move on');
-    await page.ev(`(document.querySelector('#tutorial [data-t=end]').click(), 1)`);
-    await sleep(1500);
-    await page.waitFor(() => page.ev(`!!(window.__game && window.__game.started && location.hash === '${home}')`), 60000, 'back home');
-    await page.waitFor(() => page.ev(`!localStorage.getItem('acqua-lenta-tour')`), 8000, 'the voyage state to be cleared');
+  ['the first voyage: out of the Lion Quay, a passenger, their clue, the lion, and home with it to its plinth', async (page) => {
+    await reset(page);
+    const step = async (i, what) => page.waitFor(() => page.ev(`${G}.tutorial.i === ${i}`), 15000, what);
+    const title = () => page.ev(`document.getElementById('lead').classList.contains('hidden') ? '' : document.getElementById('lead-title').textContent`);
+    const stop = `p.vx = p.vz = 0; p.throttle = 0; p.updateVisual(0); g.world.buildAllNow(p.x, p.z);`;
+    try {
+      const q = JSON.parse(await page.ev(`(() => { const g = ${G}, p = g.player, L = g.lions, b = L.quay.berth(p.spec.length); window.__was = JSON.stringify(L.data);
+        L.data = { core: [], gold: {}, charts: {}, bought: {} }; L._setupClues(); L.quietUntil = 0;
+        p.place(b.x, b.z, b.heading); ${stop} g.rig.snap(p); g.tutorial.start(); return JSON.stringify(b); })()`));
+      await sleep(1500);
+      const at = JSON.parse(await page.ev(`JSON.stringify([${G}.player.x, ${G}.player.z, ${G}.lions.quay.statues.count, document.getElementById('lead-step').textContent])`));
+      ok(Math.hypot(at[0] - q.x, at[1] - q.z) < 2 && at[2] === 0 && at[3] === '1 of 5', `the boat should lie still in its berth, the plinths empty: ${j(at)}`);
+      ok(/^Drive out/.test(await title()), `the first step isn't in the Next line: ${await title()}`);
+      await throttle(page, 1); // out through the mouth, touching nothing
+      await step(1, 'the drive out to be done');
+      await throttle(page, 0);
+      ok(await page.ev(`${G}.lions.quay.dist(${G}.player.x, ${G}.player.z) > 30`), 'did not get out through the mouth of the quay');
+      // to a passenger, and to their quay
+      await page.ev(`(() => { const { G: g, p } = { G: ${G}, p: ${G}.player }, s = g._lionStart; p.place(s[0], s[1], 0); ${stop} return 1; })()`);
+      await page.waitFor(() => page.ev(`${G}.jobs.markers.some((m) => m.kind === 'taxi')`), 15000, 'a passenger to show');
+      await page.ev(`(() => { const g = ${G}, p = g.player, m = g.tutorial.line.at; p.place(m.x, m.z, 0); ${stop} return 1; })()`);
+      await step(2, 'the passenger to get in');
+      await page.ev(`(() => { const g = ${G}, p = g.player, d = g.jobs.taxi.dest.water; p.place(d[0], d[1], 0); ${stop} return 1; })()`);
+      await step(3, 'the passenger to get out');
+      await page.waitFor(() => page.ev(`!!${G}.lions.lead`), 15000, 'their clue');
+      ok(/^Find the /.test(await title()), `the lion isn't the Next line: ${await title()}`);
+      await page.ev(`(() => { const g = ${G}, p = g.player, l = g.lions.current; if (l.rio) g.setBoat('gondola'); g.lions._found(l); return 1; })()`);
+      await step(4, 'the lion to be found');
+      await page.ev(`(() => { const g = ${G}, p = g.player, b = g.lions.quay.berth(p.spec.length); p.place(b.x, b.z, b.heading); ${stop} return 1; })()`);
+      await page.waitFor(() => page.ev(`!${G}.tutorial.active`), 15000, 'the voyage to end');
+      const end = JSON.parse(await page.ev(`JSON.stringify([${G}.lions.quay.statues.count, ${G}.lions.data.home.length, localStorage.getItem('acqua-lenta-tutorial-v1')])`));
+      ok(j(end) === j([1, 1, '1']), `the lion should stand on its plinth, saved, and the voyage be over: ${j(end)}`);
+      await sleep(400);
+      ok(/^Next: find the /.test(await title()), `the next lion should be the Next line: ${await title()}`);
+    } finally {
+      await page.ev(`(() => { const g = ${G}, L = g.lions; if (g.tutorial.active) g.tutorial.end(); L.data = JSON.parse(window.__was); L._setupClues(); L._save(); g.jobs.cancelTaxi(null, g.player); return 1; })()`);
+      await reset(page);
+    }
   }],
 ];

@@ -4,9 +4,10 @@ import { sdfWorld, toGrid } from '../../world/layout.js';
 import { nearestLake, nearestLighthouse, nearestBigIsland, nearestLandmark, nearestGrandCanal, nearestRegion } from '../../world/finder.js';
 import { KINDS as REGION_KINDS, regionAtPoint } from '../../world/regions/index.js';
 import { LENT } from '../../boats/jet.js';
+import { PLAYER_BOATS } from '../../boats/playerBoats.js';
 
-// what a teleport you choose costs (the Teleport menu, the jump towards what you're following); the tutorial's
-// jumps and the game's own moves (a big ship sent to open water) are free
+// what a teleport you choose costs (the Teleport menu, the jump towards what you're following); the
+// game's own moves (a big ship sent to open water, an invited friend's arrival) are free
 export const TELEPORT_FEE = 150;
 
 export const travelMethods = {
@@ -42,23 +43,24 @@ export const travelMethods = {
       lake: nearestLake, lighthouse: nearestLighthouse, island: nearestBigIsland, grand: nearestGrandCanal,
       cathedral: landmark('cathedral'), bridge: landmark('bridge'), shipyard: landmark('shipyard'), campo: landmark('campo'),
     };
+    finders.lionQuay = () => this.lions.quay.berth(p.spec.openWaterOnly ? PLAYER_BOATS[this.homeBoat].length : p.spec.length);
     // the regions (world/regions/): one teleport each
     for (const k of Object.keys(REGION_KINDS)) finders[k] = (px, pz, d, av) => nearestRegion(k, px, pz, d, av);
     if (!finders[kind]) return;
     const find = (avoid) => finders[kind](p.x, p.z, 40, avoid);
     let spot = find([...hist, { x: p.x, z: p.z }]);
-    if (!spot) { hist.length = 0; spot = find([]); }
+    if (!spot && hist.length) { hist.length = 0; spot = find([]); }
     this.lastTeleport = spot;
     if (spot) { hist.push(spot.center ? { x: spot.center[0], z: spot.center[1] } : { x: spot.x, z: spot.z }); if (hist.length > 6) hist.shift(); }
     if (!spot) {
       if (REGION_KINDS[kind]) return this.ui.toast(`No ${REGION_KINDS[kind].label.toLowerCase()} within reach of this world`);
-      const none = { lake: 'No big lake anywhere near this world', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby', grand: 'No grand canal nearby' };
+      const none = { lionQuay: 'No Lion Quay in this world', lake: 'No big lake anywhere near this world', lighthouse: 'No lighthouse nearby', island: 'No big island nearby', cathedral: 'No cathedral nearby', bridge: 'No covered bridge nearby', shipyard: 'No shipyard nearby', campo: 'No campo nearby', grand: 'No grand canal nearby' };
       return this.ui.toast(none[kind] || 'Nowhere to go');
     }
     this.trials.cancel(null);
     this.jobs.cancelTaxi(null, p);
     // a 104 m barge can't go up a canal: swap back to the usual boat for city spots
-    if (p.spec.openWaterOnly && ['cathedral', 'bridge', 'shipyard', 'campo', 'grand', 'fishingTown', 'paintedVillage', 'glassworks', 'riverLocks', 'arsenale', 'fishFarms'].includes(kind)) this.setBoat(this.homeBoat);
+    if (p.spec.openWaterOnly && ['lionQuay', 'cathedral', 'bridge', 'shipyard', 'campo', 'grand', 'fishingTown', 'paintedVillage', 'glassworks', 'riverLocks', 'arsenale', 'fishFarms'].includes(kind)) this.setBoat(this.homeBoat);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
     const [x, z] = this.attractions.clearOf(spot.x, spot.z, (p.spec.halfBeam || 1) + 9); // (not down in a game's ring)
     p.place(x, z, spot.heading);
@@ -71,7 +73,7 @@ export const travelMethods = {
     this.world.buildAllNow(x, z);
     this.rig.snap(p);
     if (spot.name) { this._regionHere = spot.region && spot.region.id; return this._paid(fee, REGION_KINDS[kind].label, 2600); }
-    this._paid(fee, { lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
+    this._paid(fee, { lionQuay: 'Home to the Lion Quay', lake: 'Out on the open water', lighthouse: 'Out on the open water, by a lighthouse', island: 'Off the coast of a big island', cathedral: 'Below the cathedral', bridge: 'Up to the covered bridge', shipyard: 'Beside the shipyard', campo: 'Beside a campo', grand: 'Out on the grand canal' }[kind]);
   },
 
   /** a long way from what you're following: jump to open water about 1.5 km short of it, facing it */

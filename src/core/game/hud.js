@@ -7,12 +7,42 @@ import { IS_TOUCH } from '../settings.js';
 import { fmtClock } from '../../environment/timeOfDay.js';
 import { AIR_DRAFT } from '../../environment/tide.js';
 import { LOOKS } from '../../environment/weather.js';
+import { nextLine } from '../../ui/nextLine.js';
 
 export const hudMethods = {
   /** the helicopter set down ashore, or the duck boat up on its wheels: no fishing from there */
   _onDryLand() {
     const s = this.abilities && this.abilities.special;
     return !!(s && (s.flying || s.onLand || s.ashore));
+  },
+
+  /** the "Next" line up top (ui/nextLine.js), and where it leads (`this.next`: the minimap's gold line goes there) */
+  _updateNext() {
+    const p = this.player, L = this.lions, M = this.marketLead, lead = L.lead;
+    // (there, or out of the fruit boat: the prompt over the helm takes over, the E to sell)
+    if (M && (p.type !== 'market' || Math.hypot(M.x - p.x, M.z - p.z) < 16)) this.marketLead = null;
+    const n = this.next = nextLine({
+      market: this.marketLead,
+      hidden: settings.nextLine === false,
+      voyage: this.mp.want ? null : this.tutorial.line,
+      busy: this._busy() || this.trials.active || this.pursuit.active || this.cutscene || p.type === 'yacht',
+      lion: L.current && { name: L.nameOf(L.current), at: lead, pin: lead?.pin, inside: lead && Math.hypot(lead.x - p.x, lead.z - p.z) < lead.r },
+    });
+    const dx = n?.at ? n.at.x - p.x : 0, dz = n?.at ? n.at.z - p.z : 0;
+    this.ui.leadUpdate(n, Math.hypot(dx, dz), Math.atan2(dx, dz) - p.heading);
+  },
+
+  /** the cross on the "Next" line: the fruit boat's café forgotten; else the line put away, and the first voyage over */
+  _hideNext() {
+    if (this.marketLead) { this.marketLead = null; return; }
+    if (this.tutorial.active) this.tutorial.end();
+    document.getElementById('m-next').click(); // (its switch in Settings)
+    this.ui.toast('Put away. Settings brings the “Next” line back', 3000);
+  },
+
+  /** a job on, with a panel of its own */
+  _busy() {
+    return !!(this.jobs.taxi || this.jobs.cargoRun || this.deliveries.job || this.airJobs.job || this.townJobs.job || this.attractions.on || (this.fires.fire && !this.fires.fire.out));
   },
 
   _prompts(dt) {
@@ -51,7 +81,7 @@ export const hudMethods = {
     // first-run shortcut hints come before the rest: nothing else bumps them off the pill
     if (this.input.boost) this.hints.done('boost');
     if (Math.abs(this.input.throttle) > 0.3 && Math.abs(this.input.steer) > 0.3) this.hints.done('drive');
-    const hint = this.autopilot.enabled || this.player.type === 'yacht' || this.tutorial.active ? null : this.hints.update(dt);
+    const hint = this.autopilot.enabled || this.player.type === 'yacht' || this.tutorial.active ? null : this.hints.update(dt, () => this._markers(), this.player);
     if (hint) return this.ui.setPrompt(hint.text, hint.action);
     if (jobMsg) return this.ui.setPrompt(jobMsg);
     if (delMsg) return this.ui.setPrompt(delMsg);
@@ -71,7 +101,7 @@ export const hudMethods = {
     if (this.player.sailing && this.player.throttle > 0.4 && this.player.sailEff < 0.3) {
       return this.ui.setPrompt('In irons: turn across the wind to fill the sails');
     }
-    if (this._inLake && !(this.player.lift > 2)) return this.ui.setPrompt(`${key('B')}Big ships`, 'barge');
+    if (this._inLake && !(this.player.lift > 2) && !this.tutorial.active) return this.ui.setPrompt(`${key('B')}Big ships`, 'barge');
     this.ui.setPrompt(null);
   },
 

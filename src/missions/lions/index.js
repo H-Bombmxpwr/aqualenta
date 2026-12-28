@@ -6,7 +6,7 @@
 // near by who still needs it gets it too. Collecting them unlocks paint, helpers and, at the end, a finale.
 //
 // places.js: which there are and where they stand · clues.js: which you're after and what you know of it ·
-// gold.js: the ones found by luck · models.js: their shapes · here: the collection, and the lions in the world.
+// gold.js: the ones found by luck · quay.js: where they're brought home to · models.js: their shapes · here: the collection, and the lions in the world.
 import * as THREE from 'three';
 import { SLAB_TOP } from '../../world/layout.js';
 import { hash, getSeed } from '../../core/rng.js';
@@ -17,6 +17,7 @@ import { CORE, N_LIONS, silverHow, placeLions } from './places.js';
 import { lionGeos, lionLights, BOAT_DECK, BOAT_R, RAFT_DECK, RAFT_R, PED_H, COLUMN_H } from './models.js';
 import { LionClues } from './clues.js';
 import { GoldLions } from './gold.js';
+import { LionQuay } from './quay.js';
 
 export { CORE, N_LIONS };
 
@@ -39,7 +40,7 @@ export const MILESTONES = {
 const some = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 export class Lions extends LionClues {
-  /** hooks: { ui, audio, jobs, radio, practice(), onFound(n), onAll(), onChange(), onTaken(id) } */
+  /** hooks: { ui, audio, jobs, radio, onFound(n), onAll(), onChange(), onTaken(id) } */
   constructor(scene, material, hooks) {
     super();
     this.h = hooks;
@@ -59,6 +60,7 @@ export class Lions extends LionClues {
     this.t = 0;
     this.warned = new Set();
     this.data = this._load();
+    this.quay = new LionQuay(this);
   }
 
   // ---- saved: the bronze lions by id (for good), silver ones (`gold`) and what's known (per world seed: clues.js) ----
@@ -97,7 +99,6 @@ export class Lions extends LionClues {
 
   // ---- the collection ----
   _got(l) {
-    if (this.practiceGot && this.practiceGot.has(l.id)) return true; // (found on the guided voyage: for this visit only)
     return l.gold ? this.goldHere : this.data.core.includes(CORE[l.core].id);
   }
 
@@ -158,7 +159,6 @@ export class Lions extends LionClues {
   cheatCharts() {
     const left = this.list.filter((l) => !this._got(l));
     for (const l of left) this.charts[l.id] = 'exact';
-    this.away = false;
     this._save();
     return left.length;
   }
@@ -191,6 +191,7 @@ export class Lions extends LionClues {
     this.list = placeLions(startX, startZ).map((p) => this._stand(p));
     this.warned.clear();
     this._setupClues();
+    this.quay.setup();
   }
 
   /** a placed lion, made: on its column, its boat, its raft or (the island's) a pedestal */
@@ -228,10 +229,12 @@ export class Lions extends LionClues {
     this.luck.setNight(o);
   }
 
-  update(dt, player) {
+  /** hostLions: which are home at the Lion Quay of whoever opened this shared world (quay.js); null: it's your own */
+  update(dt, player, hostLions = null) {
     this.t += dt;
     this._pp = player;
     this.luck.update(dt, player);
+    this.quay.update(dt, player, hostLions);
     for (const l of this.list) {
       const d = Math.hypot(l.x - player.x, l.z - player.z), got = this._got(l);
       if (l.afloat) this._float(l, player, d);
@@ -313,15 +316,6 @@ export class Lions extends LionClues {
   _found(l, by = null) {
     const { ui, audio, jobs } = this.h;
     this._quiet(); // (a breather before the next clue)
-    this.away = false;
-    if (this.h.practice && this.h.practice()) {
-      // the guided voyage's world: a lion found here doesn't go in the collection (yours starts in your own world)
-      this.practiceFinds = (this.practiceFinds || 0) + 1;
-      (this.practiceGot ||= new Set()).add(l.id);
-      audio.chime(3);
-      ui.toast('Found one! In the practice world lions don’t count: your collection starts in your own world', 4200);
-      return;
-    }
     if (l.gold) this.data.gold[this.seedKey] = true;
     else this.data.core.push(CORE[l.core].id);
     this._save();

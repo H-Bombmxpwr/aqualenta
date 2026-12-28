@@ -33,6 +33,7 @@ export class Multiplayer {
     this.others = new Map(); // id -> RemoteBoat
     this.muted = new Set(); // ids whose chat you've hidden
     this.max = 16;
+    this.arriving = false; // on your way in from the title screen (an invite link)
     this.tries = 0;
     this.sendT = 0; this.lookT = 0; this.skyT = 0; this.whereT = 0; this.fxT = 0;
     this.fxKey = '';
@@ -46,6 +47,8 @@ export class Multiplayer {
 
   get on() { return this.state === 'on'; }
   get isHost() { return this.on && this.host === this.id; }
+  /** in someone else's world, which lions they have home at its Lion Quay (missions/lions/quay.js); null: it's yours */
+  get hostLions() { return !this.on || this.isHost ? null : this.others.get(this.host)?.look?.home || 0; }
   get seedHex() { return seedToHex(getSeed()); }
   get nick() { return cleanNick(settings.nick || ''); }
 
@@ -278,6 +281,11 @@ export class Multiplayer {
   update(dt) {
     if (!this._sameCity() || !this.on) return;
     const g = this.g, p = g.player, now = performance.now() / 1000;
+    if (this.arriving) {
+      // come by an invite link: straight to the friend, once word comes of where they are
+      if (this.isHost) this.arriving = false;
+      else if (this.others.get(this.host)?.snaps.length) { this.arriving = false; g.teleportToPlayer(this.host, 0); }
+    }
     this.sendT -= dt;
     if (this.sendT <= 0) {
       this.sendT = 1 / SEND_HZ;
@@ -291,7 +299,7 @@ export class Multiplayer {
     this.lookT -= dt;
     if (this.lookT <= 0) {
       this.lookT = LOOK_EVERY;
-      const look = { type: p.type, paint: paintFor(p.type), fig: settings.figurehead || false, lantern: !!settings.lionLantern, skipper: settings.skipper || null };
+      const look = { type: p.type, paint: paintFor(p.type), fig: settings.figurehead || false, lantern: !!settings.lionLantern, skipper: settings.skipper || null, home: g.lions.quay.mask };
       const key = JSON.stringify(look);
       if (key !== this.lookKey) { this.lookKey = key; this._send({ t: 'look', look }); }
     }

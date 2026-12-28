@@ -16,8 +16,9 @@ stylesheet.</p>
 | `src/ui/photoMode.js` | Photo mode. |
 | `src/ui/boatPreview.js` | The Boats menu's model of your boat: its own small renderer on a canvas over the menu (the game's canvas is under the menu's blur), made the first time the menu opens, rebuilt when the boat or its look (paint, flag, name, skipper, figurehead) changes; beside the panel, or at the top of it on a touch screen or under 900 px. |
 | `src/ui/album.js` | The postcard album, kept in `localStorage` as small JPEGs (up to 60). |
-| `src/ui/hints.js` | First-run hints: one untried shortcut at a time in the prompt pill. |
-| `src/ui/tutorial.js` | The guided first voyage: fourteen steps in a fixed practice world (`TOUR_SEED`), each with a card, an arrow to the target and a glow on the controls. Switching worlds reloads the page, so the voyage's step, the home seed and the purse at the start are kept in `localStorage` (`acqua-lenta-tour`); `boot()` picks it up after each load. `Lions` asks `practice()` and keeps a practice find for that visit only. |
+| `src/ui/hints.js` | First-run hints in the prompt pill: what a new thing is for the first time you come near it, and one untried shortcut at a time. |
+| `src/ui/tutorial.js` | The first voyage: five steps in your own world, each shown in the Next line with an arrow in the view. Its step is kept in `localStorage`. |
+| `src/ui/nextLine.js` | What the one "Next" line under the top bar says: the fruit boat's café, the first voyage's step, or the lion you're after. A pure function; `core/game/hud.js` feeds it. |
 | `src/input/input.js` | Keyboard, gamepad, touch (nipplejs) and the key bindings (`BINDINGS`). |
 
 ## The top bar

@@ -201,9 +201,13 @@ collection (3/17, say); click it to open the logbook.
 - **A chart sets a pin.** *Buy its chart* in the logbook (from €120, and €25 more with each one you buy in a world)
   pins the lion on both maps, with a gold line along the canals and over open water right to it. A far one takes a
   second or two to work out.
-- **The arrow** shows the distance too, and more than 10 km off it offers **Teleport within 1.5 km** for €150: open
-  water about 1.5 km short of it, facing it. Its ✕ puts it away; *Bring back the arrow* in the logbook brings it back.
+- **The Next line** at the top of the screen names the lion and, once you know something of it, points the way there with
+  the distance. More than 10 km off it offers **Teleport within 1.5 km** for €150: open
+  water about 1.5 km short of it, facing it. Its ✕ puts the line away; *Settings → “Next” line* brings it back.
   What you know of a lion stays on your maps for good.
+- **Bringing them home:** the Lion Quay, where every voyage starts, has a plinth for each bronze lion. Come within 45 m
+  of it with lions you've found and they're set on their plinths, one by one. It's the same in every world, and marked
+  on the maps by a white horseshoe on red. In someone else's shared world it shows the lions they've brought home.
 - **With friends:** in a shared world, a bronze or silver lion that anyone finds counts for everyone within 60 m of
   them who still needs it, whatever boat they're in. A gold lion is its finder's alone.
 

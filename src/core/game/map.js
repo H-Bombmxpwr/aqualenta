@@ -12,7 +12,7 @@ import { getSeed } from '../rng.js';
 const MARKER_NAMES = {
   player: 'Other players',
   taxi: 'Fares waiting', dest: 'Where to', dock: 'Cargo to collect', fire: 'Fires', debris: 'Floating junk', bottle: 'Message bottles',
-  view: 'Viewpoints', sonar: 'Sonar contacts', lion: 'Lions', fruit: 'Fruit stands', ferry: 'People stranded', raft: 'Rafts',
+  view: 'Viewpoints', sonar: 'Sonar contacts', lion: 'Lions', lionQuay: 'Lion Quay', fruit: 'Fruit stands', ferry: 'People stranded', raft: 'Rafts',
   'air-rescue': 'Sea rescue (helicopter)', 'air-taxi': 'Air taxi', 'air-race': 'Ring race', 'air-photo': 'Aerial photos', 'air-hospital': 'Hospital pad',
   'town-board': 'Town jobs', 'town-stop': 'Town job stops', berth: 'Flight line: the rocket plane', helipad: 'Flight line: the military helicopter',
 };

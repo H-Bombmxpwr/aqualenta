@@ -6,7 +6,7 @@ import { hash } from '../../core/rng.js';
 import { CORE, silverHow } from './places.js';
 
 const CIRCLE_R = 260; // m: the light over the lion shows from 350 m, so by the time you're in the circle you see it
-const QUIET_MS = 120000; // no clue for this long after a lion's found, or its arrow put away
+const QUIET_MS = 120000; // no clue for this long after a lion's found
 const DIRS = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'];
 const dirTo = (dx, dz) => DIRS[Math.round(((Math.atan2(dx, dz) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
 /** "400 m", "2.3 km": how far, in words */
@@ -20,13 +20,9 @@ export const chartPrice = (bought) => 120 + 25 * bought;
  *  `data.after[seed]`, the current lion's id */
 export class LionClues {
   quietUntil = 0; // (performance.now)
-  away = false; // the arrow put away with its ✕, until the next clue, chart or pick
 
   /** what's known in this world so far (after the seed changes) */
-  _setupClues() {
-    this.charts = this.data.charts[this.seedKey] ||= {};
-    this.away = false;
-  }
+  _setupClues() { this.charts = this.data.charts[this.seedKey] ||= {}; }
 
   /** the nearest lion whose turn it is: a bronze one still to find, or, those all found, the silver one */
   _nearest(px, pz, only = () => true) {
@@ -45,8 +41,9 @@ export class LionClues {
     const after = this.data.after ||= {}, was = this.list.find((l) => l.id === after[this.seedKey]);
     if (was && !this._got(was)) return was;
     const { x, z } = this._pp || { x: 0, z: 0 };
-    // (the very first: one any boat gets to, not up a column or ashore)
-    const l = this._nearest(x, z, (q) => this.charts[q.id]) || (!this.count && this._nearest(x, z, (q) => !q.gold && !CORE[q.core].need)) || this._nearest(x, z);
+    // (the very first: the canal lion, a few streets off; or, a world without one, a lion any boat gets to)
+    const first = (ok) => !this.count && this._nearest(x, z, ok);
+    const l = this._nearest(x, z, (q) => this.charts[q.id]) || first((q) => q.rio) || first((q) => !q.gold && !CORE[q.core].need) || this._nearest(x, z);
     if (l) after[this.seedKey] = l.id; // (kept, not looked for again as you move: the next save writes it)
     return l;
   }
@@ -56,7 +53,6 @@ export class LionClues {
     const l = this.list.find((q) => q.id === id);
     if (!l || this._got(l)) return null;
     (this.data.after ||= {})[this.seedKey] = id;
-    this.away = false;
     this._save();
     return l;
   }
@@ -73,24 +69,10 @@ export class LionClues {
     return { x: l.x + Math.cos(a) * o, z: l.z + Math.sin(a) * o, r: CIRCLE_R };
   }
 
-  /** what the arrow up top points to: { id, x, z, r?, pin, label }, or null (nothing known of it yet, or put away) */
+  /** what the arrow up top points to: { id, x, z, r?, pin, label }, or null (nothing known of it yet) */
   get lead() {
-    const l = this.away ? null : this.current;
+    const l = this.current;
     return l && this.known(l) ? { id: l.id, ...this._where(l), pin: this.known(l) === 'pin', label: this.nameOf(l) } : null;
-  }
-
-  /** the lead, with how far off it is and which way (relative to the heading) */
-  nav(px, pz, heading) {
-    const L = this.lead;
-    if (!L) return null;
-    const dx = L.x - px, dz = L.z - pz, dist = Math.hypot(dx, dz);
-    return { ...L, dist, bearing: Math.atan2(dx, dz) - heading, inside: !L.pin && dist < L.r };
-  }
-
-  /** put the arrow away: what you know stays on the maps */
-  stopFollowing() {
-    if (this.lead) this._quiet();
-    this.away = true;
   }
 
   _quiet() { this.quietUntil = performance.now() + QUIET_MS; }
@@ -149,7 +131,7 @@ export class LionClues {
   /** map markers: a pin or a circle for each lion you know something of; and with nine lions, the minimap's rim
    *  points to the nearest one still to find */
   get markers() {
-    const out = [];
+    const out = this.quay.markers;
     const near = this.count >= 9 && this._pp && this._nearest(this._pp.x, this._pp.z);
     if (near) out.push({ x: near.x, z: near.z, kind: 'lionArrow', gold: !!near.gold });
     for (const l of this.list) if (this.known(l) && !this._got(l)) out.push({ ...this._where(l), kind: this.known(l) === 'pin' ? 'lion' : 'lionArea', gold: !!l.gold });

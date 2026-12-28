@@ -163,7 +163,7 @@ export class UI {
       b.addEventListener('click', () => { settings[key] = settings[key] === false; saveSettings(); show(); this.h[fn](settings[key]); });
     }
     this._seg('m-mstyle', settings.musicStyle || 'adaptive', (v) => this.h.onMusicStyle(v));
-    for (const [id, key, def, fn] of [['m-captions', 'captions', false, 'onCaptions'], ['m-cvd', 'cvd', false, 'onCvd'], ['m-rumble', 'rumble', true, null], ['m-bigtext', 'bigText', false, null], ['m-pressnotes', 'pressNotes', true, null]]) {
+    for (const [id, key, def, fn] of [['m-captions', 'captions', false, 'onCaptions'], ['m-cvd', 'cvd', false, 'onCvd'], ['m-rumble', 'rumble', true, null], ['m-bigtext', 'bigText', false, null], ['m-pressnotes', 'pressNotes', true, null], ['m-next', 'nextLine', true, null]]) {
       const b = $(id);
       const val = () => (settings[key] === undefined ? def : !!settings[key]);
       const show = () => { const on = val(); b.textContent = on ? 'On' : 'Off'; b.classList.toggle('on', on); };
@@ -872,7 +872,6 @@ export class UI {
     $('cab-looking').innerHTML = !L ? '<div class="looking"><b>Every lion in this world is home</b><span>Other worlds have a silver one each.</span></div>'
       : `<div class="looking"><small>Looking for</small><b>${esc(L.name)}</b><span>About ${L.far} to the ${L.dir}, ${esc(L.how)}.</span>`
         + `<em>${{ pin: 'It’s pinned on your maps: follow the gold line.', circle: 'It’s somewhere in the circle on your maps.' }[L.known] || 'No clue yet. Passengers, dock hands, bottles and the radio have them.'}</em></div>`
-        + (L.known && lions.away ? `<button class="chart-buy" data-pick="${esc(L.id)}"><b>Bring back the arrow</b><span>It points to ${L.known === 'pin' ? 'the lion' : 'the circle'}</span></button>` : '')
         + (L.known === 'pin' ? '' : `<button class="chart-buy" data-pick=""><b>Buy its chart · €${lions.price}</b><span>A pin on your maps, right on the lion. You have €${Math.floor(lions.money).toLocaleString()}</span></button>`);
     // the bronze ones, each named, with where it's found: click one to go after it instead
     const NEEDS = { seaplane: 'the seaplane', gondola: 'the gondola', minisub: 'a submarine', duck: 'the duck boat' };
@@ -1093,17 +1092,20 @@ export class UI {
     el.classList.toggle('hidden', !at);
     if (at) el.textContent = '⌖ ' + fmtXY(at[0], at[1]);
   }
-  leadUpdate(n) {
+  /** the "Next" line (nextLine.js), with how far off it is and which way (relative to the heading); null: none */
+  leadUpdate(n, dist = 0, bearing = 0) {
     const el = $('lead');
     if (!n) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
+    $('lead-step').textContent = n.step || '';
     $('lead-title').textContent = n.title;
-    const b = Math.atan2(Math.sin(n.bearing), Math.cos(n.bearing));
+    $('lead-go').classList.toggle('hidden', !n.at);
+    const b = Math.atan2(Math.sin(bearing), Math.cos(bearing));
     $('lead-arrow').style.transform = `rotate(${(-b * 180) / Math.PI}deg)`;
-    $('lead-dist').textContent = n.dist >= 1500 ? `${(n.dist / 1000).toFixed(1)} km` : `${Math.round(n.dist)} m`;
+    $('lead-dist').textContent = dist >= 1500 ? `${(dist / 1000).toFixed(1)} km` : `${Math.round(dist)} m`;
     $('lead-sub').textContent = forTouch(n.sub);
-    this._at('lead-xy', n.at);
-    $('lead-tp').classList.toggle('hidden', !(n.dist > 10000));
+    this._at('lead-xy', n.at && [n.at.x, n.at.z]);
+    $('lead-tp').classList.toggle('hidden', !(n.at && dist > 10000));
     // under the job or trial panel when one's up (their height changes with what they say), else its own place
     let below = 0;
     for (const id of ['job', 'trial']) { const e = $(id); if (e && !e.classList.contains('hidden')) below = Math.max(below, e.getBoundingClientRect().bottom); }

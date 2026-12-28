@@ -183,6 +183,8 @@ export function shot(kind, game) {
     const back = c.back || 4, ex = p.x - dx * back, ez = p.z - dz * back;
     return { eye: [ex, c.h, ez], at: [p.x + dx * c.d, c.ay, p.z + dz * c.d], fov: c.fov };
   }
+  // the Lion Quay: in at its mouth, over the water, to the plinths round the back
+  if (kind === 'lionQuay') return { eye: [p.x + fx * 32 + fz * 9, 9, p.z + fz * 32 - fx * 9], at: [p.x - fx * 6, 2.5, p.z - fz * 6], fov: 50 };
   if (kind === 'lighthouse') {
     // the nearest lighthouse, from low on the water
     let best = null;

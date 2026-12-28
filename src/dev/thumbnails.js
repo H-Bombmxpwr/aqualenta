@@ -6,7 +6,7 @@
 // The pictures live in public/tp/<kind>.jpg.
 import { shot } from '../world/showcase.js';
 
-const KINDS = ['grand', 'campo', 'cathedral', 'bridge', 'shipyard', 'fishingTown', 'paintedVillage', 'glassworks',
+const KINDS = ['lionQuay', 'grand', 'campo', 'cathedral', 'bridge', 'shipyard', 'fishingTown', 'paintedVillage', 'glassworks',
   'lake', 'lighthouse', 'marsh', 'fishFarms', 'ruins', 'island', 'lido', 'arsenale', 'port', 'riverLocks', 'grandBridge', 'deepTrench', 'seaFortress', 'oreDock'];
 const W = 480, H = 300;
 const frames = (n) => new Promise((res) => { const step = () => (n-- <= 0 ? res() : requestAnimationFrame(step)); step(); });
