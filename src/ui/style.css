@@ -1115,8 +1115,16 @@ body.touch #boat-preview.inline { top: calc(-1 * (var(--t-t) + 0.3rem)); }
 #paint-shop .sw.orig { background: repeating-linear-gradient(45deg, rgba(255, 245, 230, 0.25) 0 4px, transparent 4px 8px); }
 #paint-shop .sw.on, #skipper .sw.on { box-shadow: 0 0 0 2px var(--cream), 0 0 0 4px var(--accent); }
 #paint-shop .sw:disabled { opacity: 0.3; cursor: not-allowed; }
-#paint-shop .flags button { font-size: 0.8rem; padding: 0.3rem 0.6rem; }
-#paint-shop .flags button:disabled { opacity: 0.35; cursor: not-allowed; }
+#boats-menu [data-part].seg { flex-wrap: wrap; }
+#boats-menu [data-part].seg button { font-size: 0.8rem; padding: 0.3rem 0.6rem; }
+#boats-menu [data-part].seg small { opacity: 0.7; margin-left: 0.15rem; }
+#boats-menu .sw.priced::after { content: '€'; display: block; font: 700 0.72rem/26px Georgia, serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+/* something tried on, to buy: at the foot of the panel, however far down it you are */
+#shop-bar { position: sticky; bottom: -0.4rem; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0.6rem 0; padding: 0.5rem 0.8rem; border-radius: 12px; background: #3a2a20; border: 1px solid rgba(214, 178, 106, 0.7); }
+#shop-bar.hidden { display: none; }
+#shop-what { font-weight: 600; }
+#shop-buy:disabled { opacity: 0.4; cursor: not-allowed; }
+#boats-menu [data-part].seg button:disabled { opacity: 0.35; cursor: not-allowed; }
 #paint-shop input { flex: 1; min-width: 10rem; font: italic 1rem var(--serif); padding: 0.35rem 0.6rem; border-radius: 8px; border: 1px solid rgba(255, 245, 230, 0.3); background: rgba(0, 0, 0, 0.25); color: #e6c35c; }
 #paint-shop.off .paint-row { opacity: 0.4; pointer-events: none; }
 

@@ -44,7 +44,7 @@ export const boatsMethods = {
     if (this.ui.menuOpen && !this._shared) this.rig.snap(this.player);
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
-    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(type, this.lions.count);
+    if (this.ui.openPanel === 'boats-menu') this.ui.renderShop(type, this.lions.count);
     this.rowing.reset();
     if (type === 'gondola' && this.started) this.ui.toast(IS_TOUCH ? '🚣 Tap Row each time the oar comes forward (the marker in the green)' : '🚣 You row: tap W each time the oar comes forward (the marker in the green). S is a back stroke', 4500);
   },

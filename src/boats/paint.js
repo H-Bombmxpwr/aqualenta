@@ -1,5 +1,5 @@
 // The paint shop: your own colours for each boat's hull, trim and seats, a flag
-// at the stern and a name painted across the transom. Colours are swapped as the
+// at the stern and a name painted across the transom (what there is to choose from: cosmetics.js). Colours are swapped as the
 // boat is built (MeshBuilder.remap: the model's own colour -> yours), so every
 // model works without knowing about it; the flag and the name plate are their
 // own small meshes on the boat. Saved in settings (settings.paint per boat, its flag
@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, col } from '../world/meshbuilder.js';
 import { settings, saveSettings } from '../core/settings.js';
-import { N_LIONS, LANTERN_LIONS } from '../missions/lions/index.js';
+import { footing, buildAwning, buildLamp, takesAwning, takesLamp } from './cosmetics.js';
 import { lanternLight } from '../environment/nightLights.js';
 
 // each boat's own colours that the paint shop may change
@@ -35,24 +35,6 @@ const KEYS = {
   tourist: { hull: ['#efece4'], trim: ['#1d5fa8'] },
 };
 
-// Venetian colours: lacquers, pigments and metals
-export const PAINTS = {
-  hull: [
-    ['', 'Original'], ['#141416', 'Gondola black'], ['#5a1420', 'Oxblood'], ['#1f4a3c', 'Lagoon green'],
-    ['#1d3a6e', 'Ultramarine'], ['#c98a2e', 'Ochre'], ['#efe6d2', 'Limestone white'], ['#7a4526', 'Mahogany'],
-    ['#2f7f86', 'Glass teal'], ['#c4553a', 'Terracotta'], ['#d8bfb0', 'Rose marble', 'lions3'], ['#d4af37', 'Gold leaf', 'lions'],
-  ],
-  trim: [
-    ['', 'Original'], ['#c9a24a', 'Gold'], ['#f2efe6', 'White'], ['#b8312f', 'Red'], ['#141416', 'Black'], ['#2f6fb3', 'Blue'], ['#3f8a5a', 'Green'], ['#36a9bd', 'Blown glass', 'lions6'],
-  ],
-  uph: [
-    ['', 'Original'], ['#8e1f24', 'Red velvet'], ['#e9e2d0', 'Cream leather'], ['#1f2f5c', 'Navy'], ['#2f5a3a', 'Bottle green'], ['#c9a24a', 'Gold damask'], ['#5a2f5a', 'Royal purple'],
-  ],
-  // the colour of the name's lettering
-  letters: [
-    ['', 'Gilt'], ['#f4efe4', 'White'], ['#141416', 'Black'], ['#b8312f', 'Red'], ['#1f2f5c', 'Navy'], ['#2f6a45', 'Green'], ['#c9ccd2', 'Silver'], ['#36a9bd', 'Teal'],
-  ],
-};
 const GILT = '#e6c35c';
 // ---- the figurehead: a winged lion on the stem, bronze (all seventeen bronze lions), silver (25 worlds' silver
 // lions) or gold (5 gold lions); Boats panel ----
@@ -111,14 +93,6 @@ export function buildLantern(at, deck, k, material, modelLion) {
   return g;
 }
 
-/** how many core lions unlock a paint or flag tagged `lock` (untagged: none) */
-export const LION_LOCKS = { lions3: 3, lions6: 6, lions9: 9, lantern: LANTERN_LIONS, lions: N_LIONS }; // (every core lion, missions/lions/index.js)
-export const lionsNeeded = (lock) => LION_LOCKS[lock] || 0;
-
-export const FLAGS = [
-  ['', 'No flag'], ['serenissima', 'Old Republic'], ['tricolore', 'Tricolore'], ['regatta', 'Regatta'], ['pennant', 'Pennant'], ['doge', 'Lion standard', 'lions9'], ['lion', 'Winged lion', 'lions'],
-];
-
 /** this boat's own look: { hull, trim, uph, letters } colours, its flag and its name (empty = the boat's own) */
 export function paintFor(type) {
   return (settings.paint && settings.paint[type]) || {};
@@ -141,13 +115,6 @@ export function migratePaint() {
 export function nameAll(name) {
   settings.paint = settings.paint || {};
   for (const type of Object.keys(KEYS)) settings.paint[type] = { ...paintFor(type), name };
-  saveSettings();
-}
-
-/** part: 'hull', 'trim', 'uph', 'letters' (a colour), 'flag' (a FLAGS kind) or 'name'; '' for the boat's own */
-export function setPaint(type, part, value) {
-  settings.paint = settings.paint || {};
-  settings.paint[type] = { ...paintFor(type), [part]: value };
   saveSettings();
 }
 
@@ -215,12 +182,20 @@ export function lionGlyph(g, x, y, s) {
 }
 
 // ---- the name across the transom ----
-function plateTexture(name, colour = GILT) {
+const HANDS = {
+  block: '800 48px "Gill Sans", "Trebuchet MS", system-ui, sans-serif',
+  script: 'italic 500 62px "Snell Roundhand", "Apple Chancery", "Segoe Script", cursive',
+  sign: '700 56px "Iowan Old Style", Palatino, Georgia, serif',
+};
+function plateTexture(name, colour = GILT, hand = '') {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 96;
   const g = c.getContext('2d');
-  g.font = 'italic 600 58px "Iowan Old Style", Palatino, Georgia, serif';
+  g.font = HANDS[hand] || 'italic 600 58px "Iowan Old Style", Palatino, Georgia, serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (hand === 'block') name = name.toUpperCase();
+  // (the signwriter's: a solid shadow falling down to the right)
+  if (hand === 'sign') { g.fillStyle = '#3a1210'; for (let k = 7; k > 0; k--) g.fillText(name, 256 + k, 50 + k); }
   // outlined in whatever reads against it: dark lettering gets a pale edge, pale lettering a dark one
   const v = parseInt(colour.slice(1), 16), lum = 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255);
   g.lineWidth = 6; g.strokeStyle = lum < 90 ? 'rgba(245, 238, 224, 0.75)' : 'rgba(20, 14, 8, 0.8)';
@@ -234,18 +209,18 @@ function plateTexture(name, colour = GILT) {
 }
 
 /**
- * The flag and the name for the boat just built. info: what its model returned
- * (sternZ, gunwale, optional flag / plate positions); halfBeam in model space.
+ * The flag, the name, the awning and the lantern for the boat just built. info: what its model returned
+ * (sternZ, gunwale, optional flag / plate positions); halfBeam in model space; k: how large its lantern is.
  * Returns a Group to add to the boat's tilt (or null), with .update(dt, speed).
  */
-export function buildDecor(type, info, halfBeam, hullGeo) {
+export function buildDecor(type, info, halfBeam, hullGeo, material, k) {
   if (!paintable(type)) return null;
   const grp = new THREE.Group();
   const name = (paintFor(type).name || '').trim();
   const lettering = paintFor(type).letters || GILT;
   // a name plate facing yaw (0 aft; ±π/2 the sides, as a plane wears its registration)
   const plate = (px, py, pz, pw, yaw) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * 0.19), new THREE.MeshBasicMaterial({ map: plateTexture(name, lettering), transparent: true, depthWrite: false, toneMapped: false }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw * 0.19), new THREE.MeshBasicMaterial({ map: plateTexture(name, lettering, paintFor(type).font), transparent: true, depthWrite: false, toneMapped: false }));
     m.position.set(px, py, pz);
     m.rotation.y = Math.PI + yaw;
     m.renderOrder = 2;
@@ -289,25 +264,9 @@ export function buildDecor(type, info, halfBeam, hullGeo) {
   let cloth = null;
   if (kind) {
     const at = (info.flag || [halfBeam * 0.7, (info.gunwale ?? 0.6), (info.sternZ ?? -2) + 0.25]).slice();
-    // the staff stands on something: find what's under it (deck, gunwale, transom) and run the staff down to
-    // it; with nothing there (the hull narrows away aft) step forward and inboard until there is
-    const top = at[1] + 1.1;
-    let base = at[1];
-    if (hullGeo) {
-      const probe = new THREE.Mesh(hullGeo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-      const rc = new THREE.Raycaster();
-      const ground = (x, z) => {
-        rc.set(new THREE.Vector3(x, at[1] + 0.35, z), new THREE.Vector3(0, -1, 0)); rc.far = 3;
-        const h = rc.intersectObject(probe, false).find((q) => !q.face || Math.abs(q.face.normal.y) > 0.4);
-        return h ? h.point.y : null;
-      };
-      let found = null;
-      for (let k = 0; k <= 30 && found == null; k++) {
-        const x = at[0] * Math.max(0.3, 1 - k * 0.04), z = at[2] + k * 0.08, y = ground(x, z);
-        if (y != null) found = [x, y, z];
-      }
-      if (found) { at[0] = found[0]; at[2] = found[2]; base = found[1]; }
-    }
+    // (the staff stands on the deck, gunwale or transom under it)
+    const top = at[1] + 1.1, foot = footing(hullGeo, at), { base } = foot;
+    at[0] = foot.x; at[2] = foot.z;
     const len = Math.max(0.5, top - base);
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, len, 5), new THREE.MeshLambertMaterial({ color: 0x8a6a2c }));
     staff.position.set(at[0], base + len / 2, at[2]);
@@ -321,6 +280,9 @@ export function buildDecor(type, info, halfBeam, hullGeo) {
     cloth.userData.base = Float32Array.from(geo.attributes.position.array);
     grp.add(cloth);
   }
+  const { awning, lamp } = paintFor(type);
+  if (awning && takesAwning(type)) grp.add(buildAwning(awning, type, info, halfBeam, hullGeo, material));
+  if (lamp && takesLamp(type)) grp.add(buildLamp(lamp, info, halfBeam, hullGeo, material, k));
   let t = Math.random() * 10;
   grp.userData.update = (dt, speed) => {
     if (!cloth) return;

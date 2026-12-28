@@ -161,14 +161,13 @@ export function modelOar(b) {
   b.rod([end[0] * 0.92, end[1] * 0.92, end[2] * 0.92], [end[0] * 1.12, end[1] * 1.12, end[2] * 1.12], 0.1, wood);
 }
 
-/** your skipper's look (Boats › Skipper): shirt colour, man or woman, cap or none */
-export const SHIRTS = ['#2f4f7a', '#8e1f24', '#2f6b4a', '#e9e2d0', '#1d1d20', '#d8892a', '#5a3a7a', '#c9a24a'];
-
+/** your skipper: look is { shirt (a colour), woman, hat, top, face } (what there is: cosmetics.js) */
 export function modelSeatedDriver(b, look = null) {
   const skin = SKIN[1];
-  const shirt = col(look && look.shirt ? look.shirt : '#2f4f7a');
+  const { top = '' } = look || {};
+  const shirt = col(top === 'jacket' ? '#1b2238' : look && look.shirt ? look.shirt : '#2f4f7a');
   const pants = col('#3c3a36');
-  const woman = !!(look && look.woman), cap = !look || look.hat !== false;
+  const woman = !!(look && look.woman), hat = typeof look?.hat === 'string' ? look.hat : look?.hat === false ? '' : 'cap'; // (on or off, once)
   const hair = col(woman ? '#4a2c1c' : '#2a201a');
   // hips & legs bent forward
   b.box(-0.18, 0, -0.15, 0.18, 0.16, 0.15, pants);
@@ -179,6 +178,14 @@ export function modelSeatedDriver(b, look = null) {
   // torso, leaning slightly (a little narrower at the shoulders for a woman)
   const sh = woman ? 0.18 : 0.2;
   b.box(-sh, 0.16, -0.14, sh, 0.72, 0.12, shirt);
+  if (top === 'stripes') for (let y = 0.22; y < 0.7; y += 0.12) b.box(-sh - 0.004, y, -0.144, sh + 0.004, y + 0.055, 0.124, col('#f4f1ea'));
+  else if (top === 'vest') {
+    for (const [z0, z1] of [[-0.19, -0.13], [0.11, 0.18]]) b.box(-sh - 0.01, 0.24, z0, sh + 0.01, 0.7, z1, col('#e8742a'));
+    b.box(-sh - 0.015, 0.36, -0.195, sh + 0.015, 0.41, 0.185, col('#f4e04a'));
+  } else if (top === 'jacket') {
+    for (const x of [-0.08, 0.08]) for (const y of [0.28, 0.4, 0.52]) b.box(x - 0.015, y, 0.12, x + 0.015, y + 0.03, 0.135, col('#d8ac3e'));
+    for (const sg of [-1, 1]) b.box(sg * (sh - 0.05) - 0.07, 0.72, -0.08, sg * (sh - 0.05) + 0.07, 0.75, 0.08, col('#d8ac3e')); // epaulettes
+  }
   // both arms forward: upper arms down from the shoulders, forearms out to the hands on the helm
   for (const sg of [-1, 1]) {
     const x0 = sg > 0 ? sh - 0.01 : -sh - 0.07, x1 = x0 + 0.08;
@@ -195,11 +202,38 @@ export function modelSeatedDriver(b, look = null) {
     b.box(-0.13, 0.62, -0.19, 0.13, 1.0, -0.06, hair);
     b.box(-0.135, 0.78, -0.08, -0.11, 0.98, 0.06, hair);
     b.box(0.11, 0.78, -0.08, 0.135, 0.98, 0.06, hair);
-  } else if (!cap) b.cyl(0, -0.01, 0.97, 1.04, 0.125, 0.115, 8, hair);
-  if (cap) {
-    // flat cap
+  } else if (!hat) b.cyl(0, -0.01, 0.97, 1.04, 0.125, 0.115, 8, hair);
+  if (hat === 'cap') {
     b.cyl(0, 0.01, 1.0, 1.07, 0.13, 0.12, 8, col('#4a4036'));
     b.box(-0.1, 1.0, 0.08, 0.1, 1.03, 0.22, col('#4a4036'));
+  } else if (hat === 'straw') {
+    b.cyl(0, 0, 1.0, 1.02, 0.24, 0.24, 12, col('#e3c98a'));
+    b.cyl(0, 0, 1.02, 1.06, 0.137, 0.137, 10, col('#8e1f24'));
+    b.cyl(0, 0, 1.06, 1.12, 0.135, 0.13, 10, col('#e3c98a'));
+  } else if (hat === 'captain') {
+    b.cyl(0, 0.01, 0.99, 1.04, 0.13, 0.13, 10, col('#1b2238'));
+    b.cyl(0, 0.01, 1.04, 1.11, 0.16, 0.17, 10, col('#f4f1ea'));
+    b.box(-0.1, 0.99, 0.1, 0.1, 1.01, 0.22, col('#141416'));
+    b.box(-0.035, 1.02, 0.13, 0.035, 1.08, 0.165, col('#d8ac3e')); // its badge
+  } else if (hat === 'tricorn') {
+    const felt = col('#1d1a18'), braid = col('#d8ac3e');
+    b.cyl(0, 0, 1.0, 1.12, 0.13, 0.1, 8, felt);
+    // three turned-up brims, a point to the front
+    const P = [0, 1, 2].map((k) => { const a = (k * Math.PI * 2) / 3; return [Math.sin(a) * 0.29, Math.cos(a) * 0.29]; });
+    for (let k = 0; k < 3; k++) {
+      const [p, q] = [P[k], P[(k + 1) % 3]], n = [p[0] + q[0], 0.3, p[1] + q[1]];
+      b.quad([p[0], 1.0, p[1]], [q[0], 1.0, q[1]], [q[0] * 0.9, 1.13, q[1] * 0.9], [p[0] * 0.9, 1.13, p[1] * 0.9], felt, n);
+      b.quad([p[0] * 0.9, 1.13, p[1] * 0.9], [q[0] * 0.9, 1.13, q[1] * 0.9], [q[0] * 0.89, 1.15, q[1] * 0.89], [p[0] * 0.89, 1.15, p[1] * 0.89], braid, n);
+      b.quad([p[0], 1.0, p[1]], [q[0], 1.0, q[1]], [0, 1.02, 0], [0, 1.02, 0], felt, [0, 1, 0]);
+    }
+  }
+  if (look?.face === 'shades') {
+    b.box(-0.105, 0.92, 0.09, -0.015, 0.965, 0.125, col('#141416'));
+    b.box(0.015, 0.92, 0.09, 0.105, 0.965, 0.125, col('#141416'));
+    b.box(-0.11, 0.945, 0.08, 0.11, 0.96, 0.115, col('#141416'));
+  } else if (look?.face === 'scarf') {
+    b.cyl(0, 0, 0.7, 0.79, 0.13, 0.1, 8, col('#c8282e'));
+    b.box(-0.03, 0.56, 0.12, 0.05, 0.74, 0.15, col('#c8282e'));
   }
 }
 

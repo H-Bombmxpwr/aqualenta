@@ -14,7 +14,8 @@ import { PLAYER_BOATS } from './playerBoats.js';
 import { sdfWorld, sdfNormal } from '../world/layout.js';
 import { makeNavLights } from '../environment/nightLights.js';
 import { modelFanProp, modelFanRudder, FAN } from './fanboat.js';
-import { applyPaint, buildDecor, buildFigurehead, buildLantern, paintable } from './paint.js';
+import { applyPaint, buildDecor, buildFigurehead, buildLantern, paintable, paintFor } from './paint.js';
+import { finishMat } from './cosmetics.js';
 import { modelLion } from '../missions/lions/models.js';
 import { SUBS } from './submarine.js';
 import { settings } from '../core/settings.js';
@@ -118,7 +119,7 @@ export class PlayerBoat {
     const { thrust: T, quadDrag: q, linDrag: l } = this.spec;
     this.vTop = (-l + Math.sqrt(l * l + 4 * q * T)) / (2 * q);
     this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
-    const hull = new THREE.Mesh(hb.build(), this.material);
+    const hull = new THREE.Mesh(hb.build(), paintable(this.type) ? finishMat(paintFor(this.type).finish, this.material) : this.material);
     this.hullGeo = hull.geometry; // (the searchlight finds the stem head on it)
     hull.castShadow = hull.receiveShadow = true;
     this.tilt.add(hull);
@@ -216,8 +217,8 @@ export class PlayerBoat {
       }
       this.propSpin = 0;
     }
-    // your flag and your boat's name (the paint shop)
-    this.decor = buildDecor(this.type, info, this.spec.halfBeam / sc, hull.geometry);
+    // your flag, your boat's name, an awning, a lantern (the boat shop)
+    this.decor = buildDecor(this.type, info, this.spec.halfBeam / sc, hull.geometry, this.material, Math.max(1, Math.min(4, this.spec.length / 9)) / sc);
     if (this.decor) this.tilt.add(this.decor);
     // the gilt lion figurehead (all ten lions of St Mark; toggled in the Boats panel)
     if (settings.figurehead && !this.spec.noFigurehead && !this.spec.hidden) { // (never on a hidden boat: they're somebody else's)

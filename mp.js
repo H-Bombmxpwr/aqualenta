@@ -38,12 +38,14 @@ function broadcast(room, msg, except = null) {
 const pub = (p) => ({ id: p.id, nick: p.nick, look: p.look, where: p.where });
 
 // what a client says about its boat and its sky, checked field by field (anything else is dropped)
+const KIND = /^[a-z]{1,16}$/; // a kind of flag, awning, lettering...
 function cleanLook(l) {
   if (!l || typeof l !== 'object' || !TYPE.test(l.type)) return null;
   const paint = {};
   for (const k of ['hull', 'trim', 'uph', 'letters']) if (l.paint && HEX.test(l.paint[k])) paint[k] = l.paint[k];
+  for (const k of ['font', 'finish', 'awning', 'lamp']) if (l.paint && KIND.test(l.paint[k])) paint[k] = l.paint[k];
   // (each boat's own flag and name: a flag by its kind's name, the name filtered as nicknames are)
-  if (l.paint && /^[a-z]{1,16}$/.test(l.paint.flag)) paint.flag = l.paint.flag;
+  if (l.paint && KIND.test(l.paint.flag)) paint.flag = l.paint.flag;
   if (l.paint && l.paint.name) { const n = cleanBoatName(l.paint.name); if (n) paint.name = n; }
   return {
     type: l.type, paint,

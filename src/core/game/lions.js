@@ -2,7 +2,7 @@
 // Methods of Game (core/game.js), mixed into its prototype.
 import { settings, saveSettings } from '../settings.js';
 import { SILVER_FIGURE } from '../../missions/lions/index.js';
-import { FLAGS, PAINTS, lionsNeeded } from '../../boats/paint.js';
+import { SHOP, lionsNeeded } from '../../boats/cosmetics.js';
 
 export const lionsMethods = {
   /** after a cheat adds lions: the world's lions set out afresh (the ones you now have are gone from it), the
@@ -18,7 +18,7 @@ export const lionsMethods = {
     const rank = { bronze: 1, silver: 2, gold: 3 }, f = settings.figurehead, cur = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
     if (fresh) { got.push(`the ${fresh} figurehead`); if (!cur || rank[fresh] > rank[cur]) { settings.figurehead = fresh; saveSettings(); } } // (never swaps a better one off the bow)
     this._repaint();
-    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(this.player.type, L.count);
+    if (this.ui.openPanel === 'boats-menu') this.ui.renderShop(this.player.type, L.count);
     this._tiersHad = now;
     return got.length ? ` · earned: ${got.join(', ')}` : '';
   },
@@ -32,7 +32,7 @@ export const lionsMethods = {
     // a flag or paint locked behind more lions than you have now
     // (each boat's own: its colours and its flag)
     for (const p of Object.values(settings.paint || {})) for (const part of Object.keys(p)) {
-      const sw = (part === 'flag' ? FLAGS : PAINTS[part] || []).find((x) => x[0] === p[part]);
+      const sw = (SHOP[part] || []).find((x) => x[0] === p[part]);
       if (!sw || lionsNeeded(sw[2]) <= n) continue;
       p[part] = '';
       const what = part === 'flag' ? `the ${sw[1].toLowerCase()} flag` : sw[1].toLowerCase();
@@ -45,7 +45,7 @@ export const lionsMethods = {
     if (tro) lost.push(tro > 1 ? `${tro} trophies` : '1 trophy');
     if (this._lionStart) { L.setup(...this._lionStart); this._lionsKeepClear(); }
     this._repaint();
-    if (this.ui.openPanel === 'boats-menu') this.ui.renderPaint(this.player.type, L.count);
+    if (this.ui.openPanel === 'boats-menu') this.ui.renderShop(this.player.type, L.count);
     this._tiersHad = this._lionTiers();
     return lost.length ? ` · lost: ${lost.join(', ')}` : '';
   },

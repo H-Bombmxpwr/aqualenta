@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { settings } from '../core/settings.js';
 import { PlayerBoat } from '../boats/player.js';
+import { tryingOn } from '../boats/cosmetics.js';
 
 // three-quarter on: the bow toward you and to the left (the slider's starting place, in degrees)
 const START = 315;
@@ -82,8 +83,9 @@ export class BoatPreview {
   }
 
   /** each frame while the menu is open: rebuild if the boat or its look changed, and keep the size right */
-  update(type) {
+  update(type, trying = null) {
     if (!this.open) return;
+    if (trying) return tryingOn(trying, () => this.update(type)); // (something in the shop not paid for yet)
     if ((window.innerWidth < 900) !== this.el.classList.contains('inline') && !document.body.classList.contains('touch')) this._place(); // (the window resized)
     const key = this._look(type);
     if (key !== this.key) { this.key = key; this._build(type); }

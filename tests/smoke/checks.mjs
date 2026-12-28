@@ -101,6 +101,35 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['the boat shop: tried on before it’s paid for, dear things stay out of reach, bought once for every boat, worn and kept', async (page) => {
+    await reset(page);
+    const s = JSON.parse(await page.ev(`(async () => {
+      const g = ${G}, $ = (q) => document.querySelector(q), { settings } = await import('/src/core/settings.js'), purse = g.jobs.earned, was = JSON.stringify([settings.paint || {}, settings.skipper || null, settings.bought || null]), out = {};
+      const wait = () => new Promise((r) => setTimeout(r, 250)), press = async (part, v) => { $('[data-part=' + part + '] [data-v="' + v + '"]').click(); await wait(); };
+      const parts = (b) => { let n = 0; b.decor.traverse(() => n++); return n; };
+      try {
+        settings.bought = null; g.jobs.earned = 1000; g.ui.openMenu('boats-menu'); await wait();
+        const bare = [parts(g.player), parts(g.boatPreview.boat)];
+        await press('awning', 'red');
+        out.tried = [parts(g.player) === bare[0], parts(g.boatPreview.boat) > bare[1], $('#shop-what').textContent, $('#shop-buy').disabled, g.jobs.earned];
+        await press('awning', 'brocade'); out.dear = [$('#shop-buy').disabled, $('#shop-what').textContent];
+        await press('awning', 'red'); $('#shop-buy').click(); await wait();
+        out.bought = [g.jobs.earned, parts(g.player) > bare[0], settings.paint.dinghy.awning, $('#shop-bar').classList.contains('hidden'), $('[data-part=awning] [data-v=red]').textContent];
+        g.jobs.earned = 9000;
+        for (const [p, v] of [['lamp', 'paper'], ['finish', 'gloss'], ['hat', 'tricorn'], ['face', 'shades'], ['top', 'jacket']]) { await press(p, v); $('#shop-buy').click(); await wait(); }
+        out.all = [settings.paint.dinghy, settings.skipper, g.jobs.earned, g.player.tilt.children[0].material !== g.boatMat];
+        await press('hat', 'captain'); g.ui.closeMenu(); await wait(); out.shut = settings.skipper.hat; // (tried on only: gone with the menu)
+        g.setBoat('skiff'); g.ui.openMenu('boats-menu'); await wait(); await press('awning', 'red'); out.skiff = [settings.paint.skiff.awning, g.jobs.earned];
+        for (const t of ['gondola', 'runabout', 'speedboat', 'topo', 'vaporetto', 'fanboat', 'duck', 'seaplane', 'minisub']) { g.setBoat(t); await wait(); for (const p of ['awning', 'lamp']) if (!$('#shop-' + p).classList.contains('hidden')) await press(p, p === 'lamp' ? 'paper' : 'red'); }
+      } finally { const [p, k, b] = JSON.parse(was); Object.assign(settings, { paint: p, skipper: k, bought: b }); g.ui.closeMenu(); g.setBoat('dinghy'); g.jobs.earned = purse; g._repaint(); (await import('/src/core/settings.js')).saveSettings(); }
+      return JSON.stringify(out); })()`));
+    ok(j(s.tried) === j([true, true, 'Red stripes · €900', false, 1000]), `an awning not paid for should be on the model only: ${j(s)}`);
+    ok(s.dear[0] && /you have €1,000/.test(s.dear[1]), `what the purse can't cover can't be bought: ${j(s)}`);
+    ok(j(s.bought) === j([100, true, 'red', true, 'Red stripes']), `bought, it should be on, paid, with no price left on it: ${j(s)}`);
+    ok(s.all[0].lamp === 'paper' && s.all[0].finish === 'gloss' && s.all[1].hat === 'tricorn' && s.all[1].top === 'jacket' && s.all[2] === 9000 - 700 - 2500 - 1200 - 400 - 1500 && s.all[3], `the lantern, the finish and the clothes: ${j(s)}`);
+    ok(s.shut === 'tricorn' && j(s.skiff) === j(['red', 2700]), `a hat tried on should go with the menu, and the awning be free on another boat: ${j(s)}`);
+  }],
+
   ['the Boats menu shows your boat beside it, repainted as you paint (flag, lettering and name each boat\u2019s own), turned by dragging', async (page) => {
     const look = () => page.ev(`(() => { const P = ${G}.boatPreview, el = document.getElementById('boat-preview');
       return JSON.stringify({ open: P.open, seen: !el.classList.contains('hidden'), type: P.boat && P.boat.type, id: P.boat && P.boat.root.id, yaw: P.boat && +P.boat.root.rotation.y.toFixed(2), canvas: !!el.querySelector('canvas') }); })()`).then(JSON.parse);
@@ -121,7 +150,7 @@ export const CHECKS = [
     // the flag, the lettering and the name are the runabout's own: the dinghy keeps its own; then Apply to all
     // paints the name on every boat (the dinghy too)
     const fl = JSON.parse(await page.ev(`(async () => { const { paintFor } = await import('/src/boats/paint.js');
-      const f = [...document.querySelectorAll('#paint-flag button')].find((b) => b.dataset.v && !b.disabled);
+      const f = [...document.querySelectorAll('#paint-shop [data-part=flag] button')].find((b) => b.dataset.v && !b.disabled);
       f.click(); document.querySelector('#paint-shop [data-part=letters] button:nth-child(4)').click();
       const i = document.getElementById('paint-name'); i.value = 'Smoke Test'; i.dispatchEvent(new Event('change'));
       const run = { ...paintFor('runabout') }, din = { ...paintFor('dinghy') };

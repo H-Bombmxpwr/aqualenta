@@ -83,7 +83,8 @@ import { Guide } from '../navigation/guide.js';
 import { AirTraffic } from '../life/airTraffic.js';
 import { HeliEscorts } from '../life/heliEscorts.js';
 import { Achievements } from '../missions/achievements.js';
-import { setPaint, migratePaint, nameAll, paintFor } from '../boats/paint.js';
+import { migratePaint, nameAll, paintFor } from '../boats/paint.js';
+import { SKIPPER, wear, own, price, nameOf as shopName } from '../boats/cosmetics.js';
 import { Daily, dayKey, validKey, dailySeed, dailyBoat, seededRandom, prettyDay, encodeBeat, decodeBeat, KNOCK_S, DAILY_EVENTS } from '../missions/daily.js';
 import { Rowing } from '../boats/rowing.js';
 import { Tutorial } from '../ui/tutorial.js';
@@ -245,14 +246,15 @@ export class Game {
       onMusicStyle: (v) => { settings.musicStyle = v; saveSettings(); this._musicStyle(); },
       onTutorial: () => this.tutorial.start(),
       // the paint shop
-      onPaint: (part, v) => { setPaint(this.player.type, part, v); this._repaint(); },
-      onFlag: (v) => { setPaint(this.player.type, 'flag', v); this._repaint(); }, // (each boat its own, as its paint)
+      onWear: (part, v) => this._wear(part, v),
+      onBuy: (part, v) => this._buy(part, v),
+      purse: () => this.jobs.earned,
       silverLions: () => this.lions.goldCount,
       goldLions: () => this.lions.luckCount,
-      onLantern: (on) => { settings.lionLantern = on; saveSettings(); this._repaint(); this.ui.renderPaint(this.player.type, this.lions.count); },
+      onLantern: (on) => { settings.lionLantern = on; saveSettings(); this._repaint(); this.ui.renderShop(this.player.type, this.lions.count); },
       goldFigure: () => this.lions.goldFigure,
-      onFigurehead: (on) => { settings.figurehead = on; saveSettings(); this._repaint(); this.ui.renderPaint(this.player.type, this.lions.count); },
-      onBoatName: (v) => { setPaint(this.player.type, 'name', v); this._repaint(); }, // (each boat its own)
+      onFigurehead: (on) => { settings.figurehead = on; saveSettings(); this._repaint(); this.ui.renderShop(this.player.type, this.lions.count); },
+      onBoatName: (v) => this._wear('name', v), // (each boat its own)
       onBoatNameAll: () => {
         const n = paintFor(this.player.type).name || '';
         nameAll(n);
@@ -270,11 +272,10 @@ export class Game {
       onMenuOpen: (id) => {
         if (id === 'album-menu') { this.ui.renderAlbum(this.album.cards, (at) => { this.album.remove(at); this.ui.renderAlbum(this.album.cards); }); this.ui.renderCatch(this.fishing.entries); }
         if (id === 'daily-menu') this._renderDaily();
-        if (id === 'boats-menu') this.ui.renderPaint(this.player.type, this.lions.count);
+        if (id === 'boats-menu') this.ui.renderShop(this.player.type, this.lions.count);
         if (id === 'tides-menu') this._renderTides();
         if (id === 'teleport-menu') this.ui.renderTeleportFees(TELEPORT_FEE, this.jobs.earned);
         if (id === 'cabinet-menu') this._renderCabinet();
-        if (id === 'boats-menu') this.ui.renderSkipper(() => this.player.restyleDriver());
         if (id === 'news-menu') this.ui.renderNews();
         if (id === 'trials-menu') this.ui.renderTrials(Object.fromEntries(TRIAL_ORDER.map((t) => [t, this.trials.bests[this.trials._bestKey(t)]])));
         this.ui.setLog({ ...this.jobs.stats, parked: this.parking.total });
@@ -412,7 +413,7 @@ export class Game {
         const fresh = ['gold', 'silver', 'bronze'].find((k) => now[k] && !before[k]);
         const rank = { bronze: 1, silver: 2, gold: 3 }, f = settings.figurehead, cur = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : null;
         if (fresh && fresh !== 'bronze' && (!cur || rank[fresh] > rank[cur])) { settings.figurehead = fresh; saveSettings(); this._repaint(); }
-        else this.ui.renderPaint(this.player.type, this.lions.count);
+        else this.ui.renderShop(this.player.type, this.lions.count);
       },
     });
     this._tiersHad = null;
@@ -562,13 +563,32 @@ export class Game {
     history.replaceState(null, '', `#${seedToHex(getSeed())}`);
   }
 
-  /** rebuild the boat in its new paint (the paint shop) */
+  /** something from the boat shop put on (each boat its own look; the skipper is the same on all) */
+  _wear(part, v) {
+    wear(this.player.type, part, v);
+    saveSettings();
+    if (SKIPPER.includes(part)) this.player.restyleDriver();
+    else return this._repaint();
+    this.ui.renderShop(this.player.type, this.lions.count);
+  }
+
+  /** paid for with your purse, it's yours, and on it goes */
+  _buy(part, v) {
+    const cost = price(part, v);
+    if (!this.jobs.spend(cost)) return this.ui.toast(`Not enough money: it costs €${cost.toLocaleString()}`, 2600);
+    own(part, v);
+    this.audio.chime(1);
+    this.ui.toast(`${shopName(part, v)}: yours, on every boat · −€${cost.toLocaleString()}`, 2600);
+    this._wear(part, v);
+  }
+
+  /** rebuild the boat in its new look */
   _repaint() {
     const p = this.player;
     p.setType(p.type, true);
     this.abilities.onBoat(p);
     p.updateVisual(0);
-    this.ui.renderPaint(p.type, this.lions.count);
+    this.ui.renderShop(p.type, this.lions.count);
   }
 
   spawn() {
@@ -1457,7 +1477,7 @@ export class Game {
     // the Boats menu's model of your boat: shown while that menu is open, rebuilt as its look changes
     const bp = this.ui.openPanel === 'boats-menu';
     if (bp !== this.boatPreview.open) { if (bp) this.boatPreview.show(this.player.type); else this.boatPreview.hide(); }
-    this.boatPreview.update(this.player.type);
+    this.boatPreview.update(this.player.type, this.ui.trying);
 
     this.input.update(dt);
     this._autoQuality(rawDt, paused);

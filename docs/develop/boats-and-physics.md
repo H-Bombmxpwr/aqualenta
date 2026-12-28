@@ -139,7 +139,9 @@ The big ships (`BIG_SHIPS` in `playerBoats.js`: barge, garbage barge, cruise shi
 `switchBoat` puts the chosen one where `roomFor` finds room and {kbd}`V` returns to `homeBoat`. A model can place its own name plates (`plates`, with a yaw)
 or plate (`plate`) and flag (`flag`), or ask for the name along both sides (`sidePlate: [z, y, width]`, set against
 the hull as built by rays from either side: for a stern with nowhere flat, the gondola's and the subs'); see `paint.js`.
-Each boat's paint (`settings.paint[type]`) holds its colours, its flag, its name (`name`) and its lettering colour (`letters`);
+Each boat's paint (`settings.paint[type]`) holds its colours, its flag, its name (`name`), its lettering (`letters`, `font`) and what's bought for it (`finish`, `awning`, `lamp`).
+Everything there is to choose, and its price or the lions it takes, is the `SHOP` table in `cosmetics.js`; what's been paid
+for is `settings.bought`;
 older saves' single `settings.flag` and `settings.boatName` are copied to every boat once (`migratePaint`).
 
 ## Collisions

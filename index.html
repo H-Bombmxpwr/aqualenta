@@ -435,24 +435,30 @@
         <div class="boat-card" id="m-boat-card"></div>
         <h3>Skipper</h3>
         <div id="skipper">
-          <div class="paint-row"><label>Shirt</label><div class="swatches" id="sk-shirt"></div></div>
-          <div class="paint-row"><label>Skipper</label><div class="seg" id="sk-who"><button data-v="man">Man</button><button data-v="woman">Woman</button></div></div>
-          <div class="paint-row"><label>Cap</label><div class="seg" id="sk-hat"><button data-v="on">Flat cap</button><button data-v="off">No hat</button></div></div>
+          <div class="paint-row"><label>Skipper</label><div class="seg" data-part="who"></div></div>
+          <div class="paint-row"><label>Colour</label><div class="swatches" data-part="shirt"></div></div>
+          <div class="paint-row"><label>Wears</label><div class="seg" data-part="top"></div></div>
+          <div class="paint-row"><label>Hat</label><div class="seg" data-part="hat"></div></div>
+          <div class="paint-row"><label>Extra</label><div class="seg" data-part="face"></div></div>
           <div class="row hint">Whoever drives your boats (the gondola keeps its gondolier).</div>
         </div>
-        <h3><svg class="ic"><use href="#i-brush"/></svg> Paint shop</h3>
+        <h3><svg class="ic"><use href="#i-brush"/></svg> Boat shop</h3>
         <div id="paint-shop">
           <div class="paint-row"><label>Hull</label><div class="swatches" data-part="hull"></div></div>
           <div class="paint-row"><label>Trim</label><div class="swatches" data-part="trim"></div></div>
           <div class="paint-row"><label>Seats</label><div class="swatches" data-part="uph"></div></div>
-          <div class="paint-row"><label>Flag</label><div class="seg flags" id="paint-flag"></div></div>
+          <div class="paint-row"><label>Finish</label><div class="seg" data-part="finish"></div></div>
+          <div class="paint-row" id="shop-awning"><label>Awning</label><div class="seg" data-part="awning"></div></div>
+          <div class="paint-row" id="shop-lamp"><label>Lantern</label><div class="seg" data-part="lamp"></div></div>
+          <div class="paint-row"><label>Flag</label><div class="seg" data-part="flag"></div></div>
           <div class="paint-row"><label for="paint-name">Name</label><input id="paint-name" type="text" maxlength="18" spellcheck="false" autocomplete="off" placeholder="painted on the stern or the sides" /><button id="paint-name-all" class="small" data-tip="Paint this name on every boat">Apply to all</button></div>
-          <div class="paint-row"><label>Lettering</label><div class="swatches" data-part="letters"></div></div>
-          <div class="row hint" id="paint-note">Each boat keeps its own colours, flag and name: Apply to all paints this name on every boat.</div>
+          <div class="paint-row"><label>Lettering</label><div class="swatches" data-part="letters"></div><div class="seg" data-part="font"></div></div>
+          <div class="row hint" id="paint-note"></div>
         </div>
         <div class="paint-row"><label>Figurehead</label><div class="seg" id="paint-figure-seg"><button data-v="off">Off</button><button data-v="bronze">Bronze</button><button data-v="silver">Silver</button><button data-v="gold">Gold</button></div><span class="hint" id="paint-figure-note"></span></div>
         <div class="paint-row"><label>Lion lantern</label><div class="seg" id="paint-lantern-seg"><button data-v="off">Off</button><button data-v="on">On</button></div><span class="hint" id="paint-lantern-note"></span></div>
         <div class="row hint" id="paint-unlocks"></div>
+        <div id="shop-bar" class="hidden"><span id="shop-what"></span><button id="shop-buy" class="primary">Buy</button><button id="shop-no">Take it off</button></div>
         <div class="row center"><button class="primary close-panel">Done</button></div>
       </div>
       <!-- your boat as it looks now, beside the panel (on a phone or a narrow window: at the top of it) -->

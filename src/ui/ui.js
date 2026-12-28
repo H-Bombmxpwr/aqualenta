@@ -1,13 +1,10 @@
-import { SHIRTS } from '../boats/models.js';
 // DOM overlay: title screen, fading HUD, toasts, settings menu, speed-trial
 // HUD and results, touch buttons.
 import { settings, saveSettings, IS_TOUCH, CAMERA_NAMES } from '../core/settings.js';
-import { PLAYER_BOATS, BOAT_ORDER, BOAT_GROUPS, BIG_SHIPS } from '../boats/playerBoats.js';
-import { QUIRKS } from '../boats/abilities.js';
-import { boatStats } from '../boats/boatStats.js';
+import { PLAYER_BOATS } from '../boats/playerBoats.js';
 import { fmtClock } from '../environment/timeOfDay.js';
-import { PAINTS, FLAGS, paintFor, paintable, lionsNeeded } from '../boats/paint.js';
 import { SILVER_FIGURE, GOLD_FIGURE } from '../missions/lions/index.js';
+import { boatsPanel } from './panels/boats.js';
 import { BINDINGS, keyFor, keyName } from '../input/input.js';
 import { forTouch } from './touchText.js';
 
@@ -81,27 +78,7 @@ export class UI {
     this._seg('m-camera', settings.camera, (v) => this.h.onCamera(v));
     this._seg('m-quality', String(settings.quality), (v) => this.h.onQuality(Number(v)));
     this._seg('m-units', settings.units, (v) => { settings.units = v; saveSettings(); });
-    // grouped (there are a lot of them), the fliers on their own
-    // (each group's little V switch takes the whole group in or out of the V rotation)
-    $('m-boat').innerHTML = BOAT_GROUPS.map(([label, ks], gi) => `<div class="boat-group"><div class="bg-head"><span class="bg-label">${label}</span><button class="bg-rot" data-g="${gi}" title="Whether V stops at the boats in this group"></button></div><div class="bg-row">${ks.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('')}</div></div>`).join('')
-      // and the big ships (B on a keyboard; here for a touch screen too): out on open water only, never in V's round
-      + `<div class="boat-group big"><div class="bg-head"><span class="bg-label">Big ships</span><span class="bg-note">open water</span></div><div class="bg-row">${BIG_SHIPS.map((k) => `<button data-v="${k}">${PLAYER_BOATS[k].name}</button>`).join('')}</div></div>`;
-    this._seg('m-boat', settings.boat, (v) => this.h.onBoat(v));
-    $('m-boat').addEventListener('click', (e) => {
-      const g = e.target.closest('button.bg-rot');
-      if (!g) return;
-      const ks = BOAT_GROUPS[Number(g.dataset.g)][1], L = new Set(settings.skipBoats || []);
-      if (ks.some((k) => !L.has(k))) {
-        // some of the group are in: take them all out (as long as something is left for V)
-        if (BOAT_ORDER.every((k) => L.has(k) || ks.includes(k))) return this.toast('Keep at least one boat in the V rotation');
-        ks.forEach((k) => L.add(k));
-      } else ks.forEach((k) => L.delete(k));
-      settings.skipBoats = [...L];
-      saveSettings();
-      this.markRotation();
-      if (this._blurbType) this.setBoatBlurb(this._blurbType);
-    });
-    this.markRotation();
+    this._buildBoats();
     this._seg('m-spray', String(settings.spray), (v) => this.h.onSpray(Number(v)));
     // water reflections
     const refl = $('m-reflect');
@@ -126,20 +103,6 @@ export class UI {
     document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => this.openMenu(b.dataset.goto)));
     document.querySelectorAll('.menu-panel').forEach((el) => el.addEventListener('click', (e) => { if (e.target === el) this.closeMenu(); }));
     $('rescue').addEventListener('click', (e) => { e.stopPropagation(); this.h.onRescue(); });
-    this.setBoatBlurb(settings.boat);
-    // the paint shop
-    $('paint-flag').innerHTML = FLAGS.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('');
-    $('paint-flag').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) this.h.onFlag(b.dataset.v); });
-    for (const b of document.querySelectorAll('#paint-lantern-seg button')) b.addEventListener('click', () => { if (!b.disabled) this.h.onLantern(b.dataset.v === 'on'); });
-    for (const b of document.querySelectorAll('#paint-figure-seg button')) b.addEventListener('click', (e) => { if (!e.currentTarget.disabled) this.h.onFigurehead(b.dataset.v === 'bronze' ? true : b.dataset.v === 'off' ? false : b.dataset.v); });
-    document.querySelectorAll('#paint-shop .swatches').forEach((el) => el.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (b && !b.disabled) this.h.onPaint(el.dataset.part, b.dataset.v);
-    }));
-    $('paint-name').addEventListener('change', () => this.h.onBoatName($('paint-name').value.trim().slice(0, 18)));
-    // (a name still being typed is set first: pressing the button takes the focus, which sends 'change')
-    $('paint-name-all').addEventListener('click', () => this.h.onBoatNameAll());
-    $('paint-name').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('paint-name').blur(); });
 
     document.querySelectorAll('[data-trial]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -424,73 +387,6 @@ export class UI {
     $('wind-power').style.width = `${Math.round(power * 100)}%`;
   }
 
-  /** boats V skips get a struck-through look in the boat list */
-  markRotation() {
-    const L = settings.skipBoats || [];
-    $('m-boat').querySelectorAll('button[data-v]').forEach((b) => b.classList.toggle('no-rot', L.includes(b.dataset.v)));
-    $('m-boat').querySelectorAll('button.bg-rot').forEach((g) => {
-      const on = BOAT_GROUPS[Number(g.dataset.g)][1].some((k) => !L.includes(k));
-      g.classList.toggle('on', on);
-      g.innerHTML = on ? '<kbd>V</kbd> on' : '<kbd>V</kbd> off';
-    });
-  }
-
-  /** Boats › Skipper: shirt swatches, man or woman, cap or not; onChange after each */
-  renderSkipper(onChange) {
-    const sk = settings.skipper || (settings.skipper = { shirt: SHIRTS[0], woman: false, hat: true });
-    $('sk-shirt').innerHTML = SHIRTS.map((c) => `<button data-v="${c}" class="sw${sk.shirt === c ? ' on' : ''}" style="--c:${c}" title="${c}"></button>`).join('');
-    $('sk-shirt').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; sk.shirt = b.dataset.v; saveSettings(); this.renderSkipper(onChange); onChange(); };
-    for (const [id, cur, set] of [['sk-who', sk.woman ? 'woman' : 'man', (v) => { sk.woman = v === 'woman'; }], ['sk-hat', sk.hat === false ? 'off' : 'on', (v) => { sk.hat = v === 'on'; }]]) {
-      $(id).querySelectorAll('button').forEach((b) => {
-        b.classList.toggle('on', b.dataset.v === cur);
-        b.onclick = () => { set(b.dataset.v); saveSettings(); this.renderSkipper(onChange); onChange(); };
-      });
-    }
-  }
-
-  /** dim the boat buttons for which ok(type) is false (still clickable: the switch says why it can't) */
-  setBoatRoom(ok) {
-    $('m-boat').querySelectorAll('button[data-v]').forEach((b) => {
-      const fits = ok(b.dataset.v);
-      b.classList.toggle('no-room', !fits);
-      b.setAttribute('aria-disabled', String(!fits));
-      b.title = fits ? '' : BIG_SHIPS.includes(b.dataset.v) ? 'Needs open water' : 'Not enough room here';
-    });
-  }
-
-  setBoatBlurb(type) {
-    this._blurbType = type;
-    const b = PLAYER_BOATS[type];
-    $('m-boat-blurb').textContent = b ? forTouch(`${b.name}: ${b.blurb}`) : '';
-    const q = QUIRKS[type];
-    if (!b || b.hidden || !q) { $('m-boat-card').innerHTML = ''; return; }
-    const st = boatStats(type);
-    const bar = (label, v, note) => `<div class="stat"><span>${label}</span><i><b style="width:${Math.round(v * 100)}%"></b></i><em>${note}</em></div>`;
-    const fav = settings.favBoat === type, skip = (settings.skipBoats || []).includes(type);
-    $('m-boat-card').innerHTML =
-      `<div class="quirk"><strong>★ ${q.name}</strong> ${forTouch(q.text)}</div>` +
-      bar('Speed', st.speed, `${st.kn} kn`) + bar('Acceleration', st.accel, '') +
-      bar('Handling', st.handling, '') + bar('Size', st.size, `${st.m < 10 ? st.m.toFixed(1) : Math.round(st.m)} m · ${st.massLabel}`) +
-      `<div class="card-btns"><button class="fav-btn${fav ? ' on' : ''}" id="m-fav">${fav ? `<kbd>R</kbd> Your saved boat` : `Save as my <kbd>R</kbd> boat`}</button>` +
-      `<button class="fav-btn rot-btn${skip ? '' : ' on'}" id="m-rot" title="Whether V stops at this boat">${skip ? 'Skipped by <kbd>V</kbd>' : 'In the <kbd>V</kbd> rotation'}</button></div>`;
-    $('m-rot').onclick = () => {
-      const L = new Set(settings.skipBoats || []);
-      if (L.has(type)) L.delete(type);
-      else if (BOAT_ORDER.filter((k) => !L.has(k)).length <= 1) return this.toast('Keep at least one boat in the V rotation');
-      else L.add(type);
-      settings.skipBoats = [...L];
-      saveSettings();
-      this.setBoatBlurb(type);
-      this.markRotation();
-    };
-    $('m-fav').onclick = () => {
-      settings.favBoat = type;
-      saveSettings();
-      this.setBoatBlurb(type);
-      this.toast(`${b.name} saved: press R to jump back into it`);
-    };
-  }
-
   setLoading(text) {
     $('loading').textContent = text;
   }
@@ -651,6 +547,7 @@ export class UI {
     document.querySelectorAll('#topbar button[data-panel]').forEach((b) => b.classList.toggle('on', b.dataset.panel === id));
   }
   closeMenu() {
+    this.trying = null; // (whatever was tried on in the boat shop goes back: panels/boats.js)
     if (this.openPanel) $(this.openPanel).classList.add('hidden');
     this.openPanel = null;
     this.menuOpen = false;
@@ -716,55 +613,6 @@ export class UI {
     b.textContent = on ? 'On' : 'Off';
     b.classList.toggle('on', on);
     document.querySelectorAll('[data-action="autopilot"]').forEach((x) => x.classList.toggle('on', on));
-  }
-
-  /** the paint shop for this boat: swatches (some need lions), flag, name, figurehead */
-  renderPaint(type, lions) {
-    const lockText = (n) => ` (collect ${n} lions)`;
-    const shop = $('paint-shop');
-    const ok = paintable(type);
-    shop.classList.toggle('off', !ok);
-    $('paint-note').textContent = ok ? 'Each boat keeps its own colours, flag and name: Apply to all paints this name on every boat.' : 'This one can’t be repainted.';
-    const p = paintFor(type);
-    shop.querySelectorAll('.swatches').forEach((el) => {
-      const part = el.dataset.part;
-      el.innerHTML = PAINTS[part].map(([v, n, lock]) => {
-        const locked = lions < lionsNeeded(lock);
-        const on = (p[part] || '') === v;
-        return `<button data-v="${v}" title="${n}${locked ? lockText(lionsNeeded(lock)) : ''}" class="sw${on ? ' on' : ''}${v ? '' : ' orig'}"${locked || !ok ? ' disabled' : ''} style="${v ? `--c:${v}` : ''}"></button>`;
-      }).join('');
-    });
-    $('paint-flag').querySelectorAll('button').forEach((b) => {
-      const lock = FLAGS.find(([v]) => v === b.dataset.v)[2];
-      b.disabled = lions < lionsNeeded(lock);
-      b.title = b.disabled ? `Collect ${lionsNeeded(lock)} lions` : '';
-      b.classList.toggle('on', (p.flag || '') === b.dataset.v);
-    });
-    $('paint-name').value = paintFor(type).name || '';
-    // the figurehead: bronze (all seventeen bronze lions; `true` in older saves), silver (five worlds' silver
-    // lions) or gold (ten gold lions)
-    const all = lions >= lionsNeeded('lions'), silverN = this.h.silverLions ? this.h.silverLions() : 0, goldN = this.h.goldLions ? this.h.goldLions() : 0;
-    const figOk = { off: true, bronze: all, silver: silverN >= SILVER_FIGURE, gold: this.h.goldFigure() };
-    const f = settings.figurehead, want = f === 'silver' || f === 'gold' ? f : f ? 'bronze' : 'off', figNow = figOk[want] ? want : 'off';
-    const need = { bronze: `Collect all ${lionsNeeded('lions')} bronze lions`, silver: `Find ${SILVER_FIGURE} worlds' silver lions (${silverN} so far)`, gold: `Find ${GOLD_FIGURE} gold lions (${goldN} so far)` };
-    for (const b of document.querySelectorAll('#paint-figure-seg button')) {
-      const v = b.dataset.v;
-      b.disabled = !figOk[v];
-      b.title = figOk[v] ? '' : need[v];
-      b.classList.toggle('on', v === figNow);
-    }
-    const N = lionsNeeded('lions');
-    $('paint-figure-note').textContent = figNow !== 'off' ? `a ${figNow} lion on the bow`
-      : `bronze: all ${N} lions${all ? ' ✓' : ''} · silver: ${Math.min(silverN, SILVER_FIGURE)}/${SILVER_FIGURE} · gold: ${Math.min(goldN, GOLD_FIGURE)}/${GOLD_FIGURE}`;
-    const lit = lions >= lionsNeeded('lantern');
-    for (const b of document.querySelectorAll('#paint-lantern-seg button')) {
-      b.disabled = !lit && b.dataset.v === 'on';
-      b.title = b.disabled ? `Collect ${lionsNeeded('lantern')} lions` : '';
-      b.classList.toggle('on', (b.dataset.v === 'on') === !!(lit && settings.lionLantern));
-    }
-    $('paint-lantern-note').textContent = lit ? 'on the stern, lit after dark' : `at ${lionsNeeded('lantern')} bronze lions`;
-    const next = [[3, 'rose marble hull'], [6, 'blown-glass trim'], [9, 'the lion standard flag'], [lionsNeeded('lantern'), 'the lion lantern'], [N, 'gold leaf, the winged lion flag and the bronze figurehead']].find(([n]) => lions < n);
-    $('paint-unlocks').textContent = next ? `Lions: ${lions} of ${N}. At ${next[0]}: ${next[1]}.` : `All ${N} lions: everything unlocked.`;
   }
 
   _applyA11y() {
@@ -1297,3 +1145,5 @@ export class UI {
     $('trial-result').classList.add('hidden');
   }
 }
+
+Object.assign(UI.prototype, boatsPanel);

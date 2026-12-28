@@ -164,10 +164,11 @@ list (Small & fast, Classic, Working boats, Flying, Submarines) has its own **V 
 takes the whole group out of the rotation, or puts it all back. You can still pick any boat from the list. At
 least one boat always stays in.
 
-Under **Skipper** you choose who drives: a shirt colour, a man or a woman, and a flat cap or none.
+Under **Skipper** you choose who drives: a man or a woman, the colour of their shirt and a flat cap or none; and, from
+the shop, a striped shirt, a life vest or a captain's jacket, three more hats, a scarf or sunglasses.
 The gondola keeps its gondolier.
 
-## The paint shop
+## The boat shop
 
 <figure class="shot narrow"><img src="../_static/shots/panel-boats.webp" alt="The Boats panel: pick a boat, read its quirk, paint it" loading="lazy" /><figcaption>The Boats panel: pick a boat, read its quirk, paint it</figcaption></figure>
 
@@ -176,12 +177,20 @@ figurehead, and changes the moment you do. It starts three-quarter on, bow towar
 phone or a narrow window it sits at the top of the panel and stays in view as you scroll; swipe it sideways or use the
 slider under it.
 
-In the *Boats* panel each boat can be repainted, and keeps its own paint:
-- **Colours:** hull, trim and upholstery.
+In the *Boats* panel each boat can be dressed up, and keeps its own look:
+- **Colours:** hull, trim and seats.
+- **Finish:** satin, high gloss or metal flake.
+- **Awning:** canvas, stripes, or crimson and gold, on the open boats (skiff, dinghy, gondola, runabout and speedboat).
+- **Lantern:** a storm lantern, a paper one or blown glass on a crook at the stern, lit after dark (not on the fliers or
+  the submarines).
 - **Flag:** the Old Republic, the tricolore, a regatta flag or a pennant at the stern.
-- **Lettering:** the colour of the name (gilt to start with).
+- **Lettering:** the colour and the style of the name (gilt italics to start with).
 - **Name:** each boat its own (**Apply to all** paints the one you're on across every boat), across the transom, or along both sides where there's no flat stern to
   carry it (the gondola and the submarines).
+
+Much of it is free. Whatever carries a price (€300 to €5,000) is bought once, with the money in your purse, and is then
+yours on every boat. Click it first to try it on: the model wears it, and a bar asks whether to **Buy** it or **Take it
+off**. It's all for looks: nothing here makes a boat faster. In a shared world the others see it too.
 
 Your paint shows in photos. Some colours unlock as you collect the lions: rose marble hull paint at 3, blown-glass trim at 6, the
 lion standard flag at 9, the lion lantern at 13 (on the stern, lit after dark; not on the fliers or the submarines), and gold leaf, the winged

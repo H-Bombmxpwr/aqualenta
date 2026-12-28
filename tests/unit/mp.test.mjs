@@ -122,6 +122,20 @@ test('what a boat’s E shows (and a horn) reaches the others; unknown keys and 
   await Promise.all([a.close(), b.close()]);
 });
 
+test('a boat’s look: what the shop sells and the lions at home go through, anything else is dropped', async () => {
+  const a = client('c0c0a', 'Anna'), b = client('c0c0a', 'Bepi');
+  await Promise.all([a.next('welcome'), b.next('welcome')]);
+  const skipper = { shirt: '#8e1f24', woman: true, hat: 'tricorn', top: 'jacket', face: 'shades' };
+  a.send({ t: 'look', look: { type: 'dinghy', paint: { hull: '#b4683c', awning: 'red', lamp: 'paper', finish: 'gloss', font: 'block', extra: 'x' }, skipper, home: 5 } });
+  const { look } = await b.next('look');
+  assert.deepEqual(look.paint, { hull: '#b4683c', awning: 'red', lamp: 'paper', finish: 'gloss', font: 'block' });
+  assert.deepEqual([look.skipper, look.home], [skipper, 5]);
+  a.send({ t: 'look', look: { type: 'dinghy', paint: { awning: '<b>', lamp: 7, finish: 'x'.repeat(40) }, home: 1e12 } });
+  const bad = (await b.next('look')).look;
+  assert.deepEqual([bad.paint, bad.home], [{}, 0]);
+  a.ws.close(); b.ws.close();
+});
+
 test('only the version of the game being served is let in: another may build another city from the same seed', async () => {
   resetRooms();
   const srv = http.createServer();
