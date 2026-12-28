@@ -24,12 +24,12 @@ export function sunAt(h) {
 
 // looks at a few sun elevations (deg), blended between
 const KEYS = [
-  { e: -18, sun: '#a8b8e8', sunI: 0.7, sky: '#4a5c8c', gnd: '#262430', hemiI: 1.05, fog: '#1c2540', exp: 1.3, turb: 2, ray: 0.4, glow: 1 },
-  { e: -6, sun: '#8c9cd0', sunI: 0.6, sky: '#5a6c98', gnd: '#302c36', hemiI: 1.0, fog: '#2c3552', exp: 1.2, turb: 3, ray: 0.8, glow: 0.9 },
-  { e: 0, sun: '#ff8448', sunI: 1.1, sky: '#9a8aa8', gnd: '#6a5040', hemiI: 0.95, fog: '#b07c66', exp: 1.0, turb: 8, ray: 2.2, glow: 0.45 },
-  { e: 9, sun: '#ffcf9a', sunI: 2.6, sky: '#c4d4e6', gnd: '#b08a62', hemiI: 1.45, fog: '#d9b48e', exp: 0.95, turb: 6.5, ray: 1.6, glow: 0.08 },
-  { e: 25, sun: '#fff0dc', sunI: 2.9, sky: '#bcd4ee', gnd: '#a08c72', hemiI: 1.5, fog: '#cfd8de', exp: 0.88, turb: 4, ray: 1.2, glow: 0 },
-  { e: 60, sun: '#fff8ee', sunI: 3.0, sky: '#b4d0f0', gnd: '#a09078', hemiI: 1.55, fog: '#c6d6e2', exp: 0.85, turb: 3, ray: 1.0, glow: 0 },
+  { e: -18, sun: '#a8b8e8', sunI: 0.8, sky: '#4a5c8c', gnd: '#2c2a38', hemiI: 1.25, fog: '#1c2540', exp: 1.3, turb: 2, ray: 0.4, glow: 1 },
+  { e: -6, sun: '#8c9cd0', sunI: 0.6, sky: '#5a6c98', gnd: '#36323e', hemiI: 1.15, fog: '#2c3552', exp: 1.2, turb: 3, ray: 0.8, glow: 0.9 },
+  { e: 0, sun: '#ff8448', sunI: 1.1, sky: '#9a8aa8', gnd: '#6a5040', hemiI: 1.15, fog: '#b07c66', exp: 1.0, turb: 8, ray: 2.2, glow: 0.45 },
+  { e: 9, sun: '#ffcf9a', sunI: 2.6, sky: '#c4d4e6', gnd: '#bd946a', hemiI: 1.95, fog: '#d9b48e', exp: 0.95, turb: 6.5, ray: 1.6, glow: 0.08 },
+  { e: 25, sun: '#fff0dc', sunI: 2.9, sky: '#bcd4ee', gnd: '#b89e7e', hemiI: 2.15, fog: '#cfd8de', exp: 0.88, turb: 4, ray: 1.2, glow: 0 },
+  { e: 60, sun: '#fff8ee', sunI: 3.0, sky: '#b4d0f0', gnd: '#b8a284', hemiI: 2.2, fog: '#c6d6e2', exp: 0.85, turb: 3, ray: 1.0, glow: 0 },
 ];
 const cA = new THREE.Color(), cB = new THREE.Color();
 function mixHex(a, b, t, out) {

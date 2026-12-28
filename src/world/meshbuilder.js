@@ -2,7 +2,7 @@
 // every vertex through the grid->world warp. Faces are auto-oriented toward a
 // given outward normal, so callers don't have to worry about winding order.
 import * as THREE from 'three';
-export { col, shades, shade, mix } from './color.js'; // (before layout.js, whose regions need them as they load)
+export { col, shades, shade, mix, nook } from './color.js'; // (before layout.js, whose regions need them as they load)
 import { toWorld } from './layout.js';
 
 export class MeshBuilder {
@@ -21,6 +21,7 @@ export class MeshBuilder {
     else this.pos.push(p[0], p[1], p[2]);
     // the paint shop: a model's own colour swapped for the player's (boats/paint.js)
     if (this.remap) c = this.remap.get(c) || c;
+    if (c.length > 3) (this.nooks ||= new Map()).set(this.colr.length / 3, c[3]);
     this.colr.push(c[0], c[1], c[2]);
     this.uv.push(uv ? uv[0] : 0, uv ? uv[1] : 0);
   }

@@ -12,11 +12,12 @@ const FLAT = 0.9995; // two triangles facing this nearly the same way (cos) are 
  * @returns { attrs: { name: [array, itemSize, normalized] }, index, main: how much of the index comes before the small trim,
  *   sphere: [x, y, z, r], box: [x0, y0, z0, x1, y1, z1], moved: old vertex -> new (as long as none of it is trim) }
  *
- * Colours are 16 bits a channel (8 would band in the shadows: they're in linear light), and colours and normals come in
- * fours, the last one spare: graphics cards read three odd bytes slowly, and Direct3D (Windows) not at all.
+ * Colours are 16 bits a channel (8 would band in the shadows: they're in linear light). Colours and normals come in
+ * fours: graphics cards read three odd bytes slowly, and Direct3D (Windows) not at all. A colour's fourth is how open to
+ * the sky its corner is (color.js nook), a normal's is spare.
  */
 export function pack(b, { uv = false, footings = false } = {}) {
-  const P = Float32Array.from(b.pos), C = b.colr, U = b.uv, nv = P.length / 3;
+  const P = Float32Array.from(b.pos), C = b.colr, U = b.uv, nv = P.length / 3, open = (v) => b.nooks?.get(v) ?? 1;
   if (footings) groundFootings(P, b.floats);
   const pos = new Float32Array(nv * 3), color = new Uint16Array(nv * 4), normal = new Int8Array(nv * 4), uvs = uv ? new Float32Array(nv * 2) : null;
   const index = new Uint32Array(nv), moved = new Uint32Array(nv / 3 + 1);
@@ -24,7 +25,7 @@ export function pack(b, { uv = false, footings = false } = {}) {
   const put = (v, nx, ny, nz) => {
     const p = n * 3, q = n * 4, s = v * 3;
     pos[p] = P[s]; pos[p + 1] = P[s + 1]; pos[p + 2] = P[s + 2];
-    color[q] = Math.min(1, C[s]) * 65535 + 0.5; color[q + 1] = Math.min(1, C[s + 1]) * 65535 + 0.5; color[q + 2] = Math.min(1, C[s + 2]) * 65535 + 0.5; color[q + 3] = 65535;
+    color[q] = Math.min(1, C[s]) * 65535 + 0.5; color[q + 1] = Math.min(1, C[s + 1]) * 65535 + 0.5; color[q + 2] = Math.min(1, C[s + 2]) * 65535 + 0.5; color[q + 3] = Math.min(1, open(v)) * 65535;
     normal[q] = Math.round(nx * 127); normal[q + 1] = Math.round(ny * 127); normal[q + 2] = Math.round(nz * 127);
     if (uvs) { uvs[n * 2] = U[v * 2]; uvs[n * 2 + 1] = U[v * 2 + 1]; }
     return n++;
@@ -32,7 +33,7 @@ export function pack(b, { uv = false, footings = false } = {}) {
   const same = (i, j) => {
     const a = i * 3, c = j * 3;
     return P[a] === P[c] && P[a + 1] === P[c + 1] && P[a + 2] === P[c + 2] && C[a] === C[c] && C[a + 1] === C[c + 1] && C[a + 2] === C[c + 2]
-      && (!uvs || (U[i * 2] === U[j * 2] && U[i * 2 + 1] === U[j * 2 + 1]));
+      && (!b.nooks || open(i) === open(j)) && (!uvs || (U[i * 2] === U[j * 2] && U[i * 2 + 1] === U[j * 2 + 1]));
   };
   const N = [0, 0, 0], M = [0, 0, 0];
   const run = (from, to) => { for (let v = from; v < to; v += 3) {

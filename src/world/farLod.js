@@ -191,7 +191,7 @@ export class FarLod {
         let kind = 0;
         if (y > 0.9 && isl.kind === 'huge') { // (the giants' towns and forests, raised as a surface)
           if (isl.towns.some((T) => Math.hypot(x - T.x, z - T.z) < T.r * 0.95)) { y += 9; kind = 2; }
-          else if (forestAt(isl, x, z, y) > 0.5) { y += 11; kind = 1; }
+          else if (forestAt(isl, x, z, y) > 0.5 && Math.abs(islandHeight(isl, x + 2, z) - y) + Math.abs(islandHeight(isl, x, z + 2) - y) <= 3.4) { y += 11; kind = 1; } // (none on the cliffs: giantIslands.js)
         }
         if (y > -1.2) land = true;
         V[a].push([x, y - 0.6, z, kind]);
@@ -211,5 +211,16 @@ export class FarLod {
         b.tri(p, u, r, colour(p, u, r), [0, 1, 0]);
         b.tri(p, r, q, colour(p, r, q), [0, 1, 0]);
       }
+    // the land has sides at the cell's edges, down past the ground under a forest or roofs: where the next cell is a
+    // detailed one, lying lower, the sky would show in between
+    const side = (p, q, nx, nz) => {
+      if (Math.max(p[1], q[1]) < -1.5) return;
+      const k = Math.max(p[3], q[3]), foot = ([x, y, z, r]) => [x, y - (r ? 16 : 5), z];
+      b.quad(p, q, foot(q), foot(p), k ? shade(k === 2 ? TOWN_ROOF : CANOPY2, 0.85) : groundColour(isl, p, q, foot(q)), [nx, 0, nz]);
+    };
+    for (let a = 0; a < n; a++) {
+      side(V[a][0], V[a + 1][0], 0, -1); side(V[a][n], V[a + 1][n], 0, 1);
+      side(V[0][a], V[0][a + 1], -1, 0); side(V[n][a], V[n][a + 1], 1, 0);
+    }
   }
 }

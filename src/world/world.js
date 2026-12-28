@@ -5,6 +5,7 @@ import { S, toGrid, toWorld } from './layout.js';
 import { getSeed, hash } from '../core/rng.js';
 import { cellParts } from './cell.js';
 import { makeFacadeTextures } from './textures.js';
+import { cityMaterials } from './cityMaterials.js';
 import { cellGameplay } from './cellGameplay.js';
 import { MooredFleet } from '../boats/moored.js';
 import { lampGlowMesh, trackLampGroup } from '../environment/nightLights.js';
@@ -42,15 +43,8 @@ export class World {
     this.cap = Infinity; // (cells: a limit on the radius for now, as in the planes: core/game.js)
     this.quality = 2;
     this.shadows = true;
-    this.tex = makeFacadeTextures(renderer);
-    this.mats = {
-      facade: this._facadeMat(),
-      plain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-      glow: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 1.8, 1.3) }),
-      terrain: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide }),
-      cloth: this._clothMat(),
-      afloat: this._afloatMat(),
-    };
+    this.city = cityMaterials(makeFacadeTextures(renderer));
+    this.mats = this.city.mats;
     this.wind = 0.3; // 0 still .. 1 a gale (set by the game from the weather)
     this.center = [Infinity, Infinity];
     this.queue = [];
@@ -120,37 +114,11 @@ export class World {
     this.time = 0;
   }
 
-  // House fronts. After dark a random share of the windows glow warm, more of
-  // them as the evening goes on: which ones comes from the bay, the floor and
-  // the house's tint, so the pattern holds still and differs house to house.
-  _facadeMat() {
-    const m = new THREE.MeshLambertMaterial({ map: this.tex.map, vertexColors: true });
-    this.windowU = { uGlass: { value: this.tex.glass }, uNight: { value: 0 } };
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.windowU);
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying float vWY;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uGlass;\nuniform float uNight;\nvarying float vWY;')
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          if (uNight > 0.01 && vMapUv.y < 0.75) { // not row 0: ground-floor doors stay dark
-            float glass = texture2D(uGlass, vMapUv).r;
-            float bay = floor(vMapUv.x), fl = floor(vWY / 3.3);
-            float hs = fract(sin(dot(vec3(bay, fl, vColor.r * 97.0 + vColor.g * 13.0 + vColor.b * 5.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-            float lit = step(hs, 0.34 * uNight);
-            vec3 warm = mix(vec3(1.0, 0.5, 0.18), vec3(1.0, 0.7, 0.38), fract(hs * 7.31));
-            totalEmissiveRadiance += smoothstep(0.35, 0.8, glass) * lit * warm * 0.85 * smoothstep(0.0, 0.4, uNight);
-          }`);
-    };
-    return m;
-  }
-
   /** after dark: lanterns blaze, lighthouse beams sweep bright (night 0..1) */
   setNight(n) {
     if (Math.abs(n - (this._night ?? -1)) < 0.005) return;
     this._night = n;
-    if (this.windowU) this.windowU.uNight.value = n;
+    this.city.night(n);
     // unlit glass by day, a warm blaze at night
     const k = 0.55 + 1.6 * n;
     this.mats.glow.color.setRGB(2.2 * k * (0.75 + 0.25 * n), 1.8 * k * (0.8 + 0.2 * n), 1.3 * k * (0.9 + 0.1 * n));
@@ -158,41 +126,8 @@ export class World {
     this.glowMat.opacity = 0.5 + 0.5 * n;
   }
 
-  // washing on the lines: each piece swings from the line, the hem most, and
-  // harder in the wind (aHang: m below the line, aPh: its own phase)
-  _clothMat() {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.clothU = { uTime: { value: 0 }, uWind: { value: 0.3 } };
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.clothU);
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aHang;\nattribute float aPh;\nuniform float uTime;\nuniform float uWind;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-          float sw = sin(uTime * (1.3 + uWind * 1.6) + aPh + position.x * 0.15) * (0.25 + uWind)
-                   + sin(uTime * 3.1 + aPh * 2.0) * 0.12 * uWind;
-          transformed.x += sw * aHang * 0.35;
-          transformed.z += sw * aHang * 0.35 * 0.6;
-          transformed.y += abs(sw) * aHang * 0.08;`);
-    };
-    return m;
-  }
-
-  // the docks' pontoons ride on the tide (as the moored boats beside them do): lifted by the water level in the
-  // shader, so the cells' geometry stays built once. A vertex held fast (aHeld 1: a gangway's head) stays put
-  _afloatMat() {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.afloatU = { uTide: { value: 0 } };
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.afloatU);
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aHeld;\nuniform float uTide;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n          transformed.y += uTide * (1.0 - aHeld);');
-    };
-    return m;
-  }
-
   /** the water level (m) the pontoons float at */
-  setTide(h) { this.afloatU.uTide.value = h; }
+  setTide(h) { this.city.afloat.uTide.value = h; }
 
   /** both: shining two ways, back to back (or one beam alone, sweeping round) */
   _makeBeam(x, y, z, phase, both) {
@@ -229,8 +164,8 @@ export class World {
       g.userData.lamp.scale.setScalar(5 + 38 * flash);
     }
     this.workers.update(dt);
-    this.clothU.uTime.value += dt;
-    this.clothU.uWind.value += (this.wind - this.clothU.uWind.value) * Math.min(1, dt * 0.5);
+    this.city.cloth.uTime.value += dt;
+    this.city.cloth.uWind.value += (this.wind - this.city.cloth.uWind.value) * Math.min(1, dt * 0.5);
   }
 
   /** the radius (cells) the full detail is built to now: the quality's, or less while the cap holds */
@@ -243,13 +178,7 @@ export class World {
     this.quality = q;
     this.radius = radius;
     this.shadows = shadows;
-    // High: stucco relief, recessed windows and raised frames via a bump map
-    const bump = q >= 2 ? this.tex.bump : null;
-    if (this.mats.facade.bumpMap !== bump) {
-      this.mats.facade.bumpMap = bump;
-      this.mats.facade.bumpScale = 2.2;
-      this.mats.facade.needsUpdate = true;
-    }
+    this.city.fine(q >= 2);
     for (const c of this.cells.values()) for (const m of c.meshes) { m.castShadow = shadows; m.receiveShadow = shadows; }
     if (changed) this.reset();
   }

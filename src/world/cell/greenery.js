@@ -1,8 +1,27 @@
 // What grows in the city: trees, courtyard gardens, and ivy up the walls.
 import { hash } from '../../core/rng.js';
 import { SLAB_TOP } from '../layout.js';
-import { shade, mix } from '../meshbuilder.js';
+import { shade, mix, nook } from '../meshbuilder.js';
 import { WOOD_DARK, LEAVES, LAWN, HEDGE, BLOOMS } from './palette.js';
+
+/** a leafy crown from y0 to y1, r at its widest: rings of facets, each a little in or out, light on top and dim below */
+function crown(plain, x, z, y0, y1, r, g, squat = 0.5) {
+  const N = 8, rings = [[0, 0.42], [0.2, 0.84], [squat, 1], [0.78, 0.8], [1, 0.3]];
+  const R = rings.map(([, k], i) => Array.from({ length: N }, (_, a) => r * k * (0.88 + 0.24 * hash(Math.round(x * 8) + a, Math.round(z * 8), 7130 + i))));
+  const at = (i, a) => { const th = ((a + (i % 2) / 2) / N) * Math.PI * 2, q = R[i][a % N]; return [x + Math.cos(th) * q, y0 + (y1 - y0) * rings[i][0], z + Math.sin(th) * q]; };
+  for (let i = 0; i < rings.length - 1; i++) {
+    const c = shade(g, 0.78 + 0.14 * i), low = nook(c, 0.5 + 0.17 * i), high = nook(c, Math.min(1, 0.67 + 0.17 * i));
+    for (let a = 0; a < N; a++) {
+      const th = ((a + 0.5) / N) * Math.PI * 2, n = [Math.cos(th), (i - 1) * 0.6, Math.sin(th)];
+      // (every other ring's turned half a facet: triangles, so the facets catch the light unevenly, as leaves do)
+      const [p, q, s, t] = [at(i, a), at(i, a + 1), at(i + 1, a), at(i + 1, a + 1)];
+      if (i % 2) { plain.tri(p, q, t, [low, low, high], n); plain.tri(p, t, s, [low, high, high], n); }
+      else { plain.tri(p, q, s, [low, low, high], n); plain.tri(q, t, s, [low, high, high], n); }
+    }
+  }
+  const top = shade(g, 1.32), last = rings.length - 1;
+  for (let a = 0; a < N; a++) plain.tri([x, y1 + r * 0.05, z], at(last, a), at(last, a + 1), top, [0, 1, 0]);
+}
 
 /** a city tree: a broad leafy one, a round plane tree or a slim cypress (the kind from where it stands, so the
  *  rng draws the same count whichever it is) */
@@ -13,20 +32,17 @@ export function tree(plain, rng, x, z, y0 = SLAB_TOP, k = 1) {
   if (kind < 0.18) {
     // cypress
     plain.cyl(x, z, y0, y0 + h * 0.2, 0.15 * k, 0.12 * k, 5, WOOD_DARK);
-    plain.cyl(x, z, y0 + h * 0.12, y0 + h * 0.9, 0.75 * k, 0.9 * k, 7, shade(g, 0.8));
-    plain.cyl(x, z, y0 + h * 0.9, y0 + h * 1.45, 0.9 * k, 0.05, 7, shade(g, 0.85));
+    crown(plain, x, z, y0 + h * 0.12, y0 + h * 1.45, 0.92 * k, shade(g, 0.82), 0.36);
     return;
   }
-  plain.cyl(x, z, y0, y0 + h * 0.5, 0.2 * k, 0.15 * k, 5, WOOD_DARK);
-  if (kind < 0.5) {
-    // a round crown
-    plain.cyl(x, z, y0 + h * 0.4, y0 + h * 0.62, 1.1 * k, 2.1 * k, 8, shade(g, 0.92));
-    plain.cyl(x, z, y0 + h * 0.62, y0 + h * 0.95, 2.1 * k, 1.8 * k, 8, g);
-    plain.cyl(x, z, y0 + h * 0.95, y0 + h * 1.15, 1.8 * k, 0.5 * k, 8, shade(g, 1.12));
-    return;
+  plain.cyl(x, z, y0, y0 + h * 0.5, 0.2 * k, 0.15 * k, 6, WOOD_DARK);
+  if (kind < 0.5) crown(plain, x, z, y0 + h * 0.38, y0 + h * 1.15, 2.15 * k, g); // a round crown
+  else {
+    // a broad one: a big crown, and a smaller one leaning out of it
+    const a = kind * 40, d = 0.95 * k;
+    crown(plain, x, z, y0 + h * 0.34, y0 + h * 1.08, 1.9 * k, g);
+    crown(plain, x + Math.cos(a) * d, z + Math.sin(a) * d, y0 + h * 0.5, y0 + h * 1.2, 1.25 * k, shade(g, 1.08));
   }
-  plain.cyl(x, z, y0 + h * 0.35, y0 + h * 0.8, 1.6 * k, 2.0 * k, 7, g);
-  plain.cyl(x, z, y0 + h * 0.8, y0 + h * 1.15, 2.0 * k, 0.6 * k, 7, shade(g, 1.1));
 }
 
 /** a courtyard garden: lawn, a tree or three, shrubs, and sometimes a clipped hedge round it */
@@ -50,8 +66,8 @@ export function garden(plain, rng, a0, a1, b0, b1) {
   }
 }
 
-/** ivy up part of a wall: a ragged fan of narrow green strips, highest where it took root, with leafy clumps standing
- *  proud of it, a hand's breadth off the plaster. (No clumps on a house far off, quality 0: they were nearly half of
+/** ivy up part of a wall: a ragged fan of narrow green strips, highest where it took root, with its leaves standing
+ *  proud of it, a hand's breadth off the plaster. (No leaves on a house far off, quality 0: they were nearly half of
  *  everything drawn out there, and too small to see) */
 export function ivy(plain, rng, A, B, nx, nz, y0, top, quality) {
   const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
@@ -68,14 +84,15 @@ export function ivy(plain, rng, A, B, nx, nz, y0, top, quality) {
     plain.quad([px(a, off), y0, pz(a, off)], [px(b, off), y0, pz(b, off)], [px(b, off), h, pz(b, off)], [px(a, off), h, pz(a, off)], shade(g, 0.7 + rng() * 0.35), [nx, 0, nz]);
   }
   if (!quality) return;
-  // a few clumps of leaves to a strip (after all the strips, so those come out the same with or without)
+  // leaves, standing proud of it every way (after all the strips, so those come out the same with or without)
   plain.trim(() => {
     for (let k = 0; k < strips; k++) {
       const a = at(k), b = at(k + 1), h = H[k];
-      for (let c = 0; c < 4; c++) {
-        if (rng() < 0.3) continue;
-        const cy = y0 + (h - y0) * (0.2 + rng() * 0.85), cu = a + (b - a) * rng(), r = 0.3 + rng() * 0.35;
-        plain.obox(px(cu, 0.1 + rng() * 0.12), pz(cu, 0.1 + rng() * 0.12), ux, uz, r, 0.08, cy - r * 0.8, cy + r * 0.7, shade(g, 0.75 + rng() * 0.5));
+      for (let c = Math.max(4, Math.round((h - y0) * 3.2)); c > 0; c--) {
+        const y = y0 + (h - y0) * (0.03 + rng() * 1.02), u = a + (b - a) * (rng() * 1.6 - 0.3), o = 0.1 + rng() * 0.1, r = 0.13 + rng() * 0.15;
+        const tip = rng() * 0.16, turn = (rng() - 0.5) * 0.9, dx = Math.cos(turn) * r, dy = Math.sin(turn) * r; // (its lower edge out from the wall)
+        const P = (s, t, q) => [px(u + s, q), y + t, pz(u + s, q)];
+        plain.quad(P(-dx, -dy, o), P(dy, -dx, o + tip), P(dx, dy, o), P(-dy, dx, o - 0.03), shade(g, 0.62 + rng() * 0.75), [nx, 0.5, nz]);
       }
     }
   });

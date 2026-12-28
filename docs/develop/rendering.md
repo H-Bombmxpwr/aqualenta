@@ -44,6 +44,15 @@ map. The main ones:
   the frontage.
 - **The rest:** roof tiles, stone, bricks, wood and sails.
 
+`world/cityMaterials.js` holds the city's materials, one for all the house fronts and one each for the plain, ground,
+cloth and floating parts. They share a little extra light on top of three.js's own:
+- **Bounced light:** a wall in the shade gets some sun back off the wall across the canal.
+- **Corners:** a vertex colour's fourth number says how open to the sky that corner is (`nook` in `world/color.js`), so
+  walls darken at the foot and under the eaves. It costs nothing: the packed colours had a spare byte pair.
+
+On High and Ultra the house fronts also get worn plaster, damp by the water, and glass with the sky in it. The patches are
+laid by where they are on the wall and by the house's own colour, so no two houses match.
+
 ## Water
 
 `environment/water.js` uses three.js's
@@ -70,7 +79,7 @@ when you've moved well across it, zoom, or more has loaded (`ui/minimap.js`, `dr
 `environment/nightLights.js`, `navLights.js`
 : Light the lamps, windows, the boats' navigation lights and the lighthouses after dark.
 
-**The fog.** The fog is the world's edge. Its far distance is set by the quality preset (230 to 430 m) and
+**The fog.** The fog is the world's edge. Its far distance is set by the quality preset (230 to 600 m) and
 pushed back round the giant islands, where the far LOD takes over. Cells beyond the fog aren't drawn.
 
 ## Far LOD
@@ -91,7 +100,8 @@ stands back to 2.8 km (just inside the camera's 3 km) for the far scenery's hous
 
 Things there are many of are drawn as `InstancedMesh` pools:
 - **Moored boats:** one pool per kind.
-- **People and birds:** pedestrians, pigeons and birds.
+- **People and birds:** pigeons, birds, and the walkers: one pool for all of them, their limbs swung and their clothes
+  coloured in the shader (`life/pedestrians.js`).
 - **Other:** spray points, and lamps where it pays.
 
 ## Quality and performance
@@ -102,7 +112,7 @@ Things there are many of are drawn as `InstancedMesh` pools:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Low | 3 cells | off | off | 8 | 12 | plain | 230 m |
 | Medium | 4 cells | 1024² | ×0.35 | 12 | 26 | some | 300 m |
-| High | 6 cells | 2048² | ×0.5 | 22 | 45 | full | 430 m |
+| High | 7 cells | 2048² | ×0.5 | 22 | 45 | full | 500 m |
 | Ultra | 8 cells | 4096² | ×0.7 | 26 | 55 | full | 600 m |
 
 Pixel ratio is capped per preset as well. **Auto quality** (`Game._autoQuality`) watches the frame time. If it

@@ -234,7 +234,7 @@ function paintFacade(pal) {
   return c;
 }
 
-// Returns { map, bump }: albedo and a matching bump map (used on High).
+// Returns { map, bump, glass, wear }: albedo, a matching bump map (used on High), where the panes are, and the plaster's wear.
 export function makeFacadeTextures(renderer) {
   const mk = (canvas, srgb) => {
     const tex = new THREE.CanvasTexture(canvas);
@@ -246,10 +246,30 @@ export function makeFacadeTextures(renderer) {
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     return tex;
   };
-  return { map: mk(paintFacade(COLOR), true), bump: mk(paintFacade(BUMP), false), glass: mk(paintFacade(GLASS), false) };
+  return { map: mk(paintFacade(COLOR), true), bump: mk(paintFacade(BUMP), false), glass: mk(paintFacade(GLASS), false), wear: makeWear() };
 }
 
 // v range for a row (canvas row 0 is at the top, and textures flip Y)
 export function rowV(row) {
   return [1 - (row + 1) / FACADE_ROWS + 0.002, 1 - row / FACADE_ROWS - 0.002];
+}
+
+/** soft cloudy patches that repeat without a seam: where the plaster's worn, and how much (cityMaterials.js) */
+export function makeWear(N = 256) {
+  const r = rnd(771), out = new Uint8Array(N * N), v = new Float32Array(N * N);
+  for (const [cells, amp] of [[4, 0.42], [8, 0.28], [16, 0.17], [32, 0.13]]) {
+    const G = Float32Array.from({ length: cells * cells }, r), at = (x, y) => G[(y % cells) * cells + (x % cells)];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const gx = (x / N) * cells, gy = (y / N) * cells, i = Math.floor(gx), j = Math.floor(gy), s = (t) => t * t * (3 - 2 * t), fx = s(gx - i), fy = s(gy - j);
+      v[y * N + x] += amp * ((at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy);
+    }
+  }
+  // (stretched to the full range: patches added up crowd round the middle)
+  v.forEach((q, k) => { out[k] = Math.max(0, Math.min(255, (0.5 + (q - 0.5) * 1.9) * 255)); });
+  const t = new THREE.DataTexture(out, N, N, THREE.RedFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
 }

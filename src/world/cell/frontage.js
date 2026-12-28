@@ -1,12 +1,12 @@
 // The houses along one side of a block: the side cut into plots between its bridges, and what stands on each.
 import { hash } from '../../core/rng.js';
 import { SLAB_TOP } from '../layout.js';
-import { col } from '../meshbuilder.js';
+import { col, nook } from '../meshbuilder.js';
 import * as CD from '../cityDetail.js';
 import { bridgeOnEdge, squeroSide } from './plan.js';
 import { building } from './building.js';
 import { lamp, laterPole } from './props.js';
-import { WALL_COLORS, GOTHIC_COLORS, RENAISSANCE_COLORS, POLE_STRIPES } from './palette.js';
+import { WALL_COLORS, GOTHIC_COLORS, RENAISSANCE_COLORS, POLE_STRIPES, PAVE } from './palette.js';
 
 /** side s of a block (B: see cell.js): its houses, or a piazza's arcades, and the lamps on them where there's no quay */
 export function buildFrontage(B, s) {
@@ -21,6 +21,11 @@ export function buildFrontage(B, s) {
   }
   const runs = runsBetweenBridges(B, s, u0, u1), squero = squeroSide(B.ci, B.cj, s);
   for (const [ra, rb] of runs) terrace(B, s, ra, rb, squero);
+  if (f[s] > 0 && B.quality > 0) {
+    // (on sides 2 and 3 the first houses stand end on, round the corner: the shading runs on along those too)
+    const c0 = s < 2 ? u0 : x0 + f[0], c1 = s < 2 ? u1 : x1 - f[1];
+    for (const [ra, rb] of runs) footShade(B, s, ra === u0 ? c0 : ra, rb === u1 ? c1 : rb);
+  }
   if (!squero) wallLamps(B, s, runs);
   return true;
 }
@@ -99,6 +104,13 @@ function terrace({ out, rng, town, sides, f, P, NRM, D, ci, cj, quality }, s, ra
     u += w;
   }
   house(null);
+}
+
+/** the paving a little darker along the foot of the walls on side s, from ua to ub */
+function footShade({ out: { plain }, f, P }, s, ua, ub) {
+  const y = SLAB_TOP + 0.03, d = f[s], w = Math.min(1.2, d * 0.6), dim = nook(PAVE, 0.32), n = Math.max(1, Math.ceil((ub - ua) / 7));
+  const at = (k, off) => { const [x, z] = P(s, ua + ((ub - ua) * k) / n, off); return [x, y, z]; };
+  plain.trim(() => { for (let k = 0; k < n; k++) plain.quad(at(k, d), at(k + 1, d), at(k + 1, d - w), at(k, d - w), [dim, dim, PAVE, PAVE], [0, 1, 0]); });
 }
 
 /** lanterns where there is no fondamenta to light: down the calli, and on

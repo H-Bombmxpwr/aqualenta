@@ -1,43 +1,78 @@
-// People strolling along fondamenta and over bridges. Rendered as a handful of
-// InstancedMeshes (torso, head, two legs) so dozens of walkers cost 4 draw calls.
+// People strolling along fondamenta and over bridges. One InstancedMesh for all of them, so dozens of walkers are one
+// draw call: a person is one shape, whose arms and legs swing and whose clothes take their colours in the shader.
 import * as THREE from 'three';
 import { toWorld } from '../world/layout.js';
 import { bridgeProfile, bridgePoint } from '../world/cell/plan.js';
+import { MeshBuilder } from '../world/meshbuilder.js';
 
 const MAXW = 80;
-const SHIRTS = ['#2f4f7a', '#b8312f', '#e8e2d4', '#3e6b4f', '#d9a03a', '#6a4a7a', '#1f1f24', '#c9785a', '#7fa3c4', '#f0e6c8'];
+const SHIRTS = ['#2f4f7a', '#b8312f', '#e8e2d4', '#3e6b4f', '#d9a03a', '#6a4a7a', '#33333c', '#c9785a', '#7fa3c4', '#f0e6c8'];
 const PANTS = ['#2b2b30', '#3c3a36', '#4a4f5c', '#6b5a44', '#1f2a44', '#8a7a62'];
 const SKIN = ['#e9c4a3', '#d9a77f', '#b07a56', '#f0d2b8', '#8a5a3c'];
+const HAIR = ['#2a201a', '#4a2f1c', '#7a5230', '#1d1a1c', '#a8874e', '#8d8780'];
+const ARM = 0.52, LEG = 0; // m above the hips: the shoulders and hips the limbs swing about
+
+/** a person, hips at the origin, facing +z: `aPart` says whose colour each bit takes (0 shirt, 1 skin, 2 hair, 3 legs,
+ *  4 a skirt, 5 a sun hat: only some wear those), `aLimb` how it swings: which way, and the height it turns about */
+function personGeo() {
+  const b = new MeshBuilder(false), part = [], limb = [], W = [1, 1, 1];
+  const add = (p, way, pivot, fn) => { fn(); while (part.length < b.pos.length / 3) { part.push(p); limb.push(way, pivot); } };
+  add(0, 0, 0, () => { b.cyl(0, 0, -0.02, 0.34, 0.17, 0.2, 8, W); b.cyl(0, 0, 0.34, 0.52, 0.2, 0.2, 8, W, { noTop: true }); b.cyl(0, 0, 0.52, 0.6, 0.2, 0.09, 8, W); });
+  add(1, 0, 0, () => { b.cyl(0, 0, 0.56, 0.64, 0.055, 0.055, 6, W, { noTop: true }); b.box(-0.095, 0.63, -0.1, 0.095, 0.87, 0.11, W, { bottom: true }); });
+  add(2, 0, 0, () => { b.box(-0.11, 0.79, -0.125, 0.11, 0.905, 0.075, W, { bottom: true }); b.box(-0.105, 0.66, -0.13, 0.105, 0.8, -0.05, W); });
+  for (const s of [-1, 1]) {
+    add(0, -s * 0.8, ARM, () => b.box(s * 0.215 - 0.045, 0.12, -0.055, s * 0.215 + 0.045, ARM + 0.03, 0.055, W, { bottom: true }));
+    add(1, -s * 0.8, ARM, () => b.box(s * 0.215 - 0.036, 0.0, -0.042, s * 0.215 + 0.036, 0.12, 0.042, W, { bottom: true }));
+    add(3, s, LEG, () => { b.box(s * 0.095 - 0.078, -0.8, -0.085, s * 0.095 + 0.078, 0.02, 0.085, W); b.box(s * 0.095 - 0.07, -0.84, -0.085, s * 0.095 + 0.07, -0.76, 0.17, W); });
+  }
+  add(4, 0, 0, () => b.cyl(0, 0, -0.46, 0.06, 0.34, 0.18, 9, W, { noTop: true }));
+  add(5, 0, 0, () => { b.cyl(0, 0, 0.87, 0.89, 0.24, 0.24, 9, W); b.cyl(0, 0, 0.89, 0.98, 0.13, 0.115, 8, W); });
+  const g = b.build();
+  g.scale(1, 1, 0.82); // (deeper than wide, no one is round)
+  g.computeVertexNormals();
+  g.deleteAttribute('color'); g.deleteAttribute('uv');
+  g.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
+  g.setAttribute('aLimb', new THREE.Float32BufferAttribute(limb, 2));
+  return g;
+}
+
+// each limb swung about its joint (iStep: how far now), and a hat or a skirt shrunk to nothing on those without (iWears)
+const SWING = `
+  float th = iStep * aLimb.x, cs = cos(th), sn = sin(th), dy = transformed.y - aLimb.y;
+  transformed = vec3(transformed.x, aLimb.y + dy * cs - transformed.z * sn, dy * sn + transformed.z * cs);
+  if ((aPart == 4.0 && iWears.x < 0.5) || (aPart == 5.0 && iWears.y < 0.5)) transformed = vec3(0.0, 0.3, 0.0);`;
+const swung = (sh, more = '', end = '') => {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', `#include <common>\nattribute float aPart, iStep;\nattribute vec2 aLimb, iWears;\n${more}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>${SWING}\n${end}`);
+};
 
 export class Pedestrians {
   constructor(scene) {
     const mat = new THREE.MeshLambertMaterial();
-    const torso = new THREE.BoxGeometry(0.42, 0.62, 0.24).translate(0, 0.31, 0);
-    const head = new THREE.SphereGeometry(0.12, 7, 5).translate(0, 0.12, 0);
-    const leg = new THREE.BoxGeometry(0.15, 0.84, 0.16).translate(0, -0.42, 0);
-    this.torso = new THREE.InstancedMesh(torso, mat, MAXW);
-    this.head = new THREE.InstancedMesh(head, mat, MAXW);
-    this.legL = new THREE.InstancedMesh(leg, mat, MAXW);
-    this.legR = new THREE.InstancedMesh(leg, mat, MAXW);
-    for (const m of [this.torso, this.head, this.legL, this.legR]) {
-      m.castShadow = true;
-      m.count = 0;
-      m.frustumCulled = false;
-      scene.add(m);
-    }
-    const c = new THREE.Color();
-    for (let i = 0; i < MAXW; i++) {
-      this.torso.setColorAt(i, c.set(SHIRTS[i % SHIRTS.length]));
-      this.head.setColorAt(i, c.set(SKIN[(i * 7) % SKIN.length]));
-      const p = c.set(PANTS[(i * 3) % PANTS.length]);
-      this.legL.setColorAt(i, p);
-      this.legR.setColorAt(i, p);
-    }
+    mat.onBeforeCompile = (sh) => {
+      swung(sh, 'attribute vec3 iShirt, iSkin, iHair, iLegs;\nvarying vec3 vCloth;',
+        'vCloth = aPart == 0.0 || aPart == 4.0 ? iShirt : aPart == 1.0 ? iSkin : aPart == 2.0 ? iHair : aPart == 3.0 ? iLegs : vec3(0.78, 0.62, 0.32);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCloth;')
+        .replace('#include <color_fragment>', 'diffuseColor.rgb *= vCloth;');
+    };
+    const shadow = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    shadow.onBeforeCompile = (sh) => swung(sh);
+    const g = personGeo(), c = new THREE.Color(), pick = (list, k) => (i) => c.set(list[(i * k) % list.length]).toArray();
+    const each = (name, size, of) => g.setAttribute(name, new THREE.InstancedBufferAttribute(Float32Array.from({ length: MAXW * size }, (_, k) => [].concat(of(Math.floor(k / size)))[k % size]), size));
+    each('iShirt', 3, pick(SHIRTS, 1)); each('iSkin', 3, pick(SKIN, 7)); each('iHair', 3, pick(HAIR, 5)); each('iLegs', 3, pick(PANTS, 3));
+    each('iWears', 2, (i) => [i % 3 === 1 ? 1 : 0, i % 7 === 2 ? 1 : 0]);
+    each('iStep', 1, () => 0);
+    this.step = g.attributes.iStep;
+    this.mesh = new THREE.InstancedMesh(g, mat, MAXW);
+    this.mesh.customDepthMaterial = shadow;
+    this.mesh.castShadow = true;
+    this.mesh.count = 0;
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
     this.walkers = [];
     this.max = 30;
     this.dummy = new THREE.Object3D();
-    this.m = new THREE.Matrix4();
-    this.base = new THREE.Matrix4();
     this.timer = 0;
   }
 
@@ -131,24 +166,15 @@ export class Pedestrians {
       const bob = walking ? Math.abs(Math.cos(w.phase)) * 0.04 : 0;
 
       const d = this.dummy;
-      d.position.set(p.x, p.y + 0.84 + bob, p.z);
+      d.position.set(p.x, p.y + 0.84 * (0.92 + ((n * 5) % 9) * 0.015) + bob, p.z);
       d.rotation.set(0, yaw, 0);
-      d.scale.setScalar(1);
+      d.scale.setScalar(0.92 + ((n * 5) % 9) * 0.015); // (taller and shorter)
       d.updateMatrix();
-      this.base.copy(d.matrix);
-      this.torso.setMatrixAt(n, this.base);
-      this.m.makeTranslation(0, 0.66, 0);
-      this.head.setMatrixAt(n, this.m.premultiply(this.base));
-      this.m.makeRotationX(swing).setPosition(-0.1, 0.02, 0);
-      this.legL.setMatrixAt(n, this.m.premultiply(this.base));
-      this.m.makeRotationX(-swing).setPosition(0.1, 0.02, 0);
-      this.legR.setMatrixAt(n, this.m.premultiply(this.base));
+      this.mesh.setMatrixAt(n, d.matrix);
+      this.step.setX(n, swing);
       n++;
     }
-    for (const m of [this.torso, this.head, this.legL, this.legR]) {
-      m.count = n;
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    }
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = this.step.needsUpdate = true;
   }
 }

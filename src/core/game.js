@@ -1258,6 +1258,7 @@ export class Game {
     const n = a.night;
     this.renderer.toneMappingExposure = a.exposure;
     this.world.setNight(n);
+    this.world.city.sky(a.hemi.color, this.scene.fog.color); // (in the windows)
     this.lions.setNight(n);
     this.water.setNight(n);
     setLampNight(n);

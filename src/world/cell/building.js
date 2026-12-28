@@ -3,7 +3,7 @@
 // villages and the regions' towns.
 import { rngFrom } from '../../core/rng.js';
 import { SLAB_TOP, toWorld } from '../layout.js';
-import { col, shade, mix } from '../meshbuilder.js';
+import { col, shade, mix, nook } from '../meshbuilder.js';
 import { houseWalls } from '../skyline.js';
 import { rowV } from '../textures.js';
 import * as CD from '../cityDetail.js';
@@ -15,6 +15,8 @@ import { ROOF_COLORS, CORNICE, WOOD, WOOD_DARK, IRON, CLOTH, LEAVES, PLANTER, LA
 const lerp2 = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 /** the height of the top of floor fl (0 the ground floor) */
 const floorTop = (fl) => SLAB_TOP + GROUND_H + fl * FLOOR_H;
+/** has it a tiled roof, standing out over its walls? */
+const eaved = (o) => !['crenel', 'balustrade', 'pyramid'].includes(o.roof);
 
 /**
  * @param out the cell being built (its mesh builders and lists)
@@ -93,14 +95,15 @@ function wall(facade, A, B, mx, mz, len, bays, isFront, tint, o, shut) {
     const row = fl === 0 ? (isFront ? 0 : 3) : o.style === 2 && !isFront ? 1 : o.style;
     let [v0, v1] = rowV(row);
     if (fl === 0 && row === 0 && o.base > 0) v0 += (v1 - v0) * 0.18;
-    const ca = fl === 0 ? shade(tint, 0.78) : tint;
+    // darker at its foot, and up under the eaves
+    const foot = fl === 0 ? nook(tint, 0.62) : tint, head = fl === o.floors - 1 && eaved(o) ? nook(tint, 0.6) : tint;
     for (let sg = 0; sg < segs; sg++) {
       const t0 = sg / segs, t1 = (sg + 1) / segs;
       const ax = A[0] + (B[0] - A[0]) * t0, az = A[1] + (B[1] - A[1]) * t0;
       const bx = A[0] + (B[0] - A[0]) * t1, bz = A[1] + (B[1] - A[1]) * t1;
       facade.quad(
         [ax, ya, az], [bx, ya, bz], [bx, yb, bz], [ax, yb, az],
-        [ca, ca, tint, tint], [mx, 0, mz],
+        [foot, foot, head, head], [mx, 0, mz],
         [[bays * t0, v0], [bays * t1, v0], [bays * t1, v1], [bays * t0, v1]],
       );
     }
@@ -180,7 +183,7 @@ export function joinery(b, A, B, n, o, bays, [, shutters, door]) {
 /** a tiled hip roof with eaves; returns its ridge's height and its shorter span */
 function hipRoof(plain, rng, c, top, cx, cz) {
   const rc = ROOF_COLORS[Math.floor(rng() * ROOF_COLORS.length)];
-  const eaves = 0.35;
+  const eaves = 0.6;
   const ex = c.map(([x, z]) => {
     const dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz) || 1;
     return [x + (dx / l) * eaves * 1.41, z + (dz / l) * eaves * 1.41];

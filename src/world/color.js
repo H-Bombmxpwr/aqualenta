@@ -37,3 +37,7 @@ export function shade(c, k) {
 export function mix(a, b, t) {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
+/** colour c in a corner the sky hardly reaches: `open`, 1 out in the open to 0 (only in the city: cityMaterials.js) */
+export function nook(c, open) {
+  return [c[0], c[1], c[2], open];
+}

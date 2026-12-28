@@ -194,7 +194,7 @@ its hash is the lowest of every candidate within nine cells, so two lighthouses 
 
 ## Streaming and level of detail
 
-`World` (`world.js`) keeps the cells within a radius of the boat built. The radius is 3 to 6 cells,
+`World` (`world.js`) keeps the cells within a radius of the boat built. The radius is 3 to 8 cells,
 depending on the quality preset.
 
 - **Look-ahead.** The radius is measured from the whole stretch between the boat and where it will be 2.6 seconds

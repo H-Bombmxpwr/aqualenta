@@ -129,8 +129,8 @@ export class HousePaint extends Attraction {
   _wet() {
     const { F, k } = this.at, W = this.g.world, wall = W.cells.get(k)?.meshes.find((m) => m.material === W.mats.facade);
     if (wall) {
-      const P = wall.geometry.attributes.position, C = wall.geometry.attributes.color, c = this.coat[0] ? col(this.coat[0]) : F.color, low = shade(c, 0.78);
-      for (let v = F.skin; v < F.skinEnd; v++) C.setXYZ(v, ...(P.getY(v) < F.base + 0.02 ? low : c)); // (darker at its foot, as the builder has it)
+      const C = wall.geometry.attributes.color, c = this.coat[0] ? col(this.coat[0]) : F.color;
+      for (let v = F.skin; v < F.skinEnd; v++) C.setXYZ(v, c[0], c[1], c[2]); // (not its fourth, the shading in its corners)
       C.clearUpdateRanges(); C.addUpdateRange(F.skin * C.itemSize, (F.skinEnd - F.skin) * C.itemSize);
       C.needsUpdate = true;
     }
