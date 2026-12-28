@@ -8,9 +8,11 @@
 //
 // Pure functions. A pose is { x, z, h }: heading h goes (sin h, cos h), and grows to the left as you look along it.
 
-const SIGHT = 14, LOOKS = 10; // s: how far ahead the planes look at the ground; how many spots on it a step
+const SIGHT = 14, SEEN = 2800, LOOKS = 10; // s: how far ahead the planes look at the ground, but no further (m) than you see from
+// one: they'd climb for mountains still lost in the haze; how many spots on it a step
 const LET_GO = 9; // m/s: how fast a peak they've passed is let go of
 const UP = 30, DOWN = 15, HEAVE = 14; // m/s: the fastest they climb and sink; m/s²: how fast one can turn into the other
+const STEEP = 0.12; // a very fast one climbs quicker, at this much of its speed (it has less time to, once it sees a mountain)
 
 /** The height a plane holds over the ground (jet.js), smoothly. It used to look at seven spots strung out over up to 6 km
  *  ahead, and climb, sink or fly level at once by what it saw there: over mountains, peaks came and went between the
@@ -22,17 +24,18 @@ export class HeightHold {
   /** the highest ground to clear: h(d) is its height d m ahead, v the speed. The spots move along a little every step, so
    *  that a few steps see all of the way; what they've seen is held on to meanwhile, and so is a peak just passed */
   look(dt, h, v) {
-    const far = SIGHT * Math.max(25, v);
+    const far = Math.min(SEEN, SIGHT * Math.max(25, v));
     this.slide = (this.slide + 0.3) % 1;
     let top = h(0);
     for (let i = 0; i < LOOKS; i++) top = Math.max(top, h(((i + this.slide) / LOOKS) * far));
     return (this.top = Math.max(top, this.top - LET_GO * dt));
   }
 
-  /** the climb (m/s, down negative) from what it was, to make up `off` m: eased into, and out of again as it gets there */
-  climb(dt, off, was) {
-    const want = Math.max(-DOWN, Math.min(UP, off * 0.45));
-    return was + Math.max(-HEAVE * dt, Math.min(HEAVE * dt, want - was));
+  /** the climb (m/s, down negative) from what it was, to make up `off` m at speed v: eased into, and out of again as it gets there */
+  climb(dt, off, was, v = 0) {
+    const up = Math.max(UP, v * STEEP), heave = HEAVE * (up / UP);
+    const want = Math.max(-DOWN, Math.min(up, off * 0.45));
+    return was + Math.max(-heave * dt, Math.min(heave * dt, want - was));
   }
 }
 

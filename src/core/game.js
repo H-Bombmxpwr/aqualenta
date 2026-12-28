@@ -1384,7 +1384,8 @@ export class Game {
     // a plane goes by a cell in as little as an eighth of a second: the full detail only close round it, so the builder
     // keeps up, and the far scenery's blocks of houses carry the city out to the fog (pushed well back, below)
     const cap = PLANES.includes(this.player.type) ? 3 : Infinity;
-    if (cap !== this.world.cap) { this.world.cap = cap; this.world.center = [NaN, NaN]; } // (queue it all again)
+    const high = cap < Infinity && (this.player.lift || 0) > (this.world.high ? 70 : 100); // (coming down to land, the detail's back in time)
+    if (cap !== this.world.cap || high !== this.world.high) { Object.assign(this.world, { cap, high }); this.world.center = [NaN, NaN]; } // (queue it all again)
     const here = this.attractions.focus || this.player; // (a hang glider's away from its boat: attractions/)
     this.world.update(here.x, here.z, this.started ? 5 * fast : 12, here.vx, here.vz);
     if (!this.started) {

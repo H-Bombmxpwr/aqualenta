@@ -41,6 +41,7 @@ export class World {
     this.cells = new Map();
     this.radius = 5;
     this.cap = Infinity; // (cells: a limit on the radius for now, as in the planes: core/game.js)
+    this.high = false; // (seen from a plane well up: every block in its plain form, core/game.js)
     this.quality = 2;
     this.shadows = true;
     this.city = cityMaterials(makeFacadeTextures(renderer));
@@ -233,8 +234,10 @@ export class World {
 
   /** the detail a cell this far off (see _off) should have */
   _detailAt(d) {
-    // (capped, as in a plane, all of it: a cell comes into reach and is gone again in a couple of seconds, no time to
-    // build it plain first and then once more)
+    // (from a plane well up, none of it: sills and flower boxes are under a pixel down there, and at a plane's speed a
+    // hundred and more blocks are in view at once, each drawn again in the water. Low down in one, all of it: a cell
+    // comes into reach and is gone again in a couple of seconds, no time to build it plain first and then once more)
+    if (this.high) return 0;
     return d <= LOD_R || this.cap < Infinity ? this.quality : 0;
   }
 
@@ -314,7 +317,8 @@ export class World {
   update(x, z, budgetMs = 6, vx = 0, vz = 0) {
     // where the boat will be shortly, in grid cells (fractional)
     let lx = vx * LEAD_T, lz = vz * LEAD_T;
-    const ll = Math.hypot(lx, lz), cap = Math.max(LEAD_MAX, Math.hypot(vx, vz) * 2.4); // (the seaplane: ~260 m ahead)
+    // (the seaplane: ~260 m ahead. From a plane well up the far scenery passes for the city sooner, and every block costs)
+    const ll = Math.hypot(lx, lz), cap = Math.max(LEAD_MAX, Math.hypot(vx, vz) * (this.high ? 1.2 : 2.4));
     if (ll > cap) { lx *= cap / ll; lz *= cap / ll; }
     const [gx, gz] = toGrid(x, z), [hx, hz] = toGrid(x + lx, z + lz);
     const pc = [gx / S - 0.5, gz / S - 0.5], lc = [hx / S - 0.5, hz / S - 0.5];
@@ -444,7 +448,7 @@ export class World {
       if (target && target === this.mirror?.()) {
         // the mirror's eye is right below the view's, as far under the water as that is over it: the houses hide at least
         // as much from there, so whatever the view leaves out can be left out here too
-        for (const c of this.cells.values()) draw(c, !c.hidden, c.near < MIRROR_TRIM);
+        for (const c of this.cells.values()) draw(c, !c.hidden, eye.y < HIDE_UP && c.near < MIRROR_TRIM); // (near isn't kept from higher up)
         return;
       }
       eye.setFromMatrixPosition(camera.matrixWorld);

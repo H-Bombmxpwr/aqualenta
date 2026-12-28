@@ -576,7 +576,7 @@ export class Jet {
       this.alt += Math.max(-rate * dt, Math.min(rate * dt, target - this.alt));
       this.climb = (this.alt - was) / Math.max(1e-4, dt);
     } else {
-      this.climb = this.hold.climb(dt, target - this.alt, this.climb);
+      this.climb = this.hold.climb(dt, target - this.alt, this.climb, v);
       this.alt += this.climb * dt;
     }
     p.lift = this.alt;
