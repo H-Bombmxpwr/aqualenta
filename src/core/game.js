@@ -106,6 +106,9 @@ import { Underwater } from '../environment/underwater.js';
 import { Multiplayer } from '../net/net.js';
 import { ownSong } from '../net/fx.js';
 import { SharedRace } from '../net/race.js';
+import { Crew } from '../net/crew.js';
+import { Signals } from '../net/signals.js';
+import { SharedTraffic } from '../net/sharedTraffic.js';
 import { Chat } from '../net/chat.js';
 import { Lobby } from '../net/lobby.js';
 
@@ -295,6 +298,7 @@ export class Game {
     for (const id of ['pin-clear', 'bigmap-pin-clear']) document.getElementById(id).addEventListener('click', (e) => { e.stopPropagation(); if (this.mapPin) this._setPin(null); });
     document.getElementById('bigmap').addEventListener('click', (e) => { if (e.target.id === 'bigmap') this._toggleMap(false); });
     document.getElementById('bigmap-canvas').addEventListener('click', (e) => this._mapClick(e));
+    this._mapPings(document.getElementById('bigmap-canvas'));
     document.getElementById('bigmap-canvas').addEventListener('wheel', (e) => { e.preventDefault(); this._zoomMap(Math.exp(wheelStep(e) * 0.0015)); }, { passive: false });
     this.minimap.setVisible(settings.minimap);
     this.ui.setMinimap(settings.minimap);
@@ -465,15 +469,18 @@ export class Game {
     });
     this.fires = new Fires(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs,
-      busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || (this.deliveries && this.deliveries.job) || this.attractions?.on),
+      busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || (this.deliveries && this.deliveries.job) || this.crew?.job || this.attractions?.on),
     });
     this.salvage = new Salvage(this.scene);
     // multiplayer: off until you open your world or join one (the Worlds panel)
     this.mp = new Multiplayer(this);
     this.race = new SharedRace(this); // (a trial raced with the players nearby)
+    this.crew = new Crew(this); // (a fare or a delivery done with the players nearby)
+    this.signals = new Signals(this);
+    this.traffic.shared = new SharedTraffic(this);
     this.deepSubs = new DeepSubs(this.scene, this.boatMat); // (other subs, down deep only)
     this.boatPreview = new BoatPreview(document.getElementById('boat-preview'), this.boatMat); // (the Boats menu's model)
-    this.chat = new Chat(this.mp);
+    this.chat = new Chat(this.mp, this.signals);
     this.lobby = new Lobby(this, this.mp);
     this.mp.listeners.add((mp) => { document.querySelector('#tb-worlds .mp-dot').classList.toggle('hidden', !mp.on); });
     this.pursuit = new Pursuit(this.scene, this.traffic, { ui: this.ui, audio: this.audio, jobs: this.jobs, onEscape: (stars) => this.achievements.note('escape', { stars }) });
@@ -494,7 +501,7 @@ export class Game {
     // each town's own work, at its own hours (the market, the glass, the nets)
     this.townJobs = new TownJobs(this.scene, {
       ui: this.ui, audio: this.audio, jobs: this.jobs, radio: this.radio, world: this.world,
-      busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || this.deliveries?.job || this.airJobs.job || (this.fires.fire && !this.fires.fire.out)),
+      busy: () => !!(this.jobs.taxi || this.jobs.cargoRun || this.deliveries?.job || this.crew.job || this.airJobs.job || (this.fires.fire && !this.fires.fire.out)),
     });
     // clues to the lion you're after: from passengers, dock hands and bottles (and the radio, above)
     this.jobs.onFare = () => this._lionClue('Your passenger, leaving', this.tutorial.active ? 1 : CLUE_ODDS); // (the first voyage's always knows)
@@ -701,6 +708,7 @@ export class Game {
       this.ui.setAutopilot(false);
     }
     this.jobs.cancelTaxi('Fare cancelled for the trial', this.player);
+    this.crew.cancel();
     this.ghosts.stop();
     const run = ghost ? ghost.course : course, under = this._underwater(run);
     if (!this.trials.start(type, this.player, run, random, under)) return this.ui.toast(under ? 'Not enough deep water here for an underwater trial' : 'No canal nearby for a trial');
@@ -1308,7 +1316,7 @@ export class Game {
           // the minimap's route: to the fare's stand or the delivery, else the next trial gate
           const dest = this.jobs.markers.find((m) => m.kind === 'dest'), gate = this.trials.upcoming[0];
           const lead = this.next?.route ? this.next.at : null;
-          const goal = this.mapPin || this.airJobs.goal || this.townJobs.goal || dest || this.abilities.lineMarker || (gate ? { x: gate.x, z: gate.z } : null) || lead;
+          const goal = this.mapPin || this.airJobs.goal || this.townJobs.goal || dest || this.crew.goal || this.abilities.lineMarker || (gate ? { x: gate.x, z: gate.z } : null) || lead;
           // (a pin you dropped is always routed to, even with the route line turned off)
           let path;
           if (this.abilities.special?.flying && goal) {
@@ -1414,6 +1422,9 @@ export class Game {
       if (!this.started) { const s = findStart(), p = this.player; if (Math.hypot(p.x - s.x, p.z - s.z) > 250) this.spawn(); }
     }
     this.mp.update(dt);
+    this.traffic.shared.update(dt);
+    if (this.started) this.crew.update(dt);
+    this.signals.update(dt);
     this.deepSubs.update(dt);
     this._timeOfDay(paused ? 0 : dt);
     this.atmosphere.update(paused ? 0 : dt, this.camera, here); // (a menu stops the clouds)

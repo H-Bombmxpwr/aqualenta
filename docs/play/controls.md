@@ -18,6 +18,7 @@
 | Big ships: a card of the five (barge, garbage barge, cruise ship, military submarine, aircraft carrier), {kbd}`1`–{kbd}`5` to pick | {kbd}`B` | | Menu → Boats → Big ships |
 | Submarine sonar ping | {kbd}`G` | | the sonar button (in a sub) |
 | Chat (in a shared world): Enter sends, Esc closes | {kbd}`Enter` | | the chat button (in a shared world) |
+| Signal (in a shared world): a set phrase over your boat, {kbd}`1`–{kbd}`6` | {kbd}`U` | | the chat button, then the phrase |
 
 Backing up ({kbd}`S` with the boat going astern), the helm works as a car's does: the stern swings the way
 you steer. Knocked backwards off a wall with the throttle still ahead, it doesn't: left stays left.

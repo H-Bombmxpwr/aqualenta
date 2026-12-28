@@ -28,18 +28,18 @@ export function withLook(look, fn) {
   try { return fn(); } finally { Object.assign(settings, keep); }
 }
 
-/** a name tag: the nickname on a dark pill, always facing you */
-function nameTag(nick) {
+/** a word or two on a rounded pill, always facing you (a name tag; a signal, net/signals.js) */
+export function pill(text, { back = 'rgba(24, 17, 12, 0.72)', ink = '#ffe39a' } = {}) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 64;
   const g = c.getContext('2d');
   g.font = '600 30px Georgia, serif';
-  const w = Math.min(244, g.measureText(nick).width + 36);
-  g.fillStyle = 'rgba(24, 17, 12, 0.72)';
+  const w = Math.min(244, g.measureText(text).width + 36);
+  g.fillStyle = back;
   g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 48, 24); g.fill();
   g.strokeStyle = 'rgba(214, 178, 106, 0.85)'; g.lineWidth = 2; g.stroke();
-  g.fillStyle = '#ffe39a'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(nick, 128, 33, 220);
+  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 33, 220);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, fog: false }));
@@ -78,7 +78,7 @@ export class RemoteBoat {
   setNick(nick) {
     this.nick = nick;
     if (this.tag) { this.tag.parent && this.tag.parent.remove(this.tag); this.tag.material.map.dispose(); this.tag.material.dispose(); }
-    this.tag = nameTag(nick);
+    this.tag = pill(nick);
     this.boat.root.add(this.tag);
     this._placeTag();
   }

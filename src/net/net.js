@@ -112,6 +112,9 @@ export class Multiplayer {
   /** you've found lion `id`: friends beside you get it too */
   lion(id) { if (this.on) this._send({ t: 'lion', l: id }); }
 
+  /** a message of the parts that sail together: signals.js, crew.js, sharedTraffic.js */
+  tell(m) { if (this.on) this._send(m); }
+
   /** the shipyard gun's messages (src/net/gunfire.js) */
   gun(m) { if (this.on) this._send({ t: 'gun', ...m }); }
 
@@ -149,6 +152,7 @@ export class Multiplayer {
     this.id = this.host = null;
     if (hadSky) this._ownSky();
     if (this.g.race) this.g.race.offline();
+    this.g.crew.offline(); this.g.signals.clear(); this.g.traffic.shared.clear();
     this._changed();
   }
 
@@ -192,6 +196,7 @@ export class Multiplayer {
         const r = this.others.get(m.id);
         if (r) { this.g.ui.toast(`${r.nick} left`, 2500); r.dispose(); this.others.delete(m.id); this.muted.delete(m.id); }
         if (this.g.race) this.g.race.left(m.id);
+        this.g.crew.left(m.id); this.g.signals.left(m.id); this.g.traffic.shared.left(m.id);
         break;
       }
       case 's': { const r = this.others.get(m.id); if (r) r.push(now, m.d); return; } // (no panel refresh ten times a second)
@@ -210,6 +215,9 @@ export class Multiplayer {
         return;
       case 'race': if (this.g.race) this.g.race.msg(m); return;
       case 'gun': this.g.gunfire.msg(m); return;
+      case 'tr': if (this.others.has(m.from)) this.g.traffic.shared.msg(m); return;
+      case 'crew': { const r = this.others.get(m.from); if (r) this.g.crew.msg(m, r); return; }
+      case 'sig': case 'ping': { const r = this.others.get(m.id); if (r && !this.muted.has(m.id)) this.g.signals.msg(m, r); return; }
       case 'slow': this.g.ui.toast('One message every two seconds', 1800); return;
       case 'kicked': this.want = false; this._markUrl(false); this.g.ui.toast('The world’s opener removed you: playing alone', 4000); break;
       case 'no':
@@ -331,14 +339,14 @@ export class Multiplayer {
    * meanwhile it slides off on yours by what this hit gave it (RemoteBoat.nudge), until their positions catch up. */
   step(dt, p) {
     if (!this.on || !this.others.size) return;
-    // the police after you are solid to the others too: one of them bumping into one shoves it about here (and
-    // their boat on your screen, as any bump), and the boat after them goes on from where the knock left it
-    const mine = (this.g.pursuit && this.g.pursuit.cops) || [];
+    // the boats your game runs (the traffic, the police after you) are solid to the others too: a bump shoves one about here (and
+    // their boat on your screen, as any bump), and it goes on from where the knock left it
+    const mine = this.g.traffic.boats.filter((b) => b.owner == null);
     for (const r of this.others.values()) {
-      if (!r.snaps.length || r.lift > 2) continue;
-      for (const c of mine) {
+      if (!r.snaps.length || r.lift > 2 || r.lift < -1.5) continue;
+      for (const b of mine) {
         const B = r.boat, bx = B.x, bz = B.z, bvx = B.vx, bvz = B.vz;
-        if (collidePair(c.b, B)) r.nudge(B.x - bx, B.z - bz, B.vx - bvx, B.vz - bvz);
+        if (collidePair(b, B)) r.nudge(B.x - bx, B.z - bz, B.vx - bvx, B.vz - bvz);
       }
     }
     if (p.lift > 2 || p.air > 0.6) return;

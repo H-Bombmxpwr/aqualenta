@@ -32,6 +32,7 @@ export const travelMethods = {
     this.input.resetLever();
     this.pursuit.end(null);
     this.fishing.cancel(null);
+    this.crew.cancel();
     this.festival.stop();
     this.deliveries.cancel(null);
     const p = this.player;
@@ -59,6 +60,7 @@ export const travelMethods = {
     }
     this.trials.cancel(null);
     this.jobs.cancelTaxi(null, p);
+    this.crew.cancel();
     // a 104 m barge can't go up a canal: swap back to the usual boat for city spots
     if (p.spec.openWaterOnly && ['lionQuay', 'cathedral', 'bridge', 'shipyard', 'campo', 'grand', 'fishingTown', 'paintedVillage', 'glassworks', 'riverLocks', 'arsenale', 'fishFarms'].includes(kind)) this.setBoat(this.homeBoat);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
@@ -142,6 +144,7 @@ export const travelMethods = {
     this.input.resetLever();
     this.pursuit.end(null);
     this.fishing.cancel(null);
+    this.crew.cancel();
     this.trials.cancel(null);
     if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); }
     const S = this.abilities.special;

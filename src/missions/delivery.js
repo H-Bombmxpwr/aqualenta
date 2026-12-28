@@ -139,6 +139,7 @@ export class Deliveries {
     if (d < 7 + player.beam * 0.5 && player.speed < 1.3 && !(player.lift > 1)) {
       const pay = Math.round(j.pay * intact), bonus = left > 0 ? Math.round(j.pay * 0.3 * intact) : 0;
       this.jobs.earn(pay + bonus);
+      j.paid = pay + bonus; // (what those sailing with you get too: net/crew.js)
       this.jobs.deliveries = (this.jobs.deliveries || 0) + 1;
       this.jobs.cooldown.set(j.dest.id, 45); // no passenger jumping aboard the moment the crates are off
       this.jobs._save();

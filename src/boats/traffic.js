@@ -139,6 +139,18 @@ export class Traffic {
     for (const b of this.boats) b.stern.visible = on;
   }
 
+  /** someone else's boat, in a shared world (net/sharedTraffic.js): drawn and bumped as any other, moved by what's heard of it */
+  add(type, x, z, heading, speed) {
+    const b = this._create(type, null, null, 0, x, z);
+    Object.assign(b, { heading, speed, vf: speed, vx: Math.sin(heading) * speed, vz: Math.cos(heading) * speed });
+    return b;
+  }
+
+  drop(b) {
+    this._remove(b);
+    this.boats.splice(this.boats.indexOf(b), 1);
+  }
+
   setMax(n) {
     this.max = n;
   }
@@ -178,6 +190,7 @@ export class Traffic {
       const fast = Math.max(0, player.speed || 0);
       const minD = Math.min(200, 70 + fast * 6);
       if (dp < minD || dp > 330) continue;
+      if (this.shared?.others.some((r) => Math.hypot(r.x - x, r.z - z) < 90)) continue; // (nor beside another player)
       // and not right ahead in plain view when going fast: ahead, only far off
       if (fast > 8) {
         const ahead = ((x - player.x) * Math.sin(player.heading) + (z - player.z) * Math.cos(player.heading)) / dp;
@@ -328,6 +341,7 @@ export class Traffic {
     const bodies = [], obstacles = [];
     for (const o of this.boats) if (o !== b && Math.abs(o.x - b.x) + Math.abs(o.z - b.z) < 160) bodies.push(o);
     if (player && !player.submerged) bodies.push(player); // (a sub under water is no one's problem)
+    for (const r of this.shared?.others || []) if (r.lift > -1.5 && r.lift < 2) bodies.push(r.boat); // (nor run the other players down)
     if (world) world.near(b.x, b.z, b.spec.L > 40 ? 2 : 1, (d) => {
       for (const o of d.obstaclesW) obstacles.push(o);
       for (const m of d.mooredBodies) bodies.push(m);
@@ -344,6 +358,7 @@ export class Traffic {
   step(dt, player, world) {
     for (const b of this.boats) {
       b.px = b.x; b.pz = b.z; b.ph = b.heading; // (drawn between steps: game._blend)
+      if (b.owner != null) { this.shared.follow(b, dt); continue; }
       if (--b.ctxT <= 0) { b.ctxT = 3; this._perceive(b, player, world); }
       // pulled over for a siren or a horn: edge right and wait
       if (b.yieldT > 0) {
@@ -382,7 +397,9 @@ export class Traffic {
       const b = this.boats[i];
       const far = Math.hypot(b.x - player.x, b.z - player.z);
       // gone out of range, or hopelessly stuck somewhere out of sight
+      if (b.owner != null) continue; // (someone else's, in a shared world: gone when they say so)
       if (far > (b.loop ? 760 : 380) || (!b.loop && !b.chase && b.pilot.stuckCount > 6 && far > 120)) { // (loop boats: seen from across their town)
+        if (far > 380) this.shared?.give(b); // (still near another player: it's theirs to run now)
         this._remove(b);
         this.boats.splice(i, 1);
       }
@@ -397,6 +414,7 @@ export class Traffic {
     const lim = reg ? Math.max(1, Math.ceil(max * (reg.type === 'town' ? 0.45 : 0.25)))
       : cellOpen(Math.floor(pgx / S), Math.floor(pgz / S)) ? Math.ceil(max * 0.6) : max;
     if (reg && reg.K.trafficLoop) this._loopBoats(player, reg);
+    this.lim = lim;
     if (this.boats.length < lim && this.spawnTimer <= 0) {
       this._spawn(player);
       this.spawnTimer = 0.4;
@@ -443,7 +461,7 @@ export class Traffic {
     if (!pts) return;
     // (only this loop's boats: one left over from another region's loop has an index into that loop's points)
     const mine = this.boats.filter((b) => b.loop === pts);
-    if (mine.length >= (reg.K.loopCount || 2)) return;
+    if (mine.length + this.boats.filter((b) => b.loop === 'theirs').length >= (reg.K.loopCount || 2)) return;
     // spread out round the loop: each new one at least an even share of the loop's length (along it) from
     // every other, measured in metres (the points bunch up on the corners, so counting points let them queue
     // nose to tail)

@@ -12,7 +12,10 @@ src/net/remoteBoats.js  another player's boat: a PlayerBoat in their look, slid 
 src/net/fx.js         what a boat's E shows (and the police after it): read off your boat, drawn on theirs; horns heard nearby;
                       SongMix, the songs others are playing
 src/net/race.js       a shared race: invites, the line-up, places and the results board, on top of missions/trials.js
-src/net/chat.js       the chat box
+src/net/sharedTraffic.js  the same traffic for everyone: whose game runs which boat, and the others' moved along here
+src/net/crew.js       a fare or a delivery done with the players nearby
+src/net/signals.js    the set phrases over a boat, and the pings on the map
+src/net/chat.js       the chat box (the signals are over it)
 src/net/lobby.js      the Worlds panel
 src/net/filter.js     cleanChat / cleanNick on the `obscenity` library's English list, used by the server (the one that counts) and the game
 ```
@@ -35,6 +38,9 @@ JSON over one socket, `ws(s)://<host>/mp?seed=<hex>&nick=<name>`.
 | `chat` `{ text }` | a line | filtered, one per 2 s, sent to everyone (sender too) |
 | `where`, `nick`, `kick` | for the lobby; a new name; the opener removing someone | a name at most every 5 s |
 | `race` `{ op, to: [ids], rid, … }` | a shared race (below): `invite` (type, boat), `join`, `go` (course, slots, racers), `gate` (i), `res` (time, or null: out) | each `op`'s fields checked (`cleanRace`), passed only to the ids in `to` |
+| `crew` `{ op, to: [ids], kid, … }` | a job together: `ask` (kind, x, z), `join`, `out`, `done` (pay), `off` | checked (`cleanCrew`), at most 12 a second, only to the ids in `to` |
+| `tr` `{ to: [ids], b: [[n, kind, x, z, heading, speed, flag]…] }` | the traffic your game runs, 4 a second, while someone is within 800 m | checked and rounded (`cleanTraffic`, 36 boats at most), at most 10 a second, only to the ids in `to` |
+| `sig` `{ i }`, `ping` `{ x, z }` | a set phrase by its number; a spot on the map | relayed, one a second and one per 2 s |
 
 The server sends `welcome` (your id, the opener, the room's sky, who's there), `join`, `leave`, `host` (the
 opener left: the next to have joined takes over), the relayed `s` / `look` / `fx` / `ev` / `lion` (a lion found: whoever is within 60 m gets it too) / `sky` / `chat` / `nick`, and
@@ -82,7 +88,7 @@ opener left: the next to have joined takes over), the relayed `s` / `look` / `fx
 
 `tests/unit/mp.test.mjs` runs the relay on a spare port with real sockets (two players, separate worlds, chat,
 the sky and its hand-over, `fx` and `ev` cleaned, removing someone, full worlds, the per-address cap, a shared race's messages reaching only
-the players named) and the filter. The smoke check
+the players named) and the filter; `tests/unit/crew.test.mjs` does the jobs, traffic, signals and pings. The smoke check
 `multiplayer: …` joins a world a scripted WebSocket player opened, and checks its sky, its boat alongside, the
 map marker, a bump, chat both ways and leaving. `multiplayer races: …` has the scripted player invite the game
 (asked, lined up in its boat, locked in it, out with the board up and its own boat back), then be invited to a

@@ -52,6 +52,7 @@ export const actionsMethods = {
         else if (this.jobs.taxi) this.jobs.cancelTaxi('Fare cancelled', this.player);
         else if (this.jobs.cargoRun) this.jobs.cancelCargo('Cargo run cancelled');
         else if (this.deliveries.job) this.deliveries.cancel('Delivery cancelled: the crates go back');
+        else if (this.crew.job) this.crew.cancel('You left them to it');
         else if (this.fires.fire && !this.fires.fire.out) this.fires.cancel('Fire call cancelled');
         else if (this.airJobs.job) this.airJobs.cancel('Air job cancelled');
         else if (this.townJobs.job) this.townJobs.cancel('Town job cancelled');
@@ -174,6 +175,9 @@ export const actionsMethods = {
       }
       case 'ability':
         if (this.started) this.abilities.trigger(this.player);
+        break;
+      case 'signal':
+        if (this.ui.shipPickOpen) this.ui.closeShipPick(); else this.signals.open();
         break;
       case 'chat':
         if (!this.chat.open()) this.ui.toast('Chat is for shared worlds: open yours or join one in the Worlds panel', 2600);

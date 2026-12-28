@@ -136,6 +136,7 @@ export class Pursuit {
   }
 
   _enlist(b, role) {
+    if (b.owner != null) this.traffic.shared.claim(b); // (run by another player's game: it's after you now)
     b.chase = true;
     const c = b.pilot.caps;
     const rec = {

@@ -479,6 +479,7 @@ export class Jobs {
     let line = null;
     if (f.pax) ({ tip, line } = f.pax.settle(tip, fare, onTime, f.expected));
     this.earned += fare + tip;
+    f.paid = fare + tip; // (what those sailing with you get too: net/crew.js)
     this.fares++;
     this._save();
     this.taxi = null;

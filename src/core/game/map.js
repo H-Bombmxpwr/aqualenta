@@ -7,10 +7,11 @@ import { sdfWorld } from '../../world/layout.js';
 import { whereAmI } from '../../world/whereAmI.js';
 import { PLANES } from '../../boats/jet.js';
 import { getSeed } from '../rng.js';
+import { IS_TOUCH } from '../settings.js';
 
 // what the map's markers are, for the legend and a tap on one
 const MARKER_NAMES = {
-  player: 'Other players',
+  player: 'Other players', ping: 'Marked spots',
   taxi: 'Fares waiting', dest: 'Where to', dock: 'Cargo to collect', fire: 'Fires', debris: 'Floating junk', bottle: 'Message bottles',
   view: 'Viewpoints', sonar: 'Sonar contacts', lion: 'Lions', lionQuay: 'Lion Quay', fruit: 'Fruit stands', ferry: 'People stranded', raft: 'Rafts',
   'air-rescue': 'Sea rescue (helicopter)', 'air-taxi': 'Air taxi', 'air-race': 'Ring race', 'air-photo': 'Aerial photos', 'air-hospital': 'Hospital pad',
@@ -39,7 +40,7 @@ export const mapMethods = {
     if (vm) fr.push(vm);
     const so = this.abilities && this.abilities.special && this.abilities.special.contacts; // (a sub's sonar echoes)
     if (so) fr.push(...so);
-    fr.push(...this.mp.markers()); // (the other players in a shared world)
+    fr.push(...this.mp.markers(), ...this.signals.markers, ...this.crew.markers); // (the other players in a shared world, the spots they've marked, the quay you're bound for with one)
     const cb = PLANES.includes(this.player.type) && this.carrierDeck.base; // (flying a plane: the carrier you left)
     if (cb) fr.push({ x: cb.x, z: cb.z, kind: 'carrier' });
     fr.push(...this.fortress.markers); // (a sea fortress's flight-line berth, near one)
@@ -113,6 +114,7 @@ export const mapMethods = {
    * drops the pin there (or moves it). The guide line leads to the pin, and the autopilot (P) steers there.
    */
   _mapClick(e) {
+    if (performance.now() - (this._held || -1e9) < 900) return; // (the finger coming up after marking a spot)
     const c = document.getElementById('bigmap-canvas'), rect = c.getBoundingClientRect();
     const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
     const { x, z, k } = this._mapToWorld(sx, sy);
@@ -132,6 +134,22 @@ export const mapMethods = {
       return this._mapTip(e.clientX, e.clientY, `${name}${m.open === false ? ' · closed now' : ''} · ${this._dist(m.x, m.z)} · double-click to go there`);
     }
     this._setPin({ x, z });
+  },
+
+  /** in a shared world: a right click on the big map, or a finger held on it, marks the spot for everyone */
+  _mapPings(c) {
+    const ping = (e) => {
+      const r = c.getBoundingClientRect(), { x, z } = this._mapToWorld(e.clientX - r.left, e.clientY - r.top);
+      this.signals.ping(x, z);
+    };
+    let hold = 0;
+    c.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!IS_TOUCH) ping(e); });
+    c.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' || !this.mp.on) return;
+      clearTimeout(hold);
+      hold = setTimeout(() => { hold = 0; this._held = performance.now(); ping(e); }, 550);
+    });
+    for (const t of ['pointerup', 'pointercancel', 'pointermove']) c.addEventListener(t, (e) => { if (t !== 'pointermove' || Math.hypot(e.movementX, e.movementY) > 6) clearTimeout(hold); });
   },
 
   _setPin(pin) {
@@ -198,7 +216,7 @@ export const mapMethods = {
     strip.innerHTML = `<span>${fmtClock(this.clock)}</span><span>${this.weather.label()}</span>`
       + `<span><i class="wind-dot" style="transform:rotate(${from + 180}deg)">↑</i> ${w.name} · ${w.kn} kn</span>`
       + `<span>Tide ${this.tide.h >= 0 ? '+' : ''}${this.tide.h.toFixed(2)} m ${tideDir}</span>`
-      + (this.mapPin ? `<span class="pin">${this._dist(this.mapPin.x, this.mapPin.z)}</span>` : '');
+      + (this.mapPin ? `<span class="pin">Your pin: ${this._dist(this.mapPin.x, this.mapPin.z)}</span>` : '');
     const counts = {};
     for (const m of this._markers()) { const k = m.kind === 'lionArea' || m.kind === 'lionArrow' ? 'lion' : m.kind; if (MARKER_NAMES[k]) counts[k] = (counts[k] || 0) + 1; }
     const boats = this.traffic.boats.length, fl = this._fliers().length;
@@ -206,7 +224,7 @@ export const mapMethods = {
     if (this.minimap.stopsShown) rows.push(`<li><b class="lg lg-stop"></b>Vaporetto stops <em>${this.minimap.stopsShown}</em></li>`);
     rows.push(`<li><b class="lg lg-boat"></b>Boats about <em>${boats}</em></li>`);
     if (fl) rows.push(`<li><b class="lg lg-plane"></b>In the air <em>${fl}</em></li>`);
-    rows.push(`<li class="hint">Tap the map to drop a pin · double-tap a marker to go there${this.mapPin ? ' · tap the pin to clear it' : ''}</li>`);
+    rows.push(`<li class="hint">Tap the map to drop a pin · double-tap a marker to go there${this.mp.on ? (IS_TOUCH ? ' · hold to mark a spot for everyone' : ' · right-click to mark a spot for everyone') : ''}${this.mapPin ? ' · tap the pin to clear it' : ''}</li>`);
     document.getElementById('bigmap-legend').innerHTML = `<ul>${rows.join('')}</ul>`;
   },
 };

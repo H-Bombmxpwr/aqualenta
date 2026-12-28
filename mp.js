@@ -15,9 +15,11 @@ import { cleanChat, cleanNick, cleanBoatName } from './src/net/filter.js';
 export const ROOM_MAX = 16; // players in one world
 const ROOMS_MAX = 300; // worlds open at once on this server
 const MSG_MAX = 2048; // bytes in one message
-const RATE = 30; // messages a second a client may send (it sends ~12, ~22 while its E shows something moving): past this they're dropped
+const RATE = 40; // messages a second a client may send (it sends ~12, ~22 while its E shows something moving, 4 more with other players near): past this they're dropped
 const CHAT_GAP = 2000; // ms between one player's chat lines
 const NICK_GAP = 5000; // ms between one player's name changes
+const GAPS = { sig: 1000, ping: 2000 }; // ms between one player's signals, and map pings
+const PER_SEC = { crew: 12, tr: 10 }; // job messages and lists of traffic a second (a few go at once, to different players)
 const PING = 25000; // ms between heartbeats: a socket that misses one is closed
 const PER_IP = 4; // sockets from one address at once (a family on one router, not one script filling the worlds)
 let perIpMax = PER_IP, build = null;
@@ -74,7 +76,7 @@ function cleanFx(f) {
 }
 const EVENTS = new Set(['horn', 'fog', 'splash', 'toot', 'cat-roar', 'cat-fish', 'cat-shoal', 'cat-swim']);
 const LION = /^[\w:,-]{1,48}$/; // a lion's id: 'marsh', 'gold:12,-4,2'
-const cleanWhere =(w) => String(w ?? '').replace(/[^\p{L}\p{N} ,'·-]/gu, '').slice(0, 32);
+const cleanWhere = (w) => String(w ?? '').replace(/[^\p{L}\p{N} ,'·-]/gu, '').slice(0, 32);
 
 // a shared race (src/net/race.js): the starter invites the players near them, those who join are sent the course
 // and their places on the start line, and each racer tells the others their gates and their time. The server runs
@@ -103,6 +105,35 @@ function cleanRace(m) {
   return null;
 }
 
+// sailing together: a job shared with the players near (src/net/crew.js) and the traffic one player's game runs, for
+// the others round about (src/net/sharedTraffic.js). Both go only to the players they name
+const JOBS = new Set(['fare', 'load']);
+function cleanCrew(m) {
+  const to = ids(m.to, ROOM_MAX - 1);
+  if (!to || !Number.isInteger(m.kid) || m.kid < 0 || m.kid > 1e9) return null;
+  const base = { op: m.op, kid: m.kid };
+  switch (m.op) {
+    case 'ask': return JOBS.has(m.kind) && num(m.x, 1e6) && num(m.z, 1e6) ? { to, msg: { ...base, kind: m.kind, x: m.x, z: m.z } } : null;
+    case 'join': case 'out': case 'off': return { to, msg: base };
+    case 'done': return num(m.pay, 1000) && m.pay >= 0 ? { to, msg: { ...base, pay: Math.round(m.pay) } } : null;
+  }
+  return null;
+}
+const TRAFFIC_MAX = 36; // boats in one list
+const r2 = (v) => Math.round(v * 100) / 100;
+/** a boat of the traffic: [its number, its kind, x, z, heading, speed, a flag or a player's id] */
+const isTrafficBoat = (q) => Array.isArray(q) && q.length === 7 && q.every((v) => num(v, 1e9)) && Math.abs(q[2]) <= 1e6 && Math.abs(q[3]) <= 1e6
+  && [0, 1, 6].every((k) => Number.isInteger(q[k])) && q[1] >= 0 && q[1] < 64 && Math.abs(q[5]) < 60;
+function cleanTraffic(m) {
+  const to = ids(m.to, ROOM_MAX - 1);
+  if (!to || !Array.isArray(m.b) || m.b.length > TRAFFIC_MAX || !m.b.every(isTrafficBoat)) return null;
+  return { to, msg: { b: m.b.map(([n, k, x, z, h, v, g]) => [n, k, r2(x), r2(z), r2(h), r2(v), g]) } };
+}
+const passOn = (room, p, t, r) => {
+  const s = JSON.stringify({ t, from: p.id, ...r.msg });
+  for (const id of new Set(r.to)) { const q = room.players.get(id); if (q && q !== p) send(q, s); }
+};
+
 function leave(room, p) {
   if (!room.players.delete(p.id)) return;
   if (!room.players.size) { rooms.delete(room.seed); return; }
@@ -116,11 +147,16 @@ function leave(room, p) {
 
 function onMessage(room, p, raw) {
   const now = Date.now();
-  if (now - p.rateT > 1000) { p.rateT = now; p.rateN = 0; }
+  if (now - p.rateT > 1000) { p.rateT = now; p.rateN = 0; p.count = {}; }
   if (++p.rateN > RATE) return;
   let m;
   try { m = JSON.parse(raw); } catch { return; }
   if (!m || typeof m !== 'object') return;
+  if (Object.hasOwn(GAPS, m.t)) {
+    if (now - (p.gapT[m.t] || 0) < GAPS[m.t]) return;
+    p.gapT[m.t] = now;
+  }
+  if (Object.hasOwn(PER_SEC, m.t) && (p.count[m.t] = (p.count[m.t] || 0) + 1) > PER_SEC[m.t]) return;
   switch (m.t) {
     case 's': {
       // the boat: [x, z, heading, lift, speed, throttle, flags]
@@ -174,11 +210,25 @@ function onMessage(room, p, raw) {
     }
     case 'race': {
       const r = cleanRace(m);
-      if (!r) return;
-      const s = JSON.stringify({ t: 'race', from: p.id, ...r.msg });
-      for (const id of new Set(r.to)) { const q = room.players.get(id); if (q && q !== p) send(q, s); }
+      if (r) passOn(room, p, 'race', r);
       break;
     }
+    case 'crew': {
+      const r = cleanCrew(m);
+      if (r) passOn(room, p, 'crew', r);
+      break;
+    }
+    case 'tr': {
+      const r = cleanTraffic(m);
+      if (r) passOn(room, p, 'tr', r);
+      break;
+    }
+    case 'sig': // one of the set phrases over their boat (src/net/signals.js), by its number
+      if (Number.isInteger(m.i) && m.i >= 0 && m.i < 16) broadcast(room, { t: 'sig', id: p.id, i: m.i }, p);
+      break;
+    case 'ping': // "look here": a spot on everyone's maps
+      if (num(m.x, 1e6) && num(m.z, 1e6)) broadcast(room, { t: 'ping', id: p.id, x: Math.round(m.x), z: Math.round(m.z) }, p);
+      break;
     case 'gun': {
       // the walled shipyard's gun (src/net/gunfire.js): a shot for everyone to watch, a hit for the one struck, and the
       // boat it sank for everyone again
@@ -258,7 +308,7 @@ function join(ws, req, url) {
   }
   if (room.banned.has(ip)) return no('removed');
   if (room.players.size >= ROOM_MAX) return no('full');
-  const p = { id: nextId++, ws, ip, nick: cleanNick(url.searchParams.get('nick')), look: null, where: '', rateT: 0, rateN: 0, chatT: 0, nickT: 0 };
+  const p = { id: nextId++, ws, ip, nick: cleanNick(url.searchParams.get('nick')), look: null, where: '', rateT: 0, rateN: 0, chatT: 0, nickT: 0, gapT: {}, count: {} };
   room.players.set(p.id, p);
   if (room.host == null) room.host = p.id;
   send(p, { t: 'welcome', id: p.id, host: room.host, sky: room.sky, max: ROOM_MAX, players: [...room.players.values()].filter((q) => q !== p).map(pub) });

@@ -7,6 +7,7 @@
 import { cleanChat, CHAT_MAX } from './filter.js';
 import { IS_TOUCH } from '../core/settings.js';
 import { keyFor, keyName } from '../input/input.js';
+import { SIGNALS } from './signals.js';
 
 const HINT_KEY = 'acqua-lenta-chat-hinted';
 const hinted = () => { try { return !!localStorage.getItem(HINT_KEY); } catch { return true; } };
@@ -15,7 +16,7 @@ const SHOW = 12; // s a line stays up
 const LINES = 7; // lines kept on screen
 
 export class Chat {
-  constructor(mp) {
+  constructor(mp, signals) {
     this.mp = mp;
     this.el = document.getElementById('chat');
     this.log = this.el.querySelector('.ch-log');
@@ -29,6 +30,14 @@ export class Chat {
       else if (e.key === 'Escape') { this.close(); e.preventDefault(); }
     });
     this.input.addEventListener('blur', () => setTimeout(() => this.close(), 0));
+    // the set phrases, over the box: a tap puts one up over your boat
+    const row = this.el.querySelector('.ch-sigs');
+    row.append(...SIGNALS.map((text, i) => {
+      const b = document.createElement('button');
+      b.textContent = text;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); signals.say(i); this.close(); }); // (before the box loses the typing, and closes)
+      return b;
+    }));
     mp.onChat = (m) => this.line(m);
     mp.listeners.add(() => {
       this.el.classList.toggle('hidden', !mp.on);

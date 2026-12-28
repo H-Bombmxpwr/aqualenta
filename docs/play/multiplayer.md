@@ -54,8 +54,20 @@ played, alone.
   closes it. Lines fade after a few seconds. The first time someone else is with you, a hint says how. The key
   can be changed in Controls.
 
-Lions, jobs, money, trophies and the daily challenge stay your own. Traffic boats and fish are each player's
-own too, so they won't line up between you.
+- **Signals:** {kbd}`U` opens a card of set phrases (Ahoy!, Follow me, Wait for me and a few more); the one you pick
+  goes up over your boat for a few seconds, for everyone to read. On a touch screen they're over the chat box.
+- **Pings:** right-click the big map ({kbd}`M`), or hold a finger on it, to mark a spot. It shows on everyone's maps
+  with your name, and as a column of light in the world, and fades after 25 seconds.
+- **The traffic** is the same for everyone: two of you side by side see the same boats, and can both bump into them.
+
+Lions, money, trophies and the daily challenge stay your own, and so do the fish.
+
+## Working together
+
+Take a passenger or a delivery with other players within 300 m, and they're asked along: {kbd}`Y` to come. Everyone
+heads for the same quay, each in their own boat. When the player whose job it is has delivered, everyone who's
+within 60 m of the quay, or gets there in the next 90 seconds, is paid the same as they are, in full. {kbd}`T`
+leaves a job you've joined; teleporting does too. If the one who started it calls it off, it's off for everyone.
 
 ## Racing together
 

@@ -154,6 +154,7 @@ export class RemoteFx {
     }
     const on = Math.floor(this.t * 6) % 2;
     this.lights.forEach((l, k) => { l.material.opacity = (k % 2) === on ? 1 : 0.1; });
+    if (kind >= 2) this.g.traffic.clearWay(B, { radius: 90, cone: true, hold: 1.2, shift: 1.8 });
     const want = kind >= 2 && d < HEAR ? kind : 0;
     if (want !== this.sirenKind) {
       if (this.siren) this.siren.stop();
@@ -390,6 +391,9 @@ export class RemoteFx {
     if (d > 1500) return;
     // (what goes on aboard the lifeboat and the steamboat, seen and heard: easter/)
     if (e === 'toot' || e.startsWith('cat-')) { this.r.boat?.parts?.userData.crew.start(e.slice(4)); return; }
+    // (and the traffic your game runs makes way, as for a horn of your own: boats/abilities.js)
+    if (e === 'horn') this.g.traffic.clearWay(this.r.boat, { radius: 70, hold: 3, shift: 1.5 });
+    else if (e === 'fog') this.g.traffic.clearWay(this.r.boat, { radius: 330, cone: true, hold: 9, shift: 7 });
     if (e === 'splash') this.g.audio.splash(0, this.r); else if (e === 'horn' || e === 'fog') this.g.audio.horn(e === 'fog', this.r);
   }
 

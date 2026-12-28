@@ -642,6 +642,22 @@ export class Minimap {
         }
         continue;
       }
+      if (m.kind === 'ping') {
+        // a spot a player's marked for everyone: a ring going out from it, and on the big map whose it is
+        const r = o.big ? 5 : 3.6;
+        g.save();
+        g.globalAlpha = m.fade; g.strokeStyle = g.fillStyle = '#7fe0ff'; g.lineWidth = 2;
+        g.beginPath(); g.arc(x, y, r * 0.7, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = m.fade * (1 - m.beat);
+        g.beginPath(); g.arc(x, y, r * (0.7 + 2.6 * m.beat), 0, Math.PI * 2); g.stroke();
+        g.globalAlpha = m.fade;
+        if (labels) {
+          g.font = '600 12px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+          g.lineWidth = 3; g.strokeStyle = 'rgba(24, 17, 12, 0.8)'; g.strokeText(m.label, x, y + r + 3); g.fillText(m.label, x, y + r + 3);
+        }
+        g.restore();
+        continue;
+      }
       if (m.kind === 'sonar') {
         // a sub's sonar echo: pale green, fading out (a ring for a boat, a scatter for fish, a diamond to salvage)
         if (!m.fade) continue;

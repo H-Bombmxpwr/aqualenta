@@ -42,7 +42,7 @@ export const hudMethods = {
 
   /** a job on, with a panel of its own */
   _busy() {
-    return !!(this.jobs.taxi || this.jobs.cargoRun || this.deliveries.job || this.airJobs.job || this.townJobs.job || this.attractions.on || (this.fires.fire && !this.fires.fire.out));
+    return !!(this.jobs.taxi || this.jobs.cargoRun || this.deliveries.job || this.crew.job || this.airJobs.job || this.townJobs.job || this.attractions.on || (this.fires.fire && !this.fires.fire.out));
   },
 
   _prompts(dt) {
@@ -50,10 +50,10 @@ export const hudMethods = {
     this._bumped = false;
     const parkMsg = this.parking.update(dt, this.player, this.world, bumped, !this.trials.active);
     const key = (k) => (IS_TOUCH ? '' : `<kbd>${k}</kbd> `);
-    const jobMsg = this.jobs.update(dt, this.player, !this.trials.active && !this.deliveries.job);
+    const jobMsg = this.jobs.update(dt, this.player, !this.trials.active && !this.deliveries.job && !this.crew.job);
     this._dockT = (this._dockT || 0) - dt;
     if (this._dockT <= 0) { this._dockT = 1; this.deliveries.refreshDocks(this.world, this.player); }
-    const delMsg = this.deliveries.update(dt, this.player, !this.trials.active, bumped);
+    const delMsg = this.deliveries.update(dt, this.player, !this.trials.active && !this.crew.job, bumped);
     // stopped out on open water: a line over the side
     // (never from the big ships: no line reaches the water from up on their decks)
     this._fishT = this._openWater && !this.fortress.inside(this.player.x, this.player.z) && !BIG_SHIPS.includes(this.player.type) && !this.player.spec.noFish && !this._onDryLand() && !(this.player.lift < -0.5) && this.player.speed < 0.6 && !this.jobs.taxi && !this.autopilot.enabled ? (this._fishT || 0) + dt : 0;

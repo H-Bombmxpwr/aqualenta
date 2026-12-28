@@ -2462,6 +2462,83 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['multiplayer, sailing together: the same traffic, signals, pings and jobs shared with another player', async (page) => {
+    await reset(page);
+    await home(page);
+    const origin = await page.ev('location.origin'), seed = await page.ev(`${G}.mp.seedHex`);
+    const bot = new WebSocket(`${origin.replace(/^http/, 'ws')}/mp?seed=${seed}&nick=Bot`), got = [];
+    bot.addEventListener('message', (e) => got.push(JSON.parse(e.data)));
+    await new Promise((r, x) => { bot.addEventListener('open', r); bot.addEventListener('error', x); });
+    const say = (m) => bot.send(JSON.stringify(m)), last = (t) => got.filter((m) => m.t === t).pop();
+    let P, sail = null;
+    try {
+      await sleep(200);
+      say({ t: 'look', look: { type: 'dinghy', paint: {}, fig: false } });
+      await page.ev(`(${G}.mp.setNick('Tester'), ${G}.mp.open(), 1)`);
+      await page.waitFor(() => page.ev(`${G}.mp.on`), 15000, 'the game to join the world');
+      const me = await page.ev(`${G}.mp.id`);
+      P = JSON.parse(await page.ev(`JSON.stringify([${G}.player.x, ${G}.player.z, ${G}.player.heading])`));
+      // the bot lies 30 m off, and says so ten times a second
+      sail = setInterval(() => { try { say({ t: 's', d: [P[0] + 30, P[1], P[2], 0, 0, 0, 0] }); } catch { /* closing */ } }, 100);
+      // your traffic goes to it
+      await page.waitFor(() => (last('tr')?.b.length || 0) > 1, 15000, 'the bot to hear of the traffic');
+      const [n, , x, z] = last('tr').b[0];
+      const own = JSON.parse(await page.ev(`(() => { const b = ${G}.traffic.boats.find((q) => q.n === ${n}); return JSON.stringify(b && [b.x, b.z]); })()`));
+      ok(own && Math.hypot(own[0] - x, own[1] - z) < 15, `the traffic the bot hears of isn't where it is here: ${j({ own, x, z })}`);
+      // its traffic comes here, moves as it says, and is left to you when it goes quiet
+      let bx = P[0] - 40;
+      const row = () => [777, 0, bx, P[1] + 10, Math.PI / 2, 2, 0];
+      for (let i = 0; i < 12; i++) { say({ t: 'tr', to: [me], b: [row()] }); bx += 0.5; await sleep(250); }
+      const theirs = `${G}.traffic.boats.find((q) => q.n === 777)`;
+      const t = JSON.parse(await page.ev(`JSON.stringify({ owner: ${theirs}?.owner, x: ${theirs}?.x, shown: !!${theirs}?.root.parent })`));
+      ok(t.owner != null, `the bot's boat isn't in the traffic: ${j(t)}`);
+      ok(t.shown && Math.abs(t.x - bx) < 4, `the bot's boat isn't where it says: ${j({ ...t, bx })}`);
+      ok(!last('tr').b.some((q) => q[0] === 777), 'the bot was told of its own boat');
+      await page.waitFor(() => page.ev(`!!${theirs} && ${theirs}.owner == null`), 6000, 'the bot’s boat to be taken up here once it goes quiet');
+      await page.waitFor(() => last('tr').b.some((q) => q[0] === 777), 3000, 'the bot to be told of the boat it left');
+      // signals and pings, both ways
+      say({ t: 'sig', i: 1 }); say({ t: 'ping', x: P[0] + 100, z: P[1] });
+      await page.ev(`(${G}.action('signal'), 1)`);
+      await sleep(300);
+      const s = JSON.parse(await page.ev(`JSON.stringify({ up: ${G}.signals.up.size, pings: ${G}._markers().filter((m) => m.kind === 'ping').map((m) => m.label), card: ${G}.ui.shipPickOpen })`));
+      ok(s.up === 1 && s.pings[0] === 'Bot' && s.card, `the bot's signal and ping, and the card of phrases: ${j(s)}`);
+      await page.ev(`(document.querySelector('#ship-pick button').click(), ${G}.signals.ping(${P[0]}, ${P[1] + 50}), 1)`);
+      await sleep(400);
+      ok(last('sig')?.i === 0 && last('ping') && !(await page.ev(`${G}.ui.shipPickOpen`)), `the bot never got yours: ${j([last('sig'), last('ping')])}`);
+      // its job: asked, taken with Y, and paid in full once you're both there
+      say({ t: 'crew', op: 'ask', to: [me], kid: 9, kind: 'fare', x: P[0] + 200, z: P[1] });
+      await sleep(400);
+      ok(/Sail with Bot/.test(await page.ev(`document.getElementById('ask').textContent`)), 'not asked along on the bot’s fare');
+      await page.ev(`(${G}.action('accept'), 1)`);
+      await sleep(400);
+      ok(last('crew')?.op === 'join' && last('crew').kid === 9, `the bot wasn't told you're coming: ${j(last('crew'))}`);
+      ok(await page.ev(`${G}._busy() && ${G}.crew.goal.x === ${P[0] + 200}`), 'the job joined isn’t yours to do');
+      const eur = await page.ev(`${G}.jobs.earned`);
+      say({ t: 'crew', op: 'done', to: [me], kid: 9, pay: 40 });
+      await sleep(400);
+      ok((await page.ev(`${G}.jobs.earned`)) === eur, 'paid before getting there');
+      await page.ev(`(${G}.crew.job.x = ${G}.player.x, ${G}.crew.job.z = ${G}.player.z, 1)`);
+      await sleep(400);
+      ok((await page.ev(`${G}.jobs.earned`)) === eur + 40 && !(await page.ev(`${G}.crew.job`)), 'not paid in full on getting there');
+      // yours: the bot is asked, comes along, and hears what it brought in
+      const booked = await page.ev(`(() => { const g = ${G}, J = g.jobs, st = J.nearStand(g.player.x, g.player.z, 600); return !!st && J._book(st, g.player, 'taxi'); })()`);
+      ok(booked, 'no fare to be had near the start');
+      await page.waitFor(() => last('crew')?.op === 'ask', 3000, 'the bot to be asked along');
+      const kid = last('crew').kid;
+      say({ t: 'crew', op: 'join', to: [me], kid });
+      await sleep(300);
+      await page.ev(`(${G}.jobs._dropoff(${G}.player), 1)`);
+      await page.waitFor(() => last('crew').op === 'done', 3000, 'the bot to hear the job is done');
+      ok(last('crew').kid === kid && last('crew').pay > 0, `the bot's pay: ${j(last('crew'))}`);
+      await page.ev(`(${G}.mp.leave(), 1)`);
+      await sleep(300);
+      ok(!(await page.ev(`${G}.traffic.boats.some((b) => b.owner != null) || ${G}.signals.up.size || ${G}.signals.pings.length`)), 'something of the shared world stayed after leaving it');
+    } finally {
+      clearInterval(sail);
+      bot.close();
+      await page.ev(`(${G}.mp.want && ${G}.mp.leave(), 1)`);
+    }
+  }],
   ['multiplayer races: asked to race, lined up in the starter’s boat, locked in it, out and back; starting one asks the others', async (page) => {
     await reset(page);
     await teleport(page, 'grand');

@@ -19,6 +19,7 @@ export const BINDINGS = [
   ['searchlight', 'KeyQ', null, 'Searchlight', 'drive'],
   ['sonar', 'KeyG', null, 'Submarine: sonar ping', 'drive'],
   ['chat', 'Enter', null, 'Chat (in a shared world)', 'do'],
+  ['signal', 'KeyU', null, 'Signal: a set phrase over your boat (in a shared world)', 'do'],
   ['cycleBoat', 'KeyV', null, 'Next boat (in a big ship: back to yours)', 'drive'],
   ['favBoat', 'KeyR', null, 'Your saved boat', 'drive'],
   ['barge', 'KeyB', null, 'Big-ship picker: barge, garbage barge, cruise ship, military submarine, aircraft carrier', 'drive'],
