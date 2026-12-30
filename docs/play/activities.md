@@ -167,8 +167,7 @@ collection (3/17, say); click it to open the logbook.
     reaches it.
   - **The column lion** stands on top of a 44 m column above the city's rooftops. Fly the seaplane low
     past the top. Drive by the foot of the column in a boat and you're told so.
-  - **The canal lion** rides a small raft up the narrowest canal near the start. It shows itself only to
-    a gondolier.
+  - **The canal lion** rides a small raft up the narrowest canal near the start. Pass close in any boat that fits.
   - **The trench lion** stands on a pedestal on the floor of the nearest deep trench, 70 m down, a few metres
     from the foot of the diving station's anchor chain, so the arrow and the charts lead you to the station.
     Over it in a boat you're told it's down there and needs a submarine; dive deep beside the chain to reach it.
@@ -176,7 +175,7 @@ collection (3/17, say); click it to open the logbook.
   It can take the form of any of the seventeen bronze lions, whichever the world picks: aboard a gilded boat
   moored off one of the kinds of region (often a far-off one, 6–10 km out, since regions of a kind are few), on
   the floor of a far-off deep trench (dive to it in a submarine), up an island's slope (drive ashore in the duck boat), atop a tall column (fly past it in the seaplane) or up a
-  narrow canal (only a gondolier sees it). If its kind can't be placed, it rides a small raft against a quay.
+  narrow canal (any boat that fits can reach it). If its kind can't be placed, it rides a small raft against a quay.
   It's in the same spot every visit. The logbook has a tab for silver lions once you've found all seventeen bronze
   ones, or any silver one; it says which kind this world's is. The rafts hug the wall, so the canal stays passable, and no moored
   boat is ever tied up over a lion's boat or raft. Only the hillside lion stands on a stone pedestal.
@@ -205,9 +204,9 @@ collection (3/17, say); click it to open the logbook.
   the distance. More than 10 km off it offers **Teleport within 1.5 km** for €150: open
   water about 1.5 km short of it, facing it. Its ✕ puts the line away; *Settings → “Next” line* brings it back.
   What you know of a lion stays on your maps for good.
-- **Bringing them home:** the Lion Quay, where every voyage starts, has a plinth for each bronze lion. Come within 45 m
-  of it with lions you've found and they're set on their plinths, one by one. It's the same in every world, and marked
-  on the maps by a white horseshoe on red. In someone else's shared world it shows the lions they've brought home.
+- **Collected for good:** each pickup immediately belongs to you and appears at the Lion Quay. Its original pedestal
+  stays in the world, with a green ring marking the empty spot. No delivery is needed. The Lion Quay teleport is always free.
+  In a shared world the quay displays the opener's collection.
 - **With friends:** in a shared world, a bronze or silver lion that anyone finds counts for everyone within 60 m of
   them who still needs it, whatever boat they're in. A gold lion is its finder's alone.
 
@@ -277,7 +276,7 @@ The logbook (*Log → cup*) holds nearly fifty medals in bronze, silver and gold
 - **The police:** escaping a chase, and escaping at three stars.
 - **Exploring:** daily streaks, lions, distance, taking out every boat.
 - **Places:** one for the thing to do at each famous place.
-- **Driving:** a run through a storm, a long fan-boat drift, ten perfect gondola strokes, joining the festa.
+- **Driving:** a run through a storm, a long fan-boat drift, joining the festa.
 - **One secret.**
 
 A medal pops up when you win one.

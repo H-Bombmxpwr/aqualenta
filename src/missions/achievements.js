@@ -33,7 +33,6 @@ export const TROPHIES = [
   { id: 'km100', name: 'Cento chilometri', text: 'Travel 100 km on the water', tier: 'gold', icon: 'map', test: (c) => c.km >= 100 },
   { id: 'fleet', name: 'La flotta', text: 'Take out every boat in the fleet', tier: 'gold', icon: 'wheel', test: (c) => c.allBoats },
   { id: 'drift', name: 'Pattinatore', text: 'Hold a 50 m drift in the fan boat', tier: 'silver', icon: 'spark' },
-  { id: 'row', name: 'Gondoliere', text: 'Row the gondola ten strokes in perfect time', tier: 'silver', icon: 'oar', test: (c) => c.rowCombo >= 10 },
   { id: 'festa', name: 'Festa!', text: 'Join the lantern procession circling the fireworks barge', tier: 'silver', icon: 'firework' },
   { id: 'night', name: 'Nottambulo', text: 'Be out on the water at three in the morning', tier: 'bronze', icon: 'moon', test: (c) => c.hour >= 2.75 && c.hour < 3.5 },
   { id: 'storm', name: 'Burrasca', text: 'Run at 20 knots through a thunderstorm', tier: 'silver', icon: 'storm', test: (c) => c.chop > 0.5 && c.kn >= 20 },

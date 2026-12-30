@@ -243,8 +243,7 @@ The *Teleport* panel (top bar, left) jumps to the nearest place of any kind. It'
 - **Shores:** big island, barrier beach, walled shipyard, mainland port, river & locks, sea fortress, ore dock.
 
 Each place has a picture. Pressing the same place again goes to the next one along. A jump costs **€150** from your
-purse (the same for **Teleport within 1.5 km** on the Next line). The **Lion Quay** is free, whatever's in your purse, unless you have a
-lion aboard to bring home. Every picture carries its price tag,
+purse (the same for **Teleport within 1.5 km** on the Next line). The **Lion Quay** is free, whatever's in your purse, with every lion already collected permanently. Every picture carries its price tag,
 and the line under the title shows what's in your purse. With less than €150 the pictures are greyed out, and
 the Next line's button says you're short and stays put.
 

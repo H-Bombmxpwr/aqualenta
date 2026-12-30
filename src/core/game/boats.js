@@ -7,7 +7,6 @@ import { TIDE } from '../../environment/tide.js';
 import { wakeFor } from '../../boats/wake.js';
 import { PLAYER_BOATS, BIG_SHIPS } from '../../boats/playerBoats.js';
 import { QUIRKS } from '../../boats/abilities.js';
-import { IS_TOUCH } from '../settings.js';
 
 // what to do with each big ship, said as you step aboard
 const SHIP_TIPS = {
@@ -39,14 +38,11 @@ export const boatsMethods = {
     for (const m of [this.partyMusic, this.subMusic, this.pirateMusic, this.steamMusic]) if (m !== song) m.stop();
     if (song) { this.music.duck(0); this.score.duck(0); song.start(); song.setLevel(0.9); }
     else { this.music.duck(1); this.score.duck(1); }
-    // a menu holds the camera still: put it straight where it goes for the new boat (much bigger or smaller), so
-    // the view behind the menu is right, not left at the old boat's distance until the menu closes
-    if (this.ui.menuOpen && !this._shared) this.rig.snap(this.player);
+    // Reframe immediately: a shot for the old hull can be hundreds of metres away.
+    this.rig.snap(this.player);
     this.ui.setBoatBlurb(type);
     this.ui.setSeg('m-boat', type);
     if (this.ui.openPanel === 'boats-menu') this.ui.renderShop(type, this.lions.count);
-    this.rowing.reset();
-    if (type === 'gondola' && this.started) this.ui.toast(IS_TOUCH ? 'Tap Row each time the oar comes forward (the marker in the green)' : 'You row: tap W each time the oar comes forward (the marker in the green). S is a back stroke', 4500);
   },
 
   /** no changing boats in a trial, solo or shared (its time belongs to one boat), nor while waiting for a shared

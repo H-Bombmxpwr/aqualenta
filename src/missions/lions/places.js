@@ -25,7 +25,7 @@ export const CORE = [
   { id: 'riverLocks', name: 'River-lock lion', region: 'riverLocks' },
   { id: 'island', name: 'Hillside lion', need: 'duck', how: 'up on an island’s slope near the city: only a boat that can drive ashore reaches it' },
   { id: 'column', name: 'Column lion', need: 'seaplane', how: 'atop a tall column over the city’s rooftops: fly low past it in the seaplane' },
-  { id: 'rio', name: 'Canal lion', need: 'gondola', how: 'up the narrowest canal near the start: it shows itself only to a gondolier' },
+  { id: 'rio', name: 'Canal lion', need: null, how: 'up the narrowest canal near the start: pass close in any boat that fits' },
   { id: 'grandBridge', name: 'Bridge lion', region: 'grandBridge' },
   { id: 'deepTrench', name: 'Trench lion', region: 'deepTrench', need: 'minisub', how: 'at the bottom of the nearest deep trench, 70 m down by its diving station’s anchor: dive to it in a submarine' },
   { id: 'seaFortress', name: 'Fortress lion', region: 'seaFortress', how: 'aboard a little gilded boat in the inner harbour of the nearest sea fortress: in through the water gate between its towers' },
@@ -38,7 +38,7 @@ const SILVER_HOW = {
   raft: 'on a raft against a quay',
   column: 'atop a tall column over the rooftops: fly low past it in the seaplane',
   island: 'up the slope of an island: drive ashore in the duck boat',
-  rio: 'up a narrow canal of a far-off city: it shows itself only to a gondolier',
+  rio: 'up a narrow canal of a far-off city: pass close in any boat that fits',
   deepTrench: 'at the bottom of a far-off deep trench, 70 m down by its diving station’s anchor: dive to it in a submarine',
   arsenale: 'aboard a little gilded boat in the flooded hold of the giant old ship in a far-off walled shipyard: steer in through the breach in its side',
 };

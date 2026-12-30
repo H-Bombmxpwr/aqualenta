@@ -57,6 +57,7 @@ export function modelHydrofoil(b) {
   b.box(-0.85, 0.85, -2.5, 0.85, 1.2, -2.4, leather);
   // the stern: a brass flagstaff with a red-and-gold pennant
   const sz = -L / 2 + 0.3;
+  b.rod([0, sec(0.3 / L).k + 0.16, sz], [0, 0.85, sz], 0.025, brass);
   b.rod([0, 0.85, sz], [0, 2.1, sz - 0.1], 0.025, brass);
   b.tri([0, 2.05, sz - 0.1], [0, 1.65, sz - 0.08], [0, 1.85, sz - 0.75], col('#a8262b'), [1, 0, 0]);
   b.tri([0, 1.65, sz - 0.08], [0, 2.05, sz - 0.1], [0, 1.85, sz - 0.75], col('#a8262b'), [-1, 0, 0]);

@@ -91,6 +91,9 @@ export class Minimap {
     this.cache.clear();
     this.features.clear();
     this.tiles = null;
+    this._seenCells = new WeakSet();
+    this._featureVersion = 0;
+    this._base = null;
   }
 
   // The regions' land (world/regions/): contoured from each region's distance
@@ -267,8 +270,11 @@ export class Minimap {
   }
 
   _remember(world) {
+    const seen = (this._seenCells ||= new WeakSet());
     for (const [k, c] of world.cells) {
-      if (this.features.has(k)) continue;
+      if (this.features.has(k) && seen.has(c)) continue;
+      seen.add(c);
+      this._featureVersion = (this._featureVersion || 0) + 1;
       const d = c.data;
       this.features.set(k, {
         piers: (d.piers || []).map((pr) => ({ a: toWorld(...pr.a), b: toWorld(...pr.b), w: pr.w, kind: pr.kind })),
@@ -328,7 +334,7 @@ export class Minimap {
     if (b && b.pending) { this.warm(p, 10); b.pending = this._warmTiles(p, range * BASE_PAD, 6); }
     const stale = !b || b.range !== range || b.css !== css || b.cvd !== cvd || off > css * (BASE_PAD - 1) * 0.4
       || (b.hadPending && !b.pending) || (b.pending && now - b.t > 1500)
-      || (this.features.size !== b.nFeat && now - b.t > (range > 1500 ? 6000 : 2500));
+      || (this._featureVersion !== b.featureVersion && now - b.t > (range > 1500 ? 6000 : 2500));
     if (stale) {
       if (!b) b = this._base = { canvas: document.createElement('canvas') };
       const c = b.canvas, px = Math.round(BW * dpr);
@@ -337,7 +343,7 @@ export class Minimap {
       bg.setTransform(dpr, 0, 0, dpr, 0, 0);
       this._pending = false;
       this._render(bg, BW, state, { range: range * BASE_PAD, headingUp: false, round: false, big: true, layer: 'base', k });
-      Object.assign(b, { x: p.x, z: p.z, range, css, cvd, t: now, pending: this._pending, hadPending: this._pending, nFeat: this.features.size });
+      Object.assign(b, { x: p.x, z: p.z, range, css, cvd, t: now, pending: this._pending, hadPending: this._pending, featureVersion: this._featureVersion });
     }
     this._render(g, css, state, { range, headingUp: false, round: false, big: true, layer: 'over', base: b, dpr });
   }

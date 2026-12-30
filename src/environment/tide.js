@@ -5,7 +5,7 @@
 // shallow and the heavy boats scrape along.
 //
 // TIDE.h is the water level (m) everything afloat adds to its height.
-import { toGrid, toWorld, edgeOn, S } from '../world/layout.js';
+import { toGrid, toWorld, edgeOn, S, sdfWorld } from '../world/layout.js';
 import { bridgeOnEdge } from '../world/cell/plan.js';
 
 export const TIDE = { h: 0 };
@@ -124,6 +124,6 @@ export class Tide {
 
   /** scraping bottom: a deep boat in a narrow rio at low water */
   shallow(p, hw) {
-    return this.h < -0.2 && DEEP[p.type] && hw < 4.5 && !(p.lift > 0.5);
+    return this.h < -0.2 && DEEP[p.type] && hw < 4.5 && sdfWorld(p.x, p.z) < 4.5 && !(p.lift > 0.5);
   }
 }

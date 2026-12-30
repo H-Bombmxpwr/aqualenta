@@ -387,7 +387,7 @@ export class Abilities {
     this.t += dt;
     this.hopCool -= dt;
     this.clearCool -= dt;
-    if (p.landed) { if (p.landed > 2.5) g.spray.burst(p.x, p.z, 0, 0, Math.min(3, p.landed * 0.5)); p.landed = 0; }
+    if (p.landed) { g.spray.burst(p.x, p.z, 0, 0, Math.max(0.8, Math.min(3, p.landed * 0.5))); p.landed = 0; }
 
     // spinnaker up while boosting downwind
     if (p.spinnaker) {

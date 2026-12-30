@@ -19,7 +19,7 @@ const TOUCH = { throttleUp: 'stick up, or the lever (bottom right)', throttleDow
   barge: 'Menu › Boats › Big ships', garbage: 'tap the prompt (in the barge)', fish: 'tap the prompt / panel', trial: 'Menu › Trials', photo: 'Menu › Photo mode', camera: '<svg class="ic"><use href="#i-spyglass"/></svg>', map: '<svg class="ic"><use href="#i-map"/></svg> in the dock, or tap the minimap', menu: '<svg class="ic"><use href="#i-menu"/></svg> top left', hud: 'Menu › Hide the HUD', minimap: 'Menu › Minimap', fullscreen: 'Menu › Full screen', windLeft: 'wind panel', windRight: 'wind panel', windSlower: 'wind panel', windFaster: 'wind panel' };
 const GROUPS = { drive: 'Driving', do: 'Things to do', screen: 'Camera & screen', sail: 'Sailing' };
 const NOTES = {
-  drive: ['Gondola: row a stroke in time with the oar with throttle ahead (tap), a back stroke with astern'],
+  drive: ['Gondola: hold throttle ahead to row; astern brakes and backs water'],
   do: ['Taxi: stop by a yellow passenger, take them to the yellow beam', 'Deliveries: stop at a crate dock, take the load to the beam',
     'Bottles: drive through them. Postcards: stop in the orange ring. Lions: pass close by one (the badge by the map shows your collection)', 'Parking: stop inside a berth with blue poles and a P',
     'Acqua alta: people stranded on flooded campi wave from the edge; stop by them to ferry them to a dry quay'],
@@ -149,8 +149,6 @@ export class UI {
     $('dl-nick').addEventListener('keydown', (e) => e.stopPropagation()); // typing a name doesn't drive the boat
     $('dl-share').checked = settings.shareDaily !== false;
     $('dl-share').addEventListener('change', () => { settings.shareDaily = $('dl-share').checked; saveSettings(); });
-    const row = $('touch-row');
-    row.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.h.onAction('row'); });
     this._press($('fishing'), () => this.h.onAction('fish'));
     this._press($('job-cancel'), () => this.h.onAction('trial'));
     this._press($('trial-cancel'), () => this.h.onAction('trial'));
@@ -440,12 +438,12 @@ export class UI {
   }
 
   /** the Teleport menu: the price on every card, and every card greyed out while the purse can't pay it (homeFree: but the
-   *  Lion Quay's, free as long as no lion's aboard) */
+   *  Lion Quay's, always free) */
   renderTeleportFees(fee, purse, homeFree) {
     const short = purse < fee, have = `€${Math.floor(purse).toLocaleString()}`;
     $('tp-fee').innerHTML = short
       ? `Each teleport costs <b>€${fee}</b>. You have ${have}: earn the rest to teleport${homeFree ? '. The Lion Quay is free' : ''}`
-      : `Each teleport costs <b>€${fee}</b> from your purse (you have ${have}). The Lion Quay is ${homeFree ? 'free' : 'free too, but not with a lion aboard'}`;
+      : `Each teleport costs <b>€${fee}</b> from your purse (you have ${have}). The Lion Quay is always free`;
     $('tp-fee').classList.toggle('short', short);
     document.querySelectorAll('#teleport-menu [data-tp]').forEach((b) => {
       const free = homeFree && b.dataset.tp === 'lionQuay';
@@ -679,29 +677,6 @@ export class UI {
     el.classList.toggle('urgent', urgent);
     el.classList.remove('hidden');
     el.classList.add('show');
-  }
-
-  // ---- the gondola's rhythm bar: m = { phase, last, lastT, zone } or null ----
-  setRowMeter(m) {
-    const el = $('row-meter');
-    el.classList.toggle('hidden', !m);
-    $('touch-row').classList.toggle('hidden', !m);
-    document.body.classList.toggle('rowing', !!m);
-    if (!m) return;
-    if (!this._zoneSet) {
-      this._zoneSet = true;
-      const z = el.querySelector('.rm-zone');
-      z.style.left = `${(m.zone[0] / 1.3) * 100}%`;
-      z.style.width = `${((m.zone[1] - m.zone[0]) / 1.3) * 100}%`;
-    }
-    el.querySelector('.rm-mk').style.left = `${(Math.min(1.3, m.phase) / 1.3) * 100}%`;
-    el.classList.toggle('ready', m.phase >= m.zone[0] && m.phase <= m.zone[1]);
-    const g = $('rm-g');
-    const txt = m.last && m.lastT < 0.9 ? m.last + (m.combo > 2 && m.last !== 'Back stroke' ? ` ×${m.combo}` : '') : '';
-    if (g.textContent !== txt) {
-      g.textContent = txt;
-      g.className = `rm-g ${m.last ? m.last.toLowerCase().replace(/\s/g, '-') : ''}`;
-    }
   }
 
   // ---- free-roam jobs ----

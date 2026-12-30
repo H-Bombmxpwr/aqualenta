@@ -246,9 +246,6 @@ export const actionsMethods = {
         else { if (this.autopilot.enabled) { this.autopilot.disable(); this.ui.setAutopilot(false); } this.fishing.press(p); }
         break;
       }
-      case 'row':
-        this._rowPress = true;
-        break;
       case 'photo':
         if (!this.started) break;
         if (this.photo.active) this.photo.exit();

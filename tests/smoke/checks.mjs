@@ -42,6 +42,52 @@ const won = (page, id) => page.ev(`!!${G}.achievements.got['${id}']`);
 const keys = (page, k) => page.ev(`(() => { const o = ${G}.attractions.on; window.__keys = ${j({ up: 0, side: 0, shift: false, ...k })}; if (o && !o.__held) { o.__held = 1; const u = o.update.bind(o); o.update = (dt) => u(dt, window.__keys); } return 1; })()`);
 
 export const CHECKS = [
+  ['playtest carrier tops out at 30 knots with and without boost', async (page) => {
+    const speeds = await page.ev(`(() => { const g = ${G}; g.setBoat('carrier'); const p = g.player, speeds = [];
+      for (const boost of [false, true]) { p.vx = p.vz = 0; p.noWalls = p.fixedAttitude = p.unlimitedBoost = true; p.chop = 0;
+        for (let i = 0; i < 12000; i++) p.step(1/60, { throttle: 1, steer: 0, boost });
+        speeds.push(p.forwardSpeed * 1.944);
+      }
+      g.setBoat('dinghy'); return speeds;
+    })()`);
+    ok(speeds.every(v => v > 29.8 && v <= 30.01), `carrier speeds: ${j(speeds)}`);
+  }],
+  ['playtest collected lions leave marked empty pedestals and need no delivery', async (page) => {
+    const result = await page.ev(`(() => { const g = ${G}, L = g.lions, was = JSON.stringify(L.data), l = L.list.find(l => l.rio && !l.gold); if (!l) throw Error('No canal lion');
+      try { L.data.core = L.data.core.filter(id => id !== 'rio'); L._found(l); L.quay.update(0, g.player);
+        return { gone: !l.mesh.visible, marker: l.collected.visible, pedestal: l.root.children[0].visible, home: L.quay.home.includes('rio'), fee: g._teleportFee('lionQuay') };
+      } finally { L.data = JSON.parse(was); L._save(); L._setupClues(); }
+    })()`);
+    ok(result.gone && result.marker && result.pedestal && result.home && result.fee === 0, j(result));
+  }],
+  ['playtest gondola uses continuous throttle without the rhythm game', async (page) => {
+    await reset(page); await teleport(page, 'lake');
+    await page.ev(`(${G}.setBoat('gondola'), 1)`);
+    await throttle(page, 1); await sleep(4000);
+    ok(await page.ev(`${G}.player.forwardSpeed > 1`), 'holding throttle must keep rowing');
+    ok(await page.ev(`!document.getElementById('row-meter') && !document.getElementById('touch-row')`), 'rhythm controls remain');
+    await reset(page);
+  }],
+  ['playtest preview water respects open hull masks', async (page) => {
+    await page.ev(`(${G}.ui.openMenu('boats-menu'), 1)`);
+    await page.waitFor(() => page.ev(`!!${G}.boatPreview.boat`), 3000, 'boat preview');
+    const order = await page.ev(`(() => { const b = ${G}.boatPreview; b.update('skiff'); const masks = []; b.boat.root.traverse(o => { if (o.material?.colorWrite === false) masks.push(o.renderOrder); }); return { masks, water: b.stage.children.filter(o => o.material === b.stageMaterials.water).map(o => o.renderOrder) }; })()`);
+    ok(order.masks.length && order.water.every(w => order.masks.every(m => w > m)), `preview water draws over the open hull floor: ${j(order)}`);
+    await page.ev(`(${G}.ui.closeMenu(), 1)`);
+  }],
+  ['playtest jump wakes stop in the air and resume after a landing splash', async (page) => {
+    await reset(page);
+    await toOpenWater(page, 50);
+    for (const type of ['dinghy', 'steamboat']) {
+      await page.ev(`(() => { const g = ${G}; g.setBoat('${type}'); g.player.vz = 8; g.player.hop(5.2); return 1; })()`);
+      await sleep(180);
+      const state = await page.ev(`({ air: ${G}.player.air, wake: ${G}.wake.on })`);
+      ok(state.air > 0 && !state.wake, `${type} emits a wake in the air: ${j(state)}`);
+      const splash = await page.ev(`(() => { const g = ${G}; g.spray.clear(); g.player.air = 0; g.player.airVel = 0; g.player.landed = 2; g.abilities.update(1/60, g.player); return Array.from(g.spray.life).some(v => v > 0); })()`);
+      ok(splash, `${type} needs a small landing splash`);
+    }
+    await reset(page);
+  }],
   ['automatic touchdown completes without a crash on carriers and fortress runways', async (page) => {
     await reset(page);
     await home(page);
@@ -1584,10 +1630,10 @@ export const CHECKS = [
     const short = JSON.parse(await menu(100));
     ok(short.n > 10 && short.off === short.n && short.tags === short.n && /€150.*You have €100/.test(short.line), `with €100 every card should be greyed out, priced, the line saying why: ${j(short)}`);
     ok(short.quay === 'lionQuay Free', `the Lion Quay should be free whatever's in the purse: ${j(short)}`);
-    // (but not with a lion aboard)
+    // (including lions collected before delivery was removed)
     const cargo = JSON.parse(await page.ev(`(() => { const g = ${G}, L = g.lions, was = JSON.stringify(L.data); L.data.core = [...new Set([...L.data.core, 'column'])]; L.data.home = [];
       const fee = g._teleportFee('lionQuay'); L.data = JSON.parse(was); return JSON.stringify([fee, g._teleportFee('lionQuay')]); })()`));
-    ok(cargo[0] === 150 && cargo[1] === 0, `a teleport home with a lion aboard should cost €150: ${j(cargo)}`);
+    ok(cargo[0] === 0 && cargo[1] === 0, `the Lion Quay must remain free with previously undelivered lions: ${j(cargo)}`);
     const rich = JSON.parse(await menu(200));
     ok(rich.off === 0 && rich.tags === rich.n && /you have €200/.test(rich.line), `with €200 every card should be open: ${j(rich)}`);
     const paid = JSON.parse(await page.ev(`(() => { const g = ${G}, x = g.player.x;
@@ -2852,7 +2898,7 @@ export const CHECKS = [
         p.place(b.x, b.z, b.heading); ${stop} g.rig.snap(p); g.tutorial.start(); return JSON.stringify(b); })()`));
       await sleep(1500);
       const at = JSON.parse(await page.ev(`JSON.stringify([${G}.player.x, ${G}.player.z, ${G}.lions.quay.statues.count, document.getElementById('lead-step').textContent])`));
-      ok(Math.hypot(at[0] - q.x, at[1] - q.z) < 2 && at[2] === 0 && at[3] === '1 of 5', `the boat should lie still in its berth, the plinths empty: ${j(at)}`);
+      ok(Math.hypot(at[0] - q.x, at[1] - q.z) < 2 && at[2] === 0 && at[3] === '1 of 4', `the boat should lie still in its berth, the plinths empty: ${j(at)}`);
       ok(/^Drive out/.test(await title()), `the first step isn't in the Next line: ${await title()}`);
       await throttle(page, 1); // out through the mouth, touching nothing
       await step(1, 'the drive out to be done');
@@ -2865,16 +2911,16 @@ export const CHECKS = [
       await step(2, 'the passenger to get in');
       await sleep(400);
       const one = JSON.parse(await page.ev(`JSON.stringify([document.getElementById('lead').classList.contains('hidden'), document.getElementById('job-step').textContent])`));
-      ok(one[0] && /^3 of 5 Follow the gold line/.test(one[1]), `with the fare on, the step should be a line in its panel, not a panel of its own: ${j(one)}`);
+      ok(one[0] && /^3 of 4 Follow the gold line/.test(one[1]), `with the fare on, the step should be a line in its panel, not a panel of its own: ${j(one)}`);
       await page.ev(`(() => { const g = ${G}, p = g.player, d = g.jobs.taxi.dest.water; p.place(d[0], d[1], 0); ${stop} return 1; })()`);
       await step(3, 'the passenger to get out');
       await page.waitFor(() => page.ev(`!!${G}.lions.lead`), 15000, 'their clue');
       ok(/^Find the /.test(await title()), `the lion isn't the Next line: ${await title()}`);
       await page.ev(`(() => { const g = ${G}, p = g.player, l = g.lions.current; if (l.rio) g.setBoat('gondola'); g.lions._found(l); return 1; })()`);
-      await step(4, 'the lion to be found');
+      await page.waitFor(() => page.ev(`!${G}.tutorial.active`), 15000, 'the lion to finish the voyage');
       await page.ev(`(() => { const g = ${G}, p = g.player, b = g.lions.quay.berth(p.spec.length); p.place(b.x, b.z, b.heading); ${stop} return 1; })()`);
       await page.waitFor(() => page.ev(`!${G}.tutorial.active`), 15000, 'the voyage to end');
-      const end = JSON.parse(await page.ev(`JSON.stringify([${G}.lions.quay.statues.count, ${G}.lions.data.home.length, localStorage.getItem('acqua-lenta-tutorial-v1')])`));
+      const end = JSON.parse(await page.ev(`JSON.stringify([${G}.lions.quay.statues.count, ${G}.lions.quay.home.length, localStorage.getItem('acqua-lenta-tutorial-v1')])`));
       ok(j(end) === j([1, 1, '1']), `the lion should stand on its plinth, saved, and the voyage be over: ${j(end)}`);
       await sleep(400);
       ok(/^Next: find the /.test(await title()), `the next lion should be the Next line: ${await title()}`);

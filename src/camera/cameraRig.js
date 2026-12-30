@@ -53,6 +53,8 @@ export class CameraRig {
   }
 
   snap(boat) {
+    this.shot = null;
+    this._from = null;
     this.update(0, boat, null, true);
   }
 

@@ -227,7 +227,7 @@ class Steamer {
 }
 
 // ---- her quirk (E) ----
-const HOP = 5.2; // m/s: straight up, and about a second in the air
+const HOP = 5.2 * Math.SQRT2; // twice the height: ballistic height is proportional to launch speed squared
 export class Whistles {
   constructor(g, p) {
     this.g = g;

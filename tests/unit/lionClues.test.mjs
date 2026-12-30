@@ -16,6 +16,7 @@ function lions(found, saved = {}) {
   l.quietUntil = 0;
   // the silver one right beside you, the bronze further and further off
   l.list = [{ id: 'silver', gold: true, x: 10, z: 0 }, ...CORE.map((c, i) => ({ id: c.id, core: i, x: 1000 + i * 100, z: 0 }))];
+  for (const lion of l.list) Object.assign(lion, { mesh: { visible: true }, collected: { visible: false }, beam: { visible: true }, halo: { visible: true } });
   l._setupClues();
   return l;
 }

@@ -37,6 +37,7 @@ export class Fires {
     this.on = false;
     this.fire = null;
     this.timer = FIRST;
+    this.recent = [];
     this.markers = [];
     this.root = new THREE.Group();
     this.root.visible = false;
@@ -69,6 +70,7 @@ export class Fires {
   reset() {
     if (this.fire) this._end(null);
     this.timer = FIRST;
+    this.recent = [];
   }
 
   /** stand down from the current call (T / ✕ on its panel); the next comes a while later */
@@ -171,7 +173,16 @@ export class Fires {
         }
       }
     if (!opts.length) { this.timer = 10; return; } // out on the lagoon: no buildings about
-    const st = opts[Math.floor(Math.random() * opts.length)];
+    const key = (st) => st.gQuay.join(',');
+    // Exhaust other nearby houses before returning to one that just burned.
+    let pool = opts.filter((st) => !this.recent.includes(key(st)));
+    while (!pool.length && this.recent.length) {
+      this.recent.shift();
+      pool = opts.filter((st) => !this.recent.includes(key(st)));
+    }
+    const st = pool[Math.floor(Math.random() * pool.length)];
+    this.recent.push(key(st));
+    if (this.recent.length > 32) this.recent.shift();
     // the building face behind the quay: the walkway is twice as deep as the stand's spot on it
     const [nx, nz] = st.nrm; // grid, out toward the canal
     const depth = Math.abs((st.gSign[0] - st.gQuay[0]) * nx + (st.gSign[1] - st.gQuay[1]) * nz) / 0.35;

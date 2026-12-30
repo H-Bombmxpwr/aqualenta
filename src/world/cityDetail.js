@@ -4,7 +4,7 @@
 //   grand piazza with its cathedral, and covered shop bridges.
 // cell.js decides where they go; these just draw them.
 import { col, shade, mix } from './meshbuilder.js';
-import { SLAB_TOP } from './layout.js';
+import { SLAB_TOP, toWorld } from './layout.js';
 import { hash } from '../core/rng.js';
 
 const STONE = col('#ece6da'), STONE2 = col('#d9d1c2'), DARK = col('#22201d'), IRON = col('#2b2b2b');
@@ -109,15 +109,28 @@ export function churchFront(b, glow, rng, c, n, base) {
   // portal, rose window, statues on the gable
   archPanel(b, f, L / 2 - 1.3, L / 2 + 1.3, SLAB_TOP, SLAB_TOP + 4.6, DARK, 0.06);
   const ry = (SLAB_TOP + 4.6 + H) / 2 + 0.6, rr = Math.min(L * 0.16, (H - ry) * 0.9, 2.4);
-  const ring = (r, colr, proud) => {
-    for (let k = 0; k < 12; k++) {
-      const t0 = (k / 12) * Math.PI * 2, t1 = ((k + 1) / 12) * Math.PI * 2;
-      b.tri(f.L(L / 2, -proud, ry), f.L(L / 2 + Math.cos(t0) * r, -proud, ry + Math.sin(t0) * r), f.L(L / 2 + Math.cos(t1) * r, -proud, ry + Math.sin(t1) * r), colr, f.N);
-    }
-  };
-  ring(rr + 0.35, STONE2, 0.05);
-  ring(rr, DARK, 0.07);
-  glow.tri(f.L(L / 2, -0.08, ry), f.L(L / 2 + rr * 0.35, -0.08, ry), f.L(L / 2, -0.08, ry + rr * 0.35), col('#ffcf7a'), f.N);
+  // The wall is a plane between warped endpoints. Put the window on that same
+  // plane instead of independently warping its smaller triangles through it.
+  const warped = b.warped, glowWarped = glow.warped;
+  let windowPoint = f.L;
+  if (warped) {
+    const A = toWorld(...c[0]), B = toWorld(...c[1]);
+    const dx = B[0] - A[0], dz = B[1] - A[1], len = Math.hypot(dx, dz);
+    const sign = f.uz * n[0] - f.ux * n[1] > 0 ? 1 : -1;
+    windowPoint = (a, d, y) => [A[0] + dx * a / L - sign * dz / len * d, y, A[1] + dz * a / L + sign * dx / len * d];
+    b.warped = glow.warped = false;
+  }
+  try {
+    const ring = (r, colr, proud) => {
+      for (let k = 0; k < 12; k++) {
+        const t0 = (k / 12) * Math.PI * 2, t1 = ((k + 1) / 12) * Math.PI * 2;
+        b.tri(windowPoint(L / 2, -proud, ry), windowPoint(L / 2 + Math.cos(t0) * r, -proud, ry + Math.sin(t0) * r), windowPoint(L / 2 + Math.cos(t1) * r, -proud, ry + Math.sin(t1) * r), colr, f.N);
+      }
+    };
+    ring(rr + 0.35, STONE2, 0.05);
+    ring(rr, DARK, 0.07);
+    glow.tri(windowPoint(L / 2, -0.08, ry), windowPoint(L / 2 + rr * 0.35, -0.08, ry), windowPoint(L / 2, -0.08, ry + rr * 0.35), col('#ffcf7a'), f.N);
+  } finally { b.warped = warped; glow.warped = glowWarped; }
   for (const a of [0, L / 2, L]) {
     const [x, , z] = f.L(a, -0.1, 0);
     const y = a === L / 2 ? Hr : H;

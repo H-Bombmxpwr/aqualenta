@@ -963,30 +963,6 @@ body.menu-open #ask, body.photo-mode #ask, body:not(.playing) #ask { visibility:
 #ship-pick kbd { display: inline-block; min-width: 1.2em; padding: 0 0.25em; border-radius: 4px; border: 1px solid rgba(214, 178, 106, 0.7); font: 700 0.78rem/1.4 Georgia, serif; }
 #ship-pick p { margin: 0.55rem 0 0; font-size: 0.8rem; opacity: 0.75; }
 
-/* ---- the gondola's rhythm bar ---- */
-#row-meter {
-  position: fixed; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 62px); transform: translateX(-50%); z-index: 13;
-  width: 260px; padding: 0.4rem 0.8rem 0.5rem; border-radius: 12px; background: var(--glass); color: #fff; text-align: center; font-size: 0.8rem;
-  pointer-events: none;
-}
-#row-meter.hidden { display: none; }
-#row-meter .rm-bar { position: relative; height: 10px; margin-top: 0.3rem; border-radius: 5px; background: rgba(255, 255, 255, 0.18); }
-#row-meter .rm-zone { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: #4fd07a; opacity: 0.55; transition: opacity 0.1s; }
-#row-meter.ready .rm-zone { opacity: 1; box-shadow: 0 0 8px #4fd07a; }
-#row-meter .rm-mk { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 5px #000; }
-#row-meter .rm-g { height: 1.1rem; margin-top: 0.2rem; font-weight: 600; letter-spacing: 0.02em; }
-#row-meter .rm-g.perfect { color: #7dffa8; } #row-meter .rm-g.good { color: #cfeedd; }
-#row-meter .rm-g.early, #row-meter .rm-g.late { color: #ffd27a; } #row-meter .rm-g.too-early { color: #ff9a80; }
-body.menu-open #row-meter, body.photo-mode #row-meter { visibility: hidden; }
-body:has(#fishing:not(.hidden)) #row-meter { display: none; }
-#touch-row {
-  position: fixed; right: calc(max(1.2rem, env(safe-area-inset-right)) + 96px); bottom: max(1.4rem, env(safe-area-inset-bottom));
-  z-index: 16; width: 96px; height: 96px; border-radius: 50%; background: rgba(79, 208, 122, 0.35); font-size: 1.1rem; font-weight: 600;
-}
-#touch-row.hidden { display: none !important; }
-body.touch.rowing #touch-lever { display: none; }
-body.menu-open #touch-row { visibility: hidden; }
-
 /* ---- the tour ---- */
 #voyage {
   position: fixed; left: max(1rem, env(safe-area-inset-left)); top: calc(max(1rem, env(safe-area-inset-top)) + 4.2rem); z-index: 17;
@@ -1313,7 +1289,7 @@ body.touch #wind { bottom: auto; top: calc(max(1rem, env(safe-area-inset-top)) +
 /* H: the screen to yourself (menus, the big map and the touch controls stay usable) */
 body.hud-off #topbar, body.hud-off #minimap, body.hud-off #where, body.hud-off #lion-badge, body.hud-off #purse,
 body.hud-off #hold, body.hud-off #ore-dock, body.hud-off #wind, body.hud-off #flight, body.hud-off #dive, body.hud-off #trial, body.hud-off #prompt,
-body.hud-off #job, body.hud-off #lead, body.hud-off #radio, body.hud-off #row-meter, body.hud-off #fishing,
+body.hud-off #job, body.hud-off #lead, body.hud-off #radio, body.hud-off #fishing,
 body.hud-off #toast, body.hud-off #place-card, body.hud-off #chase, body.hud-off #captions, body.hud-off #tut-arrow, body.hud-off #trophy-pop { visibility: hidden !important; }
 
 /* the cabinet's lion tabs: gold (the fifteen) and silver (one per world); medals below, always */
@@ -1442,17 +1418,16 @@ body.touch #touch-quirk.ready { background: rgba(200, 96, 63, 0.85); color: #fff
 @keyframes quirk-glow { 50% { box-shadow: inset 0 0 0 2px #ffe2a8, 0 0 18px 4px rgba(255, 190, 110, 0.6); } }
 body.touch #touch-lever { right: calc(var(--t-r) + 86px); bottom: var(--t-b); width: 54px; height: min(48vh, 230px); }
 body.touch #touch-lever .knob { left: 4px; width: 44px; }
-body.touch #touch-row { right: calc(var(--t-r) + 86px); bottom: var(--t-b); width: 88px; height: 88px; }
 
 /* the panels and big overlays move clear of the dock and the map */
 body.touch #trial, body.touch #job { top: var(--t-t); max-width: min(40vw, 360px); transform: translateX(-50%) scale(0.88); transform-origin: top center; }
 body.touch #flight, body.touch #dive, body.touch #wind, body.touch #hold, body.touch #ore-dock { top: calc(var(--t-t) + 58px); left: var(--t-l); right: auto; transform: scale(0.88); transform-origin: top left; }
-body.touch #row-meter, body.touch #fishing { bottom: calc(var(--t-b) + 130px); }
+body.touch #fishing { bottom: calc(var(--t-b) + 130px); }
 body.touch #rescue { bottom: calc(var(--t-b) + 120px); }
 
 /* hide what's under a sheet or panel */
 body.touch.sheet-open #touch-buttons, body.touch.sheet-open #touch-pad, body.touch.sheet-open #touch-boost, body.touch.sheet-open #touch-lever,
-body.touch.sheet-open #touch-joystick, body.touch.sheet-open #prompt, body.touch.sheet-open #touch-row,
+body.touch.sheet-open #touch-joystick, body.touch.sheet-open #prompt,
 body.touch.menu-open #touch-pad, body.touch.menu-open #touch-joystick { visibility: hidden; }
 body.photo-mode #touch-pad { display: none !important; }
 body.hud-off #touch-pad .ts-none { display: none; }
@@ -1527,7 +1502,7 @@ body.touch .panel > .t-x {
   body.touch #toast { top: calc(var(--t-t) + 58px); max-width: calc(100vw - var(--t-map) - 40px); left: calc(50% - var(--t-map) / 2 - 6px); }
 }
 /* touch: panels with buttons sit over the stick's zone, so their buttons take the tap */
-body.touch #wind, body.touch #flight, body.touch #dive, body.touch #hold, body.touch #ore-dock, body.touch #trial, body.touch #job, body.touch #fishing, body.touch #row-meter, body.touch #rescue { z-index: 17; }
+body.touch #wind, body.touch #flight, body.touch #dive, body.touch #hold, body.touch #ore-dock, body.touch #trial, body.touch #job, body.touch #fishing, body.touch #rescue { z-index: 17; }
 /* touch: every panel full width, whatever its own width */
 body.touch .menu-panel > .panel, body.touch #menu > .panel { width: 100vw !important; max-width: none !important; }
 /* the title on a short landscape phone: tighter */

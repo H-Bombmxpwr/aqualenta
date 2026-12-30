@@ -204,3 +204,5 @@ lion flag and a bronze lion figurehead at all seventeen.
 The silver lion figurehead comes with five worlds' silver lions, and the gold one with ten gold lions. Pick Off, Bronze, Silver or Gold in the Boats panel.
 The figurehead goes on the bow of every boat but the seaplane (on the subs it stands on top of the tower, so it stays out at periscope depth); switch it on or off in the Boats panel
 (see {doc}`activities`).
+
+The aircraft carrier tops out at 30 knots, including with boost held.

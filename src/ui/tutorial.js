@@ -1,5 +1,5 @@
-// The first voyage: five steps in your own world, said in the "Next" line (nextLine.js) with an arrow in the view to
-// what each is about. Drive, take a passenger, hear from them where a lion is, find it, bring it home to the Lion Quay:
+// The first voyage: four steps in your own world, said in the "Next" line (nextLine.js) with an arrow in the view to
+// what each is about. Drive, take a passenger, hear from them where a lion is, find it and add it to your collection:
 // the whole game once through. It starts by itself for someone new, waits while you're in a shared world, picks up at
 // the same step next time, and is over for good once it's done or put away. The rest is told as you first meet it
 // (hints.js). Settings > Play the first voyage runs it again.
@@ -43,21 +43,13 @@ const STEPS = [
   {
     title: (g) => (g.lions.current ? `Find ${named(g.lions.nameOf(g.lions.current))}` : 'Find a lion'),
     sub: (g) => {
-      const l = g.lions.current, p = g.player;
       if (!g.lions.lead) return 'Your passenger knows something';
-      if (l.rio && p.type !== 'gondola' && Math.hypot(l.x - p.x, l.z - p.z) < 90) return 'It hides from motorboats. Press V until you’re in the gondola';
       return 'It’s in the circle on your map';
     },
     at: (g) => g.lions.lead,
     begin: (g, s) => { s.n = g.lions.count; s.t = 0; },
     tick: (g, s, dt) => { if ((s.t += dt) > CLUE_WAIT && !g.lions.lead && g.lions.current) g.lions.know(g.lions.current, 'rough'); },
     done: (g, s) => g.lions.count > s.n || !g.lions.current, // (none left to find: a voyage taken again)
-  },
-  {
-    title: 'Bring it home to the Lion Quay',
-    sub: 'Its plinth is waiting for it',
-    at: (g) => g.lions.quay.site,
-    done: (g) => !g.lions.quay.site || g.lions.quay.home.length === g.lions.count,
   },
 ];
 
@@ -86,7 +78,7 @@ export class Tutorial {
     this.i = -1;
     this.g.jobs.everyStand = false;
     this.arrow.classList.add('hidden');
-    if (finished) this.g.ui.toast(`That’s the voyage. ${this.g.lions.total - this.g.lions.count} lions still to bring home`, 5000);
+    if (finished) this.g.ui.toast(`That’s the voyage. ${this.g.lions.total - this.g.lions.count} lions still to find`, 5000);
   }
   /** (the test scripts: no voyage in the way) */
   stop() { this.end(); }

@@ -25,9 +25,7 @@ you steer. Knocked backwards off a wall with the throttle still ahead, it doesn'
 
 ### Rowing the gondola
 
-The gondola is rowed, not driven. Tap {kbd}`W` each time the oar comes forward, when the marker is in the green
-zone on the rhythm bar. In rhythm it glides at full speed. Early or mashed strokes are weak and swing it off line.
-{kbd}`S` backs water. The autopilot rows by itself.
+Hold throttle ahead to row the gondola continuously. Astern brakes and backs water. Steering works as on the other boats.
 
 ### Sailing
 

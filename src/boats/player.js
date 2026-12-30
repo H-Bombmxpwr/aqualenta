@@ -462,6 +462,8 @@ export class PlayerBoat {
     // heavy hulls slow down when you come off the throttle
     if (sp.coastDrag && this.throttle < 0.1) vf -= vf * sp.coastDrag * (1 - Math.max(0, this.throttle) * 10) * dt;
 
+    if (sp.maxSpeed) vf = Math.min(vf, sp.maxSpeed);
+
     // right input = turn right
     // backing up, the stern leads, so the helm turns the other way (as a car's does), but only when you mean
     // to: knocked backwards off a wall with the throttle still open, left stays left. And it eases over rather
@@ -766,12 +768,7 @@ export class PlayerBoat {
     if (this.oar) {
       // the gondolier leans into slow strokes; faster with throttle, a lazy drift when idle
       this.stroke += dt * (0.7 + 1.6 * Math.abs(this.throttle) + (this.boosting ? 0.8 : 0));
-      let st = Math.sin(this.stroke * 2);
-      // rowed by you (see rowing.js): the oar follows your strokes, a quick drive then a slow recovery
-      if (this.rowAnim != null) {
-        const a = this.rowAnim, shape = a < 0.3 ? a / 0.3 : 1 - (a - 0.3) / 0.7;
-        st = Math.cos(Math.PI * shape);
-      }
+      const st = Math.sin(this.stroke * 2);
       this.driver.rotation.set(st * 0.12, -this.steer * 0.25, 0);
       this.oar.rotation.set(st * 0.25, st * 0.15 - this.steer * 0.3, 0);
       return;

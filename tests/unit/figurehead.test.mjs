@@ -43,3 +43,10 @@ test("a submarine's cockpit eye looks out from open air", () => {
     assert.ok(near >= 1, `${type}: the eye ${info.eye} is ${near.toFixed(2)} m from the model (in it, or right on top of it)`);
   }
 });
+
+
+test('the hydrofoil pennant staff reaches the hull below the gunwale', () => {
+  const { mesh } = built(PLAYER_BOATS.hydrofoil);
+  const h = hits(mesh, [0.2, 0.4, -3.9], [-1, 0, 0])[0];
+  assert.ok(h && Math.abs(h.point.x) < 0.05, 'flagstaff floats above the open stern');
+});

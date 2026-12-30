@@ -7,12 +7,11 @@
 Acqua Lenta runs in any recent desktop or mobile browser with WebGL 2: Chrome, Edge, Firefox or Safari. There's
 nothing to install. On the title screen press **Cast off** (or any key). Every voyage starts at the **Lion Quay**, a
 horseshoe of white stone standing in open water just off the city, close to the world's **0, 0**. It has a plinth for
-each of the seventeen [bronze lions](activities.md): find them, and bring them back here.
+each of the seventeen [bronze lions](activities.md): find them, and they appear here immediately.
 
 The **Next line** at the top of the screen always says what to do next, with an arrow and the distance once there's
-somewhere to go. On your first visit it takes you on a **first voyage** of five steps, in your own world: drive out to
-the city, pick up a passenger, take them where they're going, find the lion they tell you about, and bring it home to
-the quay. Closing the game picks it up at the same step next time. The line's ✕ puts it away, voyage and all;
+somewhere to go. On your first visit it takes you on a **first voyage** of four steps, in your own world: drive out to
+the city, pick up a passenger, take them where they're going, find the lion they tell you about and add it to your collection. Closing the game picks it up at the same step next time. The line's ✕ puts it away, voyage and all;
 *Settings → “Next” line* brings it back, and *Settings → First voyage* plays the voyage again. Everything else is
 explained in a line at the bottom of the screen the first time you come near it.
 
@@ -90,7 +89,7 @@ roomier):
 - **Bottom right: your right thumb's buttons.** *Boost* in the corner, the boat's *own move* above it (it glows when
   there's something to do with it, such as a hop or a take-off) and the *searchlight* above that. Beside them, a
   *throttle lever* that stays where you leave it: once you've touched it the stick only steers, and a double tap
-  sets it back to neutral. The gondola swaps the lever for a big *Row* button.
+  sets it back to neutral. The gondola uses the same throttle lever.
 - **Bottom centre:** your speed, and over it the action pill. When it has a little arrow, tap it (cast a line,
   take the barge, a tip).
 - **Top left: the dock.** The menu (every panel, as labelled tiles, plus full screen and hiding the HUD), the map,

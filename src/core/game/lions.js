@@ -94,7 +94,7 @@ export const lionsMethods = {
       if (!this.jobs.spend(price)) return this.ui.toast(`Not enough money: a chart costs €${price} (you have €${Math.floor(this.jobs.earned)})`);
       const l = L.chart();
       this.audio.chime(2);
-      const need = l.island ? 'the duck boat' : l.column ? 'the seaplane' : l.rio ? 'a gondola' : null; // (the column lion: fly past the top)
+      const need = l.island ? 'the duck boat' : l.column ? 'the seaplane' : null; // (the column lion: fly past the top)
       this.ui.toast(`${L.nameOf(l)} is pinned on your map, with a gold line to it${need ? `. You’ll need ${need}` : ''} (−€${price})`, 5000);
       this._renderCabinet();
       this._updateLionBadge();

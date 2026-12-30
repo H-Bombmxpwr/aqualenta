@@ -1,6 +1,6 @@
-// The Lion Quay: where every voyage starts, and where the lions are brought home to. A horseshoe of white stone standing
+// The Lion Quay: where every voyage starts, displaying each lion as soon as it is collected. A horseshoe of white stone standing
 // in open water off the city, the same in every world, with a plinth for each bronze lion; you start inside it, facing
-// out through its mouth to the city. Come back with lions you've found and they're set on their plinths, one by one.
+// out through its mouth to the city. Collected lions appear on their plinths immediately.
 // In a shared world it shows the opener's lions. It stands in the water by itself, so no canal, house or quay of the
 // city is any different for it.
 import * as THREE from 'three';
@@ -17,8 +17,6 @@ const IN = 13, OUT = 18, DECK = 1.35; // m: the horseshoe's inner and outer edge
 const MOUTH = 1.08; // rad either side of the way out: open water
 const ROOM = 44; // m of clear water its middle needs
 const PLINTH_R = 15.4, PLINTH_TOP = DECK + 1.25, LION = 1.25;
-const HOME_R = 45; // m: this near with lions you've found, they're set on their plinths
-const SET_EVERY = 0.8; // s between one and the next
 /** plinth k's angle round the horseshoe, from the way out */
 const angle = (k) => MOUTH + 0.16 + ((Math.PI - MOUTH - 0.16) * 2 * k) / (N_LIONS - 1);
 
@@ -211,12 +209,11 @@ export class LionQuay {
   /** your own lions on their plinths, one bit each: what a shared world's other players are sent */
   get mask() { return CORE.reduce((m, c, k) => (this.home.includes(c.id) ? m | (1 << k) : m), 0); }
   /** the lions brought home, by id (saved); one you no longer have (a cheat) isn't there either */
-  get home() { return (this.L.data.home || []).filter((id) => this.L.data.core.includes(id)); }
+  get home() { return this.L.data.core; }
 
   /** others: the opener's mask in someone else's world, or null for your own */
   update(dt, player, others = null) {
     if (!this.site) return;
-    if (others == null) this._bring(dt, player);
     const mask = others ?? this.mask;
     if (mask !== this.shown) this._show(mask);
     if (this.flash > 0) {
@@ -225,23 +222,6 @@ export class LionQuay {
       this.glow.material.opacity = this.flash;
       this.glow.scale.setScalar(4 + (1 - this.flash) * 9);
     }
-  }
-
-  /** back with lions that aren't on their plinths yet: down they go */
-  _bring(dt, player) {
-    const { core } = this.L.data;
-    if ((this.wait -= dt) > 0 || (player.lift || 0) > 12 || this.dist(player.x, player.z) > HOME_R) return;
-    const home = this.home, id = core.find((q) => !home.includes(q));
-    if (!id) return;
-    home.push(id);
-    this.L.data.home = home;
-    this.L._save();
-    this.wait = SET_EVERY;
-    const k = CORE.findIndex((c) => c.id === id), a = angle(k), { ui, audio } = this.L.h;
-    this.glow.position.set(Math.sin(a) * PLINTH_R, PLINTH_TOP + 1, Math.cos(a) * PLINTH_R);
-    this.flash = 1;
-    audio.chime(2);
-    if (home.length === core.length) ui.toast(home.length === N_LIONS ? 'Every lion is home' : `${CORE[k].name} on its plinth: ${home.length} of ${N_LIONS} home`, 4000);
   }
 
   _show(mask) {

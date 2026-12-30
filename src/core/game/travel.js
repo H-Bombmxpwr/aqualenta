@@ -17,10 +17,9 @@ export const travelMethods = {
     this.ui.toast(`Not enough money: a teleport costs €${fee} (you have €${Math.floor(this.jobs.earned)})`, 3000);
     return false;
   },
-  /** what a teleport chosen in the menu costs. Home to the Lion Quay is free, but not with a lion aboard: sailing it home is
-   *  the voyage */
+  /** what a teleport chosen in the menu costs: the Lion Quay is always free */
   _teleportFee(kind) {
-    return kind === 'lionQuay' && this.lions.quay.home.length >= this.lions.count ? 0 : TELEPORT_FEE;
+    return kind === 'lionQuay' ? 0 : TELEPORT_FEE;
   },
   /** the jump is made: take the fee, and add it to what the toast says */
   _paid(fee, msg, ms) {

@@ -86,7 +86,6 @@ import { Achievements } from '../missions/achievements.js';
 import { migratePaint, nameAll, paintFor } from '../boats/paint.js';
 import { SKIPPER, wear, own, price, nameOf as shopName } from '../boats/cosmetics.js';
 import { Daily, dayKey, validKey, decodeBeat, KNOCK_S } from '../missions/daily.js';
-import { Rowing } from '../boats/rowing.js';
 import { Tutorial } from '../ui/tutorial.js';
 
 // (Game's methods are spread over core/game/*.js by topic, and mixed in at the bottom)
@@ -195,7 +194,6 @@ export class Game {
     // every sound goes quiet (the engine drone would otherwise hang on), so the
     // tab can sleep. Coming back picks the sound up again.
     document.addEventListener('visibilitychange', () => this._onTabHidden(document.hidden));
-    this.rowing = new Rowing();
 
     this.ui = new UI({
       onStart: () => this.start(),
@@ -430,7 +428,7 @@ export class Game {
           fares: st.fares, deliveries: st.deliveries, postcards: st.postcards, bottles: st.bottles,
           parked: this.parking.total, species: this.fishing.entries.filter((e) => !e.boot).length,
           streak: this.daily.streak, lions: this.lions.count, lionsAll: this.lions.everFoundAll, goldLions: this.lions.goldCount, luckLions: this.lions.luckCount,
-          rowCombo: this.rowing.combo || 0, festa: !!(this.festival.rewarded), hour: this.clock, chop: p.chop || 0,
+          festa: !!(this.festival.rewarded), hour: this.clock, chop: p.chop || 0,
           kn: p.speed * 1.944, tide: TIDE.h, boat: p.type,
           painted: Object.values(settings.paint || {}).some((x) => x && (x.hull || x.trim || x.uph)), named: Object.values(settings.paint || {}).some((x) => x && (x.name || '').trim()),
         };
@@ -1069,12 +1067,6 @@ export class Game {
     const ctrl = this.autopilot.enabled
       ? this.autopilot.drive(p, { bodies: [...this.traffic.boats, ...moor], obstacles: obs }, STEP)
       : { throttle: this.input.throttle, steer: this.input.steer, boost: this.input.boost };
-    // the gondola is rowed: your strokes are its throttle (the autopilot rows by itself)
-    if (p.type === 'gondola' && !this.autopilot.enabled) {
-      ctrl.throttle = this.rowing.throttle;
-      const kick = this.rowing.takeKick();
-      if (kick) { p.yawRate += kick; p.rollVel += kick * 0.8; }
-    }
     p.unlimitedBoost = !this.trials.active;
     if (p.unlimitedBoost) p.boost = 1;
     const held = this.attractions.holding; // (a game at an attraction has the controls: attractions/)
@@ -1220,12 +1212,7 @@ export class Game {
 
     this.input.update(dt);
     this._autoQuality(rawDt, paused);
-    // rowing the gondola: strokes from the keys / trigger / Row button
-    const rowing = this.started && this.player.type === 'gondola' && !this.autopilot.enabled && !paused;
-    if (rowing) this.rowing.update(dt, this.input, !!this._rowPress);
-    this._rowPress = false;
-    this.player.rowAnim = rowing ? this.rowing.anim : null;
-    this.ui.setRowMeter(rowing && !this.fishing.active ? { phase: this.rowing.phase, last: this.rowing.last, lastT: this.rowing.lastT, combo: this.rowing.combo, zone: Rowing.zone } : null);
+
     if (this.started && this.autopilot.enabled && this.input.manual) {
       this.autopilot.disable();
       this.ui.setAutopilot(false);
@@ -1280,7 +1267,7 @@ export class Game {
       if (pl.boosting) this.input.rumble(0.05, 0.12 + Math.min(0.2, pl.speed * 0.006), 120);
       this._wasBoosting = pl.boosting;
       // out of the water (flying, or the duck boat ashore): no spray, no wake
-      const dry = pl.noWalls || (pl.wallSdf && pl.lift > 0.3) || pl.submerged || !!this.cutscene; // (and a sub under water, or your boat put aside for a scene)
+      const dry = pl.air > 0 || pl.airVel > 0 || pl.noWalls || (pl.wallSdf && pl.lift > 0.3) || pl.submerged || !!this.cutscene; // (and a sub under water, or your boat put aside for a scene)
       const wet = dry ? 0 : pl.type === 'hydrofoil' ? 1 - Math.min(0.8, pl.lift) : 1; // (up on its foils, only they cut the water)
       if (!dry) this.spray.emitBoat('player', dt, {
         x: pl.x, z: pl.z, heading: pl.heading, speed: pl.forwardSpeed, yawRate: pl.yawRate,

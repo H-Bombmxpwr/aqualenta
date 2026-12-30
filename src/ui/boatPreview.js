@@ -137,6 +137,8 @@ export class BoatPreview {
     const r = this.skipper ? 1.2 : Math.max(size.x, size.z) * 0.6;
     const slab = (mat, x, y, z, w, h, d) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.stageMaterials[mat]);
+      // Hull masks write depth before the water, as in the main scene, so it cannot fill open boats.
+      if (mat === 'water' || mat === 'ripple') m.renderOrder = 2;
       m.position.set(x, y, z); this.stage.add(m);
     };
     slab('water', 0, -0.04 - r * 0.025, 0, r * 30, r * 0.05, r * 30);

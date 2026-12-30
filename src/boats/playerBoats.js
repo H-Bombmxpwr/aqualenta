@@ -373,6 +373,7 @@ PLAYER_BOATS.iron = {
   glow: ironGlow, // lit windows after dark
   // ~14 kn flat out, deep laden: slow to get going and slower to stop
   thrust: 0.6, linDrag: 0.01, quadDrag: dragFor(7.5, 0.6, 0.01), latDrag: 0.3, turn: 0.08, response: 0.2,
+  maxSpeed: 30 / 1.944,
   spool: 0.12, coastDrag: 0.025, reverse: 0.45,
   hull: boxPts(IRON.L / 2, IRON.beam / 2), halfBeam: IRON.beam / 2, length: IRON.L, camDist: 230, camHeight: 70, build: 1.4,
   heavy: true, openWaterOnly: true, hidden: true, noFish: true, // (too big to fish from, like the big ships)
@@ -506,7 +507,8 @@ PLAYER_BOATS.carrier = {
   model: (b) => modelCarrier(b),
   glow: carrierGlow, // the island's windows after dark
   // ~30 kn flat out, a very long time getting there; turns like an island would
-  thrust: 0.8, linDrag: 0.008, quadDrag: dragFor(15.4, 0.8, 0.008), latDrag: 0.3, turn: 0.075, response: 0.2,
+  thrust: 0.8, linDrag: 0.008, quadDrag: dragFor(30 / 1.944, 0.8, 0.008), latDrag: 0.3, turn: 0.075, response: 0.2,
+  maxSpeed: 30 / 1.944,
   spool: 0.12, coastDrag: 0.025, reverse: 0.45,
   hull: boxPts(CARRIER.L / 2, CARRIER.beam / 2), halfBeam: 30, length: CARRIER.L, camDist: 400, camHeight: 140, build: 1.4,
   heavy: true, openWaterOnly: true,
