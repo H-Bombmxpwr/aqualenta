@@ -42,6 +42,47 @@ const won = (page, id) => page.ev(`!!${G}.achievements.got['${id}']`);
 const keys = (page, k) => page.ev(`(() => { const o = ${G}.attractions.on; window.__keys = ${j({ up: 0, side: 0, shift: false, ...k })}; if (o && !o.__held) { o.__held = 1; const u = o.update.bind(o); o.update = (dt) => u(dt, window.__keys); } return 1; })()`);
 
 export const CHECKS = [
+  ['speedboat shark jump stays in chase view and clears on E', async (page) => {
+    await teleport(page, 'lake'); await toOpenWater(page, 50);
+    await page.ev(`(() => { const g = ${G}, p = g.player; g.setBoat('speedboat'); p.vx = 0; p.vz = 12; p.heading = 0;
+      g.action('ability'); window.__skierUpdate = g.abilities._skierUpdate; window.__skierStep = p.step;
+      g.abilities._skierUpdate = () => {}; p.step = () => {};
+      for (let i = 0; i < 132; i++) window.__skierUpdate.call(g.abilities, 1/60, p);
+      p.vx = p.vz = 0; g.rig.mode = 'chase'; g.rig.orbitYaw = g.rig.orbitPitch = 0; g.rig.snap(p);
+    })()`);
+    try {
+      const state = await page.ev(`({ y: ${G}.abilities.skier.y, sharks: ${G}.abilities.skierSharks.filter(s => s.visible).length })`);
+      ok(state.y > 2 && state.sharks === 3, `no shark-jump apex: ${j(state)}`);
+      for (const [width, height] of [[1280, 800], [390, 844]]) {
+        await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+        const visible = await page.ev(`(() => { const g = ${G}; g.rig.snap(g.player); g.camera.updateMatrixWorld();
+          return [g.abilities.skierMesh, ...g.abilities.skierSharks, g.player.root].filter(Boolean).every(o => {
+            const v = o.position.clone(); v.y += o === g.abilities.skierMesh ? 0.8 : 0; v.project(g.camera);
+            return Math.abs(v.x) < .9 && Math.abs(v.y) < .9 && v.z > -1 && v.z < 1;
+          }); })()`);
+        ok(visible, `skier/sharks outside chase frame at ${width}x${height}`);
+      }
+      const towDistance = await page.ev(`(() => { const g = ${G}, p = g.player, A = g.abilities;
+        p.vz = 46;
+        for (let i = 0; i < 120; i++) { p.z += 46/60; window.__skierUpdate.call(A, 1/60, p); }
+        p.vz = 0; return Math.hypot(p.x - A.skier.x, p.z - A.skier.z);
+      })()`);
+      ok(towDistance < 9, `tow stretches out of view at full speed: ${towDistance}`);
+      const landed = await page.ev(`(() => { const g = ${G}, p = g.player, A = g.abilities; p.vz = 12;
+        for (let i = 0; i < 50; i++) window.__skierUpdate.call(A, 1/60, p);
+        p.vz = 0; return A.skier.jump == null && A.skier.y < .5 && A.skierSharks.every(s => !s.visible);
+      })()`);
+      ok(landed, 'skier or sharks did not settle after landing');
+      await page.ev(`(() => { const g = ${G}; g.action('ability'); })()`);
+      ok(await page.ev(`!${G}.abilities.skier && !${G}.player.camExtra && !${G}.player.camLookBack && ${G}.abilities.skierSharks.every(s => !s.parent)`), 'stunt/camera survives E off');
+      await page.ev(`(${G}.action('ability'), ${G}.setBoat('dinghy'), 1)`);
+      ok(await page.ev(`!${G}.abilities.skier && ${G}.abilities.skierSharks.every(s => !s.parent) && !${G}.player.camLookBack`), 'stunt survives boat switch');
+    } finally {
+      await page.ev(`(() => { const g = ${G}; g.abilities._skierUpdate = window.__skierUpdate; g.player.step = window.__skierStep; g.abilities._skierOff(); })()`);
+      await page.send('Emulation.clearDeviceMetricsOverride'); await reset(page);
+    }
+  }],
+
   ['playtest carrier tops out at 30 knots with and without boost', async (page) => {
     const speeds = await page.ev(`(() => { const g = ${G}; g.setBoat('carrier'); const p = g.player, speeds = [];
       for (const boost of [false, true]) { p.vx = p.vz = 0; p.noWalls = p.fixedAttitude = p.unlimitedBoost = true; p.chop = 0;

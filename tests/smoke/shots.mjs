@@ -123,6 +123,22 @@ try {
       await sleep(2500);
       await shot('chase-deep');
     }
+    if (boat === 'speedboat') {
+      for (const [view, width, height] of [['jump-chase', 1280, 800], ['jump-portrait', 390, 844], ['jump-rider', 1280, 800]]) {
+        await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        await sleep(200);
+        const url = await page.ev(`(() => { const g = ${G}, p = g.player, A = g.abilities;
+          A._skierOff(); p.vx = 0; p.vz = 12; p.heading = 0; A._skierOn(p);
+          for (let i = 0; i < 132; i++) A._skierUpdate(1/60, p);
+          g.rig.setMode('chase'); g.rig.orbitYaw = g.rig.orbitPitch = 0; g.rig.snap(p);
+          if ('${view}' === 'jump-rider') { const s = A.skier; g.camera.position.set(s.x + 3, s.y + 2, s.z + 4); g.camera.lookAt(s.x, s.y + .8, s.z); }
+          g.renderer.render(g.scene, g.camera); const url = g.renderer.domElement.toDataURL('image/png');
+          A._skierOff(); p.vx = p.vz = 0; return url;
+        })()`);
+        const f = join(OUT, `${boat}-${view}.png`); writeFileSync(f, Buffer.from(url.split(',')[1], 'base64')); console.log(`  ${f}`);
+      }
+      await page.send('Emulation.clearDeviceMetricsOverride');
+    }
     await page.ev(`(${G}.rig.setMode('chase'), ${G}.setBoat('dinghy'), 1)`);
   }
   if (page.errors.length) { console.log(`  ✖ errors in the page:\n    ${page.errors.join('\n    ')}`); code = 1; }

@@ -24,7 +24,8 @@ import { CarrierLaunch } from './carrier.js';
 import { Jet } from './jet.js';
 import { OreDump } from './ironRunner.js';
 import { BargeHold } from '../life/oreDockLife.js';
-import { SharkBait } from './fishingBoat.js';
+import { TIDE } from '../environment/tide.js';
+import { SharkBait, makeShark } from './fishingBoat.js';
 import { FlareFire } from './tourBoat.js';
 import { Garbage, RubbishCrane } from './garbageBarge.js';
 
@@ -43,7 +44,7 @@ export const QUIRKS = {
   dinghy: { name: 'Rubber fender', key: 'hop', text: 'Bounces off walls without losing speed and hops off other boats’ wakes. E: hop.' },
   runabout: { name: 'Rooster tail', text: 'Boost throws a huge plume of spray that rocks the boats around you. Hard knocks cost it more speed.' },
   fanboat: { name: 'Air rudder', text: 'Nothing under the water: it slides like it’s on ice. The rudders steer the propeller’s blast, so keep the throttle on to turn; let go and it glides on sideways. Hold a long drift for a score.' },
-  speedboat: { name: 'Water-skier', key: 'skier', text: 'E: send a water-skier out on the tow line. They swing wide in the turns, so mind the walls.' },
+  speedboat: { name: 'Jump the shark', key: 'skier', text: 'E: the Fonz takes the tow line. Keep above 16 kn on open water and he jumps three sharks. E again: back aboard.' },
   taxi: { name: 'Radio dispatch', key: 'radio', text: 'E: radio for a fare from wherever you are. Fares pay 1.5×.' },
   topo: { name: 'Cargo hold', key: 'cargo', text: 'E: unload the hold to run light and quick. Stop by a quay and press E to load up: loaded, nothing knocks you about.' },
   rubbish: { name: 'Grab crane', key: 'crane', text: 'The city’s rubbish floats about the canals while you’re aboard (on the minimap): bags, crates, planks, tyres. Stop beside a piece and press E: the little crane swings out, grabs it and drops it on the skip. Paid by weight.' },
@@ -502,16 +503,21 @@ export class Abilities {
   // ---- speedboat: water-skier on a tow line ----
   _skierOn(p) {
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-    this.skier = { x: p.x - fx * 9, z: p.z - fz * 9, heading: p.heading, swing: 0, y: -0.6, down: 0 };
+    this.skier = { x: p.x - fx * 9, z: p.z - fz * 9, heading: p.heading, swing: 0, y: TIDE.h - 0.6, down: 0, wait: 1.5, jump: null, waterY: TIDE.h - 0.6, boatX: p.x, boatZ: p.z };
     this.g.scene.add(this.skierMesh, this.rope);
-    p.camExtra = 6; // pull the chase camera back a little, so the skier rides between it and the boat
-    this.g.ui.toast('Skier out! Keep it above 12 kn and away from the walls');
+    this.skierSharks ||= Array.from({ length: 3 }, () => { const shark = makeShark(this.g.boatMat); shark.scale.setScalar(0.4); return shark; });
+    for (const shark of this.skierSharks) { shark.visible = false; this.g.scene.add(shark); }
+    p.camExtra = 8;
+    p.camLookBack = 4;
+    this.g.ui.toast('The Fonz is out! Above 16 kn on open water: jump the sharks');
   }
 
   _skierOff() {
     if (!this.skier) return;
     this.skier = null;
     this.g.player.camExtra = 0;
+    this.g.player.camLookBack = 0;
+    for (const shark of this.skierSharks) this.g.scene.remove(shark);
     this.g.scene.remove(this.skierMesh, this.rope);
   }
 
@@ -523,14 +529,37 @@ export class Abilities {
     const tx = p.x + fx * tow[2] * sc, tz = p.z + fz * tow[2] * sc, ty = tow[1] * sc + p.heave;
     // swing out wide on the turns (opposite the turn), easing back to straight behind
     s.swing += (Math.max(-1.1, Math.min(1.1, p.yawRate * 1.6)) - s.swing) * Math.min(1, dt * 1.3);
-    const LEN = 6.5; // (short enough that the chase camera sees the skier between it and the boat)
+    // Carry the tow with the boat before easing the swing: otherwise speed adds metres of lag.
+    s.x += p.x - s.boatX; s.z += p.z - s.boatZ;
+    s.boatX = p.x; s.boatZ = p.z;
+    const LEN = 4.5; // (short enough that the chase camera sees the skier between it and the boat)
     const a = p.heading + Math.PI + s.swing;
     const wx = tx + Math.sin(a) * LEN, wz = tz + Math.cos(a) * LEN;
     s.x += (wx - s.x) * Math.min(1, dt * 4);
     s.z += (wz - s.z) * Math.min(1, dt * 4);
     s.heading = Math.atan2(tx - s.x, tz - s.z);
     const up = s.down <= 0 && p.speed > 6;
-    s.y += ((up ? 0 : -0.95) - s.y) * Math.min(1, dt * 2.5);
+    const clear = sdfWorld(s.x, s.z) > 12 && sdfWorld(p.x, p.z) > 12;
+    if (s.jump == null && up && p.speed > 8 && clear && (s.wait -= dt) <= 0) s.jump = 0;
+    let hop = 0;
+    if (s.jump != null) {
+      s.jump += dt;
+      const t = Math.min(1, s.jump / 1.4);
+      hop = 2.6 * Math.sin(Math.PI * t);
+      for (let i = 0; i < this.skierSharks.length; i++) {
+        const shark = this.skierSharks[i], side = (i - 1) * 1.6, along = 3 - t * 6;
+        shark.visible = clear;
+        shark.position.set(s.x + rx * side + fx * along, TIDE.h + 0.28 - Math.abs(t - 0.5) * 1.4, s.z + rz * side + fz * along);
+        shark.rotation.y = p.heading + Math.PI;
+      }
+      if (t === 1) {
+        s.jump = null; s.wait = 4;
+        this.g.spray.burst(s.x, s.z, 0, 0, 1.2);
+        for (const shark of this.skierSharks) shark.visible = false;
+      }
+    }
+    s.waterY += ((TIDE.h + (up ? 0 : -0.95)) - s.waterY) * Math.min(1, dt * 2.5);
+    s.y = s.waterY + hop;
     if (s.down > 0) s.down -= dt;
     // wipe out on a wall or a boat
     if (s.down <= 0 && s.y > -0.3 && sdfWorld(s.x, s.z) < 0.6) {
@@ -542,7 +571,7 @@ export class Abilities {
     const lean = up ? -0.35 - Math.abs(s.swing) * 0.2 : 0;
     this.skierMesh.position.set(s.x, s.y, s.z);
     this.skierMesh.rotation.set(lean, s.heading, -s.swing * 0.5, 'YXZ');
-    if (up && p.speed > 8) this.g.spray.emitBoat('skier', dt, { x: s.x, z: s.z, heading: s.heading, speed: p.speed, yawRate: 0, throttle: 0.4, L: 1.6, beam: 0.5 }, 0.4);
+    if (up && !hop && p.speed > 8) this.g.spray.emitBoat('skier', dt, { x: s.x, z: s.z, heading: s.heading, speed: p.speed, yawRate: 0, throttle: 0.4, L: 1.6, beam: 0.5 }, 0.4);
     // rope from the tow post to the handle
     const hx = s.x + Math.sin(s.heading) * 0.45, hz = s.z + Math.cos(s.heading) * 0.45, hy = s.y + 1.05;
     const dx = tx - hx, dy = ty - hy, dz = tz - hz;
@@ -550,7 +579,6 @@ export class Abilities {
     this.rope.position.set((tx + hx) / 2, (ty + hy) / 2, (tz + hz) / 2);
     this.rope.scale.set(1, 1, len);
     this.rope.lookAt(tx, ty, tz);
-    void rx; void rz;
   }
 
   // ---- police / ambulance: lights + siren ----

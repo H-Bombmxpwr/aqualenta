@@ -251,18 +251,22 @@ export function modelSpinnaker(b, foreZ, side = 1) {
 // Water-skier, standing on two skis with the handle in both hands (local +z forward,
 // handle at about [0, 1.05, 0.45]).
 export function modelWaterSkier(b) {
-  const skin = col('#d9a77f'), suit = col('#e8742a'), shorts = col('#1f3f6e'), ski = col('#f1c232');
+  const skin = col('#d9a77f'), suit = col('#202024'), shorts = col('#47759b'), ski = col('#f1c232');
   for (const x of [-0.17, 0.17]) b.box(x - 0.06, 0, -0.75, x + 0.06, 0.04, 0.85, ski);
   b.box(-0.2, 0.04, -0.12, -0.06, 0.55, 0.08, skin);
   b.box(0.06, 0.04, -0.12, 0.2, 0.55, 0.08, skin);
   b.box(-0.2, 0.55, -0.15, 0.2, 0.8, 0.12, shorts);
   // leaning back against the pull
   b.box(-0.21, 0.8, -0.22, 0.21, 1.35, 0.06, suit);
+  // Open leather jacket, white tee, broad lapels and swept-back hair.
+  b.box(-0.095, 0.82, 0.061, 0.095, 1.32, 0.075, col('#f5f0e7'));
+  for (const x of [-1, 1]) b.rod([x * 0.17, 1.32, 0.085], [x * 0.08, 1.12, 0.085], 0.035, col('#42424a'));
   b.box(-0.27, 1.05, -0.02, -0.19, 1.15, 0.45, suit);
   b.box(0.19, 1.05, -0.02, 0.27, 1.15, 0.45, suit);
   b.box(-0.3, 1.02, 0.42, 0.3, 1.08, 0.48, col('#2b2b2b')); // handle
   b.cyl(0, -0.08, 1.35, 1.6, 0.12, 0.11, 7, skin);
-  b.cyl(0, -0.08, 1.58, 1.64, 0.13, 0.12, 8, col('#1c1c1c'));
+  b.box(-0.13, 1.57, -0.2, 0.13, 1.7, 0.03, col('#241b18'));
+  b.cyl(0, 0.015, 1.64, 1.76, 0.14, 0.1, 8, col('#30221b'));
 }
 
 export { modelSeatedDriver };

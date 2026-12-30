@@ -130,7 +130,8 @@ export class CameraRig {
     // at the surface it would see neither the water from above nor the murk from below, just a white glare
     if (lift < -0.5 && Math.abs(this.pos.y - TIDE.h) < 0.8) this.pos.y = TIDE.h + (h < TIDE.h ? -0.8 : 0.8);
     const fx = Math.sin(boat.heading), fz = Math.cos(boat.heading);
-    const lx = boat.x + fx * 3, lz = boat.z + fz * 3;
+    const ahead = boat.camLookBack ? -boat.camLookBack : 3;
+    const lx = boat.x + fx * ahead, lz = boat.z + fz * ahead;
     const kl = snap ? 1 : 1 - Math.exp(-dt * 6);
     this.look.x += (lx - this.look.x) * kl;
     this.look.z += (lz - this.look.z) * kl;
