@@ -83,16 +83,19 @@ export const lionsMethods = {
     this.ui.renderCabinet(this.achievements.list(), {
       count: L.count, total: L.total, collection: L.collection, goldHere: L.goldHere, goldCount: L.goldCount, silverKind: L.silverKind, silverHow: L.silverHow, luck: L.luckCount, seed: L.seedKey, goldSeeds: L.goldSeeds,
       silverKnown: L.silverKnown, silverAt: L.list.find((l) => l.gold)?.id, looking: L.looking, price: L.price, money: this.jobs.earned,
+      busy: this._busy() || !!this.trials.active, pinned: !!this.mapPin,
     }, (id) => {
       // another lion picked to go after
       if (id) {
         const l = L.pick(id);
+        if (L.lead) this._showWay();
         if (l) this.ui.toast(`Looking for: ${L.nameOf(l)}${L.lead ? '. The arrow up top points the way' : '. Ask around for a clue, or buy its chart'}`, 3500);
         return this._renderCabinet();
       }
       const { price } = L;
       if (!this.jobs.spend(price)) return this.ui.toast(`Not enough money: a chart costs €${price} (you have €${Math.floor(this.jobs.earned)})`);
       const l = L.chart();
+      this._showWay();
       this.audio.chime(2);
       const need = l.island ? 'the duck boat' : l.column ? 'the seaplane' : null; // (the column lion: fly past the top)
       this.ui.toast(`${L.nameOf(l)} is pinned on your map, with a gold line to it${need ? `. You’ll need ${need}` : ''} (−€${price})`, 5000);

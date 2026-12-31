@@ -46,6 +46,8 @@ export class HousePaint extends Attraction {
     ['W S', 'move the painter up and down: top, the walls; half way, the shutters; ground, the doors'],
   ] };
   hold = false;
+  /** a house stands painted, in any world (leaving with T used to keep the paint and give no trophy) */
+  static owed() { return Object.values(kept.get('housePaint') || {}).some((cells) => Object.values(cells).some((houses) => Object.keys(houses).length)); }
 
   static place(reg) {
     const at = mooring(reg, 0, 30), s = Math.sin(at.h), c = Math.cos(at.h);
@@ -144,11 +146,13 @@ export class HousePaint extends Attraction {
   }
   _undress() { if (this.dress) free(this.dress, this.g); this.dress = null; }
 
-  /** the coat's dry: kept, and the block built again with it (its shutters and doors stay drawn over it until it is) */
+  /** the coat's dry: kept, its trophy won (however you leave: E, or T from up the ladder), and the block built again with
+   *  it (its shutters and doors stay drawn over it until it is) */
   _dry() {
     const { k, id } = this.at;
     wet = null;
     setPaint(k, id, [...this.coat]);
+    if (this.coat.some(Boolean)) this.trophy();
     this.g.world.repaint(k);
     this.drying = k;
   }
@@ -161,7 +165,6 @@ export class HousePaint extends Attraction {
     this.g.rig.snap(this.g.player);
     if (!any) return this.say('Left as it was', 1500);
     this.done++;
-    this.trophy();
     this.g.audio.fanfare(true);
     this.say(this.done === 1 ? 'A new coat, and the neighbours are leaning out to look. On to the next?' : `${this.done} houses painted so far`, 3200);
   }

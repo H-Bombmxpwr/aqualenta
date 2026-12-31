@@ -15,8 +15,9 @@ export const named = (name) => `the ${name.replace(/^The /, '').replace(/^./, (c
 export function nextLine({ market, voyage, busy, hidden, lion }) {
   if (market) return { title: market.label, sub: 'Follow the gold line, then E to sell', at: market, route: true };
   if (hidden) return null;
-  // (with a job on, its panel has the arrow and the distance: the step is a line in that)
-  if (voyage) return { ...voyage, step: `${voyage.n} of ${voyage.of}`, route: true, folded: !!busy, sub: busy && !voyage.job ? `${voyage.title}, after this` : voyage.sub };
+  // (with a job on, its panel has the arrow and the distance: the step is a line in that. A chart you've paid for
+  // comes before the voyage's own steps, which wait)
+  if (voyage && (busy || !lion?.pin)) return { ...voyage, step: `${voyage.n} of ${voyage.of}`, route: true, folded: !!busy, sub: busy && !voyage.job ? `${voyage.title}, after this` : voyage.sub };
   if (busy || !lion) return null;
   const title = `Next: find ${named(lion.name)}`;
   if (!lion.at) return { title, sub: 'Passengers, dock hands and bottles have clues. The logbook has its chart', at: null };

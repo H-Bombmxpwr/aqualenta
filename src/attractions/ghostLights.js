@@ -158,7 +158,7 @@ export class GhostLights extends Attraction {
     this.R = R; this.rise = 0; this.phase = 'relic';
     const eur = 40 + this.i * 15;
     this.eur += eur; this.pay(eur);
-    if (this.last) this.g.audio.bells(7, 0.6); else this.g.audio.chime(3);
+    if (this.last) { this.trophy(); this.g.audio.bells(7, 0.6); } else this.g.audio.chime(3); // (won here, the last of them dug up: not only if you say goodbye with E)
     this.say(`${R.name}. ${R.text}`, 9000);
   }
 
@@ -168,7 +168,7 @@ export class GhostLights extends Attraction {
     this.hold = false;
     this.g.input.resetLever();
     this.g.rig.snap(this.g.player);
-    if (this.last) { this.trophy(); this.say(`The islands are dark again. The museum gave €${this.eur} for the things you found`, 5000); return this.finish(); }
+    if (this.last) { this.say(`The islands are dark again. The museum gave €${this.eur} for the things you found`, 5000); return this.finish(); }
     this.i++;
     this.phase = 'lead'; this.called = 0;
     this.sound(1);

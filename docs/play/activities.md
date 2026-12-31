@@ -199,7 +199,7 @@ collection (3/17, say); click it to open the logbook.
   light rises over it. You get one clue to a lion, and none for two minutes after you find one.
 - **A chart sets a pin.** *Buy its chart* in the logbook (from €120, and €25 more with each one you buy in a world)
   pins the lion on both maps, with a gold line along the canals and over open water right to it. A far one takes a
-  second or two to work out.
+  second or two to work out. The line is still there after a refresh, from the Lion Quay, where you start again.
 - **The Next line** at the top of the screen names the lion and, once you know something of it, points the way there with
   the distance. More than 10 km off it offers **Teleport within 1.5 km** for €150: open
   water about 1.5 km short of it, facing it. Its ✕ puts the line away; *Settings → “Next” line* brings it back.

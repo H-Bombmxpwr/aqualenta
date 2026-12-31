@@ -29,6 +29,9 @@ test('what comes first: the fruit boat’s café, the first voyage, then the lio
   assert.equal(nextLine({ lion, busy: true }), null);
   assert.equal(nextLine({ voyage, lion, hidden: true }), null, 'put away');
   assert.equal(nextLine({ lion: null }), null, 'every lion found');
+  const pinned = { ...lion, at, pin: true };
+  assert.equal(nextLine({ voyage, lion: pinned }).at, at, 'a chart paid for comes before the voyage’s steps');
+  assert.equal(nextLine({ voyage, lion: pinned, busy: true }).folded, true, 'but not before a job');
 });
 
 test('the Lion Quay: in open water, near where the world starts, in every world', () => {

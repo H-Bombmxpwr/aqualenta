@@ -9,6 +9,8 @@
 //   prop(g)       optional: the thing it moves (the bell, the glider…), an Object3D: yours and, in a shared world, the
 //                 others' (they send only its pose and a count of its sounds: net/fx.js `t`)
 //   heard(g, n, at)     optional: the nth sound of it, from `at`
+//   owed()        optional: does what's kept show its trophy was earned? (given on starting, to whoever an older version left without)
+// Its trophy is won the moment what it asks for is done, never in over() alone: you can leave (T, a teleport, a refresh) before that.
 // and on each go of it: start(), update(dt, keys), camera(cam, dt), press() (E), alt() (J, if it has one), panel, hint, pose, over(why).
 import * as THREE from 'three';
 import { sdfWorld, toGrid, toWorld } from '../world/layout.js';

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { MeshBuilder, col, shade } from '../world/meshbuilder.js';
 import { hull } from '../boats/models.js';
 import { bridgeLayout, deckY, BW, LEAF } from '../world/regions/grandBridge.js';
-import { Attraction, MEDALS, medalFor, toWorld, clamp, free, seaY } from './game.js';
+import { Attraction, MEDALS, medalFor, kept, toWorld, clamp, free, seaY } from './game.js';
 
 const TIME = 120; // s
 const LIFT = 4.6; // s, from down to right up
@@ -26,6 +26,8 @@ export class BridgeKeeper extends Attraction {
   static id = 'bridgeKeeper';
   static kind = 'grandBridge';
   static verb = 'Take the bridge keeper’s lever';
+  /** a bronze's points once made (sacked after that, it used to give no trophy) */
+  static owed() { return (kept.get('bridgeKeeper')?.best || 0) >= AT[0]; }
   static how = { goal: 'Two minutes at the lever. Tall ships need the span up, people need it down: 15 points a ship, 1 a walker. Keep either waiting too long and they grumble; at 100% you’re out.', keys: [
     ['W', 'hold: the gates shut, the span clears, and up it goes'],
     ['S', 'hold: down again'],

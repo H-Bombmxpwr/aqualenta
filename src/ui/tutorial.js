@@ -107,7 +107,8 @@ export class Tutorial {
     s.tick?.(g, this.state, dt);
     if (s.done(g, this.state)) return this._enter(this.i + 1);
     if (s.back && s.back(g, this.state)) return this._enter(this.i - 1);
-    const at = this.line.at;
+    const { at: to, job } = this.line, lead = g.lions.lead;
+    const at = lead?.pin && !job ? lead : to; // (a chart bought: to its lion, as the "Next" line says)
     if (at) this._point(at, camera);
     else this.arrow.classList.add('hidden');
   }

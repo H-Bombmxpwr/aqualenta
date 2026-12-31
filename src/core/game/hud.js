@@ -16,18 +16,21 @@ export const hudMethods = {
     return !!(s && (s.flying || s.onLand || s.ashore));
   },
 
-  /** the "Next" line up top (ui/nextLine.js), and where it leads (`this.next`: the minimap's gold line goes there) */
+  /** the "Next" line up top (ui/nextLine.js, `this.next`), and where the minimap's gold line goes (`this.leadTo`) */
   _updateNext() {
     const p = this.player, L = this.lions, M = this.marketLead, lead = L.lead;
     // (there, or out of the fruit boat: the prompt over the helm takes over, the E to sell)
     if (M && (p.type !== 'market' || Math.hypot(M.x - p.x, M.z - p.z) < 16)) this.marketLead = null;
+    const busy = this._busy() || this.trials.active || this.pursuit.active || this.cutscene || p.type === 'yacht';
     const n = this.next = nextLine({
       market: this.marketLead,
       hidden: settings.nextLine === false,
       voyage: this.mp.want ? null : this.tutorial.line,
-      busy: this._busy() || this.trials.active || this.pursuit.active || this.cutscene || p.type === 'yacht',
+      busy,
       lion: L.current && { name: L.nameOf(L.current), at: lead, pin: lead?.pin, inside: lead && Math.hypot(lead.x - p.x, lead.z - p.z) < lead.r },
     });
+    // (a chart's line is paid for: it stays on the map with the "Next" line put away)
+    this.leadTo = n?.route ? n.at : !n && !busy && lead?.pin ? lead : null;
     const dx = n?.at ? n.at.x - p.x : 0, dz = n?.at ? n.at.z - p.z : 0;
     this.ui.leadUpdate(n, Math.hypot(dx, dz), Math.atan2(dx, dz) - p.heading);
   },
@@ -38,6 +41,12 @@ export const hudMethods = {
     if (this.tutorial.active) this.tutorial.end();
     document.getElementById('m-next').click(); // (its switch in Settings)
     this.ui.toast('Put away. Settings brings the “Next” line back', 3000);
+  },
+
+  /** a chart bought, or a lion with one picked: the way to it is shown now, whatever was put away or pinned before */
+  _showWay() {
+    if (settings.nextLine === false) document.getElementById('m-next').click();
+    if (this.mapPin) this._setPin(null); // (the line would go to that instead)
   },
 
   /** a job on, with a panel of its own */

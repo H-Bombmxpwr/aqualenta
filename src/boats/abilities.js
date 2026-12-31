@@ -84,6 +84,10 @@ const RESTOCK = 20; // s: the fruit boat packs another crate
 const SELL_D = 16; // m: as close to a buyer as the fruit boat sells from (and where its route there ends)
 const STOP_NAMES = ['Molo Grande', 'Ponte dei Mercanti', 'Belle Arti', 'San Fosco', 'Ca’ Dorata', 'Cantieri', 'Giardinetti', 'San Tobia', 'Madonna del Porto', 'Riva delle Chiatte'];
 
+// the speedboat's skier jumping the sharks: s of fins up ahead of him first, s in the air, m high, and about how many
+// s from landing to the next fins
+const FINS_T = 1.8, LEAP_T = 1.7, LEAP_H = 3.4, JUMP_EVERY = 14;
+
 export class Abilities {
   constructor(game) {
     this.g = game;
@@ -503,12 +507,12 @@ export class Abilities {
   // ---- speedboat: water-skier on a tow line ----
   _skierOn(p) {
     const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-    this.skier = { x: p.x - fx * 9, z: p.z - fz * 9, heading: p.heading, swing: 0, y: TIDE.h - 0.6, down: 0, wait: 1.5, jump: null, waterY: TIDE.h - 0.6, boatX: p.x, boatZ: p.z };
+    this.skier = { x: p.x - fx * 9, z: p.z - fz * 9, heading: p.heading, swing: 0, y: TIDE.h - 0.6, down: 0, wait: 4, jump: null, out: 0, waterY: TIDE.h - 0.6, boatX: p.x, boatZ: p.z };
     this.g.scene.add(this.skierMesh, this.rope);
-    this.skierSharks ||= Array.from({ length: 3 }, () => { const shark = makeShark(this.g.boatMat); shark.scale.setScalar(0.4); return shark; });
+    this.skierSharks ||= Array.from({ length: 3 }, () => { const shark = makeShark(this.g.boatMat, true); shark.scale.setScalar(0.55); return shark; });
     for (const shark of this.skierSharks) { shark.visible = false; this.g.scene.add(shark); }
-    p.camExtra = 8;
-    p.camLookBack = 4;
+    p.camExtra = 9;
+    p.camLookBack = 5;
     this.g.ui.toast('The Fonz is out! Above 16 kn on open water: jump the sharks');
   }
 
@@ -523,41 +527,31 @@ export class Abilities {
 
   _skierUpdate(dt, p) {
     const s = this.skier;
-    const fx = Math.sin(p.heading), fz = Math.cos(p.heading), rx = fz, rz = -fx;
+    // from the boat as it's drawn, between physics steps (game.js _blend): from where the physics has it, the skier
+    // shook a third of a metre against the boat every frame on any screen that isn't 60 Hz, and looked blurred
+    const { x: bx, z: bz, heading } = this.g._viewBody();
+    const fx = Math.sin(heading), fz = Math.cos(heading);
     const sc = p.spec.scale || 1;
     const tow = p.info.tow || [0, 1.2, -p.L * 0.45];
-    const tx = p.x + fx * tow[2] * sc, tz = p.z + fz * tow[2] * sc, ty = tow[1] * sc + p.heave;
+    const tx = bx + fx * tow[2] * sc, tz = bz + fz * tow[2] * sc, ty = TIDE.h + tow[1] * sc + p.heave;
     // swing out wide on the turns (opposite the turn), easing back to straight behind
     s.swing += (Math.max(-1.1, Math.min(1.1, p.yawRate * 1.6)) - s.swing) * Math.min(1, dt * 1.3);
     // Carry the tow with the boat before easing the swing: otherwise speed adds metres of lag.
-    s.x += p.x - s.boatX; s.z += p.z - s.boatZ;
-    s.boatX = p.x; s.boatZ = p.z;
-    const LEN = 4.5; // (short enough that the chase camera sees the skier between it and the boat)
-    const a = p.heading + Math.PI + s.swing;
+    s.x += bx - s.boatX; s.z += bz - s.boatZ;
+    s.boatX = bx; s.boatZ = bz;
+    const up = s.down <= 0 && p.speed > 6;
+    const clear = sdfWorld(s.x, s.z) > 12 && sdfWorld(bx, bz) > 12, ready = clear && up && p.speed > 8;
+    // on open water the line pays out and he cuts across to one side: clear of the black boat and its white wake, so
+    // he and the sharks have blue sea behind them. In the canals he's on a short line straight behind
+    s.out += ((ready ? 1 : 0) - s.out) * Math.min(1, dt * 0.9);
+    const LEN = 4.5 + 4 * s.out;
+    const cut = 0.32 * Math.min(1, this.g.camera.aspect) * s.out; // (less on an upright phone: he'd be off its edge)
+    const a = heading + Math.PI + s.swing + cut;
     const wx = tx + Math.sin(a) * LEN, wz = tz + Math.cos(a) * LEN;
     s.x += (wx - s.x) * Math.min(1, dt * 4);
     s.z += (wz - s.z) * Math.min(1, dt * 4);
     s.heading = Math.atan2(tx - s.x, tz - s.z);
-    const up = s.down <= 0 && p.speed > 6;
-    const clear = sdfWorld(s.x, s.z) > 12 && sdfWorld(p.x, p.z) > 12;
-    if (s.jump == null && up && p.speed > 8 && clear && (s.wait -= dt) <= 0) s.jump = 0;
-    let hop = 0;
-    if (s.jump != null) {
-      s.jump += dt;
-      const t = Math.min(1, s.jump / 1.4);
-      hop = 2.6 * Math.sin(Math.PI * t);
-      for (let i = 0; i < this.skierSharks.length; i++) {
-        const shark = this.skierSharks[i], side = (i - 1) * 1.6, along = 3 - t * 6;
-        shark.visible = clear;
-        shark.position.set(s.x + rx * side + fx * along, TIDE.h + 0.28 - Math.abs(t - 0.5) * 1.4, s.z + rz * side + fz * along);
-        shark.rotation.y = p.heading + Math.PI;
-      }
-      if (t === 1) {
-        s.jump = null; s.wait = 4;
-        this.g.spray.burst(s.x, s.z, 0, 0, 1.2);
-        for (const shark of this.skierSharks) shark.visible = false;
-      }
-    }
+    const hop = this._sharkJump(dt, s, ready, clear, heading);
     s.waterY += ((TIDE.h + (up ? 0 : -0.95)) - s.waterY) * Math.min(1, dt * 2.5);
     s.y = s.waterY + hop;
     if (s.down > 0) s.down -= dt;
@@ -579,6 +573,42 @@ export class Abilities {
     this.rope.position.set((tx + hx) / 2, (ty + hy) / 2, (tz + hz) / 2);
     this.rope.scale.set(1, 1, len);
     this.rope.lookAt(tx, ty, tz);
+  }
+
+  /** the jump: s.jump runs from -FINS_T (three fins come up ahead of him) through 0 (he leaves the water, and they
+   *  lunge up under him, jaws open) to LEAP_T (he's down again, past them). Returns how high he is over the water */
+  _sharkJump(dt, s, ready, clear, heading) {
+    if (s.jump == null) {
+      if (!ready || (s.wait -= dt) > 0) return 0;
+      s.jump = -FINS_T;
+    }
+    const was = s.jump, off = was < 0 && was + dt >= 0; // off: the frame he takes off in
+    s.jump += dt;
+    if (s.jump < 0 && !ready) { s.jump = null; s.wait = 3; } // (slowed down, or into the shallows: they go down again)
+    else if (s.jump >= LEAP_T) {
+      s.jump = null; s.wait = JUMP_EVERY * (0.8 + Math.random() * 0.4);
+      this.g.spray.burst(s.x, s.z, 0, 0, 1.2);
+    }
+    const on = s.jump != null, fins = on ? Math.min(1, 1 + s.jump / FINS_T) : 0, t = on ? Math.max(0, s.jump / LEAP_T) : 0;
+    const fx = Math.sin(heading), fz = Math.cos(heading);
+    if (off) this.g.audio.splash(6);
+    for (let i = 0; i < 3; i++) {
+      const shark = this.skierSharks[i];
+      shark.visible = on && clear;
+      if (!shark.visible) continue;
+      // he comes up on them and goes over: from ahead of him to behind
+      // (closer together on an upright phone, to fit its width)
+      const side = (i - 1) * 1.7 * Math.max(0.6, Math.min(1, this.g.camera.aspect)), along = 5 - fins * 1.5 - t * 7, lunge = Math.sin(Math.PI * t);
+      const x = s.x + fz * side + fx * along, z = s.z - fx * side + fz * along;
+      // up from below till only the dorsal shows, then head and shoulders out, then under again behind him
+      const y = -1.1 + 0.85 * Math.min(1, fins * 2.5) + 0.75 * lunge - 6 * Math.max(0, t - 0.8);
+      shark.position.set(x, TIDE.h + y, z);
+      // (cruising a little across him, or from astern a fin is a line edge-on; then round to face him)
+      shark.rotation.set(-0.75 * lunge, heading + Math.PI - 0.7 * (1 - lunge), 0, 'YXZ');
+      shark.userData.jaw.rotation.x = 0.75 * lunge;
+      if (off) this.g.spray.burst(x, z, 0, 0, 1);
+    }
+    return LEAP_H * Math.sin(Math.PI * t);
   }
 
   // ---- police / ambulance: lights + siren ----

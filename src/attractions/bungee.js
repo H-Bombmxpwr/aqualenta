@@ -116,9 +116,10 @@ export class Bungee extends Attraction {
       this.vs += (-k.side * 5 - this.side * 0.7 - this.vs * 0.9) * dt; this.side = clamp(this.side + this.vs * dt, -5, 5);
       const hands = s.y - REACH;
       if (hands < this.low) this.low = hands;
-      if (hands < 0.3 && !this.wet) { this.wet = true; this.sound(2); const [x, z] = this._at(0, this.side); this.g.spray.burst(x, z, 0, 0, hands < -0.4 ? 2.4 : 1); }
+      // (the trophy's won as you touch the water or take the flag, not when the cord's done swinging: you may have left)
+      if (hands < 0.3 && !this.wet) { this.wet = true; this.trophy(); this.sound(2); const [x, z] = this._at(0, this.side); this.g.spray.burst(x, z, 0, 0, hands < -0.4 ? 2.4 : 1); }
       const F = S.boat.userData.flag;
-      if (!this.took && F.visible && Math.abs(S.z - this.side) < 2 && hands < FLAG + 1 && s.y > FLAG - 1.4) { this.took = true; F.visible = false; this.g.audio.chime(3); this.say('You’ve got the flag!', 1600); }
+      if (!this.took && F.visible && Math.abs(S.z - this.side) < 2 && hands < FLAG + 1 && s.y > FLAG - 1.4) { this.took = true; F.visible = false; this.trophy(); this.g.audio.chime(3); this.say('You’ve got the flag!', 1600); }
       this.wait += dt;
       if (this.phase === 'fall' && this.wait > 8.5) this._score();
     }
@@ -134,7 +135,7 @@ export class Bungee extends Attraction {
     this.eur += eur;
     const said = [t === 'touch' ? 'Fingertips in the water, not a hair wet' : t === 'duck' ? `Head first and ${(-this.low).toFixed(1)} m under: a ducking` : `${this.low.toFixed(1)} m short of the water`, this.took ? 'and the flag off the boat' : ''].filter(Boolean).join(', ');
     this.say(`${said}.${this.pay(eur)}`, 4600);
-    if (t || this.took) { this.trophy(); this.g.audio.fanfare(true); } // (under counts: that’s certainly touching it)
+    if (t || this.took) this.g.audio.fanfare(true); // (under counts: that’s certainly touching it)
   }
 
   _at(x, z) { const { ox, oz, yaw } = this.place, c = Math.cos(yaw), s = Math.sin(yaw); return [ox + x * c + z * s, oz - x * s + z * c]; }

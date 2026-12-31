@@ -143,9 +143,13 @@ export function barrelGeo() {
 // ---- the shark ----
 export const SHARK = { L: 7.6 };
 
-/** the great white, nose to +z, its back's line at y = 0: [body, lower jaw (hinged at its local origin), hinge] */
-export function modelShark() {
-  const L = SHARK.L, grey = col('#69727a'), belly = col('#e6e3da'), dark = col('#3d4247'), mouth = col('#4a1c1c'), tooth = col('#f4f1e6');
+// the great white's colours, and those of the ones the speedboat's skier jumps: light sand against the blue water, and
+// warm enough, with black tips to the fins, to show against the white of the wake too
+const GREAT_WHITE = { back: '#69727a', under: '#e6e3da' }, BLACKTIP = { back: '#dcbd82', under: '#f3e3bd', tips: '#1d2024' };
+
+/** a shark, nose to +z, its back's line at y = 0: [body, lower jaw (hinged at its local origin), hinge] */
+export function modelShark({ back, under, tips } = GREAT_WHITE) {
+  const L = SHARK.L, grey = col(back), belly = col(under), dark = col('#3d4247'), mouth = col('#4a1c1c'), tooth = col('#f4f1e6');
   const b = new MeshBuilder(false);
   // a round body thickest about a third of the way back from the nose, narrowing to the tail and a blunt snout
   const R = (t) => Math.max(0.06, 0.82 * (t ** 1.3 * (1 - t) ** 0.7) / (0.65 ** 1.3 * 0.35 ** 0.7));
@@ -165,7 +169,16 @@ export function modelShark() {
   }
   const zt = (t) => -L / 2 + t * L, top = (t) => sag(t) - R(t) + R(t) * 0.95; // the back's height at t
   // fins: the tall dorsal, the pectorals swept down and back, the crescent tail, a small second dorsal
-  const fin = (p0, p1, p2, c) => { b.tri(p0, p1, p2, c, [1, 0, 0]); b.tri(p0, p2, p1, c, [-1, 0, 0]); };
+  // (each one's last point is its tip)
+  const fin = (p0, p1, p2, c) => {
+    if (tips && c === grey) {
+      const part = (p) => p.map((v, i) => v + (p2[i] - v) * 0.5), q0 = part(p0), q1 = part(p1);
+      fin(q0, q1, p2, col(tips));
+      b.quad(p0, p1, q1, q0, c, [1, 0, 0]); b.quad(p0, q0, q1, p1, c, [-1, 0, 0]);
+      return;
+    }
+    b.tri(p0, p1, p2, c, [1, 0, 0]); b.tri(p0, p2, p1, c, [-1, 0, 0]);
+  };
   fin([0, top(0.5) - 0.05, zt(0.46)], [0, top(0.6) - 0.05, zt(0.62)], [0, top(0.5) + 1.25, zt(0.44)], grey);
   fin([0, top(0.25), zt(0.2)], [0, top(0.28), zt(0.26)], [0, top(0.22) + 0.28, zt(0.19)], grey);
   for (const sg of [-1, 1]) {
@@ -201,11 +214,11 @@ export function modelShark() {
   return [body, j.build(), [0, HY, HZ]];
 }
 
-let SHARK_GEOS = null;
-/** a shark: a group with its body and its hinged jaw (group.userData.jaw: rotation.x > 0 opens it). Shared geometry */
-export function makeShark(mat) {
-  SHARK_GEOS ||= modelShark();
-  const [body, jaw, hinge] = SHARK_GEOS, g = new THREE.Group();
+const SHARK_GEOS = {};
+/** a shark: a group with its body and its hinged jaw (group.userData.jaw: rotation.x > 0 opens it). Shared geometry.
+ *  blacktip: a light sandy one with black fin tips, instead of the great white */
+export function makeShark(mat, blacktip = false) {
+  const [body, jaw, hinge] = (SHARK_GEOS[blacktip] ||= modelShark(blacktip ? BLACKTIP : GREAT_WHITE)), g = new THREE.Group();
   const m = new THREE.Mesh(body, mat), jw = new THREE.Group(), jm = new THREE.Mesh(jaw, mat);
   m.castShadow = true;
   jw.position.set(...hinge);

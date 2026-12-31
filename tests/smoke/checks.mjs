@@ -47,7 +47,8 @@ export const CHECKS = [
     await page.ev(`(() => { const g = ${G}, p = g.player; g.setBoat('speedboat'); p.vx = 0; p.vz = 12; p.heading = 0;
       g.action('ability'); window.__skierUpdate = g.abilities._skierUpdate; window.__skierStep = p.step;
       g.abilities._skierUpdate = () => {}; p.step = () => {};
-      for (let i = 0; i < 132; i++) window.__skierUpdate.call(g.abilities, 1/60, p);
+      // (_blend(1): the boat drawn where it is. Then to the top of the first jump)
+      g._blend(1); for (let i = 0; i < 900 && !(g.abilities.skier.jump >= 0.85); i++) window.__skierUpdate.call(g.abilities, 1/60, p);
       p.vx = p.vz = 0; g.rig.mode = 'chase'; g.rig.orbitYaw = g.rig.orbitPitch = 0; g.rig.snap(p);
     })()`);
     try {
@@ -55,7 +56,10 @@ export const CHECKS = [
       ok(state.y > 2 && state.sharks === 3, `no shark-jump apex: ${j(state)}`);
       for (const [width, height] of [[1280, 800], [390, 844]]) {
         await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }); await sleep(200);
-        const visible = await page.ev(`(() => { const g = ${G}; g.rig.snap(g.player); g.camera.updateMatrixWorld();
+        // (the jump over again at this size: how far out he and the sharks are goes by the window's shape)
+        const visible = await page.ev(`(() => { const g = ${G}, s = g.abilities.skier; g.player.vz = 12; s.jump = null; s.wait = 0;
+          for (let i = 0; i < 900 && !(s.jump >= 0.85); i++) window.__skierUpdate.call(g.abilities, 1/60, g.player);
+          g.player.vz = 0; g.rig.snap(g.player); g.camera.updateMatrixWorld();
           return [g.abilities.skierMesh, ...g.abilities.skierSharks, g.player.root].filter(Boolean).every(o => {
             const v = o.position.clone(); v.y += o === g.abilities.skierMesh ? 0.8 : 0; v.project(g.camera);
             return Math.abs(v.x) < .9 && Math.abs(v.y) < .9 && v.z > -1 && v.z < 1;
@@ -64,15 +68,30 @@ export const CHECKS = [
       }
       const towDistance = await page.ev(`(() => { const g = ${G}, p = g.player, A = g.abilities;
         p.vz = 46;
-        for (let i = 0; i < 120; i++) { p.z += 46/60; window.__skierUpdate.call(A, 1/60, p); }
+        for (let i = 0; i < 120; i++) { p.z += 46/60; g._blend(1); window.__skierUpdate.call(A, 1/60, p); }
         p.vz = 0; return Math.hypot(p.x - A.skier.x, p.z - A.skier.z);
       })()`);
-      ok(towDistance < 9, `tow stretches out of view at full speed: ${towDistance}`);
+      ok(towDistance < 12, `tow stretches out of view at full speed: ${towDistance}`);
+      // a 120 Hz screen: every other frame falls between two physics steps, and he must keep his place behind the boat as drawn
+      const shake = await page.ev(`(() => { const g = ${G}, p = g.player, A = g.abilities; let was = null, most = 0;
+        p.vz = 46;
+        for (let i = 0; i < 120; i++) {
+          if (i % 2) g._blend(1); else { p.px = p.x; p.pz = p.z; p.ph = p.heading; p.z += 46/60; g._blend(0.5); }
+          window.__skierUpdate.call(A, 1/120, p);
+          const back = p.rz - A.skierMesh.position.z;
+          if (was != null) most = Math.max(most, Math.abs(back - was));
+          was = back;
+        }
+        p.vz = 0; return most;
+      })()`);
+      ok(shake < 0.1, `the skier shakes ${shake} m a frame against the boat between physics steps`);
       const landed = await page.ev(`(() => { const g = ${G}, p = g.player, A = g.abilities; p.vz = 12;
         for (let i = 0; i < 50; i++) window.__skierUpdate.call(A, 1/60, p);
         p.vz = 0; return A.skier.jump == null && A.skier.y < .5 && A.skierSharks.every(s => !s.visible);
       })()`);
       ok(landed, 'skier or sharks did not settle after landing');
+      const wait = await page.ev(`${G}.abilities.skier.wait`);
+      ok(wait > 6, `the next jump comes too soon after the last: ${wait} s`);
       await page.ev(`(() => { const g = ${G}; g.action('ability'); })()`);
       ok(await page.ev(`!${G}.abilities.skier && !${G}.player.camExtra && !${G}.player.camLookBack && ${G}.abilities.skierSharks.every(s => !s.parent)`), 'stunt/camera survives E off');
       await page.ev(`(${G}.action('ability'), ${G}.setBoat('dinghy'), 1)`);
@@ -2253,6 +2272,60 @@ export const CHECKS = [
     await reset(page);
   }],
 
+  ['a minigame’s trophy is won when it’s earned, however you leave: a house painted, the last relic dug, the water touched, 100 kg lifted; and one an older version kept back is given on starting', async (page) => {
+    const lose = (id) => page.ev(`(() => { const a = ${G}.achievements; delete a.got['${id}']; a._save(); return 1; })()`);
+    const leave = (how) => page.ev(how === 'T' ? `(${G}.action('trial'), 1)` : `(${G}.attractions.stop('teleport'), 1)`);
+    const forget = () => page.ev(`import('/src/attractions/game.js').then(({ kept }) => { kept.set('housePaint', undefined); return 1; })`);
+    try {
+      for (const how of ['T', 'teleport']) {
+        await forget(); await lose('housePaint');
+        await playAt(page, 'paintedVillage', 'housePaint');
+        ok(await page.ev(`(async () => { const g = ${G}, p = g.player, L = await import('/src/world/layout.js');
+          for (const c of g.world.cells.values()) for (const F of c.data.fronts) { const [x, z] = L.toWorld((F.a[0] + F.b[0]) / 2 + F.n[0] * 7, (F.a[1] + F.b[1]) / 2 + F.n[1] * 7);
+            if (L.sdfWorld(x, z) > 2.5) { p.place(x, z, 0); return true; } }
+          return false; })()`), 'the village should have houses to paint');
+        await page.waitFor(() => page.ev(`!!${G}.attractions.on.near`), 5000, 'a house beside you');
+        await page.ev(`(${G}.action('ability'), 1)`);
+        await keys(page, { side: 1 }); await sleep(120); await keys(page, {}); await sleep(100);
+        ok(await page.ev(`!!${G}.attractions.on.coat[0]`), 'the walls should have a colour');
+        await leave(how);
+        ok(await won(page, 'housePaint'), `a painted house should win its trophy, left by ${how}`);
+      }
+      // an older save: the paint there, the trophy never given
+      await lose('housePaint');
+      await page.ev(`(window.__old = 1)`);
+      await page.reload();
+      await page.waitFor(() => page.ev(`!window.__old && !!(window.__game && window.__game.started)`), 60000, 'the game to start again');
+      await page.waitFor(() => won(page, 'housePaint'), 8000, 'the trophy owed for a house painted before');
+
+      await lose('ghostLights');
+      await playAt(page, 'fishFarms', 'liftNet'); await lose('liftNet');
+      await page.ev(`(() => { const o = ${G}.attractions.on; o.kg = 99; o.shoals.push({ K: { kg: 60, eur: 1, n: 9, v: 0 }, m: o.mark.clone(), z: 9.2, x: 0, a: 0, side: 0, kg: 60, pace: 1 }); o._catch(); return 1; })()`);
+      ok(await page.ev(`${G}.attractions.on.kg > 100`), 'the shoal should come up in the net');
+      await leave('teleport');
+      ok(await won(page, 'liftNet'), '100 kg lifted should win its trophy, the pond unfinished');
+
+      await lose('bungee');
+      await playAt(page, 'grandBridge', 'bungee');
+      await page.ev(`(${G}.action('ability'), 1)`);
+      await keys(page, { up: 1 });
+      await page.waitFor(() => page.ev(`${G}.attractions.on.wet`), 12000, 'the jumper to touch the water');
+      ok(await page.ev(`${G}.attractions.on.phase === 'fall'`), 'still on the cord');
+      await leave('T');
+      ok(await won(page, 'bungee'), 'the water touched should win its trophy, left while still bouncing');
+
+      await page.ev(`(${G}.clock = 23, 1)`);
+      await sleep(1500);
+      await playAt(page, 'ruins', 'ghostLights');
+      await page.ev(`(() => { const o = ${G}.attractions.on; o.i = o.place.stops.length - 1; o._found(); return 1; })()`);
+      await leave('T');
+      ok(await won(page, 'ghostLights'), 'the last relic dug should win its trophy, left without E');
+    } finally {
+      await page.ev(`(${G}.attractions.stop('leave'), ${G}.clock = 12, 1)`);
+      await forget(); await reset(page);
+    }
+  }],
+
   ['the marsh’s punt: the birds come to it; one photographed goes in the book and the album, one rushed at flies off', async (page) => {
     await page.ev(`(import('/src/attractions/game.js').then((m) => m.kept.set('marshPunt', null)), 1)`);
     const fov = await page.ev(`${G}.camera.fov`);
@@ -2862,6 +2935,36 @@ export const CHECKS = [
     ok(s.away === null && s.back, `the line should go with its cross, and come back from Settings: ${j(s)}`);
     ok(j(s.next) === j([1, true, 'lion', true]), `found, the one with a chart should be next: ${j(s)}`);
     await reset(page);
+  }],
+
+  ['a chart bought always leads somewhere: with the Next line put away and an old pin dropped, with the line closed again, and after a refresh, from the Lion Quay', async (page) => {
+    await reset(page);
+    const keep = await page.ev(`JSON.stringify([${G}.lions.data, ${G}.jobs.earned])`);
+    // does the gold line end at the lion? (and is the "Next" line up)
+    const way = () => page.ev(`(() => { const g = ${G}, l = g.lions.current, e = g.guide.path && g.guide.path.at(-1);
+      return JSON.stringify([!!e && Math.hypot(e[0] - l.x, e[1] - l.z) < 30, !document.getElementById('lead').classList.contains('hidden')]); })()`);
+    const leads = (up, what) => page.waitFor(async () => (await way()) === j([true, up]), 20000, what);
+    try {
+      await page.ev(`(() => { const g = ${G}, L = g.lions;
+        L.data = { core: [], gold: {}, charts: {}, bought: {} }; L._setupClues();
+        document.getElementById('lead-x').click(); g._setPin({ x: g.player.x + 400, z: g.player.z });
+        g.jobs.earned = 500; g._renderCabinet(); document.querySelector('#cab-looking [data-pick=""]').click(); })()`);
+      await leads(true, 'the gold line and the Next line, the chart bought');
+      const id = await page.ev(`${G}.lions.current.id`);
+      await page.ev(`document.getElementById('lead-x').click()`);
+      await sleep(400);
+      await leads(false, 'the gold line, the Next line put away again');
+      await page.ev(`(() => { const p = ${G}.player; p.place(p.x + 900, p.z, 0); window.__old = 1; })()`);
+      await page.reload();
+      await page.waitFor(() => page.ev(`!window.__old && !!(window.__game && window.__game.started)`), 60000, 'the game to start again');
+      await leads(false, 'the gold line after a refresh');
+      const back = JSON.parse(await page.ev(`JSON.stringify([${G}.lions.current.id, ${G}.lions.lead.pin, ${G}.lions.quay.dist(${G}.player.x, ${G}.player.z) < 60])`));
+      ok(j(back) === j([id, true, true]), `after a refresh: the same lion, its pin, and you at the Lion Quay: ${j(back)}`);
+    } finally {
+      await page.ev(`(() => { const g = ${G}, [d, e] = ${keep}; g.lions.data = d; g.lions._setupClues(); g.lions._save(); g.jobs.earned = e;
+        const b = document.getElementById('m-next'); if (!b.classList.contains('on')) b.click(); })()`);
+      await reset(page);
+    }
   }],
 
   ['the lion lantern: at 13 bronze lions, in place of the white stern light, off and on again, on no hidden boat; figureheads at 5 silver and 10 gold', async (page) => {

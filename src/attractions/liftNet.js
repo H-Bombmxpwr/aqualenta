@@ -161,6 +161,7 @@ export class LiftNet extends Attraction {
     this.g.spray.burst(y.position.x + Math.sin(y.rotation.y) * NZ, y.position.z + Math.cos(y.rotation.y) * NZ, 0, 0, 1.6);
     if (kg < 1) return this.say('Up it comes, with a crab', 1300);
     this.kg += kg; this.eur += eur;
+    this.reached(Math.round(this.kg), [TROPHY]);
     for (let i = 0; i < Math.min(16, 2 + kg / 4); i++) { const f = fishMesh(); f.position.set((Math.random() - 0.5) * 3.4, 0, (Math.random() - 0.5) * 3.4); f.userData.y = -0.75; f.rotation.y = Math.random() * 6; this.heap.add(f); }
     this.g.audio.chime(kg > 45 ? 3 : kg > 20 ? 2 : 1);
     this.say(kg > 45 ? `${Math.round(kg)} kg! The net’s creaking` : `${Math.round(kg)} kg`, 1400);
@@ -171,7 +172,7 @@ export class LiftNet extends Attraction {
     const kg = Math.round(this.kg);
     if (why === 'teleport' || !kg) return;
     const [better, top] = this.best(kg), eur = this.pay(Math.round(this.eur));
-    if (kg >= TROPHY) { this.trophy(); this.g.audio.fanfare(true); }
+    if (kg >= TROPHY) this.g.audio.fanfare(true);
     this.say(`${kg} kg in ${this.lifts} lift${this.lifts === 1 ? '' : 's'}.${eur}${better ? '. Your best pond yet' : ` (your best: ${top} kg)`}`, 4600);
   }
 

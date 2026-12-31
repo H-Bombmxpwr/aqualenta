@@ -46,6 +46,9 @@ export class Attractions {
     this.shown = new Map(); // the others' (net/fx.js): who -> { K, prop, n }
   }
 
+  /** trophies earned but never given, by an older version: given now (on starting) */
+  settle() { for (const K of LIST) if (K.owed?.()) this.g.achievements.unlock(K.id); }
+
   get markers() { return [...this.near.values()].map((A) => ({ x: A.place.x, z: A.place.z, kind: 'play' })); }
 
   /** where you are, if a game has taken you away from the boat: { x, z, vx, vz, lift } (the world's built round it) */

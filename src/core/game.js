@@ -774,6 +774,7 @@ export class Game {
     this.input.activity();
     const berth = this.lions.quay.berth(this.player.spec.length);
     if (berth) { this._setDown(berth); this.distance = 0; }
+    setTimeout(() => this.attractions.settle(), 2500); // (once you're looking at the world, to see the medal come up)
     // opened from a challenge link: the same course, the same boat, their ghost
     this._fpsGrace = 8;
     // opened from a daily result link: that day's challenge, with their times to beat
@@ -1309,15 +1310,13 @@ export class Game {
         {
           // the minimap's route: to the fare's stand or the delivery, else the next trial gate
           const dest = this.jobs.markers.find((m) => m.kind === 'dest'), gate = this.trials.upcoming[0];
-          const lead = this.next?.route ? this.next.at : null;
-          const goal = this.mapPin || this.airJobs.goal || this.townJobs.goal || dest || this.crew.goal || this.abilities.lineMarker || (gate ? { x: gate.x, z: gate.z } : null) || lead;
-          // (a pin you dropped is always routed to, even with the route line turned off)
+          const goal = this.mapPin || this.airJobs.goal || this.townJobs.goal || dest || this.crew.goal || this.abilities.lineMarker || (gate ? { x: gate.x, z: gate.z } : null) || this.leadTo;
           let path;
           if (this.abilities.special?.flying && goal) {
             // flying: as the crow flies, not round the canals
             path = this.guide.path = [[this.player.x, this.player.z], [goal.x, goal.z]];
             this.guide.goal = null;
-          } else path = this.guide.update(dt, this.player, settings.guideRoute === false && !this.mapPin && !this.airJobs.goal && !this.townJobs.goal ? null : goal);
+          } else path = this.guide.update(dt, this.player, goal);
           this._pinUpdate(path);
         }
         this._updateLionBadge();

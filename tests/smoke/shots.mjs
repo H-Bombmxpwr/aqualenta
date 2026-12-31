@@ -129,7 +129,7 @@ try {
         await sleep(200);
         const url = await page.ev(`(() => { const g = ${G}, p = g.player, A = g.abilities;
           A._skierOff(); p.vx = 0; p.vz = 12; p.heading = 0; A._skierOn(p);
-          for (let i = 0; i < 132; i++) A._skierUpdate(1/60, p);
+          g._blend(1); for (let i = 0; i < 900 && !(A.skier.jump >= 0.85); i++) A._skierUpdate(1/60, p);
           g.rig.setMode('chase'); g.rig.orbitYaw = g.rig.orbitPitch = 0; g.rig.snap(p);
           if ('${view}' === 'jump-rider') { const s = A.skier; g.camera.position.set(s.x + 3, s.y + 2, s.z + 4); g.camera.lookAt(s.x, s.y + .8, s.z); }
           g.renderer.render(g.scene, g.camera); const url = g.renderer.domElement.toDataURL('image/png');

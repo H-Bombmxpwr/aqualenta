@@ -49,9 +49,11 @@ export const cabinetPanel = {
     const icon = '<svg class="ic"><use href="#i-lion"/></svg>';
     // the lion you're after, what's known of it, and its chart
     const L = lions.looking;
+    // (the gold line goes to one place at a time: say so while it's needed for something else)
+    const way = lions.busy ? 'the gold line leads there once you’re done with the job you’re on.' : lions.pinned ? 'clear the pin you dropped and the gold line leads there.' : 'follow the gold line.';
     $('cab-looking').innerHTML = !L ? '<div class="looking"><b>Every lion in this world is home</b><span>Other worlds have a silver one each.</span></div>'
       : `<div class="looking"><small>Looking for</small><b>${esc(L.name)}</b><span>About ${L.far} to the ${L.dir}, ${esc(L.how)}.</span>`
-        + `<em>${{ pin: 'It’s pinned on your maps: follow the gold line.', circle: 'It’s somewhere in the circle on your maps.' }[L.known] || 'No clue yet. Passengers, dock hands, bottles and the radio have them.'}</em></div>`
+        + `<em>${{ pin: `It’s pinned on your maps: ${way}`, circle: 'It’s somewhere in the circle on your maps.' }[L.known] || 'No clue yet. Passengers, dock hands, bottles and the radio have them.'}</em></div>`
         + (L.known === 'pin' ? '' : `<button class="chart-buy" data-pick=""><b>Buy its chart · €${lions.price}</b><span>A pin on your maps, right on the lion. You have €${Math.floor(lions.money).toLocaleString()}</span></button>`);
     // the bronze ones, each named, with where it's found: click one to go after it instead
     const NEEDS = { seaplane: 'the seaplane', gondola: 'the gondola', minisub: 'a submarine', duck: 'the duck boat' };
