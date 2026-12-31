@@ -143,7 +143,7 @@ export function barrelGeo() {
 // ---- the shark ----
 export const SHARK = { L: 7.6 };
 
-// the great white's colours, and those of the ones the speedboat's skier jumps: light sand against the blue water, and
+// the great white's colours, and those of the one the speedboat's skier jumps: light sand against the blue water, and
 // warm enough, with black tips to the fins, to show against the white of the wake too
 const GREAT_WHITE = { back: '#69727a', under: '#e6e3da' }, BLACKTIP = { back: '#dcbd82', under: '#f3e3bd', tips: '#1d2024' };
 
